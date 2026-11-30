@@ -1,0 +1,26 @@
+# 依赖
+node_modules/
+
+# 构建产物
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# 测试产物
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# 本地环境与日志
+.vite/
+*.local
+*.log
+pnpm-debug.log*
+
+# 编辑器与系统文件
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

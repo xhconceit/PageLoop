@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+
+# epub.js 依赖的两个包只带捐赠提示类 postinstall，不执行。
+allowBuilds:
+  core-js: false
+  es5-ext: false

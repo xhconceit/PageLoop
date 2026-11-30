@@ -1,0 +1,63 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "moduleDetection": "force",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "noEmit": true,
+    "types": [
+      "node",
+      "vite/client"
+    ],
+    "paths": {
+      "@pageloop/ui": [
+        "./packages/ui/src/index.ts"
+      ],
+      "@pageloop/ui/*": [
+        "./packages/ui/src/*"
+      ],
+      "@pageloop/reader": [
+        "./packages/reader/src/index.ts"
+      ],
+      "@pageloop/reader/*": [
+        "./packages/reader/src/*"
+      ],
+      "@pageloop/quiz": [
+        "./packages/quiz/src/index.ts"
+      ],
+      "@pageloop/quiz/*": [
+        "./packages/quiz/src/*"
+      ],
+      "@pageloop/storage": [
+        "./packages/storage/src/index.ts"
+      ],
+      "@pageloop/storage/*": [
+        "./packages/storage/src/*"
+      ]
+    }
+  },
+  "include": [
+    "apps/web/src",
+    "apps/web/e2e",
+    "apps/web/vite.config.ts",
+    "apps/web/playwright.config.ts",
+    "packages/*/src",
+    "vitest.config.ts"
+  ]
+}

@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "../../../packages/ui/src/styles/theme.css";
+
+/* Tailwind v4 默认只扫描应用自身源码，这里补充 workspace UI 包。 */
+@source "../../../packages/ui/src";
