@@ -1,7 +1,4 @@
-/*
- * PageLoop 设计令牌：Tailwind CSS v4 主题与 shadcn/ui 组件共用。
- * 颜色使用 oklch，配合 .dark 类切换明暗模式。
- */
+
 
 @custom-variant dark (&:is(.dark *));
 
