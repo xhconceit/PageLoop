@@ -1,0 +1,48 @@
+:root {
+  /* 墨灰 */
+  --neutral-50: #ffffff;
+  --neutral-100: #f5f6f8;
+  --neutral-150: #eceef2;
+  --neutral-200: #e3e6eb;
+  --neutral-400: #9aa1ae;
+  --neutral-500: #636975;
+  --neutral-600: #5b616d;
+  --neutral-800: #252a34;
+  --neutral-900: #14181f;
+  --neutral-950: #0e1013;
+
+  /* 深色专用色，取自设计稿的深色色板 */
+  --obsidian-paper: #14161a; /* 曜石纸面 */
+  --obsidian-surface: #1c1f25; /* 练习面板 */
+  --soft-white: #dce0e8; /* 柔白正文 */
+
+  /* 朱砂 */
+  --vermilion-50: #fff8f6;
+  --vermilion-100: #fbece9;
+  --vermilion-200: #e8ada3;
+  --vermilion-300: #ec7d6b;
+  --vermilion-400: #e26d5a;
+  --vermilion-500: #ce5c4a;
+  --vermilion-600: #c74b37;
+  --vermilion-700: #b54230;
+  --vermilion-800: #9c3525;
+  --vermilion-900: #822a1c;
+
+  /* 松绿 */
+  --sage-50: #eaf4ee;
+  --sage-200: #a5b8b0;
+  --sage-400: #5bb98c;
+  --sage-600: #394a43;
+  --sage-700: #246b4c;
+  --sage-900: #243330;
+
+  /* 错题 */
+  --error-50: #fdf0ef;
+  --error-400: #f0786e;
+  --error-700: #b8332a;
+
+  /* 高亮与提示 */
+  --amber-200: #fde293;
+  --amber-warn: #7a4b16;
+  --amber-dark-highlight: #3b372a;
+}

@@ -1,86 +1,129 @@
+@import "./palette.css";
 
-
-@custom-variant dark (&:is(.dark *));
-
+/* 默认浅色主题。颜色用途见项目根目录 DESIGN.md 的「颜色的用途」。 */
 :root {
-  --radius: 0.625rem;
+  --background: var(--neutral-50); /* 教材正文的纸面底色 */
+  --practice-surface: var(--neutral-100); /* 练习面板的底色 */
+  --foreground: var(--neutral-900); /* 教材段落和题干的文字颜色 */
+  --muted-foreground: var(
+    --neutral-600
+  ); /* 文件格式、题目数量等辅助说明的文字颜色 */
 
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --primary: var(--neutral-900);
+  --brand-accent: var(--vermilion-700);
+  --success: var(--sage-700);
+  --error: var(--error-700);
 }
 
+/* 深色主题 */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --background: var(--obsidian-paper); /* 教材正文的纸面底色 */
+  --practice-surface: var(--obsidian-surface); /* 练习面板的底色 */
+  --foreground: var(--soft-white); /* 教材段落和题干的文字颜色 */
+  --muted-foreground: var(--neutral-400); /* 文件格式、题目数量等辅助说明 */
+
+  --primary: var(--vermilion-600); /* 主按钮底色 */
+  --brand-accent: var(--vermilion-400); /* 当前阅读位置和键盘焦点 */
+  --success: var(--sage-400); /* 答对反馈 */
+  --error: var(--error-400); /* 答错反馈 */
 }
 
 @theme inline {
+  /* 教材、练习面板和文字 */
   --color-background: var(--background);
+  --color-practice-surface: var(--practice-surface);
   --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* 主要操作、当前焦点和自评反馈 */
+  --color-primary: var(--primary);
+  --color-brand-accent: var(--brand-accent);
+  --color-success: var(--success);
+  --color-error: var(--error);
 }
 
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
+@theme {
+  /* 界面文字：导航、按钮、题目选项和输入框 */
+  --font-sans:
+    "Noto Sans SC", "PingFang SC", "Microsoft YaHei", -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
 
-  body {
-    @apply bg-background text-foreground antialiased;
-  }
+  /* 教材正文：在阅读器切换到宋体模式时使用 */
+  --font-serif:
+    "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC",
+    SimSun, serif;
+
+  /* 等宽内容：代码、IP 地址和 CIDR 前缀 */
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "Courier New", monospace;
+
+  /* 字号 */
+  --text-2xs: 11.5px; /* 徽标、格式提示、页码 */
+  --text-xs: 13px; /* 导航、工具栏、元信息 */
+  --text-sm: 14px; /* 题干、选项、输入框 */
+  --text-base: 15px; /* 教材正文默认字号 */
+  --text-lg: 18px; /* 章节标题 */
+  --text-xl: 24px; /* 页面主标题 */
+
+  /* 字重 */
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-650: 650;
+  --font-weight-bold: 700;
+
+  /* 行高 */
+  --leading-title: 1.3; /* 页面主标题 */
+  --leading-compact: 1.4; /* 章节标题、导航、工具栏 */
+  --leading-question: 1.55; /* 题干和选项 */
+  --leading-reader: 1.75; /* 教材正文 */
+
+  /* 间距单位：gap-2 = 8px，gap-2.5 = 10px，p-4 = 16px */
+  --spacing: 4px;
+  /* 教材正文最大行宽：max-w-reader = 680px */
+  --container-reader: 680px;
+
+  /* 圆角：XS 到 XL 采用设计稿示例的半径 */
+  --radius-xs: 4px; /* 划词高亮、复选框 */
+  --radius-sm: 7px; /* 工具栏按钮、书架封面、下拉菜单项 */
+  --radius-md: 10px; /* 选项卡片、输入框、答案解析框 */
+  --radius-lg: 12px; /* 书籍卡片、笔记卡片、划词工具条 */
+  --radius-xl: 18px; /* 导入资料弹窗、添加笔记弹窗、窗口外框 */
+
+  /* 全圆角 */
+  --radius-pill: 999px; /* 胶囊形状态徽标 */
+  --radius-circle: 50%; /* 等宽等高的单选圆点 */
+
+  /* 阴影：从轻到重 */
+  --shadow-xs: 0 2px 9px rgb(20 24 31 / 6%); /* 书架卡片 */
+  --shadow-sm: 0 3px 12px rgb(20 24 31 / 6%); /* 卡片悬停 */
+  --shadow-md: 0 7px 24px rgb(20 24 31 / 10%); /* 目录、菜单 */
+  --shadow-lg: 0 15px 50px rgb(20 24 31 / 16%); /* 弹窗 */
+  --shadow-xl: 0 15px 64px rgb(20 24 31 / 16%); /* 更深的弹窗阴影 */
+
+  /* 堆叠顺序：正文 → 固定栏 → 菜单浮层 → 模态层 */
+  --z-content: 1; /* 教材正文、练习区 */
+  --z-sticky: 10; /* 固定导航、工具栏 */
+  --z-popover: 40; /* 目录菜单、划词工具条 */
+  --z-modal: 100; /* 遮罩与弹窗所在的外层 */
+
+  /* 放进已有的 :root */
+  --duration-fast: 170ms; /* 按钮、选项的颜色反馈 */
+  --duration-normal: 210ms; /* 分栏展开收起、弹窗出现 */
+
+  /* 放进已有的 @theme */
+  --ease-standard: ease; /* 常规控件反馈 */
+  --ease-layout: cubic-bezier(0.22, 0.75, 0.25, 1); /* 面板和弹窗过渡 */
+
+  --breakpoint-desktop: 960px;
+}
+
+/* 线性 SVG 图标：默认使用规范下限 1.5，线端和转角取圆 */
+@utility icon-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
