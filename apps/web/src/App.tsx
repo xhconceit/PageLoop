@@ -1,10 +1,9 @@
-/**
- * 应用外壳。
- *
- * 阅读与答题双栏页面按 README「首版功能」在后续阶段实现：
- * 教材/题库导入、阅读视图、作答与自评、错题回看、画线批注与页底笔记。
- * 当前阶段只搭建工程骨架，页面尚未实现。
- */
+import { Button } from "@pageloop/ui/components/button";
+
 export default function App() {
-  return null;
+  return (
+    <main className="min-h-screen bg-background p-8 text-foreground">
+      <Button type="button">导入教材</Button>
+    </main>
+  );
 }
