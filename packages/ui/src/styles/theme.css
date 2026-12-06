@@ -1,5 +1,10 @@
 @import "./palette.css";
 
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant field-invalid (&:enabled:is([aria-invalid="true"], :user-invalid));
+@custom-variant button-enabled (&:not(:disabled, [aria-disabled="true"]));
+@custom-variant button-disabled (&:is(:disabled, [aria-disabled="true"]));
+
 /* 默认浅色主题。颜色用途见项目根目录 DESIGN.md 的「颜色的用途」。 */
 :root {
   --background: var(--neutral-50);
@@ -11,9 +16,21 @@
   --muted-foreground: var(--neutral-600);
   /* 文件格式、题目数量等辅助说明的文字颜色 */
 
+  --primary: var(--vermilion-700);
+  --primary-hover: var(--vermilion-800);
   --primary-foreground: var(--neutral-50); /* 主按钮文字 */
-
-  --primary: var(--neutral-900);
+  --ink: var(--neutral-900);
+  --ink-hover: var(--neutral-800);
+  --ink-foreground: var(--neutral-50);
+  --ink-border: transparent;
+  --control: var(--neutral-50);
+  --control-border: var(--neutral-200);
+  --field-disabled: var(--neutral-150);
+  --field-disabled-foreground: var(--neutral-400);
+  --accent-soft: var(--vermilion-100);
+  --danger-soft: var(--error-50);
+  --danger-foreground: var(--error-700);
+  --danger-border: var(--vermilion-200);
   --brand-accent: var(--vermilion-700);
   --success: var(--sage-700);
   --error: var(--error-700);
@@ -21,11 +38,11 @@
 
 /* 深色主题 */
 .dark {
-  --background: var(--obsidian-paper);
+  --background: var(--neutral-900);
   /* 教材正文的纸面底色 */
-  --practice-surface: var(--obsidian-surface);
+  --practice-surface: var(--neutral-850);
   /* 练习面板的底色 */
-  --foreground: var(--soft-white);
+  --foreground: var(--neutral-200);
   /* 教材段落和题干的文字颜色 */
   --muted-foreground: var(--neutral-400);
   /* 文件格式、题目数量等辅助说明 */
@@ -33,7 +50,19 @@
   --primary-foreground: var(--neutral-50); /* 主按钮文字 */
 
   --primary: var(--vermilion-600);
+  --primary-hover: var(--vermilion-700);
   /* 主按钮底色 */
+  --ink: var(--neutral-800);
+  --ink-hover: var(--neutral-700);
+  --ink-foreground: var(--neutral-200);
+  --ink-border: var(--neutral-700);
+  --control: var(--neutral-800);
+  --control-border: var(--neutral-700);
+  --field-disabled: var(--neutral-800);
+  --accent-soft: var(--neutral-850);
+  --danger-soft: var(--vermilion-900);
+  --danger-foreground: var(--error-50);
+  --danger-border: var(--error-700);
   --brand-accent: var(--vermilion-400);
   /* 当前阅读位置和键盘焦点 */
   --success: var(--sage-400);
@@ -53,6 +82,19 @@
 
   /* 主要操作、当前焦点和自评反馈 */
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-ink: var(--ink);
+  --color-ink-hover: var(--ink-hover);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-ink-border: var(--ink-border);
+  --color-control: var(--control);
+  --color-control-border: var(--control-border);
+  --color-field-disabled: var(--field-disabled);
+  --color-field-disabled-foreground: var(--field-disabled-foreground);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-danger-border: var(--danger-border);
   --color-brand-accent: var(--brand-accent);
   --color-success: var(--success);
   --color-error: var(--error);
@@ -77,6 +119,8 @@
   /* 字号 */
   --text-2xs: 11.5px;
   /* 徽标、格式提示、页码 */
+  --text-control: 12.5px;
+  --text-button: var(--text-control);
   --text-xs: 13px;
   /* 导航、工具栏、元信息 */
   --text-sm: 14px;
@@ -115,6 +159,8 @@
   /* 划词高亮、复选框 */
   --radius-sm: 7px;
   /* 工具栏按钮、书架封面、下拉菜单项 */
+  --radius-button: 8px;
+  --radius-field: 9px;
   --radius-md: 10px;
   /* 选项卡片、输入框、答案解析框 */
   --radius-lg: 12px;

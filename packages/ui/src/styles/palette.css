@@ -7,14 +7,11 @@
   --neutral-400: #9aa1ae;
   --neutral-500: #636975;
   --neutral-600: #5b616d;
+  --neutral-700: #343a47;
   --neutral-800: #252a34;
+  --neutral-850: #1c1f25;
   --neutral-900: #14181f;
   --neutral-950: #0e1013;
-
-  /* 深色专用色，取自设计稿的深色色板 */
-  --obsidian-paper: #14161a; /* 曜石纸面 */
-  --obsidian-surface: #1c1f25; /* 练习面板 */
-  --soft-white: #dce0e8; /* 柔白正文 */
 
   /* 朱砂 */
   --vermilion-50: #fff8f6;
