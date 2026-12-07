@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@pageloop/ui/components/button";
+import { Input } from "@pageloop/ui/components/input";
 
 const appearances = [
   { variant: "primary", label: "下一题", icon: "→" },
@@ -44,6 +45,47 @@ function ButtonSample({ appearance, shape, size, disabled }: ButtonSampleProps) 
   return <Button {...props} type="button" aria-label={accessibleLabel}>{content}</Button>;
 }
 
+function InputExamples() {
+  const [prefixLength, setPrefixLength] = useState("33");
+  const invalidPrefix = !/^\d+$/.test(prefixLength) || Number(prefixLength) > 32;
+
+  return (
+    <section aria-labelledby="input-title" className="mb-8">
+      <h2 id="input-title" className="text-lg">Input 输入框</h2>
+      <div className="mt-3 grid items-start gap-4 rounded-md border border-control-border p-4 text-xs sm:grid-cols-2">
+        <label className="grid gap-1.5 sm:col-span-2">
+          搜索资料
+          <Input type="search" placeholder="搜索书名、章节或笔记" />
+        </label>
+        <label className="grid gap-1.5">
+          填空答案
+          <Input placeholder="输入你的答案" />
+        </label>
+        <div className="grid gap-1.5">
+          <label htmlFor="prefix-length">IPv4 前缀长度</label>
+          <Input
+            id="prefix-length"
+            inputMode="numeric"
+            value={prefixLength}
+            onChange={(event) => setPrefixLength(event.currentTarget.value)}
+            aria-invalid={invalidPrefix}
+            aria-describedby={invalidPrefix ? "prefix-error" : undefined}
+          />
+          {invalidPrefix && <p id="prefix-error" className="text-error">请输入 0 到 32 之间的整数。</p>}
+        </div>
+        <label className="grid gap-1.5">
+          已提交答案（只读）
+          <Input readOnly value="最长前缀匹配" />
+        </label>
+        <label className="grid gap-1.5">
+          填空答案（禁用）
+          <Input disabled placeholder="本题尚未解锁" />
+        </label>
+      </div>
+    </section>
+  );
+}
+
 export default function App() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
 
@@ -55,12 +97,7 @@ export default function App() {
     <main className="min-h-screen bg-background px-4 py-6 font-sans text-foreground sm:px-8 sm:py-10">
       <div className="mx-auto max-w-4xl">
         <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 id="button-title" className="text-xl">Button 按钮</h1>
-            <p className="mt-1 text-xs text-muted-foreground">
-              默认外观为 primary，形状为 rect，尺寸为 md。
-            </p>
-          </div>
+          <h1 className="text-xl">基础组件</h1>
           <Button
             type="button"
             variant="secondary"
@@ -74,6 +111,11 @@ export default function App() {
           </Button>
         </header>
 
+        <InputExamples />
+        <h2 id="button-title" className="text-lg">Button 按钮</h2>
+        <p className="mb-3 mt-1 text-xs text-muted-foreground">
+          默认外观为 primary，形状为 rect，尺寸为 md。
+        </p>
         <div className="overflow-x-auto rounded-md border border-control-border">
           <table id="sizes" aria-labelledby="button-title" className="w-full min-w-[36rem] scroll-mt-4 text-left text-xs">
             <thead className="bg-practice-surface text-muted-foreground">
