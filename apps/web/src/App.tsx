@@ -1,5 +1,17 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Button } from "@pageloop/ui/components/button";
+
+const appearances = [
+  { variant: "primary", label: "下一题", icon: "→" },
+  { variant: "ink", label: "导入教材", icon: "↑" },
+  { variant: "secondary", label: "取消", icon: "↩" },
+  { variant: "danger", label: "删除笔记", icon: "×" },
+  { variant: "tool", label: "关闭", icon: "×" },
+  { variant: "link", label: "返回表头", icon: "↑" },
+] as const;
+
+const shapes = ["rect", "pill", "circle"] as const;
+const sizes = ["xs", "sm", "md", "lg"] as const;
 
 const pressedButtonStyles = [
   "aria-pressed:border-transparent aria-pressed:bg-accent-soft",
@@ -8,30 +20,27 @@ const pressedButtonStyles = [
   "dark:aria-pressed:button-enabled:hover:bg-control",
 ].join(" ");
 
-type ExampleGroupProps = {
-  id: string;
-  title: string;
-  children: ReactNode;
+type ButtonSampleProps = {
+  appearance: (typeof appearances)[number];
+  shape: (typeof shapes)[number];
+  size: (typeof sizes)[number];
 };
 
-function ExampleGroup({ id, title, children }: ExampleGroupProps) {
-  return (
-    <section id={id} aria-labelledby={id + "-title"} className="scroll-mt-4">
-      <h2 id={id + "-title"} className="text-lg">{title}</h2>
-      <ul className="mt-3 grid grid-cols-2 gap-y-4 rounded-md border border-control-border px-2 py-3 sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none">
-        {children}
-      </ul>
-    </section>
-  );
-}
+function ButtonSample({ appearance, shape, size }: ButtonSampleProps) {
+  const { variant, label, icon } = appearance;
+  const props = { variant, shape, size };
+  const content = shape === "circle" ? <span aria-hidden="true">{icon}</span> : label;
+  const accessibleLabel = shape === "circle" ? label : undefined;
 
-function Sample({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <li className="flex min-w-0 flex-col items-center gap-1">
-      <div className="flex h-10 items-center">{children}</div>
-      <span className="text-xs text-muted-foreground">{label}</span>
-    </li>
-  );
+  if (variant === "link") {
+    return (
+      <Button {...props} asChild>
+        <a href="#sizes" aria-label={accessibleLabel}>{content}</a>
+      </Button>
+    );
+  }
+
+  return <Button {...props} type="button" aria-label={accessibleLabel}>{content}</Button>;
 }
 
 export default function App() {
@@ -42,45 +51,64 @@ export default function App() {
   }
 
   return (
-    <main className="min-h-screen bg-background px-4 py-6 font-sans text-foreground sm:px-8">
-      <div className="mx-auto grid max-w-4xl gap-6">
-        <header className="border-b border-control-border pb-4">
-          <h1 className="text-xl">Button 按钮</h1>
-          <p className="mt-1 text-xs text-muted-foreground">默认使用 primary 外观、md 尺寸和 rect 圆角矩形。</p>
+    <main className="min-h-screen bg-background px-4 py-6 font-sans text-foreground sm:px-8 sm:py-10">
+      <div className="mx-auto max-w-4xl">
+        <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 id="button-title" className="text-xl">Button 按钮</h1>
+            <p className="mt-1 text-xs text-muted-foreground">
+              默认外观为 primary，形状为 rect，尺寸为 md。
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            shape="pill"
+            size="xs"
+            aria-pressed={dark}
+            className={pressedButtonStyles}
+            onClick={toggleTheme}
+          >
+            深色模式
+          </Button>
         </header>
 
-        <ExampleGroup id="variants" title="外观与形状">
-          <Sample label="primary · rect"><Button type="button">下一题</Button></Sample>
-          <Sample label="ink"><Button type="button" variant="ink">导入教材</Button></Sample>
-          <Sample label="secondary · pill">
-            <Button
-              type="button"
-              variant="secondary"
-              shape="pill"
-              size="xs"
-              aria-pressed={dark}
-              className={pressedButtonStyles}
-              onClick={toggleTheme}
-            >
-              深色模式
-            </Button>
-          </Sample>
-          <Sample label="danger"><Button type="button" variant="danger">删除笔记</Button></Sample>
-          <Sample label="tool · circle">
-            <Button type="button" variant="tool" shape="circle" size="sm" aria-label="关闭">×</Button>
-          </Sample>
-          <Sample label="link · asChild">
-            <Button asChild variant="link" size="sm"><a href="#sizes">查看尺寸</a></Button>
-          </Sample>
-        </ExampleGroup>
-
-        <ExampleGroup id="sizes" title="尺寸">
-          {(["xs", "sm", "md", "lg"] as const).map((size) => (
-            <Sample key={size} label={size}>
-              <Button type="button" variant="ink" size={size}>导入教材</Button>
-            </Sample>
-          ))}
-        </ExampleGroup>
+        <div className="overflow-x-auto rounded-md border border-control-border">
+          <table id="sizes" aria-labelledby="button-title" className="w-full min-w-[36rem] scroll-mt-4 text-left text-xs">
+            <thead className="bg-practice-surface text-muted-foreground">
+              <tr className="[&>th]:px-3 [&>th]:py-3">
+                <th scope="col">外观</th>
+                <th scope="col">形状</th>
+                {sizes.map((size) => (
+                  <th key={size} scope="col" className="text-center">
+                    尺寸 <code>{size}</code>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            {appearances.map((appearance) => (
+              <tbody key={appearance.variant} className="border-t border-control-border">
+                {shapes.map((shape, index) => (
+                  <tr key={shape} className="border-b border-control-border last:border-b-0">
+                    {index === 0 && (
+                      <th scope="rowgroup" rowSpan={shapes.length} className="px-3 py-4 align-top">
+                        <code>{appearance.variant}</code>
+                      </th>
+                    )}
+                    <th scope="row" className="px-3 py-2 font-normal text-muted-foreground">
+                      <code>{shape}</code>
+                    </th>
+                    {sizes.map((size) => (
+                      <td key={size} className="px-2 py-2 text-center">
+                        <ButtonSample appearance={appearance} shape={shape} size={size} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
+        </div>
       </div>
     </main>
   );
