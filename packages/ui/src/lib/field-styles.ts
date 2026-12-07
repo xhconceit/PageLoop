@@ -15,3 +15,13 @@ export const singleLineFieldStyles = [
 
 export const textEntryStateStyles =
   "[&[readonly]]:bg-field-disabled placeholder:text-muted-foreground disabled:placeholder:text-field-disabled-foreground";
+
+// Radio 和 Checkbox 共用尺寸、选中色、键盘焦点及校验反馈。
+export const choiceControlStyles = [
+  "size-4 shrink-0 cursor-pointer appearance-none border border-muted-foreground/75 align-middle text-brand-accent",
+  "checked:border-current checked:bg-current enabled:hover:border-current",
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent",
+  "field-invalid:border-error field-invalid:text-error field-invalid:focus-visible:outline-error",
+  "disabled:cursor-not-allowed disabled:border-field-disabled-foreground disabled:text-field-disabled-foreground",
+  "forced-colors:appearance-auto",
+];

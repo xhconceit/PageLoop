@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { Badge } from "@pageloop/ui/components/badge";
 import { Button } from "@pageloop/ui/components/button";
+import { Checkbox } from "@pageloop/ui/components/checkbox";
 import { Input } from "@pageloop/ui/components/input";
 import { Radio } from "@pageloop/ui/components/radio";
 import { Select } from "@pageloop/ui/components/select";
@@ -16,6 +18,11 @@ const appearances = [
 
 const shapes = ["rect", "pill", "circle"] as const;
 const sizes = ["xs", "sm", "md", "lg"] as const;
+
+const optionCardStyles = [
+  "group flex cursor-pointer items-center gap-2 rounded-md border border-control-border px-3 py-2",
+  "hover:bg-practice-surface has-checked:border-brand-accent has-checked:bg-accent-soft",
+].join(" ");
 
 const pressedButtonStyles = [
   "aria-pressed:border-transparent aria-pressed:bg-accent-soft",
@@ -201,7 +208,7 @@ function RadioExamples() {
             ].map(({ key, label }) => (
               <label
                 key={key}
-                className="group flex cursor-pointer items-center gap-2 rounded-md border border-control-border px-3 py-2 hover:bg-practice-surface has-checked:border-brand-accent has-checked:bg-accent-soft"
+                className={optionCardStyles}
               >
                 <span className="font-semibold text-muted-foreground group-has-checked:text-brand-accent">{key}</span>
                 <span className="flex-1">{label}</span>
@@ -240,6 +247,114 @@ function RadioExamples() {
   );
 }
 
+const reviewSources = [
+  { value: "textbook", label: "教材原文" },
+  { value: "notes", label: "学习笔记" },
+  { value: "practice", label: "章节练习" },
+];
+
+function toggleSelection(values: string[], value: string) {
+  return values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
+}
+
+function CheckboxExamples() {
+  const [answers, setAnswers] = useState<string[]>([]);
+  const [sources, setSources] = useState(["textbook"]);
+  const missingAnswer = answers.length === 0;
+  const allSourcesChecked = sources.length === reviewSources.length;
+  const someSourcesChecked = sources.length > 0 && !allSourcesChecked;
+
+  return (
+    <section aria-labelledby="checkbox-title" className="mb-8">
+      <h2 id="checkbox-title" className="text-lg">Checkbox 多选框</h2>
+      <div className="mt-3 grid items-start gap-6 rounded-md border border-control-border p-4 text-xs sm:grid-cols-2">
+        <fieldset
+          className="min-w-0"
+          aria-invalid={missingAnswer}
+          aria-describedby={missingAnswer ? "cidr-error" : undefined}
+        >
+          <legend className="mb-2 font-semibold">CIDR 有哪些特点？（至少选一项）</legend>
+          <div className="grid gap-2">
+            {[
+              { key: "A", label: "支持超网路由聚合" },
+              { key: "B", label: "严格按 A/B/C 类划分网络" },
+              { key: "C", label: "用前缀长度表示网络范围" },
+            ].map(({ key, label }) => (
+              <label key={key} className={optionCardStyles}>
+                <span className="font-semibold text-muted-foreground group-has-checked:text-brand-accent">{key}</span>
+                <span className="flex-1">{label}</span>
+                <Checkbox
+                  name="cidr-features"
+                  value={key}
+                  checked={answers.includes(key)}
+                  onChange={() => setAnswers((current) => toggleSelection(current, key))}
+                />
+              </label>
+            ))}
+          </div>
+          <p id="cidr-error" className={missingAnswer ? "mt-1.5 text-error" : "invisible mt-1.5"}>
+            请至少选择一项。
+          </p>
+        </fieldset>
+        <fieldset className="min-w-0">
+          <legend className="mb-2 font-semibold">复习资料范围</legend>
+          <label className="mb-2 flex min-h-6 cursor-pointer items-center gap-2 border-b border-control-border pb-2">
+            <Checkbox
+              checked={allSourcesChecked}
+              indeterminate={someSourcesChecked}
+              onChange={(event) => setSources(event.currentTarget.checked ? reviewSources.map(({ value }) => value) : [])}
+            />
+            全选可用资料
+          </label>
+          <div className="grid gap-2">
+            {reviewSources.map(({ value, label }) => (
+              <label key={value} className="flex min-h-6 cursor-pointer items-center gap-2">
+                <Checkbox
+                  name="review-source"
+                  value={value}
+                  checked={sources.includes(value)}
+                  onChange={() => setSources((current) => toggleSelection(current, value))}
+                />
+                {label}
+              </label>
+            ))}
+            <label className="flex min-h-6 cursor-not-allowed items-center gap-2 text-muted-foreground">
+              <Checkbox name="review-source" value="mistakes" disabled /> 错题集（暂无错题）
+            </label>
+          </div>
+        </fieldset>
+      </div>
+    </section>
+  );
+}
+
+function BadgeExamples() {
+  return (
+    <section aria-labelledby="badge-title" className="mb-8">
+      <h2 id="badge-title" className="text-lg">Badge 徽标</h2>
+      <dl className="mt-3 grid gap-4 rounded-md border border-control-border p-4 text-xs sm:grid-cols-2">
+        <div>
+          <dt className="mb-2 font-semibold">题型</dt>
+          <dd className="flex flex-wrap gap-2">
+            <Badge variant="accent">单选题</Badge>
+            <Badge>多选题</Badge>
+            <Badge>填空题</Badge>
+            <Badge>简答题</Badge>
+            <Badge>论述题</Badge>
+          </dd>
+        </div>
+        <div>
+          <dt className="mb-2 font-semibold">学习状态</dt>
+          <dd className="flex flex-wrap gap-2">
+            <Badge variant="success">已掌握</Badge>
+            <Badge variant="error">待复习</Badge>
+          </dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
 export default function App() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
 
@@ -265,6 +380,8 @@ export default function App() {
           </Button>
         </header>
 
+        <BadgeExamples />
+        <CheckboxExamples />
         <RadioExamples />
         <TextareaExamples />
         <SelectExamples />

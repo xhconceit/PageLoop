@@ -37,10 +37,20 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 - **标准按钮**　默认尺寸的矩形主按钮和导入按钮左右内边距各 14px，使用 `rounded-sm`（8px）和 `font-semibold`（600）。
 - **输入与选择**　单行 `Input` 和 `Select` 共用字段样式，浅色模式下高 35px、圆角用 `rounded-md`（10px），深色模式下高 33px、圆角用 `dark:rounded-sm`（8px）。搜索使用 `type="search"`，输入内容与左边缘相距 30px。下拉选择器显示当前选择和下拉箭头，展开时在等宽浮层中列出其余选项。
 - **单选框**　`Radio` 用同一个 `name` 将互斥选项分组，用各自的 `value` 标识选项。练习设置可以用 `defaultChecked` 设置初始值，答题时用 `checked` 和 `onChange` 记录答案。选中时显示朱砂色外圈和中心圆点。把文字与控件放进同一个 `label`，整行都可以点选。[Radix Themes Radio](https://www.radix-ui.com/themes/docs/components/radio)
+- **多选框**　`Checkbox` 使用微圆角方框，每个选项都可以独立勾选或取消。同一题的选项共用 `name`，通过各自的 `value` 提交答案。选中时显示勾号。「全选」可用 `indeterminate` 显示横线，表示部分可用项已选。多选题的「至少选一项」由页面按整组答案校验。[React Aria Checkbox](https://react-aria.adobe.com/Checkbox)
 - **多行文本域**　`Textarea` 圆角 10px，默认最小高度 76px，可纵向拖动，原生 `rows` 指定初始行数。学习笔记使用 `minRows={3}` 和 `maxRows={6}`，高度随内容在 3–6 行之间调整，超过 6 行时在文本域内滚动。
 - **间距**　按主题的 4px 间距单位选类名。例如，四周需要 16px 内边距时用 `p-4`。
 - **响应式布局**　默认写窄屏样式。视口宽度达到 960px 时需要切换的样式，加 `desktop:` 前缀。
 - **颜色**　教材区用 `bg-background`，练习区用 `bg-practice-surface`，正文用 `text-foreground`。自评结果保留“答对”“答错”文字，并分别用 `text-success`、`text-error` 着色。
+
+### 题型与学习状态徽标
+
+`Badge` 使用 `span` 展示简短的题型或学习状态。两种用途共用胶囊外形和 `text-xxs` 字号，页面只需指定文案和语义外观。[Radix Themes Badge](https://www.radix-ui.com/themes/docs/components/badge) · [shadcn/ui Badge](https://ui.shadcn.com/docs/components/radix/badge)
+
+| 调用场景 | Prop | 类型或取值 | 是否必填 | 默认行为 |
+| --- | --- | --- | --- | --- |
+| 显示题型或状态文案 | `children` | `ReactNode` | 是 | 显示传入的内容 |
+| 区分普通题型、当前强调项和学习状态 | `variant` | `neutral`、`accent`、`success`、`error` | 否 | `neutral`。当前强调项用 `accent`，已掌握用 `success`，待复习用 `error` |
 
 ### 定义共用样式
 
