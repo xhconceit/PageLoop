@@ -24,11 +24,12 @@ type ButtonSampleProps = {
   appearance: (typeof appearances)[number];
   shape: (typeof shapes)[number];
   size: (typeof sizes)[number];
+  disabled?: boolean;
 };
 
-function ButtonSample({ appearance, shape, size }: ButtonSampleProps) {
+function ButtonSample({ appearance, shape, size, disabled }: ButtonSampleProps) {
   const { variant, label, icon } = appearance;
-  const props = { variant, shape, size };
+  const props = { variant, shape, size, disabled };
   const content = shape === "circle" ? <span aria-hidden="true">{icon}</span> : label;
   const accessibleLabel = shape === "circle" ? label : undefined;
 
@@ -84,6 +85,7 @@ export default function App() {
                     尺寸 <code>{size}</code>
                   </th>
                 ))}
+                <th scope="col" className="border-l border-control-border text-center">禁用 <code>md</code></th>
               </tr>
             </thead>
             {appearances.map((appearance) => (
@@ -103,6 +105,9 @@ export default function App() {
                         <ButtonSample appearance={appearance} shape={shape} size={size} />
                       </td>
                     ))}
+                    <td className="border-l border-control-border px-2 py-2 text-center">
+                      <ButtonSample appearance={appearance} shape={shape} size="md" disabled />
+                    </td>
                   </tr>
                 ))}
               </tbody>

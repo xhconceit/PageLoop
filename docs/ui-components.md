@@ -1,42 +1,60 @@
-# 公共组件开发规范
+# 基础 UI 组件生成规范
 
-## 组件放在哪里
+## 设计前如何参考成熟组件库
 
-- 可跨页面复用的控件放在 `packages/ui/src/components/`。文件名用小写短横线，组件名用 PascalCase，使用具名导出。例如 `button.tsx` 导出 `Button`，页面从 `@pageloop/ui/components/button` 导入。
-- 采用 shadcn/ui 组件时，按 UI 包的别名配置放置源码，再将生成的样式对齐项目主题。[shadcn/ui 配置](../packages/ui/components.json)
-- 页面负责组合控件、管理业务状态和执行操作。例如 Button 提供点击入口，资料库负责选择文件和导入教材。业务代码放在 `apps/web/src/features/` 下对应的功能目录。
+先从页面里挑一个具体用例，带着同一个问题看不同组件库的官方文档。先看调用示例，弄清页面需要传什么、组件替页面处理了什么。再查 API 表核对取值和默认值。遇到样式或交互上的疑问，顺着示例看源码，重点看相关 class 放在哪里，以及禁用、键盘操作和焦点如何处理。
 
-## 接口怎么定
+例如，设计工具栏的「关闭」按钮时，可以比较各个库怎样表达「只有图标、小号、圆形」这三个要求。
 
-- 优先使用语义对应的原生元素。执行操作用 `button`，跳转用带 `href` 的 `a`。Props 从对应元素的 `React.ComponentProps` 扩展，让调用方可以传入 `className`、事件和 `aria-*` 属性。Button 用作普通操作时传 `type="button"`，用于表单提交时传 `type="submit"`。
-- 按组件的实际用途提供选项。以 Button 为例，`variant` 管外观，`size` 管大小，`shape` 管形状，三者可以独立组合。默认的 `primary`、`md`、`rect` 在调用时可以省略。
-- 页面持有的状态通过 props 传入。切换按钮用 `aria-pressed` 表达开关状态，用 `onClick` 更新状态。页面通过 `className` 指定选中后的外观。普通操作按钮省略 `aria-pressed`。
+- shadcn/ui 在同一个 `Button` 上用 `size="icon-sm"` 选择小号图标按钮，圆角示例通过 `rounded-full` 控制轮廓。[shadcn/ui Button](https://ui.shadcn.com/docs/components/radix/button)
+- Radix Themes 提供专门的 `IconButton`，用 `size` 选择大小，用 `radius` 选择圆角。其示例说明纯图标按钮需要通过 `aria-label` 或 `aria-labelledby` 提供可读名称。[Radix Themes Icon Button](https://www.radix-ui.com/themes/docs/components/icon-button)
 
-下面是页面使用 Button 的例子。`dark` 和 `toggleTheme` 由页面提供。
+把参考做法放回 PageLoop 的场景检验。「关闭」要小号圆形，「深色模式」要特小号胶囊形，两者都可能单独调整大小。因此这里让文字和图标按钮共用 `size`，轮廓单独交给 `shape`，纯图标操作保留可读名称。设计其他组件时，也把参考链接、打算采用的做法和本项目的选用理由写在一起，再据此确定 props。
+
+## 实现前如何确定 props
+
+先写出页面准备怎样使用组件，再问自己，**页面需要传入什么信息，组件才能正确呈现或响应？** 用 Button 举例，「提交答案」需要显示文案，能否提交取决于答案是否填写。工具栏里的「关闭」需要显示图标，点击后由页面关闭面板。
+
+1. **找出内容和动作。** 文案、图标都由调用方提供，用 `children` 就能表达两者。提交和关闭各自要做什么由页面决定，表单提交沿用 `type="submit"`，关闭操作传 `onClick`。
+2. **确定状态由谁掌握。** 页面知道答案是否已填写，因此由页面计算 `disabled={!hasAnswer}`。按钮只消费这个结果。悬停和键盘焦点由浏览器处理，焦点环颜色由主题决定，这些细节留在组件内部。
+3. **比较哪些差异可以独立变化。** 拿两个场景试换一个条件。把关闭按钮放大，工具用途和圆形轮廓都可以保留，于是大小值得单独设为 `size`。同样大小的圆形按钮也可以用于删除，变化的是操作提示，对应 `variant`。轮廓可以独立选择，对应 `shape`。
+4. **确定取值、类型和默认值。** 互斥的选择用一组命名值，例如 `shape` 取 `rect`、`circle` 或 `pill`。是或否的选择用布尔值，例如 `disabled`。优先沿用原生属性及其类型。对自定义 prop，省略时有合理行为就设默认值。组件必须从调用方获得的信息才设为必填。
+
+用拟好的接口写出调用示例，检查每个传入值能否对应到一个具体需求。下面的提交按钮沿用默认的 `primary`、`md` 和 `rect`。关闭按钮只传它需要改变的配置，并用 `aria-label` 给图标提供可读名称。[Button 实现](../packages/ui/src/components/button.tsx)
 
 ```tsx
-<Button
-  type="button"
-  variant="secondary"
-  shape="pill"
-  size="xs"
-  aria-pressed={dark}
-  onClick={toggleTheme}
-  className="aria-pressed:bg-accent-soft aria-pressed:text-brand-accent"
->
-  深色模式
+<Button type="submit" disabled={!hasAnswer}>提交答案</Button>
+
+<Button type="button" variant="tool" size="sm" shape="circle" aria-label="关闭" onClick={onClose}>
+  ×
 </Button>
 ```
 
-## 样式怎么写
+为其他基础组件设计接口时，把结论记成一张 props 表，每行说明**调用场景、prop 名、类型或可选值、是否必填、默认行为**。如果一项配置的值总能从另一项推导出来，例如按钮高度已由 `size` 决定，就由组件计算或套用相应样式。
 
-- 优先使用主题已有的类，如 `bg-primary`、`text-xs`、`rounded-sm`、`duration-fast`。字号类已包含默认行高和字重，需要强调时再加 `font-semibold` 等覆盖类。新增共用值放在 [theme.css](../packages/ui/src/styles/theme.css)，颜色和排版的取值见[设计规范](../DESIGN.md)。
-- 按职责组织类名。基础类写布局、字体和共用交互，外观类写颜色与边框，尺寸类写高度、间距与字号，形状类写圆角和宽高比。多个选项可以用 `cva` 组合，特定组合才需要的样式写入 `compoundVariants`。可参考 [Button 实现](../packages/ui/src/components/button.tsx)。
-- 使用 UI 包内配置好的 `cn`，将调用方的 `className` 放在最后，例如 `cn(buttonVariants({ variant, size, shape }), className)`。新增自定义字号或圆角后，检查调用方能否覆盖同类样式。字号还应能和文字颜色一起使用。遇到误合并时，更新 [cn 配置](../packages/ui/src/lib/utils.ts)。
-- Button 的浅色与深色共用高度、内边距、字号和圆角，通过主题颜色呈现外观变化。悬停使用主题反馈色，键盘焦点使用可见外环，按住按钮时沿用悬停外观。
+## 如何给 class 分类
 
-## 示例与验证
+确定 props 后，逐条判断**这条样式在什么条件下需要改变**。所有配置都共用的放进基础样式，再按布局、基础外观、动效、焦点和禁用反馈分行。随某个 prop 改变的样式放在该 prop 的对应取值下。下表以 Button 为例。
 
-- 在[首页示例](../apps/web/src/App.tsx)展示有代表性的外观、形状和尺寸。同一组尺寸使用相同文案，方便比较。悬停、焦点和切换状态通过实际操作体验。
-- 用鼠标和键盘各走一遍主要操作。纯图标按钮通过 `aria-label` 提供操作名称。用 Tab 检查焦点是否可见，并确认禁用的控件无法激活。支持 `asChild` 时也检查最终元素，例如链接保留 `href`，可以用 Enter 跳转。
-- 从仓库根目录运行 `pnpm build` 检查类型和生产构建，运行 `pnpm test` 检查单元测试。浏览器用例通过 `pnpm test:e2e` 运行，当前覆盖首页加载。对容易回归的交互补对应的用例。涉及主题或布局的改动，再切换浅深主题、缩窄窗口检查实际效果。
+| 类别 | 判断依据 | Button 中的 class 示例 |
+| --- | --- | --- |
+| 基础布局 | 各种按钮都要让内容居中 | `inline-flex items-center justify-center` |
+| 基础外观 | 各种按钮共用的边框宽度、字体和默认字重 | `border font-sans font-semibold` |
+| 动效 | 颜色变化使用相同过渡，并尊重减少动态效果的偏好 | `transition-colors`、`motion-reduce:transition-none` |
+| 共用交互状态 | 任何外观获得键盘焦点或被禁用时，都给出相同反馈 | `focus-visible:outline-2`、`button-disabled:opacity-45` |
+| 外观 `variant` | 换一种操作用途，底色、文字色或悬停反馈随之改变 | `primary` 使用 `bg-primary` 和 `button-enabled:hover:bg-primary-hover` |
+| 尺寸 `size` | 改变大小时，高度、内边距和字号一起调整 | `md` 使用 `h-8.5 px-3.5 text-xs` |
+| 形状 `shape` | 改变轮廓时，圆角或宽高比随之改变 | `circle` 使用 `aspect-square rounded-circle px-0` |
+| 特定组合 | 一条规则只在多个条件同时满足时成立 | 仅 `sm` 的圆形按钮需要 `size-8`，写进 `compoundVariants` |
+
+同样是左右内边距，`px-3.5` 给中号按钮留出文字空间，归到 `size.md`。`px-0` 去掉圆形按钮多余的留白，归到 `shape.circle`。其他组件也按自己的变化条件分组。页面专用的样式通过 `className` 传入，组件用 `cn(buttonVariants({ variant, size, shape }), className)` 合并，把调用方的样式放在最后。[Button 实现](../packages/ui/src/components/button.tsx)
+
+## 示例与验收
+
+在首页展示默认调用，以及需要传入不同 props 的典型场景，让调用方能对照代码和实际效果。再按需演示该组件支持的配置，例如字段的只读状态或对话框的打开与关闭。[首页示例](../apps/web/src/App.tsx)
+
+检查浅色、深色和窄屏下的显示效果。对交互组件，用鼠标和键盘完成一次主要操作，并验证适用的禁用、只读或错误状态。从仓库根目录运行 `pnpm build` 检查类型与生产构建，运行 `pnpm test` 检查单元测试。涉及浏览器交互时，用 `pnpm test:e2e` 运行已配置的浏览器用例。
+
+## 如何描述生成需求
+
+> 我需要一个【组件名称】，会用在【具体场景】。请先查成熟组件库如何处理同一场景，给出官方出处和选用理由。再从场景推导 props，说明页面要传什么、为什么需要传，以及哪些行为由组件自己处理。给出 props 表和典型调用，确定接口后，按共用样式、props 和交互状态组织 class，再实现组件。

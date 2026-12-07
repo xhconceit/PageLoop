@@ -3,49 +3,46 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
 import { cn } from "../lib/utils";
 
-// 基础类：所有按钮共用的布局、字体和交互反馈。
 const buttonBase = [
+  // 布局：使用行内弹性布局，内容水平、垂直居中；按钮不收缩，文字不换行。
   "inline-flex shrink-0 items-center justify-center whitespace-nowrap",
+  // 基础外观：使用手形指针、1px 边框和半粗体无衬线字体。
   "cursor-pointer border font-sans font-semibold",
+  // 动效：颜色变化使用快速过渡，用户开启减少动态效果时关闭过渡。
   "transition-colors duration-fast ease-standard motion-reduce:transition-none",
+  // 焦点：需要显示焦点时，在按钮外侧 2px 处绘制 2px 宽的主题强调色轮廓。
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent",
+  // 禁用态：显示禁止操作的指针，并将按钮的不透明度降至 45%。
   "button-disabled:cursor-not-allowed button-disabled:opacity-45",
 ];
 
 // 外观（variant）：颜色、轮廓和交互状态。
 const outlinedControl =
   "border-control-border bg-control button-enabled:hover:border-muted-foreground";
-const buttonAppearances = {
-  primary:
-    "border-transparent bg-primary text-primary-foreground button-enabled:hover:bg-primary-hover",
-  ink: "border-ink-border bg-ink text-ink-foreground button-enabled:hover:bg-ink-hover",
-  secondary: [outlinedControl, "text-foreground"],
-  danger:
-    "border-danger-border bg-danger-soft text-danger-foreground button-enabled:hover:border-error",
-  tool: [outlinedControl, "font-medium text-muted-foreground"],
-  link: "border-transparent bg-transparent text-brand-accent underline-offset-2 button-enabled:hover:underline",
-};
-
-// 尺寸（size）：从小到大四档，默认 md。文字按钮和图标按钮共用这四档。
-const buttonSizes = {
-  xs: "h-7 gap-1.25 px-2.5 text-xxs",
-  sm: "h-7.5 px-2.5 text-xxs",
-  md: "h-8.5 px-3.5 text-xs",
-  lg: "h-10 px-6 text-sm",
-};
-
-// 形状（shape）：矩形保留常规圆角，圆形图标按钮用高度确定宽度。
-const buttonShapes = {
-  rect: "rounded-sm",
-  circle: "aspect-square rounded-circle px-0",
-  pill: "rounded-pill",
-};
 
 const buttonVariants = cva([buttonBase, "gap-1.5 py-0"], {
   variants: {
-    variant: buttonAppearances,
-    size: buttonSizes,
-    shape: buttonShapes,
+    variant: {
+      primary:
+        "border-transparent bg-primary text-primary-foreground button-enabled:hover:bg-primary-hover",
+      ink: "border-ink-border bg-ink text-ink-foreground button-enabled:hover:bg-ink-hover",
+      secondary: [outlinedControl, "text-foreground"],
+      danger:
+        "border-danger-border bg-danger-soft text-danger-foreground button-enabled:hover:border-error",
+      tool: [outlinedControl, "font-medium text-muted-foreground"],
+      link: "border-transparent bg-transparent text-brand-accent underline-offset-2 button-enabled:hover:underline",
+    },
+    size: {
+      xs: "h-7 gap-1.25 px-2.5 text-xxs",
+      sm: "h-7.5 px-2.5 text-xxs",
+      md: "h-8.5 px-3.5 text-xs",
+      lg: "h-10 px-6 text-sm",
+    },
+    shape: {
+      rect: "rounded-sm",
+      circle: "aspect-square rounded-circle px-0",
+      pill: "rounded-pill",
+    },
   },
   // 小号文字链接的内边距、字号，以及小圆按钮的直径。
   compoundVariants: [
