@@ -61,6 +61,24 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 | 标识作答结果 | `variant` | `success`、`error` | 是 | 成功使用 `role="status"`，错误使用 `role="alert"` |
 | 解释结果或指出如何修正 | `children` | `ReactNode` | 是 | 显示传入的文案，空间不足时自动换行 |
 
+### 参考解析框
+
+`ReferenceBox` 用信息图标、加粗标题和描边框展示提交后的参考内容。参考答案和自评对照共用同一套外观。页面可以传入一段解析，也可以并列列出学生作答与参考答案，再用单选框记录自评。[Radix Themes Callout](https://www.radix-ui.com/themes/docs/components/callout)
+
+| 调用场景 | Prop | 类型 | 是否必填 | 默认行为 |
+| --- | --- | --- | --- | --- |
+| 标明框内内容的用途 | `heading` | `string` | 否 | 显示「参考解析」，也可传入「参考答案」或「自评对照」 |
+| 展示答案、解析或自评控件 | `children` | `ReactNode` | 是 | 按页面提供的顺序展示内容 |
+
+### 划词浮动工具栏
+
+`SelectionToolbar` 用于阅读区的文本选区。工具栏默认贴近选区上方，空间不足时移到下方，随正文滚动更新位置。高亮、下划线、记笔记、复制都作用于当前选中的原文。文字跨行或重复出现时，页面通过 `Range` 的起止位置定位。工具栏内用左右方向键切换操作，按 Escape 收起。[Floating UI 选区定位](https://floating-ui.com/docs/virtual-elements#getclientrects) · [Radix Toolbar 键盘操作](https://www.radix-ui.com/primitives/docs/components/toolbar#keyboard-interactions)
+
+| 调用场景 | Prop | 类型 | 是否必填 | 默认行为 |
+| --- | --- | --- | --- | --- |
+| 指定允许划词的正文 | `targetRef` | `RefObject<HTMLElement \| null>` | 是 | 两个选区端点都在正文内且包含非空白文字时显示 |
+| 处理原文标注或复制 | `onAction` | `(action: SelectionAction, range: Range) => void` | 是 | 选择工具后传出操作和选区副本，由页面保存标注或写入剪贴板 |
+
 ### 定义共用样式
 
 - **定义位置**　先检查 `packages/ui/src/styles/theme.css`。已有定义可以复用，需要新增的字号、圆角和阴影放在 `@theme` 中。

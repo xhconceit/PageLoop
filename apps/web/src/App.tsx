@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@pageloop/ui/components/badge";
 import { Banner } from "@pageloop/ui/components/banner";
 import { Button } from "@pageloop/ui/components/button";
 import { Checkbox } from "@pageloop/ui/components/checkbox";
 import { Input } from "@pageloop/ui/components/input";
 import { Radio } from "@pageloop/ui/components/radio";
+import { ReferenceBox } from "@pageloop/ui/components/reference-box";
 import { Select } from "@pageloop/ui/components/select";
+import { SelectionToolbar, type SelectionAction } from "@pageloop/ui/components/selection-toolbar";
 import { Textarea } from "@pageloop/ui/components/textarea";
 
 const appearances = [
@@ -368,6 +370,182 @@ function BannerExamples() {
   );
 }
 
+function ReferenceBoxExamples() {
+  return (
+    <section aria-labelledby="reference-box-title" className="mb-8">
+      <h2 id="reference-box-title" className="text-lg">ReferenceBox 参考解析与自评对照框</h2>
+      <div className="mt-3 rounded-md border border-control-border p-4">
+        <p className="mb-3 text-sm">目的地址同时匹配 /16 和 /24 两条路由，应优先选择哪条？为什么？</p>
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <ReferenceBox heading="参考答案">
+            <p>选择 /24。两条路由都匹配目的地址时，/24 比 /16 多匹配 8 位，因此 /24 指向的网络更具体。</p>
+          </ReferenceBox>
+          <ReferenceBox heading="自评对照">
+            <dl className="grid gap-2">
+              <div>
+                <dt className="font-semibold">我的作答</dt>
+                <dd>选 /16，因为它覆盖的地址更多。</dd>
+              </div>
+              <div>
+                <dt className="font-semibold">参考答案</dt>
+                <dd>选择 /24，因为它的匹配前缀更长。</dd>
+              </div>
+            </dl>
+            <fieldset className="mt-3">
+              <legend className="font-semibold">我的自评</legend>
+              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                <label className="flex min-h-6 cursor-pointer items-center gap-2">
+                  <Radio name="reference-self-assessment" value="correct" /> 答对
+                </label>
+                <label className="flex min-h-6 cursor-pointer items-center gap-2">
+                  <Radio name="reference-self-assessment" value="incorrect" /> 答错
+                </label>
+              </div>
+            </fieldset>
+          </ReferenceBox>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const passage = "无分类域间路由选择（CIDR）用网络前缀表示地址块。以 128.14.32.0/20 为例，前 20 位是网络前缀，其余 12 位是主机号。多个连续的 CIDR 地址块可以聚合，路由器在转发时采用最长前缀匹配。";
+
+type TextRange = { start: number; end: number };
+type ReadingMark = TextRange & { kind: "highlight" | "underline" };
+type ReadingNote = TextRange & { body: string };
+
+// 任一标注的起点或终点都可能改变样式。保留原文顺序，让重叠处同时显示两种标注。
+function renderPassage(marks: ReadingMark[]) {
+  const boundaries = new Set([0, passage.length]);
+  for (const mark of marks) {
+    boundaries.add(mark.start);
+    boundaries.add(mark.end);
+  }
+  const offsets = [...boundaries].sort((a, b) => a - b);
+  return offsets.slice(0, -1).map((start, index) => {
+    const end = offsets[index + 1];
+    const covering = marks.filter((mark) => mark.start <= start && end <= mark.end);
+    let content: ReactNode = passage.slice(start, end);
+    if (covering.some((mark) => mark.kind === "underline")) {
+      content = <u className="decoration-brand-accent decoration-2 underline-offset-3">{content}</u>;
+    }
+    if (covering.some((mark) => mark.kind === "highlight")) {
+      content = <mark className="rounded-xs bg-(--amber-200) text-foreground dark:bg-(--amber-dark-highlight)">{content}</mark>;
+    }
+    return <Fragment key={start}>{content}</Fragment>;
+  });
+}
+
+function SelectionToolbarExample() {
+  const passageRef = useRef<HTMLParagraphElement>(null);
+  const [marks, setMarks] = useState<ReadingMark[]>([]);
+  const [notes, setNotes] = useState<ReadingNote[]>([]);
+  const [draft, setDraft] = useState<ReadingNote | null>(null);
+  const [status, setStatus] = useState("");
+
+  async function handleAction(action: SelectionAction, range: Range) {
+    const target = passageRef.current;
+    if (!target || !target.contains(range.commonAncestorContainer) || range.collapsed) return;
+
+    const text = range.toString();
+    setStatus("");
+    if (action === "copy") {
+      try {
+        await navigator.clipboard.writeText(text);
+        setStatus("已复制所选原文。");
+      } catch {
+        setStatus("复制失败，请重新选中原文并使用系统复制。");
+      }
+      return;
+    }
+
+    // 用选区之前的文本长度定位，重复出现的词也能对应到正确位置。
+    const before = target.ownerDocument.createRange();
+    before.selectNodeContents(target);
+    before.setEnd(range.startContainer, range.startOffset);
+    const start = before.toString().length;
+    const end = start + text.length;
+    if (action === "note") {
+      if (draft) {
+        setStatus("请先保存或取消当前笔记。");
+        return;
+      }
+      setDraft({ start, end, body: "" });
+      return;
+    }
+
+    setMarks((current) => current.some((mark) => mark.kind === action && mark.start === start && mark.end === end)
+      ? current
+      : [...current, { kind: action, start, end }]);
+  }
+
+  function closeDraft() {
+    setDraft(null);
+    passageRef.current?.focus({ preventScroll: true });
+  }
+
+  return (
+    <section aria-labelledby="selection-toolbar-title" className="mb-8">
+      <h2 id="selection-toolbar-title" className="text-lg">SelectionToolbar 划词浮动工具栏</h2>
+      <div className="mt-3 grid gap-3 rounded-md border border-control-border p-4">
+        <p id="selection-instructions" className="text-xs text-muted-foreground">选中下方原文即可标注或复制。使用键盘时，聚焦原文后按 Ctrl+A（Mac 为 ⌘A）选中整段，再按 Tab 进入工具栏。</p>
+        <p
+          id="selection-passage"
+          ref={passageRef}
+          tabIndex={0}
+          aria-describedby="selection-instructions"
+          className="max-w-reader rounded-xs font-serif text-base leading-loose focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent"
+        >
+          {renderPassage(marks)}
+        </p>
+        <SelectionToolbar targetRef={passageRef} onAction={handleAction} />
+        {draft && (
+          <form
+            className="grid gap-2 border-t border-control-border pt-3 text-xs"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const body = draft.body.trim();
+              if (!body) return;
+              setNotes((current) => [...current, { ...draft, body }]);
+              closeDraft();
+            }}
+          >
+            <blockquote className="border-l-2 border-brand-accent pl-2 text-muted-foreground">
+              {passage.slice(draft.start, draft.end)}
+            </blockquote>
+            <label htmlFor="selection-note">笔记内容</label>
+            <Textarea
+              id="selection-note"
+              autoFocus
+              required
+              value={draft.body}
+              onChange={(event) => setDraft({ ...draft, body: event.currentTarget.value })}
+            />
+            <div className="flex gap-2">
+              <Button type="submit" size="sm" disabled={!draft.body.trim()}>保存笔记</Button>
+              <Button type="button" variant="secondary" size="sm" onClick={closeDraft}>取消</Button>
+            </div>
+          </form>
+        )}
+        {notes.length > 0 && (
+          <ul aria-label="已保存的笔记" className="grid gap-3 border-t border-control-border pt-3 text-xs">
+            {notes.map((note, index) => (
+              <li key={index}>
+                <blockquote className="border-l-2 border-brand-accent pl-2 text-muted-foreground">
+                  {passage.slice(note.start, note.end)}
+                </blockquote>
+                <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{note.body}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p role="status" className="text-xs text-muted-foreground empty:sr-only">{status}</p>
+      </div>
+    </section>
+  );
+}
+
 export default function App() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
 
@@ -393,6 +571,8 @@ export default function App() {
           </Button>
         </header>
 
+        <SelectionToolbarExample />
+        <ReferenceBoxExamples />
         <BannerExamples />
         <BadgeExamples />
         <CheckboxExamples />
