@@ -1,12 +1,7 @@
 import type { ComponentProps } from "react";
 import { Search } from "lucide-react";
-import { singleLineFieldStyles } from "../lib/field-styles";
+import { singleLineFieldStyles, textEntryStateStyles } from "../lib/field-styles";
 import { cn } from "../lib/utils";
-
-const inputStyles = [
-  ...singleLineFieldStyles,
-  "[&[readonly]]:bg-field-disabled placeholder:text-muted-foreground disabled:placeholder:text-field-disabled-foreground",
-];
 
 function Input({ type = "text", className, ...props }: ComponentProps<"input">) {
   const isSearch = type === "search";
@@ -15,7 +10,7 @@ function Input({ type = "text", className, ...props }: ComponentProps<"input">) 
       {...props}
       type={type}
       data-slot="input"
-      className={cn(inputStyles, isSearch && "peer ps-7.5", className)}
+      className={cn(singleLineFieldStyles, textEntryStateStyles, isSearch && "peer ps-7.5", className)}
     />
   );
 

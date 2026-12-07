@@ -35,7 +35,8 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 - **按钮大小**　浅色和深色共用同一套尺寸。`xs`、`sm`、`md`、`lg` 分别高 28px、30px、34px、40px，默认使用 `md`。小号圆形按钮的直径为 32px。
 - **按钮字号**　`xs`、`sm` 按钮用 `text-xxs`（11.5px），`md` 和小号文字链接用 `text-xs`（13px），`lg` 用 `text-sm`（14px）。
 - **标准按钮**　默认尺寸的矩形主按钮和导入按钮左右内边距各 14px，使用 `rounded-sm`（8px）和 `font-semibold`（600）。
-- **输入与选择**　单行 `Input` 和 `Select` 共用字段样式，浅色模式下高 35px、圆角用 `rounded-md`（10px），深色模式下高 33px、圆角用 `dark:rounded-sm`（8px）。搜索使用 `type="search"`，输入内容与左边缘相距 30px。单选框显示当前选择和下拉箭头，展开时在等宽浮层中列出其余选项。多行 `Textarea` 最小高度为 76px，圆角 10px。
+- **输入与选择**　单行 `Input` 和 `Select` 共用字段样式，浅色模式下高 35px、圆角用 `rounded-md`（10px），深色模式下高 33px、圆角用 `dark:rounded-sm`（8px）。搜索使用 `type="search"`，输入内容与左边缘相距 30px。单选框显示当前选择和下拉箭头，展开时在等宽浮层中列出其余选项。
+- **多行文本域**　`Textarea` 圆角 10px，默认最小高度 76px，可纵向拖动，原生 `rows` 指定初始行数。学习笔记使用 `minRows={3}` 和 `maxRows={6}`，高度随内容在 3–6 行之间调整，超过 6 行时在文本域内滚动。
 - **间距**　按主题的 4px 间距单位选类名。例如，四周需要 16px 内边距时用 `p-4`。
 - **响应式布局**　默认写窄屏样式。视口宽度达到 960px 时需要切换的样式，加 `desktop:` 前缀。
 - **颜色**　教材区用 `bg-background`，练习区用 `bg-practice-surface`，正文用 `text-foreground`。自评结果保留“答对”“答错”文字，并分别用 `text-success`、`text-error` 着色。
@@ -62,7 +63,7 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 | 教材正文                 | 默认 15px，可调 14–18px | —          | `leading-loose`（1.75）              |
 | 题干、选项               | 13.5–14px               | 400 或 500 | `leading-relaxed`（1.55）            |
 | 单行输入框、下拉框       | `text-xs`（13px）       | 400        | 浅色与深色共用，基本内边距用 `px-3` |
-| 文本域                   | 浅色 12.5px，深色 12px  | 400        | 多行文本用 `leading-relaxed`（1.55） |
+| 文本域                   | `text-xs`（13px）       | 400        | 默认用 `leading-relaxed`（1.55），自动高度用 `leading-5`（20px）按整行伸缩 |
 | 导航、工具栏、元信息     | 12–13px                 | 500 或 600 | `leading-snug`（1.4）                |
 | 题型徽标、格式提示、页码 | 11–11.5px               | 600        | 数字使用等宽数字样式 `tabular-nums` |
 

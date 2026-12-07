@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "@pageloop/ui/components/button";
 import { Input } from "@pageloop/ui/components/input";
 import { Select } from "@pageloop/ui/components/select";
+import { Textarea } from "@pageloop/ui/components/textarea";
 
 const appearances = [
   { variant: "primary", label: "下一题", icon: "→" },
@@ -72,7 +73,9 @@ function InputExamples() {
             aria-invalid={invalidPrefix}
             aria-describedby={invalidPrefix ? "prefix-error" : undefined}
           />
-          {invalidPrefix && <p id="prefix-error" className="text-error">请输入 0 到 32 之间的整数。</p>}
+          <p id="prefix-error" className={invalidPrefix ? "text-error" : "invisible"}>
+            请输入 0 到 32 之间的整数。
+          </p>
         </div>
         <label className="grid gap-1.5">
           已提交答案（只读）
@@ -117,13 +120,60 @@ function SelectExamples() {
             <option value="addressing">IP 寻址</option>
             <option value="routing">路由选择</option>
           </Select>
-          {missingChapter && <p id="chapter-error" className="text-error">请选择一个练习章节。</p>}
+          <p id="chapter-error" className={missingChapter ? "text-error" : "invisible"}>
+            请选择一个练习章节。
+          </p>
         </div>
         <div className="grid gap-1.5">
           <label htmlFor="related-textbook">关联教材（禁用）</label>
           <Select id="related-textbook" disabled defaultValue="">
             <option value="">暂无可用教材</option>
           </Select>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function TextareaExamples() {
+  const [answer, setAnswer] = useState("");
+  const missingAnswer = answer.trim().length === 0;
+
+  return (
+    <section aria-labelledby="textarea-title" className="mb-8">
+      <h2 id="textarea-title" className="text-lg">Textarea 多行文本域</h2>
+      <div className="mt-3 grid items-start gap-4 rounded-md border border-control-border p-4 text-xs sm:grid-cols-2">
+        <div className="grid gap-1.5">
+          <label htmlFor="study-note">学习笔记（自动高度，3–6 行）</label>
+          <Textarea
+            id="study-note"
+            minRows={3}
+            maxRows={6}
+            defaultValue={"路由聚合将多个连续子网合并为超网。\n查找路由表时，按最长前缀匹配原则转发。"}
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <label htmlFor="short-answer">简答题作答（必填）</label>
+          <Textarea
+            id="short-answer"
+            placeholder="简述最长前缀匹配原则"
+            required
+            value={answer}
+            onChange={(event) => setAnswer(event.currentTarget.value)}
+            aria-invalid={missingAnswer}
+            aria-describedby={missingAnswer ? "short-answer-error" : undefined}
+          />
+          <p id="short-answer-error" className={missingAnswer ? "text-error" : "invisible"}>
+            请填写简答题答案。
+          </p>
+        </div>
+        <div className="grid gap-1.5">
+          <label htmlFor="submitted-answer">已提交的简答（只读）</label>
+          <Textarea id="submitted-answer" readOnly value="优先选择与目的地址匹配且前缀最长的路由。" />
+        </div>
+        <div className="grid gap-1.5">
+          <label htmlFor="locked-note">补充笔记（禁用）</label>
+          <Textarea id="locked-note" disabled placeholder="本节笔记尚未开放" />
         </div>
       </div>
     </section>
@@ -155,6 +205,7 @@ export default function App() {
           </Button>
         </header>
 
+        <TextareaExamples />
         <SelectExamples />
         <InputExamples />
         <h2 id="button-title" className="text-lg">Button 按钮</h2>
