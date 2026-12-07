@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Badge } from "@pageloop/ui/components/badge";
+import { Banner } from "@pageloop/ui/components/banner";
 import { Button } from "@pageloop/ui/components/button";
 import { Checkbox } from "@pageloop/ui/components/checkbox";
 import { Input } from "@pageloop/ui/components/input";
@@ -355,6 +356,18 @@ function BadgeExamples() {
   );
 }
 
+function BannerExamples() {
+  return (
+    <section aria-labelledby="banner-title" className="mb-8">
+      <h2 id="banner-title" className="text-lg">Banner 反馈横幅</h2>
+      <div className="mt-3 grid gap-2 rounded-md border border-control-border p-4">
+        <Banner variant="success">回答正确！网络前缀越长，路由越具体。</Banner>
+        <Banner variant="error">第 1 空回答有误。IPv4 地址总长 32 位，/20 前缀留下 12 位主机号。</Banner>
+      </div>
+    </section>
+  );
+}
+
 export default function App() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
 
@@ -380,6 +393,7 @@ export default function App() {
           </Button>
         </header>
 
+        <BannerExamples />
         <BadgeExamples />
         <CheckboxExamples />
         <RadioExamples />

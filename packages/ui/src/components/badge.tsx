@@ -1,11 +1,11 @@
 import type { ComponentProps, ReactNode } from "react";
+import { feedbackStyles } from "../lib/feedback-styles";
 import { cn } from "../lib/utils";
 
 const badgeStyles = {
   neutral: "bg-muted-foreground/10 text-muted-foreground",
   accent: "bg-accent-soft text-brand-accent",
-  success: "bg-success/10 text-success",
-  error: "bg-error/10 text-error",
+  ...feedbackStyles,
 };
 
 type BadgeProps = ComponentProps<"span"> & {

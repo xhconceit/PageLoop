@@ -52,6 +52,15 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 | 显示题型或状态文案 | `children` | `ReactNode` | 是 | 显示传入的内容 |
 | 区分普通题型、当前强调项和学习状态 | `variant` | `neutral`、`accent`、`success`、`error` | 否 | `neutral`。当前强调项用 `accent`，已掌握用 `success`，待复习用 `error` |
 
+### 成功与错误反馈横幅
+
+`Banner` 用一条具体消息说明作答结果。成功时用勾号和松绿色，错误时用叉号和错误色。图标、颜色和默认朗读方式都由 `variant` 决定，页面可以通过原生 `role` 调整朗读优先级。[MUI Alert](https://mui.com/material-ui/react-alert/#accessibility)
+
+| 调用场景 | Prop | 类型或取值 | 是否必填 | 默认行为 |
+| --- | --- | --- | --- | --- |
+| 标识作答结果 | `variant` | `success`、`error` | 是 | 成功使用 `role="status"`，错误使用 `role="alert"` |
+| 解释结果或指出如何修正 | `children` | `ReactNode` | 是 | 显示传入的文案，空间不足时自动换行 |
+
 ### 定义共用样式
 
 - **定义位置**　先检查 `packages/ui/src/styles/theme.css`。已有定义可以复用，需要新增的字号、圆角和阴影放在 `@theme` 中。
