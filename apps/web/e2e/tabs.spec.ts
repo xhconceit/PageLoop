@@ -96,16 +96,22 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await expectIndicatorAligned(indicator, workspace);
     const start = (await indicator.boundingBox())!;
 
-    // 在真实 CSS 过渡的中点暂停，以便在不同刷新率下测量同一帧。
-    await indicator.evaluate((element) => {
+    const target = (await notes.boundingBox())!;
+    // 在胶囊真正经过中点的渲染帧暂停，然后从这个位置点击折返。
+    await indicator.evaluate((element, midpoint) => {
       element.addEventListener("transitionrun", () => {
-        for (const animation of element.getAnimations()) {
-          if (!(animation instanceof CSSTransition) || !animation.effect) continue;
-          animation.pause();
-          animation.currentTime = Number(animation.effect.getComputedTiming().endTime) / 2;
+        function observe() {
+          const running = element.getAnimations();
+          if (!running.length) return;
+          if (element.getBoundingClientRect().x < midpoint) {
+            requestAnimationFrame(observe);
+            return;
+          }
+          running.forEach((animation) => animation.pause());
         }
+        requestAnimationFrame(observe);
       }, { once: true });
-    });
+    }, (start.x + target.x) / 2);
 
     await notes.click();
     await expect(notes).toHaveAttribute("aria-selected", "true");
@@ -119,9 +125,22 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       expect(middle.x).toBeLessThan(target.x);
       expect(middle.width).toBeLessThan(start.width);
       expect(middle.width).toBeGreaterThan(target.width);
-      await indicator.evaluate((element) => element.getAnimations().forEach((animation) => animation.play()));
+      const returning = indicator.evaluate(async (element, homeX) => {
+        const positions: number[] = [];
+        do {
+          await new Promise(requestAnimationFrame);
+          positions.push(element.getBoundingClientRect().x);
+        } while (positions.at(-1)! > homeX + 1 && positions.length < 120);
+        return positions;
+      }, start.x);
+      await workspace.click();
+      const frames = await returning;
+      expect(Math.max(...frames)).toBeLessThanOrEqual(middle.x + 1);
+      expect(frames.some((x) => x > start.x + 1 && x < middle.x - 1)).toBe(true);
+      await expectIndicatorAligned(indicator, workspace);
+    } else {
+      await expectIndicatorAligned(indicator, notes);
     }
-    await expectIndicatorAligned(indicator, notes);
     expect(await hasPausedTransition()).toBe(false);
   });
 }
