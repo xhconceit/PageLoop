@@ -27,7 +27,7 @@ pnpm install
 pnpm dev
 ```
 
-打开终端显示的本地地址。当前页面为空白，阅读与答题界面仍待实现。
+打开终端显示的本地地址。首页目前展示公共组件示例，阅读与答题界面仍待实现。
 
 ## 代码结构
 
@@ -36,7 +36,7 @@ pnpm dev
 - `packages/reader/` 为教材阅读功能预留。
 - `packages/quiz/` 为答题功能预留。
 - `packages/storage/` 为数据存储预留。
-- `packages/ui/` 放共享的界面样式和工具函数。
+- `packages/ui/` 放公共组件、主题样式和工具函数。新增或修改组件时参考[公共组件开发规范](docs/ui-components.md)。
 
 ## 开发检查
 

@@ -116,38 +116,43 @@
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
     "Courier New", monospace;
 
-  /* 字号 */
-  --text-2xs: 11.5px;
-  /* 徽标、格式提示、页码 */
-  --text-control: 12.5px;
-  --text-button: var(--text-control);
+  /* 字号与默认行高、字重 */
+  --text-xxs: 11.5px;
+  --text-xxs--line-height: var(--leading-snug);
+  --text-xxs--font-weight: var(--font-weight-semibold);
   --text-xs: 13px;
-  /* 导航、工具栏、元信息 */
+  --text-xs--line-height: var(--leading-snug);
+  --text-xs--font-weight: var(--font-weight-medium);
   --text-sm: 14px;
-  /* 题干、选项、输入框 */
+  --text-sm--line-height: var(--leading-relaxed);
+  --text-sm--font-weight: var(--font-weight-normal);
   --text-base: 15px;
-  /* 教材正文默认字号 */
+  --text-base--line-height: var(--leading-loose);
+  --text-base--font-weight: var(--font-weight-normal);
   --text-lg: 18px;
-  /* 章节标题 */
+  --text-lg--line-height: var(--leading-snug);
+  --text-lg--font-weight: var(--font-weight-semibold);
   --text-xl: 24px;
-  /* 页面主标题 */
+  --text-xl--line-height: var(--leading-tight);
+  --text-xl--font-weight: var(--font-weight-bold);
 
   /* 字重 */
+  --font-weight-thin: 100;
+  --font-weight-extralight: 200;
+  --font-weight-light: 300;
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
-  --font-weight-650: 650;
   --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+  --font-weight-black: 900;
 
-  /* 行高 */
-  --leading-title: 1.3;
-  /* 页面主标题 */
-  --leading-compact: 1.4;
-  /* 章节标题、导航、工具栏 */
-  --leading-question: 1.55;
-  /* 题干和选项 */
-  --leading-reader: 1.75;
-  /* 教材正文 */
+  /* 行高：从紧到松，数值为字号的倍数。 */
+  --leading-tight: 1.3;     /* 页面主标题 */
+  --leading-snug: 1.4;      /* 章节标题、导航、工具栏 */
+  --leading-normal: 1.5;    /* 标题下方的说明文字 */
+  --leading-relaxed: 1.55;  /* 题干、选项、多行输入 */
+  --leading-loose: 1.75;    /* 教材正文 */
 
   /* 间距单位：gap-2 = 8px，gap-2.5 = 10px，p-4 = 16px */
   --spacing: 4px;
@@ -157,10 +162,7 @@
   /* 圆角：XS 到 XL 采用设计稿示例的半径 */
   --radius-xs: 4px;
   /* 划词高亮、复选框 */
-  --radius-sm: 7px;
-  /* 工具栏按钮、书架封面、下拉菜单项 */
-  --radius-button: 8px;
-  --radius-field: 9px;
+  --radius-sm: 8px;
   --radius-md: 10px;
   /* 选项卡片、输入框、答案解析框 */
   --radius-lg: 12px;
@@ -196,11 +198,10 @@
   --z-modal: 100;
   /* 遮罩与弹窗所在的外层 */
 
-  /* 放进已有的 :root */
-  --duration-fast: 170ms;
   /* 按钮、选项的颜色反馈 */
-  --duration-normal: 210ms;
+  --transition-duration-fast: 170ms;
   /* 分栏展开收起、弹窗出现 */
+  --transition-duration-normal: 210ms;
 
   /* 放进已有的 @theme */
   --ease-standard: ease;
