@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@pageloop/ui/components/button";
 import { Input } from "@pageloop/ui/components/input";
+import { Select } from "@pageloop/ui/components/select";
 
 const appearances = [
   { variant: "primary", label: "下一题", icon: "→" },
@@ -86,6 +87,49 @@ function InputExamples() {
   );
 }
 
+function SelectExamples() {
+  const [chapter, setChapter] = useState("");
+  const missingChapter = chapter === "";
+
+  return (
+    <section aria-labelledby="select-title" className="mb-8">
+      <h2 id="select-title" className="text-lg">Select 下拉选择器</h2>
+      <div className="mt-3 grid items-start gap-4 rounded-md border border-control-border p-4 text-xs sm:grid-cols-3">
+        <label className="grid gap-1.5">
+          题库范围
+          <Select defaultValue="all">
+            <option value="all">全部题库（共 18 题）</option>
+            <option value="chapter">当前章节</option>
+            <option value="mistakes">我的错题</option>
+          </Select>
+        </label>
+        <div className="grid gap-1.5">
+          <label htmlFor="practice-chapter">练习章节（必选）</label>
+          <Select
+            id="practice-chapter"
+            required
+            value={chapter}
+            onChange={(event) => setChapter(event.currentTarget.value)}
+            aria-invalid={missingChapter}
+            aria-describedby={missingChapter ? "chapter-error" : undefined}
+          >
+            <option value="">选择章节</option>
+            <option value="addressing">IP 寻址</option>
+            <option value="routing">路由选择</option>
+          </Select>
+          {missingChapter && <p id="chapter-error" className="text-error">请选择一个练习章节。</p>}
+        </div>
+        <label className="grid gap-1.5">
+          关联教材（禁用）
+          <Select disabled defaultValue="">
+            <option value="">暂无可用教材</option>
+          </Select>
+        </label>
+      </div>
+    </section>
+  );
+}
+
 export default function App() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
 
@@ -111,6 +155,7 @@ export default function App() {
           </Button>
         </header>
 
+        <SelectExamples />
         <InputExamples />
         <h2 id="button-title" className="text-lg">Button 按钮</h2>
         <p className="mb-3 mt-1 text-xs text-muted-foreground">
