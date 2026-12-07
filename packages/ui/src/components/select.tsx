@@ -1,35 +1,154 @@
-import type { ComponentProps } from "react";
+import {
+  useCallback, useImperativeHandle, useLayoutEffect, useRef, useState,
+  type ComponentProps, type ReactElement,
+} from "react";
+import { ChevronDown } from "lucide-react";
+import { Select as Menu } from "radix-ui";
 import { singleLineFieldStyles } from "../lib/field-styles";
 import { cn } from "../lib/utils";
 
-function Select({ className, multiple, size, hidden, ...props }: ComponentProps<"select">) {
-  const isList = multiple || (size ?? 0) > 1;
+type SelectProps = ComponentProps<"select">;
+
+// 从实际 option 读取文本和值，也支持动态选项、optgroup 和空字符串选项。
+function menuItems(parent: HTMLSelectElement | HTMLOptGroupElement): ReactElement[] {
+  return Array.from(parent.children).flatMap((child, index) => {
+    if (child instanceof HTMLOptGroupElement && !child.hidden) {
+      const items = menuItems(child);
+      if (!items.length) return [];
+      return [
+        <Menu.Group key={index}>
+          <Menu.Label className="px-2 py-1 text-xxs text-muted-foreground">{child.label}</Menu.Label>
+          {items}
+        </Menu.Group>,
+      ];
+    }
+    if (!(child instanceof HTMLOptionElement) || child.hidden || child.selected) return [];
+    return [
+      <Menu.Item
+        key={index}
+        value={String(child.index)}
+        textValue={child.label}
+        disabled={child.matches(":disabled")}
+        className="flex min-h-8 cursor-default select-none items-center rounded-sm px-2 py-1 text-xs font-normal outline-none data-highlighted:bg-practice-surface data-disabled:text-field-disabled-foreground"
+      >
+        <Menu.ItemText>{child.label}</Menu.ItemText>
+      </Menu.Item>,
+    ];
+  });
+}
+
+function Dropdown({
+  children, className, id, hidden, style, title, tabIndex, autoFocus, ref,
+  disabled, required, form, value, defaultValue, onChange, ...props
+}: SelectProps) {
+  const field = useRef<HTMLSelectElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const controlledValue = useRef(value);
+  const [selection, setSelection] = useState<{ label: string; index: number; items: ReactElement[] }>({
+    index: -1, label: "", items: [],
+  });
+  useImperativeHandle(ref, () => field.current!, []);
+
+  const syncSelection = useCallback(() => {
+    const select = field.current!;
+    const index = select.selectedIndex;
+    const label = select.options[index]?.label ?? "";
+    setSelection({ index, label, items: menuItems(select) });
+  }, []);
+
+  useLayoutEffect(() => {
+    const select = field.current!;
+    const observer = new MutationObserver(syncSelection);
+    observer.observe(select, { childList: true, subtree: true, attributes: true, characterData: true });
+    return () => observer.disconnect();
+  }, [syncSelection]);
+
+  useLayoutEffect(() => {
+    const select = field.current!;
+    const owner = select.form;
+    if (!owner) return;
+    let timer: ReturnType<typeof setTimeout>;
+    function afterReset() {
+      // 浏览器在 reset 事件结束后才恢复 option 的默认选中项。
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (value != null) select.value = String(value);
+        syncSelection();
+      }, 0);
+    }
+    owner.addEventListener("reset", afterReset);
+    return () => {
+      owner.removeEventListener("reset", afterReset);
+      clearTimeout(timer);
+    };
+  }, [form, value, syncSelection]);
+
+  useLayoutEffect(() => {
+    controlledValue.current = value;
+    syncSelection();
+  }, [value, defaultValue, syncSelection]);
+
+  function choose(item: string) {
+    const select = field.current!;
+    const index = Number(item);
+    if (index < 0 || index === select.selectedIndex || select.matches(":disabled")) return;
+    select.selectedIndex = index;
+    select.dispatchEvent(new Event("input", { bubbles: true }));
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    // onChange 可以接受、转换或拒绝这次选择。受控时以页面最终传入的值为准。
+    if (controlledValue.current != null) select.value = String(controlledValue.current);
+    syncSelection();
+  }
 
   return (
-    <span className="flex min-w-0 items-center" hidden={hidden}>
+    <span hidden={hidden} className="relative block min-w-0">
+      {/* 使用同一个原生字段处理表单和 change 事件，Radix 管理可见的触发器和选项。 */}
+      <Menu.unstable_Provider
+        value={String(selection.index)} onValueChange={choose} disabled={disabled} required={required}
+        dir={props.dir === "ltr" || props.dir === "rtl" ? props.dir : undefined}
+      >
+        <Menu.Trigger
+          ref={trigger} id={id} data-slot="select" style={style} title={title}
+          tabIndex={tabIndex} autoFocus={autoFocus} form={form} dir={props.dir}
+          aria-label={props["aria-label"]} aria-labelledby={props["aria-labelledby"]}
+          aria-describedby={props["aria-describedby"]} aria-invalid={props["aria-invalid"]}
+          className={cn(singleLineFieldStyles, "flex items-center justify-between gap-2 text-start enabled:cursor-pointer", className)}
+        >
+          <span className="truncate">{selection.label}</span>
+          <Menu.Icon asChild><ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></Menu.Icon>
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Content
+            position="popper" align="start" sideOffset={4} collisionPadding={8}
+            className="z-(--z-popover) w-(--radix-select-trigger-width) max-h-(--radix-select-content-available-height) overflow-hidden rounded-md border border-control-border bg-control font-sans text-foreground shadow-md"
+          >
+            <Menu.Viewport className="p-1">
+              {selection.items.length ? selection.items : (
+                <div className="px-2 py-1 text-xs text-muted-foreground">暂无其他选项</div>
+              )}
+            </Menu.Viewport>
+          </Menu.Content>
+        </Menu.Portal>
+      </Menu.unstable_Provider>
       <select
         {...props}
-        data-slot="select"
-        multiple={multiple}
-        size={size}
-        hidden={hidden}
-        className={cn(
-          singleLineFieldStyles,
-          isList ? "h-auto dark:h-auto py-1" : "peer appearance-none pe-8 enabled:cursor-pointer forced-colors:appearance-auto",
-          className,
-        )}
-      />
-      {!isList && (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 8 5"
-          className="pointer-events-none relative -ms-5 me-3 h-1.25 w-2 shrink-0 fill-current text-muted-foreground peer-disabled:text-field-disabled-foreground forced-colors:hidden"
-        >
-          <path d="M0 0h8L4 5z" />
-        </svg>
-      )}
+        ref={field} form={form} disabled={disabled} required={required}
+        value={value} defaultValue={defaultValue} aria-hidden="true" tabIndex={-1}
+        className="pointer-events-none sr-only"
+        onFocus={(event) => { props.onFocus?.(event); trigger.current?.focus(); }}
+        onChange={(event) => { onChange?.(event); syncSelection(); }}
+      >
+        {children}
+      </select>
     </span>
   );
+}
+
+function Select(props: SelectProps) {
+  if (props.multiple || (props.size ?? 0) > 1) {
+    return <select {...props} data-slot="select" className={cn(singleLineFieldStyles, "h-auto dark:h-auto py-1", props.className)} />;
+  }
+  return <Dropdown {...props} />;
 }
 
 export { Select };

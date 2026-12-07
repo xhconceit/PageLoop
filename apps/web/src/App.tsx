@@ -95,14 +95,14 @@ function SelectExamples() {
     <section aria-labelledby="select-title" className="mb-8">
       <h2 id="select-title" className="text-lg">Select 下拉选择器</h2>
       <div className="mt-3 grid items-start gap-4 rounded-md border border-control-border p-4 text-xs sm:grid-cols-3">
-        <label className="grid gap-1.5">
-          题库范围
-          <Select defaultValue="all">
+        <div className="grid gap-1.5">
+          <label htmlFor="bank-scope">题库范围</label>
+          <Select id="bank-scope" defaultValue="all">
             <option value="all">全部题库（共 18 题）</option>
             <option value="chapter">当前章节</option>
             <option value="mistakes">我的错题</option>
           </Select>
-        </label>
+        </div>
         <div className="grid gap-1.5">
           <label htmlFor="practice-chapter">练习章节（必选）</label>
           <Select
@@ -119,12 +119,12 @@ function SelectExamples() {
           </Select>
           {missingChapter && <p id="chapter-error" className="text-error">请选择一个练习章节。</p>}
         </div>
-        <label className="grid gap-1.5">
-          关联教材（禁用）
-          <Select disabled defaultValue="">
+        <div className="grid gap-1.5">
+          <label htmlFor="related-textbook">关联教材（禁用）</label>
+          <Select id="related-textbook" disabled defaultValue="">
             <option value="">暂无可用教材</option>
           </Select>
-        </label>
+        </div>
       </div>
     </section>
   );
