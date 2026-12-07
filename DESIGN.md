@@ -79,6 +79,18 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 | 指定允许划词的正文 | `targetRef` | `RefObject<HTMLElement \| null>` | 是 | 两个选区端点都在正文内且包含非空白文字时显示 |
 | 处理原文标注或复制 | `onAction` | `(action: SelectionAction, range: Range) => void` | 是 | 选择工具后传出操作和选区副本，由页面保存标注或写入剪贴板 |
 
+### 标签页
+
+每个标签对应同一页面内的一个内容面板，因此组件命名为 `Tabs`（标签页）。点击标签或用左右方向键切换时，带轻阴影的选中胶囊从原标签滑到新标签，宽度随标签文字调整。开启系统的“减少动态效果”后，胶囊直接就位。Tab 键进入当前内容面板。选中状态、焦点移动和标签与面板的关联沿用 Radix Tabs。[Radix Tabs](https://www.radix-ui.com/primitives/docs/components/tabs) · [shadcn/ui Tabs](https://ui.shadcn.com/docs/components/radix/tabs)
+
+| 调用场景 | 组件和 Prop | 类型 | 是否必填 | 默认行为 |
+| --- | --- | --- | --- | --- |
+| 指定初始视图或让页面控制当前视图 | `Tabs` 的 `defaultValue` 或 `value` | `string` | 至少一个 | 使用页面给出的标签值 |
+| 响应视图切换 | `Tabs` 的 `onValueChange` | `(value: string) => void` | 否 | 非受控模式下由组件切换 |
+| 命名这组视图 | `TabsList` 的 `aria-label` 或 `aria-labelledby` | `string` | 至少一个 | 供读屏识别整组标签 |
+| 关联标签与内容 | `TabsTrigger` 和 `TabsContent` 的 `value` | `string` | 是 | 同组内用相同值配对 |
+| 暂停某个入口 | `TabsTrigger` 的 `disabled` | `boolean` | 否 | 默认可选，禁用后方向键跳过该项 |
+
 ### 定义共用样式
 
 - **定义位置**　先检查 `packages/ui/src/styles/theme.css`。已有定义可以复用，需要新增的字号、圆角和阴影放在 `@theme` 中。

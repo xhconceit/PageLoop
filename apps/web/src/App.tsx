@@ -8,6 +8,7 @@ import { Radio } from "@pageloop/ui/components/radio";
 import { ReferenceBox } from "@pageloop/ui/components/reference-box";
 import { Select } from "@pageloop/ui/components/select";
 import { SelectionToolbar, type SelectionAction } from "@pageloop/ui/components/selection-toolbar";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@pageloop/ui/components/tabs";
 import { Textarea } from "@pageloop/ui/components/textarea";
 
 const appearances = [
@@ -546,6 +547,37 @@ function SelectionToolbarExample() {
   );
 }
 
+const studyTabs = [
+  { value: "workspace", label: "学习工作区", content: "正在学习《路由选择入门》第 1.2 节「最长前缀匹配」。" },
+  { value: "library", label: "资料库", content: "《路由选择入门》已关联 2 道配套练习题。" },
+  { value: "notes", label: "笔记", content: "目的地址同时匹配 /16 和 /24 时，优先选择前缀更长的 /24。" },
+];
+
+function TabsExamples() {
+  return (
+    <section aria-labelledby="tabs-title" className="mb-8">
+      <h2 id="tabs-title" className="text-lg">Tabs 标签页</h2>
+      <div className="mt-3 rounded-md border border-control-border p-4 text-sm">
+        <Tabs defaultValue="workspace">
+          <TabsList aria-label="学习视图">
+            {studyTabs.map(({ value, label }) => <TabsTrigger key={value} value={value}>{label}</TabsTrigger>)}
+          </TabsList>
+          {/* 面板放在同一网格单元，按当前屏宽下最高的内容预留空间。 */}
+          <div className="grid">
+            {studyTabs.map(({ value, content }) => (
+              <TabsContent key={value} value={value} forceMount
+                className="col-start-1 row-start-1 data-[state=inactive]:block data-[state=inactive]:invisible"
+              >
+                <p>{content}</p>
+              </TabsContent>
+            ))}
+          </div>
+        </Tabs>
+      </div>
+    </section>
+  );
+}
+
 export default function App() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
 
@@ -571,6 +603,7 @@ export default function App() {
           </Button>
         </header>
 
+        <TabsExamples />
         <SelectionToolbarExample />
         <ReferenceBoxExamples />
         <BannerExamples />
