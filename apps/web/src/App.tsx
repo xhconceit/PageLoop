@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@pageloop/ui/components/button";
 import { Input } from "@pageloop/ui/components/input";
+import { Radio } from "@pageloop/ui/components/radio";
 import { Select } from "@pageloop/ui/components/select";
 import { Textarea } from "@pageloop/ui/components/textarea";
 
@@ -156,6 +157,8 @@ function TextareaExamples() {
           <label htmlFor="short-answer">简答题作答（必填）</label>
           <Textarea
             id="short-answer"
+            minRows={3}
+            maxRows={6}
             placeholder="简述最长前缀匹配原则"
             required
             value={answer}
@@ -175,6 +178,63 @@ function TextareaExamples() {
           <label htmlFor="locked-note">补充笔记（禁用）</label>
           <Textarea id="locked-note" disabled placeholder="本节笔记尚未开放" />
         </div>
+      </div>
+    </section>
+  );
+}
+
+function RadioExamples() {
+  const [routeChoice, setRouteChoice] = useState("");
+  const missingChoice = routeChoice === "";
+
+  return (
+    <section aria-labelledby="radio-title" className="mb-8">
+      <h2 id="radio-title" className="text-lg">Radio 单选框</h2>
+      <div className="mt-3 grid items-start gap-6 rounded-md border border-control-border p-4 text-xs sm:grid-cols-2">
+        <fieldset className="min-w-0">
+          <legend className="mb-2 font-semibold">多条路由匹配时，如何选择？（必选）</legend>
+          <div className="grid gap-2">
+            {[
+              { key: "A", label: "选择跳数最少的路由" },
+              { key: "B", label: "优先匹配广播地址" },
+              { key: "C", label: "选择最长网络前缀" },
+            ].map(({ key, label }) => (
+              <label
+                key={key}
+                className="group flex cursor-pointer items-center gap-2 rounded-md border border-control-border px-3 py-2 hover:bg-practice-surface has-checked:border-brand-accent has-checked:bg-accent-soft"
+              >
+                <span className="font-semibold text-muted-foreground group-has-checked:text-brand-accent">{key}</span>
+                <span className="flex-1">{label}</span>
+                <Radio
+                  name="route-match"
+                  value={key}
+                  required
+                  checked={routeChoice === key}
+                  onChange={(event) => setRouteChoice(event.currentTarget.value)}
+                  aria-invalid={missingChoice}
+                  aria-describedby={missingChoice ? "route-match-error" : undefined}
+                />
+              </label>
+            ))}
+          </div>
+          <p id="route-match-error" className={missingChoice ? "mt-1.5 text-error" : "invisible mt-1.5"}>
+            请选择一个答案。
+          </p>
+        </fieldset>
+        <fieldset className="min-w-0">
+          <legend className="mb-2 font-semibold">练习顺序</legend>
+          <div className="grid gap-2">
+            <label className="flex min-h-6 cursor-pointer items-center gap-2">
+              <Radio name="practice-order" value="chapter" defaultChecked /> 章节顺序
+            </label>
+            <label className="flex min-h-6 cursor-pointer items-center gap-2">
+              <Radio name="practice-order" value="shuffle" /> 随机顺序
+            </label>
+            <label className="flex min-h-6 cursor-not-allowed items-center gap-2 text-muted-foreground">
+              <Radio name="practice-order" value="mistakes" disabled /> 错题优先（暂无错题）
+            </label>
+          </div>
+        </fieldset>
       </div>
     </section>
   );
@@ -205,6 +265,7 @@ export default function App() {
           </Button>
         </header>
 
+        <RadioExamples />
         <TextareaExamples />
         <SelectExamples />
         <InputExamples />

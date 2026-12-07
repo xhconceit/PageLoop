@@ -35,7 +35,8 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 - **按钮大小**　浅色和深色共用同一套尺寸。`xs`、`sm`、`md`、`lg` 分别高 28px、30px、34px、40px，默认使用 `md`。小号圆形按钮的直径为 32px。
 - **按钮字号**　`xs`、`sm` 按钮用 `text-xxs`（11.5px），`md` 和小号文字链接用 `text-xs`（13px），`lg` 用 `text-sm`（14px）。
 - **标准按钮**　默认尺寸的矩形主按钮和导入按钮左右内边距各 14px，使用 `rounded-sm`（8px）和 `font-semibold`（600）。
-- **输入与选择**　单行 `Input` 和 `Select` 共用字段样式，浅色模式下高 35px、圆角用 `rounded-md`（10px），深色模式下高 33px、圆角用 `dark:rounded-sm`（8px）。搜索使用 `type="search"`，输入内容与左边缘相距 30px。单选框显示当前选择和下拉箭头，展开时在等宽浮层中列出其余选项。
+- **输入与选择**　单行 `Input` 和 `Select` 共用字段样式，浅色模式下高 35px、圆角用 `rounded-md`（10px），深色模式下高 33px、圆角用 `dark:rounded-sm`（8px）。搜索使用 `type="search"`，输入内容与左边缘相距 30px。下拉选择器显示当前选择和下拉箭头，展开时在等宽浮层中列出其余选项。
+- **单选框**　`Radio` 用同一个 `name` 将互斥选项分组，用各自的 `value` 标识选项。练习设置可以用 `defaultChecked` 设置初始值，答题时用 `checked` 和 `onChange` 记录答案。选中时显示朱砂色外圈和中心圆点。把文字与控件放进同一个 `label`，整行都可以点选。[Radix Themes Radio](https://www.radix-ui.com/themes/docs/components/radio)
 - **多行文本域**　`Textarea` 圆角 10px，默认最小高度 76px，可纵向拖动，原生 `rows` 指定初始行数。学习笔记使用 `minRows={3}` 和 `maxRows={6}`，高度随内容在 3–6 行之间调整，超过 6 行时在文本域内滚动。
 - **间距**　按主题的 4px 间距单位选类名。例如，四周需要 16px 内边距时用 `p-4`。
 - **响应式布局**　默认写窄屏样式。视口宽度达到 960px 时需要切换的样式，加 `desktop:` 前缀。
