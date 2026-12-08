@@ -20,8 +20,14 @@ test("答题单选框支持整行点选和方向键切换，练习顺序独立�
 
   await chapter.press("ArrowDown");
   await expect(shuffle).toBeChecked();
-  await shuffle.press("ArrowDown");
+  await expect(shuffle).toHaveCSS("outline-style", "solid");
+  await shuffle.click();
+  await expect(shuffle).toBeChecked();
+  await expect(shuffle).toBeFocused();
+  await expect(shuffle).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("ArrowDown");
   await expect(chapter).toBeChecked();
+  await expect(chapter).toHaveCSS("outline-style", "solid");
   await expect(order.getByRole("radio", { name: /错题优先/ })).toBeDisabled();
   await expect(broadcast).toBeChecked();
 });

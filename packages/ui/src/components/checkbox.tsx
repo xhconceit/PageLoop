@@ -1,5 +1,6 @@
 import { useImperativeHandle, useLayoutEffect, useRef, type ComponentProps } from "react";
 import { choiceControlStyles } from "../lib/field-styles";
+import { withPointerFocus } from "../lib/pointer-focus";
 import { cn } from "../lib/utils";
 
 type CheckboxProps = Omit<ComponentProps<"input">, "type" | "children"> & {
@@ -17,6 +18,7 @@ function Checkbox({ className, indeterminate = false, onChange, ref, ...props }:
   return (
     <input
       {...props}
+      onPointerDown={withPointerFocus(props.onPointerDown)}
       ref={input}
       type="checkbox"
       data-slot="checkbox"

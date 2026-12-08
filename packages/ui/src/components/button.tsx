@@ -1,6 +1,7 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
+import { withPointerFocus } from "../lib/pointer-focus";
 import { cn } from "../lib/utils";
 
 const buttonBase = [
@@ -124,6 +125,7 @@ function Button({
       className={cn(buttonVariants({ variant, size, shape }), className)}
       disabled={child?.type === "a" ? undefined : disabled}
       {...props}
+      onPointerDown={withPointerFocus(props.onPointerDown)}
       {...guard}
     >
       {content}

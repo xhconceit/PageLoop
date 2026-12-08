@@ -1,6 +1,7 @@
 import { autoUpdate, flip, hide, inline, offset, shift, useFloating } from "@floating-ui/react-dom";
 import { Portal, Toolbar } from "radix-ui";
 import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
+import { hidePointerFocus } from "../lib/pointer-focus";
 import { cn } from "../lib/utils";
 
 const actions = [
@@ -89,10 +90,13 @@ function SelectionToolbar({ targetRef, onAction, className }: SelectionToolbarPr
     };
   }, [targetRef, toolbar]);
 
-  const dismiss = useCallback(() => {
+  const dismiss = useCallback((fromPointer = false) => {
     const target = targetRef.current;
     if (target) {
-      if (toolbar.current?.contains(target.ownerDocument.activeElement)) target.focus({ preventScroll: true });
+      if (toolbar.current?.contains(target.ownerDocument.activeElement)) {
+        target.focus({ preventScroll: true });
+        if (fromPointer) hidePointerFocus(target);
+      }
       if (selectedRange(target)) target.ownerDocument.getSelection()?.removeAllRanges();
     }
     setRange(null);
@@ -139,7 +143,13 @@ function SelectionToolbar({ targetRef, onAction, className }: SelectionToolbarPr
           "select-none border-control-border bg-background font-sans shadow-md dark:bg-control dark:shadow-none",
           className,
         )}
-        onPointerDown={(event) => { if (event.button === 0) event.preventDefault(); }}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          event.preventDefault();
+          // 保持原文选区时，焦点可能仍在正文或上一次用键盘选中的工具上。
+          const focused = event.currentTarget.querySelector<HTMLElement>(":focus") ?? targetRef.current;
+          if (focused) hidePointerFocus(focused);
+        }}
       >
         {actions.map(({ value, label }) => (
           <Toolbar.Button
@@ -150,9 +160,9 @@ function SelectionToolbar({ targetRef, onAction, className }: SelectionToolbarPr
               "hover:bg-practice-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand-accent",
               value === "highlight" && "bg-accent-soft text-brand-accent",
             )}
-            onClick={() => {
+            onClick={(event) => {
               const snapshot = range.cloneRange();
-              dismiss();
+              dismiss(event.detail > 0);
               onAction(value, snapshot);
             }}
           >

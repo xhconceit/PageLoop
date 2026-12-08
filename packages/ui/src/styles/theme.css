@@ -5,6 +5,10 @@
 @custom-variant button-enabled (&:not(:disabled, [aria-disabled="true"]));
 @custom-variant button-disabled (&:is(:disabled, [aria-disabled="true"]));
 
+[data-pageloop-pointer-focus]:focus-visible {
+  outline-style: none;
+}
+
 /* 默认浅色主题。颜色用途见项目根目录 DESIGN.md 的「颜色的用途」。 */
 :root {
   --background: var(--neutral-50);

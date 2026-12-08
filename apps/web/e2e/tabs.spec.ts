@@ -18,6 +18,7 @@ test("学习视图切换选中标签和对应面板，并支持键盘导航", as
 
   await expectView("学习工作区", "正在学习《路由选择入门》");
   await library.click();
+  await expect(library).toHaveCSS("outline-style", "none");
   await expectView("资料库", "已关联 2 道配套练习题");
   await expect(page.getByRole("tabpanel", { name: "学习工作区" })).toBeHidden();
   await notes.click();
@@ -25,6 +26,9 @@ test("学习视图切换选中标签和对应面板，并支持键盘导航", as
 
   await notes.press("ArrowLeft");
   await expect(library).toBeFocused();
+  await expect(library).toHaveCSS("outline-style", "solid");
+  await library.click();
+  await expect(library).toHaveCSS("outline-style", "none");
   await expectView("资料库", "已关联 2 道配套练习题");
   await library.press("ArrowRight");
   await expect(notes).toBeFocused();

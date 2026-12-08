@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ComponentProps } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { Slot, Tabs as TabsPrimitive } from "radix-ui";
 import { cn } from "../lib/utils";
 
@@ -86,15 +86,31 @@ function TabsList({ className, children, ...props }: TabsListProps) {
   );
 }
 
-function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsPrimitive.Trigger>) {
+function TabsTrigger({ className, onMouseDown, onKeyDown, onBlur, ...props }: ComponentProps<typeof TabsPrimitive.Trigger>) {
+  const [pointerFocused, setPointerFocused] = useState(false);
+
   return (
     <TabsPrimitive.Trigger
       {...props}
       data-slot="tabs-trigger"
+      onMouseDown={(event) => {
+        onMouseDown?.(event);
+        // Radix 会在主键按下时主动聚焦，浏览器可能因此匹配 :focus-visible。
+        if (!event.defaultPrevented && event.button === 0 && !event.ctrlKey) setPointerFocused(true);
+      }}
+      onKeyDown={(event) => {
+        setPointerFocused(false);
+        onKeyDown?.(event);
+      }}
+      onBlur={(event) => {
+        setPointerFocused(false);
+        onBlur?.(event);
+      }}
       className={cn(
         "relative shrink-0 cursor-pointer whitespace-nowrap rounded-pill px-3 py-1 font-sans text-xs text-muted-foreground",
         "aria-selected:font-semibold aria-selected:text-foreground",
-        "enabled:hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-accent",
+        "enabled:hover:text-foreground",
+        pointerFocused ? "outline-none" : "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-accent",
         "disabled:cursor-not-allowed disabled:text-field-disabled-foreground forced-colors:aria-selected:underline",
         className,
       )}

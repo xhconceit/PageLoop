@@ -112,4 +112,43 @@ test("窄屏键盘全选原文后可以进入工具栏并按 Escape 返回", asy
   await page.keyboard.press("Escape");
   await expect(toolbar).toBeHidden();
   await expect(passage).toBeFocused();
+  await expect(passage).toHaveCSS("outline-style", "solid");
+});
+
+test("键盘选区改用鼠标标注后去掉描边，再用键盘激活时恢复", async ({ page }) => {
+  await page.goto("/");
+  const passage = page.locator(passageId);
+  const toolbar = page.getByRole("toolbar", { name: toolbarName });
+  const highlight = toolbar.getByRole("button", { name: "高亮" });
+  const underline = toolbar.getByRole("button", { name: "下划线" });
+
+  await passage.focus();
+  await passage.press("ControlOrMeta+a");
+  await expect(passage).toHaveCSS("outline-style", "solid");
+  await underline.click();
+  await expect(passage.locator("u")).toBeVisible();
+  await expect(passage).toBeFocused();
+  await expect(passage).toHaveCSS("outline-style", "none");
+
+  await passage.press("ControlOrMeta+a");
+  await expect(toolbar).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(highlight).toBeFocused();
+  await expect(highlight).toHaveCSS("outline-style", "solid");
+  await highlight.hover();
+  await page.mouse.down();
+  await expect(highlight).toHaveCSS("outline-style", "none");
+  await page.mouse.up();
+  await expect(passage.locator("mark")).toBeVisible();
+  await expect(passage).toBeFocused();
+  await expect(passage).toHaveCSS("outline-style", "none");
+
+  await passage.press("ControlOrMeta+a");
+  await expect(toolbar).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(highlight).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Enter");
+  await expect(toolbar).toBeHidden();
+  await expect(passage).toBeFocused();
+  await expect(passage).toHaveCSS("outline-style", "solid");
 });

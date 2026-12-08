@@ -11,6 +11,14 @@ test("多选题可以同时作答，取消最后一项后恢复整组提示", as
   await prefix.press("Space");
   await expect(aggregate).toBeChecked();
   await expect(prefix).toBeChecked();
+  await expect(prefix).toHaveCSS("outline-style", "solid");
+  await prefix.click();
+  await expect(prefix).not.toBeChecked();
+  await expect(prefix).toBeFocused();
+  await expect(prefix).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Space");
+  await expect(prefix).toBeChecked();
+  await expect(prefix).toHaveCSS("outline-style", "solid");
   await aggregate.uncheck();
   await expect(question).toHaveAccessibleDescription("");
   await prefix.press("Space");
