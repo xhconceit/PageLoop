@@ -4,6 +4,7 @@ import { Banner } from "@pageloop/ui/components/banner";
 import { Button } from "@pageloop/ui/components/button";
 import { Checkbox } from "@pageloop/ui/components/checkbox";
 import { Input } from "@pageloop/ui/components/input";
+import { Progress } from "@pageloop/ui/components/progress";
 import { Radio } from "@pageloop/ui/components/radio";
 import { ReferenceBox } from "@pageloop/ui/components/reference-box";
 import { Select } from "@pageloop/ui/components/select";
@@ -578,6 +579,39 @@ function TabsExamples() {
   );
 }
 
+function ProgressExamples() {
+  const [mastered, setMastered] = useState(false);
+  const pagesRead = 142;
+  const totalPages = 318;
+
+  return (
+    <section aria-labelledby="progress-title" className="mb-8">
+      <h2 id="progress-title" className="text-lg">Progress 进度条</h2>
+      <dl className="mt-3 grid gap-4 rounded-md border border-control-border p-4 text-xs sm:grid-cols-2">
+        <div>
+          <dt id="mastery-label" className="mb-2 font-semibold">章节掌握度</dt>
+          <dd className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Progress value={mastered ? 100 : 68} aria-labelledby="mastery-label" />
+            <Button type="button" size="xs" variant="secondary" onClick={() => setMastered((current) => !current)}>
+              {mastered ? "恢复到 68%" : "标记为已掌握"}
+            </Button>
+          </dd>
+        </div>
+        <div>
+          <dt className="mb-2 flex flex-wrap items-baseline gap-x-2">
+            <span id="reading-progress-label" className="font-semibold">阅读进度</span>
+            <span className="text-muted-foreground tabular-nums">已读 {pagesRead} / {totalPages} 页</span>
+          </dt>
+          <dd>
+            <Progress value={pagesRead} max={totalPages} showPercentage={false}
+              aria-labelledby="reading-progress-label" className="w-full" />
+          </dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
 export default function App() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
 
@@ -604,6 +638,7 @@ export default function App() {
         </header>
 
         <TabsExamples />
+        <ProgressExamples />
         <SelectionToolbarExample />
         <ReferenceBoxExamples />
         <BannerExamples />

@@ -91,6 +91,28 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 | 关联标签与内容 | `TabsTrigger` 和 `TabsContent` 的 `value` | `string` | 是 | 同组内用相同值配对 |
 | 暂停某个入口 | `TabsTrigger` 的 `disabled` | `boolean` | 否 | 默认可选，禁用后方向键跳过该项 |
 
+### 进度条
+
+`Progress` 展示学习进度。章节掌握度可以直接传百分数，书架卡片可以传已读页数和总页数。接口沿用 Radix 的 `value` 和 `max`。参照 React Aria 的做法，由组件根据同一组数值计算填充比例和右侧百分比。[Radix Progress](https://www.radix-ui.com/primitives/docs/components/progress) · [React Aria ProgressBar](https://react-aria.adobe.com/ProgressBar#value)
+
+轨道默认宽 110px、高 6px，轨道与填充的两端都用全圆角。轨道沿用 `control-border`，填充使用 `brand-accent`。右侧间隔 8px，以 `text-muted-foreground` 和等宽数字显示四舍五入后的整数百分比。
+
+首次显示时，填充从零延伸到当前进度。数值变化时，从当前宽度平滑过渡到新位置，沿用 `duration-normal`（210ms）和 `ease-layout`。百分比和读屏数值随数据立即更新。开启“减少动态效果”时，填充直接就位。
+
+| 调用场景 | Prop | 类型 | 是否必填 | 默认行为 |
+| --- | --- | --- | --- | --- |
+| 指定当前掌握度或已读页数 | `value` | `number` | 是 | 相对于总量计算进度，从 0 开始 |
+| 按教材页数计算阅读进度 | `max` | 大于 0 的 `number` | 否 | 默认 100，传入总页数时按页数计算 |
+| 页面已有进度文案时隐藏右侧百分比 | `showPercentage` | `boolean` | 否 | 默认 `true` |
+| 让读屏识别正在展示的进度 | `aria-label` 或 `aria-labelledby` | `string` | 至少一个 | 传入名称，或引用页面上已有标题的 ID |
+
+书架卡片已显示「已读 142 / 318 页」，填充比例约为 45%。传入 `className="w-full"` 让轨道占满卡片内容区。
+
+```tsx
+<Progress aria-label="章节掌握度" value={68} />
+<Progress aria-label="阅读进度" value={142} max={318} showPercentage={false} className="w-full" />
+```
+
 ### 定义共用样式
 
 - **定义位置**　先检查 `packages/ui/src/styles/theme.css`。已有定义可以复用，需要新增的字号、圆角和阴影放在 `@theme` 中。
