@@ -1,11 +1,48 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { expectIndicatorAligned } from "./expect-indicator-aligned";
 
-test("学习视图切换选中标签和对应面板，并支持键盘导航", async ({ page }) => {
+test("标签页表中 12 个预览按外观、方向对照选中与禁用状态", async ({ page }) => {
   await page.goto("/");
-  const tabs = page.getByRole("tablist", { name: "学习视图" });
-  const workspace = tabs.getByRole("tab", { name: "学习工作区" });
-  const library = tabs.getByRole("tab", { name: "资料库" });
-  const notes = tabs.getByRole("tab", { name: "笔记" });
+  const section = page.getByRole("region", { name: "Tabs 标签页", exact: true });
+  await expect(section.getByRole("checkbox")).toHaveCount(0);
+  await expect(section.getByRole("tablist")).toHaveCount(1);
+  await expect(section.getByRole("tablist")).toHaveAccessibleName("文件视图");
+  const table = section.getByRole("table", { name: "Tabs 标签页类型对照" });
+  const states = ["可用", "部分禁用", "全部禁用"];
+  const labels = ["常规", "通知", "隐私"];
+  await expect(table.getByRole("columnheader")).toHaveText(["TabsList 外观", "Tabs 方向", "标签均可用", "部分标签禁用", "全部标签禁用"]);
+  await expect(table.locator("tbody")).toHaveCount(2);
+  await expect(table.getByRole("img")).toHaveCount(12);
+  await expect(table.getByRole("tab")).toHaveCount(0);
+  for (const variant of ["pill", "rail"]) {
+    const body = table.locator("tbody").filter({ has: page.getByText(variant, { exact: true }) });
+    await expect(body.getByRole("row")).toHaveCount(2);
+    for (const [direction, orientation] of [["横排", "horizontal"], ["竖排", "vertical"]]) {
+      const row = body.getByRole("row").filter({ has: page.getByRole("rowheader", { name: direction, exact: true }) });
+      for (const [index, state] of states.entries()) {
+        const preview = row.getByRole("cell").nth(index).getByRole("img");
+        await expect(preview).toHaveAccessibleName(new RegExp(`${variant} ${direction} ${state}`));
+        const list = preview.locator('[data-slot="tabs"][inert] [role="tablist"]');
+        await expect(list).toHaveAttribute("data-variant", variant);
+        await expect(list).toHaveAttribute("aria-orientation", orientation);
+        await expect(list.locator('[role="tab"]')).toHaveText(labels);
+        const disabled = state === "全部禁用" ? labels : state === "部分禁用" ? ["通知"] : [];
+        await expect(list.locator("button:disabled")).toHaveText(disabled);
+        await expect(list.locator('[aria-selected="true"]')).toHaveText(state === "全部禁用" ? [] : ["常规"]);
+        await expect(preview).toHaveAccessibleName(state === "全部禁用" ? /无选中项/ : /已选：常规/);
+        if (disabled.length) await expect(preview).toHaveAccessibleName(new RegExp(`已禁用：${disabled.join("、")}`));
+      }
+    }
+  }
+});
+
+test("文件视图切换选中标签和对应面板，并支持键盘导航", async ({ page }) => {
+  await page.goto("/");
+  const tabs = page.getByRole("tablist", { name: "文件视图" });
+  const allFiles = tabs.getByRole("tab", { name: "全部文件" });
+  const favorites = tabs.getByRole("tab", { name: "已收藏" });
+  const recent = tabs.getByRole("tab", { name: "最近" });
+  await expect(tabs.getByRole("tab", { name: "共享" })).toBeDisabled();
 
   async function expectView(name: string, content: string) {
     const selected = tabs.getByRole("tab", { selected: true });
@@ -16,49 +53,64 @@ test("学习视图切换选中标签和对应面板，并支持键盘导航", as
     await expect(selected).toHaveAttribute("aria-controls", (await panel.getAttribute("id"))!);
   }
 
-  await expectView("学习工作区", "正在学习《路由选择入门》");
-  await library.click();
-  await expect(library).toHaveCSS("outline-style", "none");
-  await expectView("资料库", "已关联 2 道配套练习题");
-  await expect(page.getByRole("tabpanel", { name: "学习工作区" })).toBeHidden();
-  await notes.click();
-  await expectView("笔记", "/24");
+  await expectView("全部文件", "项目计划、会议记录");
+  await favorites.click();
+  await expect(favorites).toHaveCSS("outline-style", "none");
+  await expectView("已收藏", "项目计划");
+  await expect(page.getByRole("tabpanel", { name: "全部文件" })).toBeHidden();
+  await recent.click();
+  await expectView("最近", "会议记录");
 
-  await notes.press("ArrowLeft");
-  await expect(library).toBeFocused();
-  await expect(library).toHaveCSS("outline-style", "solid");
-  await library.click();
-  await expect(library).toHaveCSS("outline-style", "none");
-  await expectView("资料库", "已关联 2 道配套练习题");
-  await library.press("ArrowRight");
-  await expect(notes).toBeFocused();
-  await notes.press("Home");
-  await expect(workspace).toBeFocused();
-  await expectView("学习工作区", "正在学习《路由选择入门》");
-  await workspace.press("End");
-  await expect(notes).toBeFocused();
-  await expectView("笔记", "/24");
-  await notes.press("Tab");
-  await expect(page.getByRole("tabpanel", { name: "笔记" })).toBeFocused();
+  await recent.press("ArrowLeft");
+  await expect(favorites).toBeFocused();
+  await expect(favorites).toHaveCSS("outline-style", "solid");
+  await favorites.click();
+  await expect(favorites).toHaveCSS("outline-style", "none");
+  await expectView("已收藏", "项目计划");
+  await favorites.press("ArrowRight");
+  await expect(recent).toBeFocused();
+  await recent.press("ArrowRight");
+  await expect(allFiles).toBeFocused();
+  await allFiles.press("ArrowLeft");
+  await expect(recent).toBeFocused();
+  await recent.press("Home");
+  await expect(allFiles).toBeFocused();
+  await expectView("全部文件", "项目计划、会议记录");
+  await allFiles.press("End");
+  await expect(recent).toBeFocused();
+  await expectView("最近", "会议记录");
+  await recent.press("Tab");
+  const panel = page.getByRole("tabpanel", { name: "最近" });
+  await expect(panel).toBeFocused();
+  await panel.press("Tab");
+  const previews = page.getByRole("table", { name: "Tabs 标签页类型对照" });
+  expect(await previews.evaluate((table) => table.contains(document.activeElement))).toBe(false);
 });
 
-async function expectIndicatorAligned(indicator: Locator, tab: Locator) {
-  await expect.poll(async () => {
-    const [pill, target] = await Promise.all([indicator.boundingBox(), tab.boundingBox()]);
-    if (!pill || !target) return Infinity;
-    return Math.max(
-      Math.abs(pill.x - target.x), Math.abs(pill.y - target.y),
-      Math.abs(pill.width - target.width), Math.abs(pill.height - target.height),
-    );
-  }).toBeLessThanOrEqual(1);
-}
+test("rail 预览的滑块对齐选中标签，点击和尝试聚焦均不会激活预览项", async ({ page }) => {
+  await page.goto("/");
+  const table = page.getByRole("table", { name: "Tabs 标签页类型对照" });
+  for (const direction of ["横排", "竖排"]) {
+    const preview = table.getByRole("img", { name: new RegExp(`rail ${direction} 可用`) });
+    const selected = preview.locator('[role="tab"][aria-selected="true"]');
+    const second = preview.locator('[role="tab"]').filter({ hasText: "通知" });
+    const indicator = preview.locator('[data-slot="tabs-indicator"]');
+    await expectIndicatorAligned(indicator, selected);
+    await second.click({ force: true });
+    await second.evaluate((tab) => (tab as HTMLElement).focus());
+    await expect(second).not.toBeFocused();
+    await expect(second).toHaveAttribute("aria-selected", "false");
+    await expect(selected).toHaveText("常规");
+    await expectIndicatorAligned(indicator, selected);
+  }
+});
 
 test("375px 宽度下按下、释放和键盘切换标签时高度稳定", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 820 });
   await page.goto("/");
-  const tabs = page.getByRole("tablist", { name: "学习视图" });
-  const library = tabs.getByRole("tab", { name: "资料库" });
-  const notes = tabs.getByRole("tab", { name: "笔记" });
+  const tabs = page.getByRole("tablist", { name: "文件视图" });
+  const favorites = tabs.getByRole("tab", { name: "已收藏" });
+  const recent = tabs.getByRole("tab", { name: "最近" });
   const indicator = tabs.locator('[data-slot="tabs-indicator"]');
   await expectIndicatorAligned(indicator, tabs.getByRole("tab", { selected: true }));
 
@@ -76,14 +128,14 @@ test("375px 宽度下按下、释放和键盘切换标签时高度稳定", async
     }
   }
 
-  await library.hover();
+  await favorites.hover();
   await page.mouse.down();
-  await expect(library).toHaveAttribute("aria-selected", "true");
+  await expect(favorites).toHaveAttribute("aria-selected", "true");
   await expectStable();
   await page.mouse.up();
   await expectStable();
-  await library.press("ArrowRight");
-  await expect(notes).toHaveAttribute("aria-selected", "true");
+  await favorites.press("ArrowRight");
+  await expect(recent).toHaveAttribute("aria-selected", "true");
   await expectStable();
 });
 
@@ -92,15 +144,15 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`选中胶囊在 ${reducedMotion} 时${behavior}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion });
     await page.goto("/");
-    const tabs = page.getByRole("tablist", { name: "学习视图" });
-    const workspace = tabs.getByRole("tab", { name: "学习工作区" });
-    const notes = tabs.getByRole("tab", { name: "笔记" });
+    const tabs = page.getByRole("tablist", { name: "文件视图" });
+    const allFiles = tabs.getByRole("tab", { name: "全部文件" });
+    const recent = tabs.getByRole("tab", { name: "最近" });
     const indicator = tabs.locator('[data-slot="tabs-indicator"]');
     await tabs.scrollIntoViewIfNeeded();
-    await expectIndicatorAligned(indicator, workspace);
+    await expectIndicatorAligned(indicator, allFiles);
     const start = (await indicator.boundingBox())!;
 
-    const target = (await notes.boundingBox())!;
+    const target = (await recent.boundingBox())!;
     // 在胶囊真正经过中点的渲染帧暂停，然后从这个位置点击折返。
     await indicator.evaluate((element, midpoint) => {
       element.addEventListener("transitionrun", () => {
@@ -117,14 +169,14 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       }, { once: true });
     }, (start.x + target.x) / 2);
 
-    await notes.click();
-    await expect(notes).toHaveAttribute("aria-selected", "true");
+    await recent.click();
+    await expect(recent).toHaveAttribute("aria-selected", "true");
     const hasPausedTransition = () => indicator.evaluate((element) =>
       element.getAnimations().some((animation) => animation.playState === "paused"));
     if (reducedMotion === "no-preference") {
       await expect.poll(hasPausedTransition).toBe(true);
       const middle = (await indicator.boundingBox())!;
-      const target = (await notes.boundingBox())!;
+      const target = (await recent.boundingBox())!;
       expect(middle.x).toBeGreaterThan(start.x);
       expect(middle.x).toBeLessThan(target.x);
       expect(middle.width).toBeLessThan(start.width);
@@ -137,13 +189,13 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
         } while (positions.at(-1)! > homeX + 1 && positions.length < 120);
         return positions;
       }, start.x);
-      await workspace.click();
+      await allFiles.click();
       const frames = await returning;
       expect(Math.max(...frames)).toBeLessThanOrEqual(middle.x + 1);
       expect(frames.some((x) => x > start.x + 1 && x < middle.x - 1)).toBe(true);
-      await expectIndicatorAligned(indicator, workspace);
+      await expectIndicatorAligned(indicator, allFiles);
     } else {
-      await expectIndicatorAligned(indicator, notes);
+      await expectIndicatorAligned(indicator, recent);
     }
     expect(await hasPausedTransition()).toBe(false);
   });

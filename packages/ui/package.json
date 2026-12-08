@@ -8,6 +8,7 @@
     "./styles.css": "./src/styles/theme.css",
     "./lib/*": "./src/lib/*.ts",
     "./components/*": "./src/components/*.tsx",
+    "./pages/component-examples": "./src/pages/component-examples.tsx",
     "./hooks/*": "./src/hooks/*.ts"
   },
   "peerDependencies": {
@@ -15,7 +16,6 @@
     "react-dom": "^19.3.0"
   },
   "dependencies": {
-    "@floating-ui/react-dom": "^2.1.9",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.84.0",

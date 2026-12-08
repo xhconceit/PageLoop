@@ -6,13 +6,65 @@ test("应用骨架可以加载", async ({ page }) => {
   await expect(page.locator("#root")).toBeAttached();
 });
 
-test("默认窗口首屏可见分栏开关，直达链接在首次加载后定位到标题", async ({ page }) => {
+test("默认窗口首屏可见分栏显隐控件，直达链接在首次加载后定位到标题", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 });
   await page.goto("/");
-  await expect(page.getByRole("group", { name: "分栏开关" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("group", { name: "分栏显隐控件" })).toBeInViewport({ ratio: 1 });
 
   await page.goto("about:blank");
   await page.goto("/#pager-title");
   await expect.poll(() => page.locator("#pager-title").evaluate((heading) =>
     Math.abs(heading.getBoundingClientRect().top))).toBeLessThanOrEqual(1);
+});
+
+test("组件目录按用途分组，每个中英文链接跳转到对应示例", async ({ page }) => {
+  await page.goto("/");
+  const directory = page.getByRole("navigation", { name: "组件目录" });
+  await expect(directory).toBeVisible();
+
+  const headings = await page.locator("main section h2[id]").evaluateAll((elements) =>
+    elements.map((heading) => ({
+      name: heading.textContent!.trim(),
+      hash: "#" + heading.id,
+    })));
+  await expect(directory.getByRole("link")).toHaveCount(headings.length);
+  for (const { name, hash } of headings) {
+    const link = directory.locator(`a[href="${hash}"]`);
+    await expect(link).toHaveCount(1);
+    await expect(link).toHaveAccessibleName(name);
+  }
+
+  const groups = {
+    表单: "Input 输入框",
+    导航: "Expander 分栏显隐控件",
+    反馈: "Banner 反馈横幅",
+    操作: "Button 按钮",
+    信息展示: "Badge 徽标",
+  };
+  for (const [group, name] of Object.entries(groups)) {
+    const list = directory.getByRole("list", { name: group, exact: true });
+    await expect(list.getByRole("link", { name, exact: true })).toBeVisible();
+  }
+  await directory.getByRole("link", { name: "Button 按钮", exact: true }).click();
+  await expect(page).toHaveURL(/#button-title$/);
+  const buttonHeading = page.getByRole("heading", { name: "Button 按钮" });
+  await expect.poll(() => buttonHeading.evaluate((heading) =>
+    Math.abs(heading.getBoundingClientRect().top))).toBeLessThanOrEqual(1);
+});
+
+test("窄屏目录支持键盘展开和跳转，选择后收起", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const directory = page.getByRole("navigation", { name: "组件目录" });
+  const toggle = directory.getByRole("button", { name: "组件目录" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const link = directory.getByRole("link", { name: "Input 输入框", exact: true });
+  await expect(link).toBeVisible();
+  await link.press("Enter");
+  await expect(page).toHaveURL(/#input-title$/);
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(link).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Input 输入框" })).toBeInViewport({ ratio: 1 });
 });

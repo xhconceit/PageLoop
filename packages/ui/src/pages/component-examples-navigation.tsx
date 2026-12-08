@@ -1,0 +1,80 @@
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { Button } from "../components/button";
+
+const categories = ["表单", "导航", "反馈", "操作", "信息展示"] as const;
+
+type ComponentExampleLink = {
+  id: string;
+  name: string;
+  label: string;
+  category: (typeof categories)[number];
+};
+
+export function ComponentExamplesNavigation({ entries }: { entries: readonly ComponentExampleLink[] }) {
+  const [open, setOpen] = useState(false);
+  const [currentId, setCurrentId] = useState(entries[0]?.id);
+  const toggle = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const headings = entries.map(({ id }) => document.getElementById(id)).filter((el) => el !== null);
+    if (!headings.length) return;
+    let frame = 0;
+    function updateCurrent() {
+      frame = 0;
+      const top = parseFloat(getComputedStyle(headings[0]).scrollMarginTop) + 1;
+      const current = headings.findLast((heading) => heading.getBoundingClientRect().top <= top);
+      setCurrentId((current ?? headings[0]).id);
+    }
+    function scheduleUpdate() {
+      if (!frame) frame = requestAnimationFrame(updateCurrent);
+    }
+    updateCurrent();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+    };
+  }, [entries]);
+
+  return (
+    <nav aria-label="组件目录"
+      className="sticky top-0 z-(--z-sticky) self-start border-b border-control-border bg-background py-1.5 md:top-4 md:max-h-[calc(100dvh-2rem)] md:overflow-y-auto md:border-r md:border-b-0 md:py-0 md:pr-3"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") {
+          setOpen(false);
+          toggle.current?.focus();
+        }
+      }}>
+      <p className="mb-2 hidden px-3 text-xs font-semibold text-muted-foreground md:block">组件目录</p>
+      <Button ref={toggle} type="button" variant="secondary" size="sm" className="gap-2 md:hidden"
+        aria-expanded={open} aria-controls="component-examples-links" onClick={() => setOpen(!open)}>
+        组件目录 <ChevronDown aria-hidden="true" className={`size-4 ${open ? "rotate-180" : ""}`} />
+      </Button>
+      <div id="component-examples-links"
+        className={`${open ? "block" : "hidden"} absolute inset-x-0 top-full max-h-[60dvh] space-y-3 overflow-y-auto rounded-md border border-control-border bg-background p-2 shadow-md md:static md:block md:max-h-none md:overflow-visible md:rounded-none md:border-0 md:p-0 md:shadow-none`}>
+        {categories.map((category) => (
+          <div key={category}>
+            <h2 id={`component-category-${category}`} className="px-3 py-1 text-xs font-semibold">{category}</h2>
+            <ul aria-labelledby={`component-category-${category}`}>
+              {entries.filter((entry) => entry.category === category).map(({ id, name, label }) => (
+                <li key={id}>
+                  <a href={`#${id}`} aria-current={currentId === id ? "location" : undefined}
+                    onClick={() => setOpen(false)}
+                    className="flex flex-wrap items-baseline gap-x-2 rounded-sm px-3 py-1.5 text-sm text-muted-foreground hover:bg-practice-surface hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-accent aria-[current=location]:bg-accent-soft aria-[current=location]:font-semibold aria-[current=location]:text-brand-accent">
+                    <span>{name}</span> <span className="text-xs">{label}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </nav>
+  );
+}

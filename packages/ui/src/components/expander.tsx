@@ -3,36 +3,38 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 
-type SplitView = "both" | "reader" | "sidebar";
+type SplitView = "both" | "first" | "second";
 
-type PaneToggleProps = Omit<ComponentProps<"div">, "children" | "role"> & {
+type Pane = { id: string; label: string };
+
+type ExpanderProps = Omit<ComponentProps<"div">, "children" | "role"> & {
   view: SplitView;
   onViewChange: (view: SplitView) => void;
-  readerId: string;
-  sidebarId: string;
+  firstPane: Pane;
+  secondPane: Pane;
 };
 
-function PaneToggle({ view, onViewChange, readerId, sidebarId, className, ...props }: PaneToggleProps) {
+function Expander({ view, onViewChange, firstPane, secondPane, className, ...props }: ExpanderProps) {
   const panels = [
-    { side: "reader", opposite: "sidebar", name: "原文", id: readerId, Arrow: ChevronLeft },
-    { side: "sidebar", opposite: "reader", name: "右侧栏", id: sidebarId, Arrow: ChevronRight },
+    { side: "first", opposite: "second", pane: firstPane, Arrow: ChevronLeft },
+    { side: "second", opposite: "first", pane: secondPane, Arrow: ChevronRight },
   ] as const;
 
   return (
     <div
       role="group"
-      aria-label="分栏开关"
+      aria-label="分栏显隐控件"
       {...props}
-      data-slot="pane-toggle"
+      data-slot="expander"
       className={cn(
         "inline-flex w-fit shrink-0 flex-col items-center gap-1 rounded-pill border border-control-border p-1",
         "bg-practice-surface shadow-xs",
         className,
       )}
     >
-      {panels.map(({ side, opposite, name, id, Arrow }) => {
+      {panels.map(({ side, opposite, pane, Arrow }) => {
         const expanded = view !== opposite;
-        const action = `${expanded ? "隐藏" : "显示"}${name}`;
+        const action = `${expanded ? "隐藏" : "显示"}${pane.label}`;
 
         return (
           <Button
@@ -47,7 +49,7 @@ function PaneToggle({ view, onViewChange, readerId, sidebarId, className, ...pro
             )}
             title={action}
             aria-label={action}
-            aria-controls={id}
+            aria-controls={pane.id}
             aria-expanded={expanded}
             disabled={view === side}
             onClick={() => onViewChange(expanded ? opposite : "both")}
@@ -63,4 +65,4 @@ function PaneToggle({ view, onViewChange, readerId, sidebarId, className, ...pro
   );
 }
 
-export { PaneToggle, type SplitView };
+export { Expander, type SplitView };

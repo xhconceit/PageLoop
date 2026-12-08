@@ -1,13 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-test("学习笔记从三行增高到六行，继续输入时在框内滚动", async ({ page }) => {
+test("必填留言从三行增高到六行，继续输入时在框内滚动", async ({ page }) => {
   await page.goto("/");
-  const note = page.getByRole("textbox", { name: /学习笔记/ });
-  const height = () => note.evaluate((field) => field.clientHeight);
-  const overflows = () => note.evaluate((field) => field.scrollHeight > field.clientHeight);
-  const fillLines = (count: number) => note.fill(Array(count).fill("笔记").join("\n"));
+  const comment = page.getByRole("textbox", { name: "留言（必填）", exact: true });
+  const height = () => comment.evaluate((field) => field.clientHeight);
+  const overflows = () => comment.evaluate((field) => field.scrollHeight > field.clientHeight);
+  const fillLines = (count: number) => comment.fill(Array(count).fill("留言").join("\n"));
 
   await fillLines(1);
+  await expect(comment).toHaveAttribute("aria-invalid", "false");
   const minimum = await height();
   await fillLines(3);
   expect(await height()).toBe(minimum);
@@ -21,6 +22,7 @@ test("学习笔记从三行增高到六行，继续输入时在框内滚动", as
   await fillLines(7);
   expect(await height()).toBe(maximum);
   expect(await overflows()).toBe(true);
-  await note.fill("");
+  await comment.fill("");
+  await expect(comment).toHaveAttribute("aria-invalid", "true");
   expect(await height()).toBe(minimum);
 });

@@ -61,35 +61,41 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 | 标识作答结果 | `variant` | `success`、`error` | 是 | 成功使用 `role="status"`，错误使用 `role="alert"` |
 | 解释结果或指出如何修正 | `children` | `ReactNode` | 是 | 显示传入的文案，空间不足时自动换行 |
 
-### 参考解析框
+### 分段控件
 
-`ReferenceBox` 用信息图标、加粗标题和描边框展示提交后的参考内容。参考答案和自评对照共用同一套外观。页面可以传入一段解析，也可以并列列出学生作答与参考答案，再用单选框记录自评。[Radix Themes Callout](https://www.radix-ui.com/themes/docs/components/callout)
+阅读侧栏和绘图工具选择器共用 `Segments` 和 `Segment`。组负责排列与背景，内部的 `Indicator` 按 `activeSelector` 跟随当前项。同一组内的按钮沿用组的外观。[分段控件实现](packages/ui/src/components/segments.tsx)
 
-| 调用场景 | Prop | 类型 | 是否必填 | 默认行为 |
-| --- | --- | --- | --- | --- |
-| 标明框内内容的用途 | `heading` | `string` | 否 | 显示「参考解析」，也可传入「参考答案」或「自评对照」 |
-| 展示答案、解析或自评控件 | `children` | `ReactNode` | 是 | 按页面提供的顺序展示内容 |
-
-### 划词浮动工具栏
-
-`SelectionToolbar` 用于阅读区的文本选区。工具栏默认贴近选区上方，空间不足时移到下方，随正文滚动更新位置。高亮、下划线、记笔记、复制都作用于当前选中的原文。文字跨行或重复出现时，页面通过 `Range` 的起止位置定位。工具栏内用左右方向键切换操作，按 Escape 收起。[Floating UI 选区定位](https://floating-ui.com/docs/virtual-elements#getclientrects) · [Radix Toolbar 键盘操作](https://www.radix-ui.com/primitives/docs/components/toolbar#keyboard-interactions)
-
-| 调用场景 | Prop | 类型 | 是否必填 | 默认行为 |
-| --- | --- | --- | --- | --- |
-| 指定允许划词的正文 | `targetRef` | `RefObject<HTMLElement \| null>` | 是 | 两个选区端点都在正文内且包含非空白文字时显示 |
-| 处理原文标注或复制 | `onAction` | `(action: SelectionAction, range: Range) => void` | 是 | 选择工具后传出操作和选区副本，由页面保存标注或写入剪贴板 |
+| 用法 | 外观与方向 | 当前项和操作 |
+| --- | --- | --- |
+| 阅读侧栏 | `rail`，竖排，浅底与带阴影的选中块 | Tabs 维护选中的「练习」「笔记」或「书架」，上下键切换面板 |
+| 绘图工具选择器 | `toolbar`，横排或竖排，浅朱砂色指示块 | 在「选择」「画笔」「橡皮」「文本」之间切换，`aria-pressed` 标识当前工具 |
+| 学习视图标签 | 默认 `pill` 外观，可横排或竖排 | Tabs 维护选中标签及面板关联 |
 
 ### 标签页
 
-每个标签对应同一页面内的一个内容面板，因此组件命名为 `Tabs`（标签页）。点击标签或用左右方向键切换时，带轻阴影的选中胶囊从原标签滑到新标签，宽度随标签文字调整。开启系统的“减少动态效果”后，胶囊直接就位。Tab 键进入当前内容面板。选中状态、焦点移动和标签与面板的关联沿用 Radix Tabs。[Radix Tabs](https://www.radix-ui.com/primitives/docs/components/tabs) · [shadcn/ui Tabs](https://ui.shadcn.com/docs/components/radix/tabs)
+每个标签对应同一页面内的一个内容面板。点击标签即可切换，横排用左右方向键，竖排用上下方向键。带轻阴影的选中胶囊随标签移动并调整大小，开启系统的“减少动态效果”后直接就位。Tab 键进入当前内容面板。选中状态、焦点移动和标签与面板的关联沿用 Radix Tabs。[Radix Tabs](https://www.radix-ui.com/primitives/docs/components/tabs) · [shadcn/ui Tabs](https://ui.shadcn.com/docs/components/radix/tabs)
 
 | 调用场景 | 组件和 Prop | 类型 | 是否必填 | 默认行为 |
 | --- | --- | --- | --- | --- |
 | 指定初始视图或让页面控制当前视图 | `Tabs` 的 `defaultValue` 或 `value` | `string` | 至少一个 | 使用页面给出的标签值 |
+| 设置标签排列方向 | `Tabs` 的 `orientation` | `"horizontal"` 或 `"vertical"` | 否 | 默认横排。在根组件设置方向，标签列表、指示器和方向键随之切换。 |
+| 显示紧凑的阅读侧栏 | `TabsList` 的 `variant` | `"pill"` 或 `"rail"` | 否 | 默认 `pill`，侧栏示例使用 `rail` |
 | 响应视图切换 | `Tabs` 的 `onValueChange` | `(value: string) => void` | 否 | 非受控模式下由组件切换 |
 | 命名这组视图 | `TabsList` 的 `aria-label` 或 `aria-labelledby` | `string` | 至少一个 | 供读屏识别整组标签 |
 | 关联标签与内容 | `TabsTrigger` 和 `TabsContent` 的 `value` | `string` | 是 | 同组内用相同值配对 |
 | 暂停某个入口 | `TabsTrigger` 的 `disabled` | `boolean` | 否 | 默认可选，禁用后方向键跳过该项 |
+
+### 选中指示器
+
+`Indicator` 在同一个相对定位容器内跟随选中项，按该项的位置和大小绘制胶囊。首次显示时直接对齐，切换时平滑移动，开启“减少动态效果”时直接就位。选中状态和键盘操作由所在控件管理。组件名用单词 `Indicator` 表达标记当前项的用途。[React Aria SelectionIndicator](https://react-aria.adobe.com/selection#animated-selectionindicator) · [Mantine FloatingIndicator](https://mantine.dev/core/floating-indicator/) · [Base UI Tabs.Indicator](https://base-ui.com/react/components/tabs)
+
+| Prop | 类型 | 是否必填 | 用途 |
+| --- | --- | --- | --- |
+| `activeSelector` | `string` | 是 | 在父容器内匹配当前选中项的 CSS 选择器。没有匹配项时隐藏胶囊。 |
+| `orientation` | `"horizontal"` 或 `"vertical"` | 否 | 优先使用显式值，省略时读取直接父容器的 `aria-orientation`，两者均省略时按横排处理。 |
+| `className` | `string` | 否 | 调整胶囊的底色、圆角或阴影。 |
+
+独立用于按钮组时，把指示器与按钮放在同一个 `relative flex` 容器中。竖排时给容器加 `flex-col`，并为指示器指定 `orientation="vertical"`。页面更新按钮的 `aria-pressed`，指示器通过 `button[aria-pressed="true"]` 跟随选中项。`TabsList` 内置的指示器读取列表的 `aria-orientation`，通过 `[role="tab"][aria-selected="true"]` 跟随 Radix 选中的标签。
 
 ### 进度条
 
@@ -115,40 +121,60 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 
 ### 页码分页器
 
-`Pager` 用于逐页阅读和逐题练习。页面持有当前位置，收到翻页回调后更新教材或题目，让内容与页码保持一致。这种受控用法参考 Mantine Pagination。参照 MUI Pagination，为导航区域和两个箭头按钮分别提供读屏名称，让学习者能区分教材翻页与练习切题。[Mantine 受控分页](https://mantine.dev/core/pagination/#controlled) · [MUI 分页无障碍说明](https://mui.com/material-ui/react-pagination/#accessibility)
+`Pager` 在一组有序内容中翻到上一项或下一项。页面持有当前位置，在 `onPageChange` 中更新页码和内容。同一页若有多个分页器，可以分别命名导航区域，方便读屏用户区分。[Mantine 受控分页](https://mantine.dev/core/pagination/#controlled) · [MUI 分页无障碍说明](https://mui.com/material-ui/react-pagination/#accessibility)
 
-左右箭头各置于直径 24px 的圆形按钮中，与中间读数间隔 8px。教材显示「142 / 318 页」，练习显示「第 3 / 18 题」，数字使用 `tabular-nums`。Tab 聚焦可用按钮，Enter 或空格翻动一页或一题。首页禁用向前按钮，末页禁用向后按钮。只有一项时两端都禁用，总数为零时显示「暂无页码」或「暂无题目」。
+左右箭头各置于直径 24px 的圆形按钮中，与中间读数间隔 8px，数字使用 `tabular-nums`。Tab 聚焦可用按钮，Enter 或空格翻页。首页禁用向前按钮，末页禁用向后按钮。只有一项或总数为零时，两端都禁用。
 
 | 调用场景 | Prop | 类型 | 是否必填 | 默认行为 |
 | --- | --- | --- | --- | --- |
-| 指定当前页码或题号 | `page` | `number` | 是 | 从 1 开始计数 |
-| 确定可翻阅范围 | `total` | `number` | 是 | 表示总页数或总题数 |
-| 翻到相邻位置 | `onPageChange` | `(nextPage: number) => void` | 是 | 将目标页码或题号传给页面 |
-| 选择读数格式和按钮名称 | `unit` | `"page"` 或 `"question"` | 否 | 默认 `"page"`，按钮读作「上一页」「下一页」。练习模式读作「上一题」「下一题」 |
-| 区分同一页面上的导航区域 | `aria-label` 或 `aria-labelledby` | `string` | 否 | 默认名称随单位切换为「教材分页」或「练习分页」 |
+| 指定当前位置 | `page` | `number` | 是 | 从 1 开始计数 |
+| 确定可翻阅范围 | `total` | `number` | 是 | 表示总项数 |
+| 翻到相邻位置 | `onPageChange` | `(nextPage: number) => void` | 是 | 将目标位置传给页面 |
+| 自定义翻页按钮、空状态或读数 | `labels` | 对象，各字段均可省略 | 否 | 仅覆盖传入的字段，其余沿用默认文案 |
+| 区分同一页面上的导航区域 | `aria-label` 或 `aria-labelledby` | `string` | 否 | 默认名称为「分页」。可直接指定名称，或引用页面上的标题 ID |
+
+`labels.previous`、`labels.next` 和 `labels.empty` 均为字符串，默认分别是「上一页」「下一页」「暂无页码」。`labels.status` 的签名为 `(page: number, total: number) => string`，默认返回「当前页 / 总页数 页」，例如「142 / 318 页」。有页时调用 `status`，总数为零时显示 `empty`。
 
 ```tsx
-<Pager page={page} total={318} onPageChange={setPage} />
-<Pager page={question} total={18} unit="question" onPageChange={setQuestion} />
+<Pager aria-label="教材分页" page={page} total={318} onPageChange={setPage} />
+
+<Pager
+  aria-label="练习分页"
+  page={question}
+  total={18}
+  onPageChange={setQuestion}
+  labels={{
+    previous: "上一题",
+    next: "下一题",
+    empty: "暂无题目",
+    status: (page, total) => `第 ${page} / ${total} 题`,
+  }}
+/>
 ```
 
-### 分栏开关
+### 分栏显隐控件
 
-`PaneToggle` 放在原文和右侧栏之间。双栏显示时，上方左箭头收起原文，下方右箭头收起右侧栏。收起一栏后，对应按钮的箭头反向，再次按下即可恢复双栏。另一按钮此时禁用，保留当前唯一可见的内容。页面用一个 `SplitView` 同时决定两栏的布局和按钮状态，沿用受控展开组件由页面接收状态变更的做法。[Radix Collapsible](https://www.radix-ui.com/primitives/docs/components/collapsible#root)
+`Expander` 控制两个面板的可见性。页面按渲染顺序传入 `firstPane` 和 `secondPane`，并用 `view` 决定显示哪些面板。两个面板都可见时，每个按钮都能收起对应面板。只显示一个面板时，该面板的按钮禁用，另一个按钮用来恢复双栏。[Radix Collapsible](https://www.radix-ui.com/primitives/docs/components/collapsible#root)
 
 胶囊有 1px 边框、全圆角和轻阴影。两个 18 × 28px 按钮竖排，胶囊内边距和按钮间距均为 4px。悬停时用 `accent-soft` 底色和 `brand-accent` 箭头。分栏展开或收起使用 210ms 的 `ease-layout` 过渡。开启“减少动态效果”时直接就位。
 
-Tab 移到可用按钮，Enter 或空格切换对应面板。按钮保留键盘焦点，通过 `aria-expanded` 报告展开状态，`aria-controls` 指向面板 ID。按钮名称随动作更新，例如「隐藏原文」和「显示原文」。[WAI-ARIA Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)
+Tab 移到可用按钮，Enter 或空格切换对应面板。按钮保留键盘焦点，通过 `aria-expanded` 报告展开状态，`aria-controls` 指向对应面板的 `id`。组件使用页面传入的 `label` 为按钮命名。例如，名称为「预览」的面板展开时，按钮名为「隐藏预览」，收起后变为「显示预览」。[WAI-ARIA Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)
 
 | 调用场景 | Prop | 类型 | 是否必填 | 默认行为 |
 | --- | --- | --- | --- | --- |
-| 指定可见面板 | `view` | `SplitView` | 是 | `"both"` 显示双栏，`"reader"` 只显示原文，`"sidebar"` 只显示右侧栏 |
+| 指定可见面板 | `view` | `SplitView` | 是 | `"both"` 显示双栏，`"first"` 只显示第一个面板，`"second"` 只显示第二个面板 |
 | 响应展开或收起 | `onViewChange` | `(view: SplitView) => void` | 是 | 将下一种布局传给页面 |
-| 关联两个受控面板 | `readerId`、`sidebarId` | `string` | 均必填 | 分别对应原文和右侧栏的元素 ID |
-| 区分多组分栏控件 | `aria-label` | `string` | 否 | 默认「分栏开关」 |
+| 关联第一个面板 | `firstPane` | `{ id: string; label: string }` | 是 | 关联面板的元素 ID，并用名称生成按钮提示 |
+| 关联第二个面板 | `secondPane` | `{ id: string; label: string }` | 是 | 关联面板的元素 ID，并用名称生成按钮提示 |
+| 区分多组分栏控件 | `aria-label` | `string` | 否 | 默认「分栏显隐控件」 |
 
 ```tsx
-<PaneToggle view={view} onViewChange={setView} readerId="reader-panel" sidebarId="practice-panel" />
+<Expander
+  view={view}
+  onViewChange={setView}
+  firstPane={{ id: "editor-panel", label: "编辑器" }}
+  secondPane={{ id: "preview-panel", label: "预览" }}
+/>
 ```
 
 ### 定义共用样式
@@ -198,7 +224,7 @@ Tab 移到可用按钮，Enter 或空格切换对应面板。按钮保留键盘�
 | 微圆角 XS            | 划词高亮、多选题复选框                     | 3–5px                          |
 | 小圆角 SM            | 工具栏按钮、书架封面、下拉菜单项           | 6–8px                          |
 | 中圆角 MD            | 答题选项卡片、输入框、答案解析框、目录浮层 | 9–10px                         |
-| 大圆角 LG            | 资料库书籍卡片、划词浮动工具条、笔记卡片   | 12–14px                        |
+| 大圆角 LG            | 资料库书籍卡片、笔记卡片                   | 12–14px                        |
 | 超大圆角 XL          | 应用窗口外框、导入资料弹窗、添加笔记弹窗   | 16–18px                        |
 | 全圆角 Pill / Circle | 状态徽标、专注模式收起手柄、单选圆点       | 胶囊形用 `999px`，正圆用 `50%` |
 
@@ -209,7 +235,7 @@ Tab 移到可用按钮，Enter 或空格切换对应面板。按钮保留键盘�
 | 用途     | 适用组件与状态                       | 阴影尺寸（水平偏移、垂直偏移、模糊半径） |
 | -------- | ------------------------------------ | ---------------------------------------- |
 | 轻阴影   | 书架卡片                             | 默认 `0 2px 9px`，悬停时 `0 3px 12px`    |
-| 浮层阴影 | 目录菜单、字号调节面板、划词工具条   | `0 7px 24px`                             |
+| 浮层阴影 | 目录菜单、字号调节面板               | `0 7px 24px`                             |
 | 弹窗阴影 | 导入资料弹窗、添加笔记弹窗、窗口框架 | `0 15px 50px` 或 `0 15px 64px`           |
 
 ### 堆叠顺序
@@ -218,7 +244,7 @@ Tab 移到可用按钮，Enter 或空格切换对应面板。按钮保留键盘�
 | ---------- | -------------------------------- | ------- |
 | 基础内容   | 教材正文、练习卡片、分割线       | 1–2     |
 | 顶栏与手柄 | 顶部导航栏、专注模式收起手柄     | 10–20   |
-| 页面浮层   | 下拉菜单、划词工具条             | 40      |
+| 页面浮层   | 下拉菜单、字号调节面板             | 40      |
 | 模态层     | 遮罩与弹窗，弹窗内容位于遮罩前方 | 100     |
 
 ## 动效与过渡

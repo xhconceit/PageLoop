@@ -1,49 +1,52 @@
 import { expect, test } from "@playwright/test";
 
-test("教材和练习分别翻页，教材分页支持鼠标和键盘", async ({ page }) => {
-  await page.goto("/");
-  const reader = page.getByRole("navigation", { name: "教材分页" });
-  const quiz = page.getByRole("navigation", { name: "练习分页" });
-  const readerPage = reader.getByRole("status");
-  const question = quiz.getByRole("status");
-  await expect(readerPage).toHaveText("142 / 318 页");
-  await expect(question).toHaveText("第 3 / 18 题");
-
-  await reader.getByRole("button", { name: "上一页" }).click();
-  await expect(readerPage).toHaveText("141 / 318 页");
-  await page.keyboard.press("Tab");
-  await expect(reader.getByRole("button", { name: "下一页" })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(readerPage).toHaveText("142 / 318 页");
-  await page.keyboard.press("Space");
-  await expect(readerPage).toHaveText("143 / 318 页");
-  await expect(question).toHaveText("第 3 / 18 题");
-
-  await quiz.getByRole("button", { name: "下一题" }).click();
-  await expect(question).toHaveText("第 4 / 18 题");
-  await expect(readerPage).toHaveText("143 / 318 页");
+test("分页表直接展示五种初始位置的默认与自定义文案", async ({ page }) => {
+  await page.goto("/#pager-title");
+  const table = page.getByRole("table", { name: "分页示例" });
+  await expect(table.getByRole("columnheader")).toHaveText(["初始位置", "默认文案", "自定义文案"]);
+  await expect(table.getByRole("navigation")).toHaveCount(1);
+  await expect(table.getByRole("rowheader")).toHaveText(["中间页", "首页", "末页", "仅一项", "空数据"]);
+  const cases = [
+    { label: "中间页", normal: "3 / 5 页", custom: "第 3 / 5 项", previousDisabled: false, nextDisabled: false },
+    { label: "首页", normal: "1 / 5 页", custom: "第 1 / 5 项", previousDisabled: true, nextDisabled: false },
+    { label: "末页", normal: "5 / 5 页", custom: "第 5 / 5 项", previousDisabled: false, nextDisabled: true },
+    { label: "仅一项", normal: "1 / 1 页", custom: "第 1 / 1 项", previousDisabled: true, nextDisabled: true },
+    { label: "空数据", normal: "暂无页码", custom: "暂无条目", previousDisabled: true, nextDisabled: true },
+  ];
+  for (const example of cases) {
+    const row = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: example.label }) });
+    const samples = row.locator('[data-slot="pager"]');
+    await expect(samples).toHaveCount(2);
+    for (const [index, text] of [example.normal, example.custom].entries()) {
+      const sample = samples.nth(index);
+      await expect(sample.locator('[role="status"]')).toHaveText(text);
+      const [previous, next] = index === 0 ? ["上一页", "下一页"] : ["上一项", "下一项"];
+      await expect(sample.locator(`button[aria-label="${previous}"]`)).toBeEnabled({ enabled: !example.previousDisabled });
+      await expect(sample.locator(`button[aria-label="${next}"]`)).toBeEnabled({ enabled: !example.nextDisabled });
+    }
+  }
 });
 
-test("练习分页到达首尾后禁用对应按钮，可以反向翻回", async ({ page }) => {
-  await page.goto("/");
-  const quiz = page.getByRole("navigation", { name: "练习分页" });
-  const question = quiz.getByRole("status");
-  const previous = quiz.getByRole("button", { name: "上一题" });
-  const next = quiz.getByRole("button", { name: "下一题" });
-
+test("键盘和鼠标可在同一示例中翻页，首尾禁用对应方向", async ({ page }) => {
+  await page.goto("/#pager-title");
+  const table = page.getByRole("table", { name: "分页示例" });
+  const pager = table.getByRole("navigation", { name: "分页" });
+  const previous = pager.getByRole("button", { name: "上一页" });
+  const next = pager.getByRole("button", { name: "下一页" });
+  const status = pager.getByRole("status");
+  await previous.press("Space");
+  await expect(status).toHaveText("2 / 5 页");
+  await page.keyboard.press("Tab");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(status).toHaveText("3 / 5 页");
   await previous.click();
-  await page.keyboard.press("Space");
+  await previous.click();
+  await expect(status).toHaveText("1 / 5 页");
   await expect(previous).toBeDisabled();
-  await previous.click({ force: true });
-  await expect(question).toHaveText("第 1 / 18 题");
-
-  await next.click();
-  for (let current = 2; current < 18; current++) await page.keyboard.press("Enter");
+  for (let click = 0; click < 4; click++) await next.click();
+  await expect(status).toHaveText("5 / 5 页");
   await expect(next).toBeDisabled();
-  await next.click({ force: true });
-  await expect(question).toHaveText("第 18 / 18 题");
-
   await previous.click();
-  await expect(question).toHaveText("第 17 / 18 题");
   await expect(next).toBeEnabled();
 });

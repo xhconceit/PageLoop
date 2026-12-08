@@ -1,46 +1,50 @@
 import { expect, test } from "@playwright/test";
 
-test("多选题可以同时作答，取消最后一项后恢复整组提示", async ({ page }) => {
+test("逐项选择与全选联动，取消最后一项后恢复提示", async ({ page }) => {
   await page.goto("/");
-  const question = page.getByRole("group", { name: /CIDR 有哪些特点/ });
-  const aggregate = question.getByRole("checkbox", { name: /支持超网路由聚合/ });
-  const prefix = question.getByRole("checkbox", { name: /用前缀长度表示网络范围/ });
-
-  await expect(question).toHaveAccessibleDescription("请至少选择一项。");
-  await question.getByText("支持超网路由聚合").click();
-  await prefix.press("Space");
-  await expect(aggregate).toBeChecked();
-  await expect(prefix).toBeChecked();
-  await expect(prefix).toHaveCSS("outline-style", "solid");
-  await prefix.click();
-  await expect(prefix).not.toBeChecked();
-  await expect(prefix).toBeFocused();
-  await expect(prefix).toHaveCSS("outline-style", "none");
-  await page.keyboard.press("Space");
-  await expect(prefix).toBeChecked();
-  await expect(prefix).toHaveCSS("outline-style", "solid");
-  await aggregate.uncheck();
-  await expect(question).toHaveAccessibleDescription("");
-  await prefix.press("Space");
-  await expect(question).toHaveAccessibleDescription("请至少选择一项。");
-});
-
-test("全选根据可用资料切换部分选中、全选和全不选", async ({ page }) => {
-  await page.goto("/");
-  const sources = page.getByRole("group", { name: "复习资料范围" });
-  const all = sources.getByRole("checkbox", { name: "全选可用资料" });
-  const notes = sources.getByRole("checkbox", { name: "学习笔记" });
-  const locked = sources.getByRole("checkbox", { name: /错题集/ });
+  const columns = page.getByRole("group", { name: "显示列（至少选一项）" });
+  const name = columns.getByRole("checkbox", { name: "名称" });
+  const modified = columns.getByRole("checkbox", { name: "修改时间" });
+  const all = columns.getByRole("checkbox", { name: "全选可用列" });
 
   await expect(all).toBeChecked({ indeterminate: true });
   await all.press("Space");
+  await expect(modified).toBeChecked();
   await expect(all).toBeChecked();
-  await expect(notes).toBeChecked();
-  await notes.uncheck();
+  await expect(all).toHaveCSS("outline-style", "solid");
+  await columns.getByText("修改时间").click();
+  await expect(modified).not.toBeChecked();
+  await expect(modified).toBeFocused();
+  await expect(modified).toHaveCSS("outline-style", "none");
   await expect(all).toBeChecked({ indeterminate: true });
-  await all.click();
-  await all.click();
-  await expect(sources.locator("input:checked")).toHaveCount(0);
+  await name.press("Space");
+  await expect(all).not.toBeChecked();
   await expect(all).toHaveJSProperty("indeterminate", false);
-  await expect(locked).toBeDisabled();
+  await expect(columns).toHaveAccessibleDescription("请至少选择一列。");
+  await expect(modified).toHaveAttribute("aria-invalid", "true");
+  const hint = columns.getByText("请至少选择一列。");
+  const hintHeight = () => hint.evaluate((el) => el.getBoundingClientRect().height);
+  const shownHeight = await hintHeight();
+  expect(shownHeight).toBeGreaterThan(0);
+  await modified.press("Space");
+  await expect(columns).toHaveAccessibleDescription("");
+  await expect(modified).toHaveAttribute("aria-invalid", "false");
+  await expect(hint).toBeHidden();
+  expect(await hintHeight()).toBe(shownHeight);
+});
+
+test("直接展示可用、部分禁用和整组禁用的勾选状态", async ({ page }) => {
+  await page.goto("/#checkbox-title");
+  const table = page.getByRole("table", { name: "Checkbox 多选框" });
+  await expect(table.getByRole("columnheader")).toHaveText(["选项均可用（预览）", "部分选项禁用", "整组禁用"]);
+  const [preview, partial, disabled] = await table.getByRole("cell").all();
+  await expect(preview.locator("input:disabled")).toHaveCount(0);
+  await expect(preview.locator("input:checked")).toHaveCount(1);
+  await expect(preview.locator("input:indeterminate")).toHaveCount(1);
+  await expect(partial.getByRole("checkbox", { disabled: true })).toHaveCount(1);
+  await expect(partial.getByRole("checkbox", { name: "大小" })).toBeDisabled();
+  await expect(disabled.getByRole("checkbox", { disabled: true })).toHaveCount(4);
+  await expect(disabled.getByRole("checkbox", { name: "全选可用列" })).toBeChecked({ indeterminate: true });
+  await expect(disabled.getByRole("checkbox", { name: "名称" })).toBeChecked();
+  await expect(disabled.getByRole("checkbox", { name: "修改时间" })).not.toBeChecked();
 });

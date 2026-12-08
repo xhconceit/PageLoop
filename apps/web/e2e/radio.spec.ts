@@ -1,33 +1,40 @@
 import { expect, test } from "@playwright/test";
 
-test("答题单选框支持整行点选和方向键切换，练习顺序独立保存", async ({ page }) => {
+test("排序必选、方向键切换和禁用在同一组单选框中生效", async ({ page }) => {
   await page.goto("/");
-  const question = page.getByRole("group", { name: /多条路由匹配/ });
-  const shortest = question.getByRole("radio", { name: /选择跳数最少的路由/ });
-  const broadcast = question.getByRole("radio", { name: /优先匹配广播地址/ });
-  const order = page.getByRole("group", { name: "练习顺序" });
-  const chapter = order.getByRole("radio", { name: "章节顺序" });
-  const shuffle = order.getByRole("radio", { name: "随机顺序" });
+  const order = page.getByRole("group", { name: "排序方式（必选）" });
+  const byName = order.getByRole("radio", { name: "按名称" });
+  const byDate = order.getByRole("radio", { name: "按修改时间" });
 
-  await expect(shortest).toHaveAccessibleDescription("请选择一个答案。");
-  await question.getByText("选择跳数最少的路由").click();
-  await expect(shortest).toBeChecked();
-  await expect(shortest).toHaveAccessibleDescription("");
-  await shortest.press("ArrowDown");
-  await expect(broadcast).toBeChecked();
-  await expect(shortest).not.toBeChecked();
-  await expect(chapter).toBeChecked();
+  const hint = order.getByText("请选择排序方式。");
+  const hintHeight = () => hint.evaluate((el) => el.getBoundingClientRect().height);
+  await expect(byName).toHaveAccessibleDescription("请选择排序方式。");
+  const initialHeight = await hintHeight();
+  expect(initialHeight).toBeGreaterThan(0);
+  await order.getByText("按名称", { exact: true }).click();
+  await expect(byName).toBeChecked();
+  await expect(byName).toHaveAccessibleDescription("");
+  await expect(hint).toBeHidden();
+  expect(await hintHeight()).toBe(initialHeight);
 
-  await chapter.press("ArrowDown");
-  await expect(shuffle).toBeChecked();
-  await expect(shuffle).toHaveCSS("outline-style", "solid");
-  await shuffle.click();
-  await expect(shuffle).toBeChecked();
-  await expect(shuffle).toBeFocused();
-  await expect(shuffle).toHaveCSS("outline-style", "none");
+  await byName.press("ArrowDown");
+  await expect(byDate).toBeChecked();
+  await expect(byDate).toHaveCSS("outline-style", "solid");
+  await byDate.click();
+  await expect(byDate).toBeChecked();
+  await expect(byDate).toBeFocused();
+  await expect(byDate).toHaveCSS("outline-style", "none");
   await page.keyboard.press("ArrowDown");
-  await expect(chapter).toBeChecked();
-  await expect(chapter).toHaveCSS("outline-style", "solid");
-  await expect(order.getByRole("radio", { name: /错题优先/ })).toBeDisabled();
-  await expect(broadcast).toBeChecked();
+  await expect(byName).toBeChecked();
+  await expect(byName).toHaveCSS("outline-style", "solid");
+  await expect(order.getByRole("radio", { name: "手动排序" })).toBeDisabled();
+  const table = page.getByRole("table", { name: "Radio 单选框" });
+  await expect(table.getByRole("columnheader")).toHaveText(["选项均可用（预览）", "部分选项禁用", "整组禁用"]);
+  const [preview, partial, disabled] = await table.getByRole("cell").all();
+  await expect(preview.locator("input:disabled")).toHaveCount(0);
+  await expect(preview.locator("input:checked")).toHaveCount(1);
+  await expect(partial.getByRole("radio", { disabled: true })).toHaveCount(1);
+  await expect(disabled.getByRole("radio", { disabled: true })).toHaveCount(3);
+  await expect(disabled.getByRole("radio", { name: "按名称" })).toBeChecked();
+  await expect(disabled.getByRole("radio", { name: "按修改时间" })).not.toBeChecked();
 });

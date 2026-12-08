@@ -7,39 +7,45 @@ type PagerProps = Omit<ComponentProps<"nav">, "children"> & {
   page: number;
   total: number;
   onPageChange: (page: number) => void;
-  unit?: "page" | "question";
+  labels?: {
+    previous?: string;
+    next?: string;
+    empty?: string;
+    status?: (page: number, total: number) => string;
+  };
 };
 
 const arrowStyles = "size-6 border-0 bg-control-border/65 button-enabled:hover:bg-control-border button-enabled:hover:text-foreground";
 
-function Pager({ page, total, onPageChange, unit = "page", className, ...props }: PagerProps) {
+function defaultStatus(page: number, total: number) {
+  return `${page} / ${total} 页`;
+}
+
+function Pager({ page, total, onPageChange, labels = {}, className, ...props }: PagerProps) {
   const count = Number.isSafeInteger(total) && total > 0 ? total : 0;
   const current = Math.min(count, Math.max(1, Number.isFinite(page) ? Math.trunc(page) : 1));
-  const isQuestion = unit === "question";
-  const noun = isQuestion ? "题" : "页";
+  const { previous = "上一页", next = "下一页", empty = "暂无页码", status = defaultStatus } = labels;
 
   return (
     <nav
-      aria-label={isQuestion ? "练习分页" : "教材分页"}
+      aria-label="分页"
       {...props}
       data-slot="pager"
       className={cn("inline-flex items-center gap-2 align-middle font-sans text-xs font-normal text-foreground", className)}
     >
       <Button type="button" variant="tool" shape="circle" size="xs" className={arrowStyles}
-        aria-label={`上一${noun}`} disabled={current <= 1} onClick={() => onPageChange(current - 1)}>
+        aria-label={previous} disabled={current <= 1} onClick={() => onPageChange(current - 1)}>
         <ChevronLeft aria-hidden="true" className="icon-line size-3.5 rtl:rotate-180" />
       </Button>
-      <span role="status" aria-atomic="true" className="whitespace-nowrap tabular-nums">
-        {count > 0 ? (
-          <>
-            {isQuestion && "第 "}
-            <span className="inline-block text-end" style={{ minWidth: `${String(count).length}ch` }}>{current}</span>
-            {` / ${count} ${noun}`}
-          </>
-        ) : (isQuestion ? "暂无题目" : "暂无页码")}
+      <span className="inline-grid whitespace-nowrap text-end tabular-nums">
+        {/* 按末页读数预留宽度，翻到两位数时按钮仍在原位。 */}
+        {count > 0 && <span aria-hidden="true" className="invisible col-start-1 row-start-1">{status(count, count)}</span>}
+        <span role="status" aria-atomic="true" className="col-start-1 row-start-1">
+          {count > 0 ? status(current, count) : empty}
+        </span>
       </span>
       <Button type="button" variant="tool" shape="circle" size="xs" className={arrowStyles}
-        aria-label={`下一${noun}`} disabled={current >= count} onClick={() => onPageChange(current + 1)}>
+        aria-label={next} disabled={current >= count} onClick={() => onPageChange(current + 1)}>
         <ChevronRight aria-hidden="true" className="icon-line size-3.5 rtl:rotate-180" />
       </Button>
     </nav>

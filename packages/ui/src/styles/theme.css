@@ -2,6 +2,7 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant field-invalid (&:enabled:is([aria-invalid="true"], :user-invalid));
+@custom-variant segment-active (&:is([aria-selected="true"], [aria-pressed="true"], [data-highlighted]));
 @custom-variant button-enabled (&:not(:disabled, [aria-disabled="true"]));
 @custom-variant button-disabled (&:is(:disabled, [aria-disabled="true"]));
 
@@ -170,7 +171,7 @@
   --radius-md: 10px;
   /* 选项卡片、输入框、答案解析框 */
   --radius-lg: 12px;
-  /* 书籍卡片、笔记卡片、划词工具条 */
+  /* 书籍卡片、笔记卡片 */
   --radius-xl: 18px;
   /* 导入资料弹窗、添加笔记弹窗、窗口外框 */
 
@@ -198,7 +199,7 @@
   --z-sticky: 10;
   /* 固定导航、工具栏 */
   --z-popover: 40;
-  /* 目录菜单、划词工具条 */
+  /* 目录菜单、字号调节面板 */
   --z-modal: 100;
   /* 遮罩与弹窗所在的外层 */
 
