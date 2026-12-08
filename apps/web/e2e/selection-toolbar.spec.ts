@@ -17,9 +17,9 @@ test("鼠标划选第二处 CIDR 后只高亮该处", async ({ page }) => {
   await page.goto("/");
   const passage = page.locator(passageId);
   const toolbar = page.getByRole("toolbar", { name: toolbarName });
-  await passage.scrollIntoViewIfNeeded();
-
   const drag = await passage.evaluate((element) => {
+    // 拖选靠近视口边缘时浏览器会自动滚动，先让原文居中再读取坐标。
+    element.scrollIntoView({ block: "center" });
     const node = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!;
     const range = document.createRange();
     const start = node.textContent!.lastIndexOf("CIDR");

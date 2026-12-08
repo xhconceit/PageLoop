@@ -1,14 +1,16 @@
-import { Fragment, useRef, useState, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@pageloop/ui/components/badge";
 import { Banner } from "@pageloop/ui/components/banner";
 import { Button } from "@pageloop/ui/components/button";
 import { Checkbox } from "@pageloop/ui/components/checkbox";
 import { Input } from "@pageloop/ui/components/input";
+import { Pager } from "@pageloop/ui/components/pager";
 import { Progress } from "@pageloop/ui/components/progress";
 import { Radio } from "@pageloop/ui/components/radio";
 import { ReferenceBox } from "@pageloop/ui/components/reference-box";
 import { Select } from "@pageloop/ui/components/select";
 import { SelectionToolbar, type SelectionAction } from "@pageloop/ui/components/selection-toolbar";
+import { PaneToggle, type SplitView } from "@pageloop/ui/components/pane-toggle";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@pageloop/ui/components/tabs";
 import { Textarea } from "@pageloop/ui/components/textarea";
 
@@ -612,8 +614,68 @@ function ProgressExamples() {
   );
 }
 
+function PagerExamples() {
+  const [page, setPage] = useState(142);
+  const [question, setQuestion] = useState(3);
+
+  return (
+    <section aria-labelledby="pager-title" className="mb-8">
+      <h2 id="pager-title" className="text-lg">Pager 页码分页器</h2>
+      <div className="mt-3 grid justify-items-start gap-2.5 rounded-md border border-control-border p-4">
+        <Pager page={page} total={318} onPageChange={setPage} />
+        <Pager unit="question" page={question} total={18} onPageChange={setQuestion} />
+      </div>
+    </section>
+  );
+}
+
+const splitTracks: Record<SplitView, string> = {
+  both: "grid-rows-[1fr_1fr] desktop:grid-cols-[minmax(0,52fr)_auto_minmax(0,48fr)]",
+  reader: "grid-rows-[1fr_0fr] desktop:grid-cols-[minmax(0,100fr)_auto_minmax(0,0fr)]",
+  sidebar: "grid-rows-[0fr_1fr] desktop:grid-cols-[minmax(0,0fr)_auto_minmax(0,100fr)]",
+};
+
+function PaneToggleExample() {
+  const [view, setView] = useState<SplitView>(() =>
+    window.matchMedia("(min-width: 960px)").matches ? "both" : "reader");
+
+  return (
+    <section aria-labelledby="split-handle-title" className="mb-8">
+      <h2 id="split-handle-title" className="text-lg">PaneToggle 分栏开关</h2>
+      <div className={`mt-3 grid grid-cols-[minmax(0,1fr)_auto] overflow-hidden rounded-md border border-control-border
+        desktop:h-40 desktop:grid-rows-1 transition-[grid-template-columns,grid-template-rows] duration-normal ease-layout
+        motion-reduce:transition-none ${splitTracks[view]}`}>
+        <section id="split-reader" aria-labelledby="split-reader-title" inert={view === "sidebar"}
+          className="col-start-1 row-start-1 min-h-0 min-w-0 overflow-hidden bg-background">
+          <div className="p-4">
+            <h3 id="split-reader-title" className="text-xs text-muted-foreground">教材原文</h3>
+            <p className="mt-2 font-serif leading-loose">当多条路由匹配同一目的地址时，路由器选择网络前缀最长的一条。</p>
+          </div>
+        </section>
+        <div className="relative col-start-2 row-start-1 row-span-2 grid place-items-center px-1.5 desktop:row-span-1
+          before:absolute before:inset-y-0 before:border-s before:border-control-border">
+          <PaneToggle view={view} onViewChange={setView} readerId="split-reader" sidebarId="split-sidebar" className="relative" />
+        </div>
+        <section id="split-sidebar" aria-labelledby="split-sidebar-title" inert={view === "reader"}
+          className="col-start-1 row-start-2 min-h-0 min-w-0 overflow-hidden bg-practice-surface desktop:col-start-3 desktop:row-start-1">
+          <div className="p-4">
+            <h3 id="split-sidebar-title" className="text-xs text-muted-foreground">配套练习</h3>
+            <p className="mt-2 text-sm">目的地址同时匹配 /16 和 /24 两条路由，应该选择哪一条？</p>
+          </div>
+        </section>
+      </div>
+    </section>
+  );
+}
+
 export default function App() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
+
+  useLayoutEffect(() => {
+    // 直达组件示例时，浏览器可能在 React 挂载标题前就已尝试定位。
+    const id = window.location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, []);
 
   function toggleTheme() {
     setDark(document.documentElement.classList.toggle("dark"));
@@ -637,8 +699,10 @@ export default function App() {
           </Button>
         </header>
 
+        <PaneToggleExample />
         <TabsExamples />
         <ProgressExamples />
+        <PagerExamples />
         <SelectionToolbarExample />
         <ReferenceBoxExamples />
         <BannerExamples />

@@ -113,6 +113,44 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 <Progress aria-label="阅读进度" value={142} max={318} showPercentage={false} className="w-full" />
 ```
 
+### 页码分页器
+
+`Pager` 用于逐页阅读和逐题练习。页面持有当前位置，收到翻页回调后更新教材或题目，让内容与页码保持一致。这种受控用法参考 Mantine Pagination。参照 MUI Pagination，为导航区域和两个箭头按钮分别提供读屏名称，让学习者能区分教材翻页与练习切题。[Mantine 受控分页](https://mantine.dev/core/pagination/#controlled) · [MUI 分页无障碍说明](https://mui.com/material-ui/react-pagination/#accessibility)
+
+左右箭头各置于直径 24px 的圆形按钮中，与中间读数间隔 8px。教材显示「142 / 318 页」，练习显示「第 3 / 18 题」，数字使用 `tabular-nums`。Tab 聚焦可用按钮，Enter 或空格翻动一页或一题。首页禁用向前按钮，末页禁用向后按钮。只有一项时两端都禁用，总数为零时显示「暂无页码」或「暂无题目」。
+
+| 调用场景 | Prop | 类型 | 是否必填 | 默认行为 |
+| --- | --- | --- | --- | --- |
+| 指定当前页码或题号 | `page` | `number` | 是 | 从 1 开始计数 |
+| 确定可翻阅范围 | `total` | `number` | 是 | 表示总页数或总题数 |
+| 翻到相邻位置 | `onPageChange` | `(nextPage: number) => void` | 是 | 将目标页码或题号传给页面 |
+| 选择读数格式和按钮名称 | `unit` | `"page"` 或 `"question"` | 否 | 默认 `"page"`，按钮读作「上一页」「下一页」。练习模式读作「上一题」「下一题」 |
+| 区分同一页面上的导航区域 | `aria-label` 或 `aria-labelledby` | `string` | 否 | 默认名称随单位切换为「教材分页」或「练习分页」 |
+
+```tsx
+<Pager page={page} total={318} onPageChange={setPage} />
+<Pager page={question} total={18} unit="question" onPageChange={setQuestion} />
+```
+
+### 分栏开关
+
+`PaneToggle` 放在原文和右侧栏之间。双栏显示时，上方左箭头收起原文，下方右箭头收起右侧栏。收起一栏后，对应按钮的箭头反向，再次按下即可恢复双栏。另一按钮此时禁用，保留当前唯一可见的内容。页面用一个 `SplitView` 同时决定两栏的布局和按钮状态，沿用受控展开组件由页面接收状态变更的做法。[Radix Collapsible](https://www.radix-ui.com/primitives/docs/components/collapsible#root)
+
+胶囊有 1px 边框、全圆角和轻阴影。两个 18 × 28px 按钮竖排，胶囊内边距和按钮间距均为 4px。悬停时用 `accent-soft` 底色和 `brand-accent` 箭头。分栏展开或收起使用 210ms 的 `ease-layout` 过渡。开启“减少动态效果”时直接就位。
+
+Tab 移到可用按钮，Enter 或空格切换对应面板。按钮保留键盘焦点，通过 `aria-expanded` 报告展开状态，`aria-controls` 指向面板 ID。按钮名称随动作更新，例如「隐藏原文」和「显示原文」。[WAI-ARIA Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)
+
+| 调用场景 | Prop | 类型 | 是否必填 | 默认行为 |
+| --- | --- | --- | --- | --- |
+| 指定可见面板 | `view` | `SplitView` | 是 | `"both"` 显示双栏，`"reader"` 只显示原文，`"sidebar"` 只显示右侧栏 |
+| 响应展开或收起 | `onViewChange` | `(view: SplitView) => void` | 是 | 将下一种布局传给页面 |
+| 关联两个受控面板 | `readerId`、`sidebarId` | `string` | 均必填 | 分别对应原文和右侧栏的元素 ID |
+| 区分多组分栏控件 | `aria-label` | `string` | 否 | 默认「分栏开关」 |
+
+```tsx
+<PaneToggle view={view} onViewChange={setView} readerId="reader-panel" sidebarId="practice-panel" />
+```
+
 ### 定义共用样式
 
 - **定义位置**　先检查 `packages/ui/src/styles/theme.css`。已有定义可以复用，需要新增的字号、圆角和阴影放在 `@theme` 中。
