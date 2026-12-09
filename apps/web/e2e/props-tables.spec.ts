@@ -10,7 +10,7 @@ const expectedComponentProps = [
     region: "Segments 分段控件",
     table: "Segments Props",
     props: [
-      "Segments.value", "Segments.defaultValue", "Segments.onValueChange", "Segments.variant", "Segments.orientation", "Segments.disabled",
+      "Segments.value", "Segments.defaultValue", "Segments.onValueChange", "Segments.variant", "Segments.size", "Segments.shape", "Segments.orientation", "Segments.disabled",
       "Segments.asChild", "Segments.role", "Segments.aria-label", "Segments.aria-labelledby",
       "Segments.aria-orientation", "Segments.children", "Segments.className",
       "Segment.asChild", "Segment.type", "Segment.disabled", "Segment.value",
@@ -23,7 +23,7 @@ const expectedComponentProps = [
     props: [
       "Tabs.defaultValue", "Tabs.value", "Tabs.onValueChange", "Tabs.orientation",
       "Tabs.dir", "Tabs.activationMode", "Tabs.asChild", "Tabs.children", "Tabs.className",
-      "TabsList.variant", "TabsList.aria-label", "TabsList.aria-labelledby", "TabsList.loop",
+      "TabsList.variant", "TabsList.size", "TabsList.shape", "TabsList.aria-label", "TabsList.aria-labelledby", "TabsList.loop",
       "TabsList.asChild", "TabsList.children", "TabsList.className",
       "TabsTrigger.value", "TabsTrigger.disabled", "TabsTrigger.asChild",
       "TabsTrigger.children", "TabsTrigger.className",

@@ -1,56 +1,38 @@
 import { expect, test } from "@playwright/test";
 
-test("每格一个多选框，展示 checked、indeterminate 和 disabled 的全部组合", async ({ page }) => {
+test("全选框随子项勾选自动切换 indeterminate 与全选，支持键盘和禁用态", async ({ page }) => {
   await page.goto("/#checkbox-title");
-  const table = page.getByRole("table", { name: "Checkbox 多选框" });
-  const headers = table.locator("thead").getByRole("row");
-  await expect(headers.first().getByRole("columnheader")).toHaveText(["checked", "indeterminate", "disabled"]);
-  await expect(headers.last().getByRole("columnheader")).toHaveText(["false", "true"]);
+  const section = page.getByRole("region", { name: "Checkbox 多选框" });
+  const selectAll = section.getByRole("checkbox", { name: "全选" });
+  const textbook = section.getByRole("checkbox", { name: "教材" });
+  const practice = section.getByRole("checkbox", { name: "练习" });
+  const notes = section.getByRole("checkbox", { name: "笔记" });
 
-  const rows = table.locator("tbody").getByRole("row");
-  await expect(rows).toHaveCount(4);
-  for (const [index, row] of (await rows.all()).entries()) {
-    const checked = index >= 2;
-    const indeterminate = index % 2 === 1;
-    const headers = row.getByRole("rowheader");
-    await expect(headers).toHaveText(indeterminate ? ["true"] : [String(checked), "false"]);
-    if (!indeterminate) await expect(headers.first()).toHaveJSProperty("rowSpan", 2);
+  // 初始仅勾选“教材”，全选框为部分选中。
+  await expect(textbook).toBeChecked();
+  await expect(selectAll).not.toBeChecked();
+  await expect(selectAll).toHaveJSProperty("indeterminate", true);
 
-    const cells = row.getByRole("cell");
-    await expect(cells).toHaveCount(2);
-    for (const [column, cell] of (await cells.all()).entries()) {
-      const checkbox = cell.getByRole("checkbox");
-      await expect(checkbox).toHaveCount(1);
-      await expect(checkbox).toHaveAccessibleName(/\S/);
-      await expect(checkbox).toHaveJSProperty("checked", checked);
-      await expect(checkbox).toHaveJSProperty("indeterminate", indeterminate);
-      await expect(checkbox).toBeEnabled({ enabled: column === 0 });
-    }
-  }
-});
+  // 用空格激活全选框，所有子项变为已选且清除 indeterminate。
+  await selectAll.press("Space");
+  await expect(selectAll).toBeChecked();
+  await expect(selectAll).toHaveJSProperty("indeterminate", false);
+  await expect(selectAll).toHaveCSS("outline-style", "solid");
+  await expect(practice).toBeChecked();
+  await expect(notes).toBeChecked();
 
-test("空格和点击切换当前行的勾选状态，其他行保持原值", async ({ page }) => {
-  await page.goto("/#checkbox-title");
-  const table = page.getByRole("table", { name: "Checkbox 多选框" });
-  const rows = table.locator("tbody").getByRole("row");
-  const row = rows.nth(1);
-  const checkbox = row.getByRole("checkbox", { disabled: false });
-  const disabled = row.getByRole("checkbox", { disabled: true });
+  // 取消单个子项后，全选框重新变为部分选中。
+  await practice.click();
+  await expect(practice).not.toBeChecked();
+  await expect(practice).toHaveCSS("outline-style", "none");
+  await expect(selectAll).not.toBeChecked();
+  await expect(selectAll).toHaveJSProperty("indeterminate", true);
 
-  await checkbox.press("Space");
-  await expect(checkbox).toBeChecked();
-  await expect(checkbox).toBeFocused();
-  await expect(checkbox).toHaveCSS("outline-style", "solid");
-  await expect(checkbox).toHaveJSProperty("indeterminate", false);
-  await expect(disabled).toBeChecked();
-  await expect(disabled).toHaveJSProperty("indeterminate", false);
-  await expect(row.getByRole("rowheader")).toHaveText(["true"]);
-  await expect(row.getByRole("rowheader")).toHaveJSProperty("rowSpan", 3);
-
-  await checkbox.click();
-  await expect(checkbox).not.toBeChecked();
-  await expect(checkbox).toHaveCSS("outline-style", "none");
-  await expect(disabled).not.toBeChecked();
-  await expect(rows.first().getByRole("checkbox", { disabled: false })).not.toBeChecked();
-  await expect(rows.last().getByRole("checkbox", { disabled: false })).toHaveJSProperty("indeterminate", true);
+  // 禁用示例保持不可操作。
+  const disabledUnchecked = section.getByRole("checkbox", { name: "未选（禁用）" });
+  const disabledChecked = section.getByRole("checkbox", { name: "已选（禁用）" });
+  await expect(disabledUnchecked).toBeDisabled();
+  await expect(disabledUnchecked).not.toBeChecked();
+  await expect(disabledChecked).toBeDisabled();
+  await expect(disabledChecked).toBeChecked();
 });

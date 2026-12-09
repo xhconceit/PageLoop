@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { Radio } from "../../components/radio";
-import { ExampleTable } from "./shared/example-table";
 import { PropsTable, type PropRow } from "./shared/props-table";
 
-const options = ["A", "B"] as const;
+const options = [
+  { value: "A", label: "选项 A", disabled: false },
+  { value: "B", label: "选项 B", disabled: false },
+  { value: "C", label: "选项 C（禁用）", disabled: true },
+] as const;
 
 const radioProps: readonly PropRow[] = [
   {
@@ -76,21 +79,30 @@ export function RadioExamples() {
   return (
     <section aria-labelledby="radio-title" className="mb-8">
       <h2 id="radio-title" className="text-lg">Radio 单选框</h2>
-      <ExampleTable label="Radio 单选框" columns={["checked", { label: "disabled", values: ["false", "true"] }]}>
-        {options.map((option) => {
-          const checked = selected === option;
-          return (
-            <tr key={option}>
-              <th scope="row"><code>{String(checked)}</code></th>
-              <td>
-                <Radio name="radio-example" value={option} aria-label={`选项 ${option}`}
-                  checked={checked} onChange={() => setSelected(option)} />
-              </td>
-              <td><Radio aria-label={`选项 ${option}（禁用）`} checked={checked} disabled /></td>
-            </tr>
-          );
-        })}
-      </ExampleTable>
+      <div className="mt-3 flex flex-wrap items-start gap-8 text-xs">
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="mb-1.5 text-muted-foreground">单选组</legend>
+          {options.map(({ value, label, disabled }) => (
+            <label key={value}
+              className={disabled ? "inline-flex cursor-not-allowed items-center gap-2 text-muted-foreground" : "inline-flex cursor-pointer items-center gap-2"}>
+              <Radio name="radio-example" value={value} disabled={disabled}
+                checked={selected === value} onChange={() => setSelected(value)} />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+        <fieldset disabled className="flex flex-col gap-1.5 text-muted-foreground">
+          <legend className="mb-1.5">整组禁用</legend>
+          <label className="inline-flex cursor-not-allowed items-center gap-2">
+            <Radio name="radio-disabled-example" value="A" defaultChecked={false} />
+            未选（禁用）
+          </label>
+          <label className="inline-flex cursor-not-allowed items-center gap-2">
+            <Radio name="radio-disabled-example" value="B" defaultChecked />
+            已选（禁用）
+          </label>
+        </fieldset>
+      </div>
       <PropsTable
         label="Radio Props"
         rows={radioProps}

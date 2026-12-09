@@ -63,23 +63,23 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 
 ### 分段控件
 
-阅读侧栏和绘图工具选择器共用 `Segments` 和 `Segment`。组负责排列、背景和选中状态，内部的滑动指示块跟随当前项（首次显示直接对齐，切换时平滑移动，开启“减少动态效果”时直接就位）。同一组内的按钮沿用组的外观。用法参照 Radix ToggleGroup 的单选模式。[分段控件实现](packages/ui/src/components/segments.tsx) · [Radix Toggle Group](https://www.radix-ui.com/primitives/docs/components/toggle-group)
+阅读侧栏和绘图工具选择器共用 `Segments` 和 `Segment`。组负责排列、表面风格（`variant`）、尺寸（`size`）、轮廓形状（`shape`）和选中状态，内部的滑动指示块跟随当前项（首次显示直接对齐，切换时平滑移动，开启“减少动态效果”时直接就位）。同一组内的按钮沿用组的配置。用法参照 Radix ToggleGroup 的单选模式。[分段控件实现](packages/ui/src/components/segments.tsx) · [Radix Toggle Group](https://www.radix-ui.com/primitives/docs/components/toggle-group)
 
 独立使用时，每个 `Segment` 传入 `value`，页面用 `Segments` 的 `value` 和 `onValueChange` 控制当前项，或用 `defaultValue` 只给初始值。组件为选中项设置 `aria-pressed="true"`，再次激活当前项不会取消选中。放在 `TabsList` 内时不传 `value`，由 Radix Tabs 通过 `aria-selected` 标记选中标签。
 
 ```tsx
 const [tool, setTool] = useState("画笔");
 
-<Segments variant="toolbar" role="group" aria-label="绘图工具" value={tool} onValueChange={setTool}>
+<Segments variant="elevated" size="sm" shape="rect" role="group" aria-label="绘图工具" value={tool} onValueChange={setTool}>
   {["选择", "画笔", "橡皮", "文本"].map((name) => <Segment key={name} value={name}>{name}</Segment>)}
 </Segments>
 ```
 
-| 用法 | 外观与方向 | 当前项和操作 |
+| 用法 | 配置组合 | 当前项和操作 |
 | --- | --- | --- |
-| 阅读侧栏 | `rail`，竖排，浅底与带阴影的选中块 | Tabs 维护选中的「练习」「笔记」或「书架」，上下键切换面板 |
-| 绘图工具选择器 | `toolbar`，横排或竖排，浅朱砂色指示块 | 在「选择」「画笔」「橡皮」「文本」之间切换，页面用 `value` 和 `onValueChange` 记录当前工具 |
-| 学习视图标签 | 默认 `pill` 外观，可横排或竖排 | Tabs 维护选中标签及面板关联 |
+| 学习视图标签 | 默认 `variant="solid"`、`size="md"`、`shape="pill"`，可横排或竖排 | Tabs 维护选中标签及面板关联 |
+| 阅读侧栏 | `variant="outline"`、`size="sm"`、`shape="rect"`，竖排，浅底与带阴影的选中块 | Tabs 维护选中的「练习」「笔记」或「书架」，上下键切换面板 |
+| 绘图工具选择器 | `variant="elevated"`、`size="sm"`、`shape="rect"`，横排或竖排，浅朱砂色指示块 | 在「选择」「画笔」「橡皮」「文本」之间切换，页面用 `value` 和 `onValueChange` 记录当前工具 |
 
 ### 标签页
 
@@ -89,7 +89,9 @@ const [tool, setTool] = useState("画笔");
 | --- | --- | --- | --- | --- |
 | 指定初始视图或让页面控制当前视图 | `Tabs` 的 `defaultValue` 或 `value` | `string` | 至少一个 | 使用页面给出的标签值 |
 | 设置标签排列方向 | `Tabs` 的 `orientation` | `"horizontal"` 或 `"vertical"` | 否 | 默认横排。在根组件设置方向，标签列表、指示器和方向键随之切换。 |
-| 显示紧凑的阅读侧栏 | `TabsList` 的 `variant` | `"pill"` 或 `"rail"` | 否 | 默认 `pill`，侧栏示例使用 `rail` |
+| 切换标签栏表面风格 | `TabsList` 的 `variant` | `"solid"`、`"outline"` 或 `"elevated"` | 否 | 默认 `solid`，紧凑侧栏可用 `outline` |
+| 调整标签栏尺寸档位 | `TabsList` 的 `size` | `"sm"` 或 `"md"` | 否 | 默认 `md`，紧凑侧栏可用 `sm` |
+| 调整标签栏与指示块形状 | `TabsList` 的 `shape` | `"pill"` 或 `"rect"` | 否 | 默认 `pill`，侧栏和工具栏可用 `rect` |
 | 响应视图切换 | `Tabs` 的 `onValueChange` | `(value: string) => void` | 否 | 非受控模式下由组件切换 |
 | 命名这组视图 | `TabsList` 的 `aria-label` 或 `aria-labelledby` | `string` | 至少一个 | 供读屏识别整组标签 |
 | 关联标签与内容 | `TabsTrigger` 和 `TabsContent` 的 `value` | `string` | 是 | 同组内用相同值配对 |
@@ -284,7 +286,7 @@ function ExpanderExample() {
 ### 交互态
 
 - **键盘焦点**　按钮使用 2px 外环，与边缘间隔 2px。输入框、下拉和文本域聚焦时，边框变为朱砂色，并显示宽 3px、透明度 14% 的同色外环。深色模式使用珊瑚朱砂色。
-- **字段错误与锁定**　`aria-invalid="true"` 或原生表单验证报错后，字段以红色显示。错误说明可用 `aria-describedby` 关联。禁用字段使用灰底灰字，搜索或答案需保留复制与提交能力时使用 `readOnly`。
+- **字段错误与锁定**　`aria-invalid="true"` 或原生表单验证报错后，字段以红色显示。错误说明可用 `aria-describedby` 关联。禁用字段使用无边框的 `bg-field-disabled` 实心灰底与 `text-field-disabled-foreground` 灰字；只读字段（`readOnly`）使用透明底色、虚线边框（`border-dashed border-muted-foreground/50`）与正常正文色，保留可读、复制与聚焦能力。
 - **禁用状态**：提交条件尚未满足的按钮、尚未解锁的操作项使用 `opacity: 0.45`，
   并禁用对应操作。
 

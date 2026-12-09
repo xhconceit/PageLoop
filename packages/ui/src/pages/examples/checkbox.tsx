@@ -1,16 +1,8 @@
 import { useState } from "react";
 import { Checkbox } from "../../components/checkbox";
-import { ExampleTable } from "./shared/example-table";
-import { propValueCells } from "./shared/prop-value-cells";
 import { PropsTable, type PropRow } from "./shared/props-table";
 
-const stateProps = ["checked", "indeterminate"] as const;
-const initialStates = [
-  { checked: false, indeterminate: false },
-  { checked: false, indeterminate: true },
-  { checked: true, indeterminate: false },
-  { checked: true, indeterminate: true },
-];
+const items = ["教材", "练习", "笔记"] as const;
 
 const checkboxProps: readonly PropRow[] = [
   {
@@ -91,30 +83,50 @@ const checkboxProps: readonly PropRow[] = [
 ];
 
 export function CheckboxExamples() {
-  const [states, setStates] = useState(initialStates);
-  const valueCells = propValueCells(states, stateProps);
+  const [selected, setSelected] = useState<readonly string[]>([items[0]]);
+  const allChecked = selected.length === items.length;
+  const indeterminate = selected.length > 0 && !allChecked;
 
-  function setChecked(row: number, checked: boolean) {
-    setStates((current) => current.map((state, index) =>
-      index === row ? { checked, indeterminate: false } : state));
+  function toggleAll() {
+    setSelected(allChecked ? [] : [...items]);
+  }
+
+  function toggleItem(item: string) {
+    setSelected((current) =>
+      current.includes(item) ? current.filter((value) => value !== item) : [...current, item]);
   }
 
   return (
     <section aria-labelledby="checkbox-title" className="mb-8">
       <h2 id="checkbox-title" className="text-lg">Checkbox 多选框</h2>
-      <ExampleTable label="Checkbox 多选框"
-        columns={[...stateProps, { label: "disabled", values: ["false", "true"] }]}>
-        {states.map((state, index) => (
-          <tr key={index}>
-            {valueCells[index]}
-            <td>
-              <Checkbox {...state} aria-label={`多选框示例 ${index + 1}`}
-                onChange={(event) => setChecked(index, event.currentTarget.checked)} />
-            </td>
-            <td><Checkbox {...state} disabled aria-label={`多选框示例 ${index + 1}（禁用）`} /></td>
-          </tr>
-        ))}
-      </ExampleTable>
+      <div className="mt-3 flex flex-wrap items-start gap-8 text-xs">
+        <div className="flex flex-col gap-2">
+          <label className="inline-flex cursor-pointer items-center gap-2 font-medium">
+            <Checkbox checked={allChecked} indeterminate={indeterminate} onChange={toggleAll} />
+            全选
+          </label>
+          <div className="flex flex-col gap-1.5 ps-5">
+            {items.map((item) => (
+              <label key={item} className="inline-flex cursor-pointer items-center gap-2">
+                <Checkbox name="study-items" value={item} checked={selected.includes(item)}
+                  onChange={() => toggleItem(item)} />
+                {item}
+              </label>
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5 text-muted-foreground">
+          <span className="mb-0.5">禁用</span>
+          <label className="inline-flex cursor-not-allowed items-center gap-2">
+            <Checkbox disabled />
+            未选（禁用）
+          </label>
+          <label className="inline-flex cursor-not-allowed items-center gap-2">
+            <Checkbox defaultChecked disabled />
+            已选（禁用）
+          </label>
+        </div>
+      </div>
       <PropsTable
         label="Checkbox Props"
         rows={checkboxProps}

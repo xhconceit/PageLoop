@@ -1,7 +1,5 @@
 import { useState } from "react";
 import { Expander, type ExpanderSide } from "../../components/expander";
-import { ExampleTable } from "./shared/example-table";
-import { propValueCells } from "./shared/prop-value-cells";
 import { PropsTable, type PropRow } from "./shared/props-table";
 
 const expanderProps: readonly PropRow[] = [
@@ -38,32 +36,20 @@ const expanderProps: readonly PropRow[] = [
   },
 ];
 
-const initialCollapsed: readonly (ExpanderSide | null)[] = [null, "left", "right"];
-
 export function ExpanderExamples() {
-  // 每行一个可操作的胶囊，左侧 collapsed 列随切换更新。
-  const [collapsedRows, setCollapsedRows] = useState<(ExpanderSide | null)[]>(() => [...initialCollapsed]);
-  const rows = collapsedRows.map((collapsed) => ({ collapsed }));
-  const cells = propValueCells(rows, ["collapsed"]);
-  const setRowCollapsed = (row: number) => (collapsed: ExpanderSide | null) =>
-    setCollapsedRows((current) => current.map((value, index) => index === row ? collapsed : value));
+  const [collapsed, setCollapsed] = useState<ExpanderSide | null>(null);
 
   return (
     <section id="split-handle-title" aria-labelledby="expander-title" className="mb-8 scroll-mt-14 md:scroll-mt-0">
       <h2 id="expander-title" className="text-lg">
         <span id="split-view-controls-title" className="scroll-mt-14 md:scroll-mt-0">Expander 分栏显隐控件</span>
       </h2>
-      <ExampleTable label="分栏视图状态" columns={["collapsed", "示例"]} className="[&_thead_th:first-child]:w-1">
-        {rows.map((row, index) => (
-          <tr key={index}>
-            {cells[index]}
-            <td>
-              <Expander aria-label={`分栏显隐控件 第 ${index + 1} 行`}
-                collapsed={row.collapsed} onCollapsedChange={setRowCollapsed(index)} />
-            </td>
-          </tr>
-        ))}
-      </ExampleTable>
+      <div className="mt-3 flex items-center gap-4 text-xs">
+        <Expander collapsed={collapsed} onCollapsedChange={setCollapsed} />
+        <span className="text-muted-foreground">
+          <code>collapsed</code>: <code>{String(collapsed)}</code>
+        </span>
+      </div>
       <PropsTable
         label="Expander Props"
         rows={expanderProps}

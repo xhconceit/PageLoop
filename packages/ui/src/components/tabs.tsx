@@ -1,20 +1,21 @@
 import { useState, type ComponentProps } from "react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { cn } from "../lib/utils";
-import { Segments, Segment } from "./segments";
+import { Segments, Segment, type SegmentsProps } from "./segments";
 
 type TabsProps = ComponentProps<typeof TabsPrimitive.Root> & ({ defaultValue: string } | { value: string });
-type TabsListProps = ComponentProps<typeof TabsPrimitive.List> & { variant?: "pill" | "rail" } &
+type TabsListProps = ComponentProps<typeof TabsPrimitive.List> &
+  Pick<SegmentsProps, "variant" | "size" | "shape"> &
   ({ "aria-label": string } | { "aria-labelledby": string });
 
 function Tabs({ className, ...props }: TabsProps) {
   return <TabsPrimitive.Root {...props} data-slot="tabs" className={cn("min-w-0", className)} />;
 }
 
-function TabsList({ asChild, variant, children, ...props }: TabsListProps) {
+function TabsList({ asChild, variant, size, shape, children, ...props }: TabsListProps) {
   return (
     <TabsPrimitive.List {...props} asChild>
-      <Segments asChild={asChild} data-slot="tabs-list" variant={variant}>
+      <Segments asChild={asChild} data-slot="tabs-list" variant={variant} size={size} shape={shape}>
         {children}
       </Segments>
     </TabsPrimitive.List>

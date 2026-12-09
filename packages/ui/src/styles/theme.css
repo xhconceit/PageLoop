@@ -30,8 +30,8 @@
   --ink-border: transparent;
   --control: var(--neutral-50);
   --control-border: var(--neutral-200);
-  --field-disabled: var(--neutral-150);
-  --field-disabled-foreground: var(--neutral-400);
+  --field-disabled: var(--neutral-200);
+  --field-disabled-foreground: var(--neutral-500);
   --accent-soft: var(--vermilion-100);
   --danger-soft: var(--error-50);
   --danger-foreground: var(--error-700);
@@ -64,6 +64,7 @@
   --control: var(--neutral-800);
   --control-border: var(--neutral-700);
   --field-disabled: var(--neutral-800);
+  --field-disabled-foreground: var(--neutral-500);
   --accent-soft: var(--neutral-850);
   --danger-soft: var(--vermilion-900);
   --danger-foreground: var(--error-50);

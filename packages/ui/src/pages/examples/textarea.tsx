@@ -4,12 +4,9 @@ import { ExampleTable } from "./shared/example-table";
 import { propValueCells } from "./shared/prop-value-cells";
 import { PropsTable, type PropRow } from "./shared/props-table";
 
-const heightProps = ["rows", "minRows", "maxRows"] as const;
+const heightProps = ["minRows", "maxRows"] as const;
 const heightModes = [
   { label: "默认", props: {}, text: "多行文本" },
-  { label: "固定初始 3 行", props: { rows: 3 }, text: "第一行\n第二行\n第三行" },
-  { label: "自适应 · 至少 3 行", props: { minRows: 3 }, text: "第一行" },
-  { label: "自适应 · 最多 6 行", props: { maxRows: 6 }, text: "第一行\n第二行\n第三行\n第四行\n第五行\n第六行\n第七行" },
   { label: "自适应 · 3–6 行", props: { minRows: 3, maxRows: 6 }, text: "第一行\n第二行" },
 ];
 

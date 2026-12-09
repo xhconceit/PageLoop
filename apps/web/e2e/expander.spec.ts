@@ -6,9 +6,8 @@ for (const [collapsed, direction, reverse] of [
 ] as const) {
   test(`向${direction}收起后仅反向按钮占满胶囊，点击可恢复`, async ({ page }) => {
     await page.goto("/#expander-title");
-    const table = page.getByRole("table", { name: "分栏视图状态" });
-    const controls = table.getByRole("group", { name: "分栏显隐控件 第 1 行", exact: true });
-    const headers = table.getByRole("rowheader");
+    const section = page.getByRole("region", { name: "Expander 分栏显隐控件" });
+    const controls = section.getByRole("group", { name: "分栏显隐控件", exact: true });
     const buttons = controls.getByRole("button");
     const left = controls.getByRole("button", { name: "向左收起" });
     const right = controls.getByRole("button", { name: "向右收起" });
@@ -44,25 +43,20 @@ for (const [collapsed, direction, reverse] of [
     expect(singleCapsule.height).toBeGreaterThan(capsule.height);
     expect(singleButton.width).toBeGreaterThan(top.width);
     expect(singleButton.height).toBeCloseTo(singleCapsule.height - 10);
-    if (collapsed === "left") {
-      await expect(headers).toHaveText(["left", "right"]);
-      await expect(headers.first()).toHaveJSProperty("rowSpan", 2);
-    } else {
-      await expect(headers).toHaveText(["right", "left", "right"]);
-    }
+    await expect(section).toContainText(`collapsed: ${collapsed}`);
+
     await restore.click();
     await expect(buttons).toHaveCount(2);
     await expect.poll(async () => (await controls.boundingBox())?.width ?? 0).toBeCloseTo(capsule.width);
     await expect.poll(async () => (await controls.boundingBox())?.height ?? 0).toBeCloseTo(capsule.height);
-    await expect(headers).toHaveText(["null", "left", "right"]);
-    await expect(headers.first()).toHaveJSProperty("rowSpan", 1);
+    await expect(section).toContainText("collapsed: null");
   });
 }
 
 test("用键盘向两侧收起和恢复时，焦点始终留在可操作按钮上", async ({ page }) => {
   await page.goto("/#expander-title");
   await page.getByRole("button", { name: "深色模式" }).click();
-  const controls = page.getByRole("group", { name: "分栏显隐控件 第 1 行", exact: true });
+  const controls = page.getByRole("group", { name: "分栏显隐控件", exact: true });
   await controls.getByRole("button", { name: "向左收起" }).focus();
   await page.keyboard.press("Tab");
   await expect(controls.getByRole("button", { name: "向右收起" })).toBeFocused();
@@ -80,36 +74,17 @@ test("用键盘向两侧收起和恢复时，焦点始终留在可操作按钮�
   await expect(controls.locator("button:focus")).toHaveCount(1);
 });
 
-test("窄屏示例表按三个位置各展示一个可操作的控件", async ({ page }) => {
+test("窄屏下只展示一个可操作控件，减少动态效果时关闭过渡", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/#expander-title");
   const section = page.getByRole("region", { name: "Expander 分栏显隐控件" });
-  const table = section.getByRole("table", { name: "分栏视图状态" });
-  await expect(table.getByRole("columnheader")).toHaveText(["collapsed", "示例"]);
-  await expect(table.getByRole("rowheader")).toHaveText(["null", "left", "right"]);
-  await expect(table.getByRole("img")).toHaveCount(0);
-  await expect(table.locator("[inert]")).toHaveCount(0);
-  for (const [index, collapsed] of [null, "left", "right"].entries()) {
-    const row = table.locator("tbody tr").nth(index);
-    const cell = row.getByRole("cell");
-    const controls = cell.getByRole("group", { name: `分栏显隐控件 第 ${index + 1} 行`, exact: true });
-    await expect(controls).toHaveCount(1);
-    await expect(cell).toHaveText("");
-    await expect(cell.locator("section, video")).toHaveCount(0);
-    await expect(row.getByRole("button")).toHaveCount(collapsed === null ? 2 : 1);
-  }
-  const controls = table.getByRole("group", { name: "分栏显隐控件 第 1 行", exact: true });
+  const controls = section.getByRole("group", { name: "分栏显隐控件", exact: true });
+  await expect(controls).toHaveCount(1);
   await expect(controls).toBeInViewport();
   await expect(controls.getByRole("button", { name: "向右收起" })).toHaveCSS("transition-property", "none");
   await controls.getByRole("button", { name: "向右收起" }).click();
+  await expect(controls.getByRole("button")).toHaveCount(1);
   await controls.getByRole("button", { name: "向左恢复双栏" }).click();
   await expect(controls.getByRole("button")).toHaveCount(2);
-
-  // left 行可以恢复双栏，collapsed 列同步更新。
-  const leftRow = table.locator("tbody tr").nth(1);
-  await leftRow.getByRole("button", { name: "向右恢复双栏" }).click();
-  await expect(leftRow.getByRole("button")).toHaveCount(2);
-  await expect(table.getByRole("rowheader")).toHaveText(["null", "right"]);
-  await expect(table.getByRole("rowheader").first()).toHaveJSProperty("rowSpan", 2);
 });

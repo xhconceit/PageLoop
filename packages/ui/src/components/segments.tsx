@@ -1,38 +1,99 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
 import { cn } from "../lib/utils";
 
-const appearances = {
-  pill: {
-    track: "gap-1 overflow-auto rounded-pill bg-muted-foreground/15 p-0.75 dark:bg-practice-surface data-[orientation=vertical]:rounded-md",
-    item: "rounded-pill px-3 py-1 text-xs enabled:hover:text-foreground segment-active:text-foreground",
-    indicator: "",
+const trackVariants = cva(
+  "relative isolate inline-flex max-w-full items-stretch overflow-x-auto overflow-y-hidden align-middle data-[orientation=vertical]:flex-col data-[orientation=vertical]:overflow-x-hidden data-[orientation=vertical]:overflow-y-auto",
+  {
+    variants: {
+      variant: {
+        solid: "bg-muted-foreground/15 dark:bg-practice-surface",
+        outline: "border border-control-border bg-practice-surface",
+        elevated: "border border-control-border bg-background shadow-md dark:bg-control dark:shadow-none",
+      },
+      size: {
+        sm: "gap-0.5 p-0.75",
+        md: "gap-1 p-0.75",
+      },
+      shape: {
+        pill: "rounded-pill data-[orientation=vertical]:rounded-md",
+        rect: "rounded-md",
+      },
+    },
+    defaultVariants: { variant: "solid", size: "md", shape: "pill" },
   },
-  rail: {
-    track: "gap-1 rounded-md border border-control-border bg-practice-surface px-1 py-1.5",
-    item: "min-w-8.5 rounded-sm px-1 py-1.25 text-xxs font-normal enabled:hover:text-brand-accent segment-active:text-brand-accent",
-    indicator: "rounded-sm",
-  },
-  toolbar: {
-    track: "w-max flex-wrap gap-0.5 rounded-md border border-control-border bg-background p-1 shadow-md dark:bg-control dark:shadow-none",
-    item: "rounded-sm px-2.5 py-1.25 text-xxs font-medium enabled:hover:text-brand-accent segment-active:font-medium segment-active:text-brand-accent",
-    indicator: "rounded-sm bg-accent-soft shadow-none dark:bg-accent-soft",
-  },
-};
+);
 
-type GroupVariant = keyof typeof appearances;
+const indicatorVariants = cva(
+  [
+    "pointer-events-none absolute top-0 left-0 z-0",
+    "motion-safe:transition-[transform,width] motion-safe:data-[orientation=vertical]:transition-[transform,height]",
+    "motion-safe:duration-normal motion-safe:ease-in-out motion-reduce:transition-none",
+  ],
+  {
+    variants: {
+      variant: {
+        solid: "bg-control shadow-xs dark:bg-control-border",
+        outline: "bg-control shadow-xs dark:bg-control-border",
+        elevated: "bg-accent-soft shadow-none dark:bg-accent-soft",
+      },
+      shape: {
+        pill: "rounded-pill",
+        rect: "rounded-sm",
+      },
+    },
+    defaultVariants: { variant: "solid", shape: "pill" },
+  },
+);
+
+const segmentItemVariants = cva(
+  [
+    "relative inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap py-0 text-center font-sans text-muted-foreground",
+    "segment-active:font-semibold forced-colors:segment-active:underline",
+    "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-accent",
+    "disabled:cursor-not-allowed disabled:text-field-disabled-foreground disabled:segment-active:text-field-disabled-foreground dark:disabled:opacity-60",
+  ],
+  {
+    variants: {
+      variant: {
+        solid: "enabled:hover:text-foreground segment-active:text-foreground",
+        outline: "enabled:hover:text-brand-accent segment-active:text-brand-accent",
+        elevated: "enabled:hover:text-brand-accent segment-active:text-brand-accent",
+      },
+      size: {
+        sm: "h-5.5 px-2 text-xxs font-medium",
+        md: "h-6.5 px-3 text-xs font-medium",
+      },
+      shape: {
+        pill: "rounded-pill",
+        rect: "rounded-sm",
+      },
+    },
+    defaultVariants: { variant: "solid", size: "md", shape: "pill" },
+  },
+);
+
+type TrackStyleProps = VariantProps<typeof trackVariants>;
+type SegmentVariant = NonNullable<TrackStyleProps["variant"]>;
+type SegmentSize = NonNullable<TrackStyleProps["size"]>;
+type SegmentShape = NonNullable<TrackStyleProps["shape"]>;
 
 type SegmentsContextValue = {
-  variant: GroupVariant;
+  variant: SegmentVariant;
+  size: SegmentSize;
+  shape: SegmentShape;
   disabled: boolean;
   value: string | undefined;
   select: (value: string) => void;
 };
 const SegmentsContext = createContext<SegmentsContextValue>({
-  variant: "pill",
+  variant: "solid",
+  size: "md",
+  shape: "pill",
   disabled: false,
   value: undefined,
-  select: () => {},
+  select: () => { },
 });
 
 // 指示器跟随按下的分段项，或 Tabs 中选中的标签，与 theme.css 的 segment-active 保持一致。
@@ -98,19 +159,16 @@ function Indicator({ orientation, slot, className }: {
       ref={ref}
       aria-hidden="true"
       hidden
-      className={cn(
-        "pointer-events-none absolute top-0 left-0 z-0 rounded-pill bg-control shadow-xs dark:bg-control-border",
-        "motion-safe:transition-[transform,width] motion-safe:data-[orientation=vertical]:transition-[transform,height]",
-        "motion-safe:duration-normal motion-safe:ease-in-out motion-reduce:transition-none",
-        className,
-      )}
+      className={className}
     />
   );
 }
 
 type SegmentsProps = Omit<ComponentProps<"div">, "defaultValue"> & {
   asChild?: boolean;
-  variant?: GroupVariant;
+  variant?: SegmentVariant;
+  size?: SegmentSize;
+  shape?: SegmentShape;
   orientation?: "horizontal" | "vertical";
   /** 禁用整组分段控件，组内所有 Segment 均不可操作。 */
   disabled?: boolean;
@@ -122,7 +180,7 @@ type SegmentsProps = Omit<ComponentProps<"div">, "defaultValue"> & {
 };
 
 function Segments({
-  asChild, variant = "pill", orientation, disabled = false, value, defaultValue, onValueChange,
+  asChild, variant = "solid", size = "md", shape = "pill", orientation, disabled = false, value, defaultValue, onValueChange,
   className, children, ...props
 }: SegmentsProps) {
   const Track = asChild ? Slot.Root : "div";
@@ -136,17 +194,18 @@ function Segments({
     onValueChange?.(next);
   }
   return (
-    <SegmentsContext.Provider value={{ variant, disabled, value: current, select }}>
-      <Track data-slot="segments" {...props} data-variant={variant} data-orientation={direction}
+    <SegmentsContext.Provider value={{ variant, size, shape, disabled, value: current, select }}>
+      <Track data-slot="segments" {...props}
+        data-variant={variant}
+        data-size={size}
+        data-shape={shape}
+        data-orientation={direction}
         data-disabled={disabled ? "" : undefined}
         aria-disabled={disabled || props["aria-disabled"]}
-        className={cn(
-          "relative isolate inline-flex max-w-full items-stretch align-middle data-[orientation=vertical]:flex-col",
-          appearances[variant].track, className,
-        )}
+        className={cn(trackVariants({ variant, size, shape }), className)}
       >
         <Indicator slot={indicatorSlot} orientation={direction}
-          className={appearances[variant].indicator} />
+          className={indicatorVariants({ variant, shape })} />
         <Slot.Slottable>{children}</Slot.Slottable>
       </Track>
     </SegmentsContext.Provider>
@@ -173,14 +232,11 @@ function Segment({ asChild, value, disabled, className, onClick, ...props }: Seg
         if (managed && !itemDisabled && !event.defaultPrevented) group.select(value);
       }}
       className={cn(
-        "relative shrink-0 cursor-pointer whitespace-nowrap text-center font-sans text-muted-foreground",
-        "segment-active:font-semibold forced-colors:segment-active:underline",
-        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-accent",
-        "disabled:cursor-not-allowed disabled:text-field-disabled-foreground disabled:segment-active:text-field-disabled-foreground dark:disabled:opacity-60",
-        appearances[group.variant].item, className,
+        segmentItemVariants({ variant: group.variant, size: group.size, shape: group.shape }),
+        className,
       )}
     />
   );
 }
 
-export { Segments, Segment };
+export { Segments, Segment, type SegmentsProps, type SegmentProps };

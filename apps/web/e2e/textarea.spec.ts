@@ -1,36 +1,16 @@
 import { expect, test } from "@playwright/test";
 
-test("各高度参数分别合并连续相同的值", async ({ page }) => {
+test("文本域展示默认缩放与自适应高度两种模式，并支持编辑、只读与禁用", async ({ page }) => {
   await page.goto("/#textarea-title");
   const table = page.getByRole("table", { name: "Textarea 多行文本域" });
-  await expect(table.getByRole("columnheader")).toHaveText(["rows", "minRows", "maxRows", "default", "readOnly", "disabled"]);
-  const rows = table.locator("tbody tr");
-  const valueCells = await rows.evaluateAll((elements) => elements.map((row) =>
-    Array.from(row.querySelectorAll("th"), (cell) => [cell.textContent, cell.rowSpan])));
-  expect(valueCells).toEqual([
-    [["undefined", 1], ["undefined", 2], ["undefined", 3]],
-    [["3", 1]],
-    [["undefined", 3], ["3", 1]],
-    [["undefined", 1], ["6", 2]],
-    [["3", 1]],
-  ]);
-});
+  await expect(table.getByRole("columnheader")).toHaveText(["minRows", "maxRows", "default", "readOnly", "disabled"]);
+  await expect(table.locator("tbody tr")).toHaveCount(2);
 
-test("default 列的文本域都可以直接编辑，自适应高度随内容变化", async ({ page }) => {
-  await page.goto("/#textarea-title");
-  const table = page.getByRole("table", { name: "Textarea 多行文本域" });
-  await expect(table.getByRole("img")).toHaveCount(0);
-  await expect(table.locator("[inert]")).toHaveCount(0);
-  for (const label of ["默认", "固定初始 3 行", "自适应 · 至少 3 行", "自适应 · 最多 6 行"]) {
-    const field = table.getByRole("textbox", { name: `${label}备注`, exact: true });
-    await expect(field).toBeEditable();
-    await field.fill("已编辑");
-    await expect(field).toHaveValue("已编辑");
-  }
-  const growing = table.getByRole("textbox", { name: "自适应 · 至少 3 行备注", exact: true });
-  const initial = await growing.evaluate((field) => field.clientHeight);
-  await growing.fill(Array(5).fill("一行").join("\n"));
-  await expect.poll(() => growing.evaluate((field) => field.clientHeight)).toBeGreaterThan(initial);
+  const defaultField = table.getByRole("textbox", { name: "默认备注", exact: true });
+  await expect(defaultField).toBeEditable();
+  await defaultField.fill("已编辑");
+  await expect(defaultField).toHaveValue("已编辑");
+  await expect(table.getByRole("textbox", { name: "备注（禁用）", exact: true })).toBeDisabled();
 });
 
 test("必填留言从三行增高到六行，继续输入时在框内滚动", async ({ page }) => {

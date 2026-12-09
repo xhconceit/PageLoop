@@ -1,0 +1,48 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { Input } from "@pageloop/ui/components/input";
+
+describe("Input search container styling", () => {
+  it("普通输入框将 className 和 style 直接作用在 input 上", () => {
+    const markup = renderToStaticMarkup(
+      <Input className="mt-3 w-64" style={{ maxWidth: "12rem" }} aria-label="姓名" />,
+    );
+    expect(markup).toMatch(/^<input\b/);
+    expect(markup).toContain('data-slot="input"');
+    expect(markup).toContain("mt-3");
+    expect(markup).toContain("w-64");
+    expect(markup).not.toContain("w-full");
+    expect(markup).toContain("max-width:12rem");
+  });
+
+  it("搜索框将 className 和 style 作用在外层容器，避免布局类与图标错位", () => {
+    const markup = renderToStaticMarkup(
+      <Input type="search" className="mt-3 w-64" style={{ maxWidth: "16rem" }} aria-label="搜索" />,
+    );
+    const outerTag = markup.match(/^<span[^>]*>/)?.[0] ?? "";
+    const innerInputTag = markup.match(/<input[^>]*>/)?.[0] ?? "";
+
+    expect(outerTag).toContain('data-slot="input"');
+    expect(outerTag).toContain("mt-3");
+    expect(outerTag).toContain("w-64");
+    expect(outerTag).not.toContain("w-full");
+    expect(outerTag).toContain("max-width:16rem");
+
+    expect(innerInputTag).toContain('type="search"');
+    expect(innerInputTag).toContain('aria-label="搜索"');
+    expect(innerInputTag).not.toContain("mt-3");
+    expect(innerInputTag).not.toContain("w-64");
+    expect(innerInputTag).not.toContain("max-width");
+  });
+
+  it("搜索框传入 className=\"hidden\" 时隐藏外层容器，hidden 属性直接隐藏 input", () => {
+    const byClass = renderToStaticMarkup(<Input type="search" className="hidden" aria-label="搜索" />);
+    const outerTag = byClass.match(/^<span[^>]*>/)?.[0] ?? "";
+    expect(outerTag).toContain("hidden");
+    expect(outerTag).not.toMatch(/\bflex\b/);
+
+    const byProp = renderToStaticMarkup(<Input type="search" hidden aria-label="搜索" />);
+    expect(byProp).toMatch(/^<input\b/);
+    expect(byProp).toContain("hidden");
+  });
+});

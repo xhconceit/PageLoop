@@ -1,7 +1,5 @@
 import { useState } from "react";
 import { Pager } from "../../components/pager";
-import { ExampleTable } from "./shared/example-table";
-import { propValueCells } from "./shared/prop-value-cells";
 import { PropsTable, type PropRow } from "./shared/props-table";
 
 const itemLabels = {
@@ -10,27 +8,6 @@ const itemLabels = {
   empty: "暂无条目",
   status: (page: number, total: number) => `第 ${page} / ${total} 项`,
 };
-
-const positions = [
-  { page: 3, total: 5 },
-  { page: 1, total: 5 },
-  { page: 5, total: 5 },
-  { page: 1, total: 1 },
-  { page: 0, total: 0 },
-];
-
-function PagerSample({ row, page, total, customLabels = false, onPageChange }: {
-  row: number;
-  page: number;
-  total: number;
-  customLabels?: boolean;
-  onPageChange: (page: number) => void;
-}) {
-  return (
-    <Pager aria-label={`${customLabels ? "自定义文案" : "默认文案"} 第 ${row + 1} 行`}
-      page={page} total={total} labels={customLabels ? itemLabels : undefined} onPageChange={onPageChange} />
-  );
-}
 
 const pagerProps: readonly PropRow[] = [
   {
@@ -80,25 +57,26 @@ const pagerProps: readonly PropRow[] = [
 ];
 
 export function PagerExamples() {
-  // 每行两个分页器共用同一个 page，左侧 page 列随翻页更新。
-  const [pages, setPages] = useState(() => positions.map(({ page }) => page));
-  const rows = positions.map((position, index) => ({ ...position, page: pages[index] }));
-  const cells = propValueCells(rows, ["page", "total"]);
-  const setRowPage = (row: number) => (page: number) =>
-    setPages((current) => current.map((value, index) => index === row ? page : value));
+  const [page, setPage] = useState(3);
+  const [itemPage, setItemPage] = useState(1);
 
   return (
     <section aria-labelledby="pager-title" className="mb-8">
       <h2 id="pager-title" className="text-lg">Pager 页码分页器</h2>
-      <ExampleTable label="分页示例" columns={["page", "total", { label: "labels", values: ["default", "custom"] }]}>
-        {rows.map(({ page, total }, index) => (
-          <tr key={index}>
-            {cells[index]}
-            <td><PagerSample row={index} page={page} total={total} onPageChange={setRowPage(index)} /></td>
-            <td><PagerSample row={index} page={page} total={total} customLabels onPageChange={setRowPage(index)} /></td>
-          </tr>
-        ))}
-      </ExampleTable>
+      <div className="mt-3 flex flex-wrap items-center gap-8 text-xs">
+        <div className="flex flex-col gap-1.5">
+          <span className="text-muted-foreground">默认文案</span>
+          <Pager aria-label="默认分页" page={page} total={5} onPageChange={setPage} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-muted-foreground">自定义文案</span>
+          <Pager aria-label="自定义文案分页" page={itemPage} total={5} labels={itemLabels} onPageChange={setItemPage} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-muted-foreground">空状态</span>
+          <Pager aria-label="空状态分页" page={0} total={0} onPageChange={() => { }} />
+        </div>
+      </div>
       <PropsTable
         label="Pager Props"
         rows={pagerProps}

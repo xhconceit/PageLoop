@@ -1,44 +1,46 @@
 import { expect, test } from "@playwright/test";
 import { expectIndicatorAligned } from "./expect-indicator-aligned";
 
-test("标签页表中 12 组按外观、方向对照选中与禁用状态，并可直接切换", async ({ page }) => {
+test("标签页表中 24 组按外观、方向、形状与尺寸对照，并可直接切换", async ({ page }) => {
   await page.goto("/");
   const section = page.getByRole("region", { name: "Tabs 标签页", exact: true });
   await expect(section.getByRole("checkbox")).toHaveCount(0);
-  await expect(section.getByRole("tablist")).toHaveCount(13);
+  await expect(section.getByRole("tablist")).toHaveCount(25);
   await expect(section.getByRole("tablist", { name: "标签页示例" })).toHaveCount(1);
   const table = section.getByRole("table", { name: "Tabs 标签页类型对照" });
-  const states = ["可用", "部分禁用", "全部禁用"];
   const labels = ["常规", "通知", "隐私"];
   const headerRows = table.locator("thead").getByRole("row");
   await expect(headerRows).toHaveCount(2);
-  await expect(headerRows.first().getByRole("columnheader")).toHaveText(["variant", "orientation", "子项禁用"]);
-  await expect(table.getByRole("columnheader", { name: "子项禁用", exact: true })).toHaveAttribute("colspan", "3");
-  await expect(headerRows.last().getByRole("columnheader")).toHaveText(["none", "some", "all"]);
-  await expect(table.locator("tbody")).toHaveCount(2);
+  await expect(headerRows.first().getByRole("columnheader")).toHaveText([
+    "variant", "orientation", "shape", "size",
+  ]);
+  await expect(table.getByRole("columnheader", { name: "size", exact: true })).toHaveAttribute("colspan", "2");
+  await expect(headerRows.last().getByRole("columnheader")).toHaveText(["sm", "md"]);
+  await expect(table.locator("tbody")).toHaveCount(3);
   await expect(table.getByRole("img")).toHaveCount(0);
   await expect(table.locator("[inert]")).toHaveCount(0);
-  await expect(table.getByRole("tablist")).toHaveCount(12);
-  for (const variant of ["pill", "rail"]) {
-    const body = table.locator("tbody").filter({ has: page.getByText(variant, { exact: true }) });
-    await expect(body.getByRole("row")).toHaveCount(2);
-    for (const [direction, orientation] of [["横排", "horizontal"], ["竖排", "vertical"]]) {
-      const row = body.getByRole("row").filter({ has: page.getByRole("rowheader", { name: orientation, exact: true }) });
-      for (const [index, state] of states.entries()) {
-        const list = row.getByRole("cell").nth(index).getByRole("tablist", { name: `${variant} ${direction} ${state}`, exact: true });
-        await expect(list).toHaveAttribute("data-variant", variant);
-        await expect(list).toHaveAttribute("aria-orientation", orientation);
-        await expect(list.getByRole("tab")).toHaveText(labels);
-        const disabled = state === "全部禁用" ? labels : state === "部分禁用" ? ["通知"] : [];
-        await expect(list.locator("button:disabled")).toHaveText(disabled);
-        await expect(list.locator('[aria-selected="true"]')).toHaveText(state === "全部禁用" ? [] : ["常规"]);
-        if (state === "全部禁用") continue;
+  await expect(table.getByRole("tablist")).toHaveCount(24);
 
-        const target = list.getByRole("tab", { name: "隐私" });
-        await target.click();
-        await expect(target).toHaveAttribute("aria-selected", "true");
-        await expect(list.locator('[aria-selected="true"]')).toHaveCount(1);
-        if (state === "部分禁用") await expect(list.getByRole("tab", { name: "通知" })).toBeDisabled();
+  for (const variant of ["solid", "outline", "elevated"] as const) {
+    const body = table.locator("tbody").filter({ has: page.getByText(variant, { exact: true }) });
+    await expect(body.getByRole("row")).toHaveCount(4);
+    for (const [direction, orientation] of [["横排", "horizontal"], ["竖排", "vertical"]] as const) {
+      for (const shape of ["pill", "rect"] as const) {
+        for (const size of ["sm", "md"] as const) {
+          const list = body.getByRole("tablist", { name: `${variant} ${direction} ${shape} ${size}`, exact: true });
+          await expect(list).toHaveAttribute("data-variant", variant);
+          await expect(list).toHaveAttribute("aria-orientation", orientation);
+          await expect(list).toHaveAttribute("data-shape", shape);
+          await expect(list).toHaveAttribute("data-size", size);
+          await expect(list.getByRole("tab")).toHaveText(labels);
+          await expect(list.locator("button:disabled")).toHaveCount(0);
+          await expect(list.locator('[aria-selected="true"]')).toHaveText(["常规"]);
+
+          const target = list.getByRole("tab", { name: "隐私" });
+          await target.click();
+          await expect(target).toHaveAttribute("aria-selected", "true");
+          await expect(list.locator('[aria-selected="true"]')).toHaveCount(1);
+        }
       }
     }
   }
@@ -92,11 +94,11 @@ test("点击标签会切换对应面板，并支持键盘导航", async ({ page 
   await expect(panel).toBeFocused();
 });
 
-test("rail 表中的滑块跟随点击和方向键切换到新标签", async ({ page }) => {
+test("outline rect sm 表中的滑块跟随点击和方向键切换到新标签", async ({ page }) => {
   await page.goto("/");
   const table = page.getByRole("table", { name: "Tabs 标签页类型对照" });
   for (const [direction, nextKey] of [["横排", "ArrowRight"], ["竖排", "ArrowDown"]] as const) {
-    const list = table.getByRole("tablist", { name: `rail ${direction} 可用`, exact: true });
+    const list = table.getByRole("tablist", { name: `outline ${direction} rect sm`, exact: true });
     const selected = list.locator('[role="tab"][aria-selected="true"]');
     const indicator = list.locator('[data-slot="tabs-indicator"]');
     await expectIndicatorAligned(indicator, selected);
@@ -108,7 +110,6 @@ test("rail 表中的滑块跟随点击和方向键切换到新标签", async ({ 
     await expectIndicatorAligned(indicator, selected);
   }
 });
-
 
 test("375px 宽度下按下、释放和键盘切换标签时高度稳定", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 820 });

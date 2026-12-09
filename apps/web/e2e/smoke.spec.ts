@@ -9,7 +9,7 @@ test("应用骨架可以加载", async ({ page }) => {
 test("默认窗口首屏可见分栏显隐控件，直达链接在首次加载后定位到标题", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 });
   await page.goto("/");
-  await expect(page.getByRole("group", { name: "分栏显隐控件 第 1 行", exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("group", { name: "分栏显隐控件", exact: true })).toBeInViewport({ ratio: 1 });
 
   await page.goto("about:blank");
   await page.goto("/#pager-title");

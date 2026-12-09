@@ -83,7 +83,7 @@ const inputProps: readonly PropRow[] = [
     name: "className",
     type: "string",
     required: "否",
-    description: <>附加到 <code>&lt;input&gt;</code> 元素的样式类名</>,
+    description: <>附加到输入框外层元素的样式类名（搜索框同时作用于外层视觉容器）</>,
   },
 ];
 

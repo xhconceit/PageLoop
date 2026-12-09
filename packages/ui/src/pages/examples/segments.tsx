@@ -2,29 +2,38 @@ import { useState } from "react";
 import { Segments, Segment } from "../../components/segments";
 import { ExampleTable } from "./shared/example-table";
 import { PropsTable, type PropRow } from "./shared/props-table";
-import { segmentedStates, segmentedDirections } from "./shared/navigation";
+import { segmentedDirections, segmentedShapes, segmentedSizes } from "./shared/navigation";
 
-const periods = ["日", "周", "月"];
+const periods = ["日", "周", "月"] as const;
+const demoPeriods = ["日", "周", "月", "年"] as const;
 const segmentedExamples = [
-  { variant: "pill", items: periods },
-  { variant: "rail", items: ["布局", "颜色", "字体"] },
-  { variant: "toolbar", items: ["选择", "画笔", "橡皮", "文本"] },
+  { variant: "solid", items: periods },
+  { variant: "outline", items: ["布局", "颜色", "字体"] },
+  { variant: "elevated", items: ["选择", "画笔", "橡皮", "文本"] },
 ] as const;
 
-function SegmentedSample({ example, state, direction }: {
+type SegmentedSampleProps = {
   example: (typeof segmentedExamples)[number];
-  state: (typeof segmentedStates)[number];
   direction: (typeof segmentedDirections)[number];
-}) {
-  const allDisabled = state === "全部禁用";
-  const disabledIndex = state === "部分禁用" ? 1 : -1;
+  shape?: (typeof segmentedShapes)[number];
+  size?: (typeof segmentedSizes)[number];
+  disabled?: boolean;
+};
+
+function SegmentedSample({
+  example, direction, shape = "pill", size = "md", disabled = false,
+}: SegmentedSampleProps) {
+  const label = disabled
+    ? `${example.variant} 禁用`
+    : `${example.variant} ${direction.label} ${shape} ${size}`;
   return (
-    <Segments role="group" aria-label={`${example.variant} ${direction.label} ${state}`}
-      variant={example.variant} orientation={direction.orientation} aria-orientation={direction.orientation}
-      disabled={allDisabled} defaultValue={allDisabled ? undefined : example.items[0]}>
-      {example.items.map((label, index) => (
-        <Segment key={label} value={label} disabled={index === disabledIndex}>
-          {label}
+    <Segments role="group" aria-label={label}
+      variant={example.variant} size={size} shape={shape}
+      orientation={direction.orientation} aria-orientation={direction.orientation}
+      disabled={disabled} defaultValue={disabled ? undefined : example.items[0]}>
+      {example.items.map((itemLabel) => (
+        <Segment key={itemLabel} value={itemLabel}>
+          {itemLabel}
         </Segment>
       ))}
     </Segments>
@@ -52,10 +61,24 @@ const segmentsProps: readonly PropRow[] = [
   },
   {
     name: "variant",
-    type: '"pill" | "rail" | "toolbar"',
+    type: '"solid" | "outline" | "elevated"',
+    required: "否",
+    defaultValue: <code>"solid"</code>,
+    description: "分段轨道、文字与指示块的视觉表面",
+  },
+  {
+    name: "size",
+    type: '"sm" | "md"',
+    required: "否",
+    defaultValue: <code>"md"</code>,
+    description: "分段控件的间距、内边距与字号档位",
+  },
+  {
+    name: "shape",
+    type: '"pill" | "rect"',
     required: "否",
     defaultValue: <code>"pill"</code>,
-    description: "分段轨道与内部按钮的外观变体",
+    description: "轨道、分段项与指示块的圆角轮廓（竖排胶囊轨道自动使用中圆角）",
   },
   {
     name: "orientation",
@@ -165,33 +188,48 @@ const segmentItemProps: readonly PropRow[] = [
 ];
 
 export function SegmentsExamples() {
-  const [selected, setSelected] = useState(periods[0]);
+  const [selected, setSelected] = useState<string>(demoPeriods[0]);
+  const rowsPerVariant = segmentedDirections.length * segmentedShapes.length;
   return (
     <section id="segmented-group-title" aria-labelledby="segments-title" className="mb-8 scroll-mt-14 md:scroll-mt-0">
       <h2 id="segments-title" className="text-lg">Segments 分段控件</h2>
       <Segments className="mt-3" role="group" aria-label="时间单位" value={selected} onValueChange={setSelected}>
-        {periods.map((period) => (
-          <Segment key={period} value={period}>
+        {demoPeriods.map((period) => (
+          <Segment key={period} value={period} disabled={period === "年"}>
             {period}
           </Segment>
         ))}
       </Segments>
       <ExampleTable label="Segments 分段控件"
-        columns={["variant", "orientation", { label: "子项禁用", values: ["none", "some"] }, "disabled"]}
+        columns={[
+          "variant", "orientation", "shape",
+          { label: "size", values: segmentedSizes },
+          "disabled",
+        ]}
         className="[&_td]:whitespace-nowrap [&_th]:whitespace-nowrap"
         groups={segmentedExamples.map((example) => ({
           key: example.variant,
-          rows: segmentedDirections.map((direction, index) => (
-            <tr key={direction.orientation}>
-              {index === 0 && (
-                <th scope="rowgroup" rowSpan={segmentedDirections.length} className="align-top"><code>{example.variant}</code></th>
-              )}
-              <th scope="row"><code>{direction.orientation}</code></th>
-              {segmentedStates.map((state) => (
-                <td key={state}><SegmentedSample example={example} state={state} direction={direction} /></td>
-              ))}
-            </tr>
-          )),
+          rows: segmentedDirections.flatMap((direction, directionIndex) =>
+            segmentedShapes.map((shape, shapeIndex) => (
+              <tr key={`${direction.orientation}:${shape}`}>
+                {directionIndex === 0 && shapeIndex === 0 && (
+                  <th scope="rowgroup" rowSpan={rowsPerVariant} className="align-top"><code>{example.variant}</code></th>
+                )}
+                {shapeIndex === 0 && (
+                  <th scope="row" rowSpan={segmentedShapes.length} className="align-top"><code>{direction.orientation}</code></th>
+                )}
+                <th scope="row" className="font-normal"><code>{shape}</code></th>
+                {segmentedSizes.map((size) => (
+                  <td key={size}><SegmentedSample example={example} direction={direction} shape={shape} size={size} /></td>
+                ))}
+                {directionIndex === 0 && shapeIndex === 0 && (
+                  <td rowSpan={rowsPerVariant} className="align-top">
+                    <SegmentedSample example={example} direction={segmentedDirections[0]} disabled />
+                  </td>
+                )}
+              </tr>
+            )),
+          ),
         }))} />
       <PropsTable
         label="Segments Props"
