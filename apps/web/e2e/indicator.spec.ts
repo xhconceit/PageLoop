@@ -5,7 +5,7 @@ test("同一字号入口通过鼠标和键盘驱动横竖两个指示器", async
   await page.goto("/#indicator-title");
   const section = page.getByRole("region", { name: "Indicator 选中指示器" });
   await expect(section.getByRole("heading", { level: 2 })).toHaveAttribute("id", "indicator-title");
-  const table = section.getByRole("table");
+  const table = section.getByRole("table", { name: "Indicator 选中指示器类型对照" });
   await expect(table.getByRole("columnheader")).toHaveText(["orientation", "示例"]);
   const choices = table.getByRole("group", { name: "横排文本字号" });
   const preview = table.getByRole("group", { name: "竖排字号预览" });

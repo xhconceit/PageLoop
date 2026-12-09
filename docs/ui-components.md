@@ -88,7 +88,11 @@ Prop 名称和取值应描述组件自身的内容、状态和操作。调用方
 
 每个基础组件的示例放在 `packages/ui/src/pages/examples/` 下的同名文件中，由展示页统一引用。[组件展示页](../packages/ui/src/pages/component-examples.tsx)
 
+**组件示例页的每个预览只展示组件本身。** 保留演示其状态和交互所需的子组件、文案与反馈。使用该组件的页面布局留在实际调用页面。例如，Expander 的预览只呈现可操作的双箭头胶囊，按钮的无障碍名称说明它控制哪一栏，左右面板由调用页面渲染。[Expander 示例](../packages/ui/src/pages/examples/expander.tsx)
+
 ### 基础组件示例表规范
+
+**每个示例格只放一个组件实例，不同的 prop 状态用行和列展开对照。** 例如，Checkbox 按 `checked` 和 `indeterminate` 的组合分行，按 `disabled` 的取值分列，每格只放一个多选框。复合组件按整体计为一个实例，例如一组 Tabs 包含其标签和面板。[Checkbox 示例](../packages/ui/src/pages/examples/checkbox.tsx)
 
 **每个组件按自己的公开 props 决定示例表的行和列。** 先读组件的类型和默认值，写出一个默认调用，再选择调用方需要比较的配置。配置列的表头直接使用 prop 名，例如 `variant`、`shape` 和 `readOnly`。复合组件标明 prop 归属，例如 `TabsList.variant`。可枚举的组合直接铺在表里，打开页面就能对照。连续数值选有意义的边界和中间值，例如 `Pager` 分别展示首页、中间页、末页、仅一项和空数据。[Pager 示例](../packages/ui/src/pages/examples/pager.tsx)
 
@@ -111,9 +115,15 @@ Prop 名称和取值应描述组件自身的内容、状态和操作。调用方
 
 例如，`Segments` 负责外观和方向，`Segment` 接收 `disabled`。示例按组的三种外观分组，横排和竖排各占一行，每行比较分段项均可用、部分分段项禁用和全部分段项禁用。[Segments 示例](../packages/ui/src/pages/examples/segments.tsx)
 
+### 组件 Props 说明表规范
+
+每个基础组件在示例表下方使用 `PropsTable` 列出该组件的公开 props，包含组件自身显式声明的 props，以及组件实现或规范依赖的关键原生与无障碍属性（如 `disabled`、`readOnly`、`aria-label`、`className`）。[PropsTable 实现](../packages/ui/src/pages/examples/shared/props-table.tsx)
+
+表格固定使用 `Prop`、`类型`、`必填`、`默认值`、`说明` 五列。复合组件在 `Prop` 列用 `子组件.prop` 标注归属（例如 `TabsList.variant`、`Segment.disabled`），并按子组件分组；其余通过 `ComponentProps` 或底层原语透传的属性在表格下方附一行说明。
+
 ### 示例文案与验收
 
-示例文案只保留演示交互所需的内容。例如，分栏用「第一栏」「第二栏」标出开关控制的区域，表单用简短的字段名、选项和校验提示。分页器的页码、进度条的百分比随组件展示。省去额外的点击次数、提交次数，以及只用于切换表格配置的开关。教材正文、具体题目和答案解析留在业务页面。
+表单用简短的字段名、选项和校验提示。分页器的页码、进度条的百分比随组件展示。省去额外的点击次数、提交次数，以及只用于切换表格配置的开关。教材正文、具体题目和答案解析留在业务页面。
 
 检查浅色、深色和窄屏下的显示效果。对交互组件，用鼠标和键盘完成一次主要操作，并验证适用的禁用、只读或错误状态。从仓库根目录运行 `pnpm build` 检查类型与生产构建，运行 `pnpm test` 检查单元测试。涉及浏览器交互时，用 `pnpm test:e2e` 运行已配置的浏览器用例。
 

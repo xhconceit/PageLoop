@@ -26,7 +26,7 @@ test("必选颜色菜单排除当前项，清空后显示校验并能重新选�
 test("三种显示方式直接对照选项状态和控件禁用", async ({ page }) => {
   await page.goto("/#select-title");
   const section = page.getByRole("region", { name: "Select 下拉选择器" });
-  const table = section.getByRole("table");
+  const table = section.getByRole("table", { name: "Select 下拉选择器" });
   const states = ["全部可选", "部分选项禁用", "全部选项禁用", "控件禁用"];
   await expect(section.getByRole("radio")).toHaveCount(0);
   const headerRows = table.locator("thead").getByRole("row");

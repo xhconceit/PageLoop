@@ -158,14 +158,14 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 
 胶囊有 1px 边框、全圆角和轻阴影。两个 18 × 28px 按钮竖排，胶囊内边距和按钮间距均为 4px。悬停时用 `accent-soft` 底色和 `brand-accent` 箭头。分栏展开或收起使用 210ms 的 `ease-layout` 过渡。开启“减少动态效果”时直接就位。
 
-Tab 移到可用按钮，Enter 或空格切换对应面板。按钮保留键盘焦点，通过 `aria-expanded` 报告展开状态，`aria-controls` 指向对应面板的 `id`。组件使用页面传入的 `label` 为按钮命名。例如，名称为「预览」的面板展开时，按钮名为「隐藏预览」，收起后变为「显示预览」。[WAI-ARIA Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)
+Tab 移到可用按钮，Enter 或空格切换对应面板。按钮保留键盘焦点，通过 `aria-expanded` 报告展开状态。页面传入面板的 `id` 时，按钮通过 `aria-controls` 关联该面板。组件使用页面传入的 `label` 为按钮命名。例如，名称为「预览」的面板展开时，按钮名为「隐藏预览」，收起后变为「显示预览」。[WAI-ARIA Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)
 
 | 调用场景 | Prop | 类型 | 是否必填 | 默认行为 |
 | --- | --- | --- | --- | --- |
 | 指定可见面板 | `view` | `SplitView` | 是 | `"both"` 显示双栏，`"first"` 只显示第一个面板，`"second"` 只显示第二个面板 |
 | 响应展开或收起 | `onViewChange` | `(view: SplitView) => void` | 是 | 将下一种布局传给页面 |
-| 关联第一个面板 | `firstPane` | `{ id: string; label: string }` | 是 | 关联面板的元素 ID，并用名称生成按钮提示 |
-| 关联第二个面板 | `secondPane` | `{ id: string; label: string }` | 是 | 关联面板的元素 ID，并用名称生成按钮提示 |
+| 关联第一个面板 | `firstPane` | `{ id?: string; label: string }` | 是 | 用名称生成按钮提示，可传入面板 ID 建立关联 |
+| 关联第二个面板 | `secondPane` | `{ id?: string; label: string }` | 是 | 用名称生成按钮提示，可传入面板 ID 建立关联 |
 | 区分多组分栏控件 | `aria-label` | `string` | 否 | 默认「分栏显隐控件」 |
 
 ```tsx

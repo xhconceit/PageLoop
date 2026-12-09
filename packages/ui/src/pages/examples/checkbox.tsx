@@ -1,58 +1,125 @@
 import { useState } from "react";
 import { Checkbox } from "../../components/checkbox";
 import { ExampleTable } from "./shared/example-table";
+import { propValueCells } from "./shared/prop-value-cells";
+import { PropsTable, type PropRow } from "./shared/props-table";
 
-const columns = [
-  { value: "name", label: "名称" },
-  { value: "modified", label: "修改时间" },
-  { value: "size", label: "大小" },
+const stateProps = ["checked", "indeterminate"] as const;
+const initialStates = [
+  { checked: false, indeterminate: false },
+  { checked: false, indeterminate: true },
+  { checked: true, indeterminate: false },
+  { checked: true, indeterminate: true },
 ];
-const states = ["选项均可用（预览）", "部分选项禁用", "整组禁用"] as const;
 
-function ColumnOptions({ state }: { state: (typeof states)[number] }) {
-  const [selected, setSelected] = useState(["name"]);
-  const interactive = state === "部分选项禁用";
-  const preview = state === "选项均可用（预览）";
-  const available = interactive ? columns.filter(({ value }) => value !== "size") : columns;
-  const allSelected = selected.length === available.length;
-  const missing = selected.length === 0;
-
-  return (
-    <div role={preview ? "img" : undefined} aria-label={preview ? "显示列：部分选中。名称已选，修改时间和大小未选。" : undefined}>
-      <fieldset disabled={state === "整组禁用"} inert={preview} className="grid gap-2"
-        aria-label={interactive ? "显示列（至少选一项）" : "显示列"}
-        aria-invalid={missing} aria-describedby={missing ? "visible-columns-error" : undefined}>
-        <label className="flex items-center gap-2">
-          <Checkbox checked={allSelected} indeterminate={!missing && !allSelected}
-            onChange={(event) => setSelected(event.currentTarget.checked ? available.map(({ value }) => value) : [])} />
-          全选可用列
-        </label>
-        {columns.map(({ value, label }) => {
-          const disabled = interactive && value === "size";
-          return (
-            <label key={value} className="flex items-center gap-2">
-              <Checkbox name="visible-columns" value={value} checked={selected.includes(value)} disabled={disabled}
-                aria-invalid={!disabled && missing} aria-describedby={!disabled && missing ? "visible-columns-error" : undefined}
-                onChange={() => setSelected((current) => current.includes(value)
-                  ? current.filter((item) => item !== value) : [...current, value])} />
-              {label}
-            </label>
-          );
-        })}
-        {interactive && <p id="visible-columns-error" className={missing ? "text-xs text-error" : "invisible text-xs"}>请至少选择一列。</p>}
-      </fieldset>
-    </div>
-  );
-}
+const checkboxProps: readonly PropRow[] = [
+  {
+    name: "indeterminate",
+    type: "boolean",
+    required: "否",
+    defaultValue: <code>false</code>,
+    description: <>控制部分选中横线状态（同步原生 DOM <code>indeterminate</code> 属性，常用于全选框）</>,
+  },
+  {
+    name: "checked",
+    type: "boolean",
+    required: "否",
+    description: "受控模式下是否勾选",
+  },
+  {
+    name: "defaultChecked",
+    type: "boolean",
+    required: "否",
+    description: "非受控模式下初始是否勾选",
+  },
+  {
+    name: "onChange",
+    type: "ChangeEventHandler<HTMLInputElement>",
+    required: "否",
+    description: "勾选状态变化时的回调",
+  },
+  {
+    name: "disabled",
+    type: "boolean",
+    required: "否",
+    defaultValue: <code>false</code>,
+    description: <>禁用当前多选框（也可配合外层 <code>&lt;fieldset disabled&gt;</code> 整组禁用）</>,
+  },
+  {
+    name: "name",
+    type: "string",
+    required: "否",
+    description: "表单提交时同组多选项共用的字段名",
+  },
+  {
+    name: "value",
+    type: "string",
+    required: "否",
+    description: "表单提交时该选项对应的值",
+  },
+  {
+    name: "required",
+    type: "boolean",
+    required: "否",
+    defaultValue: <code>false</code>,
+    description: "原生必填校验标记",
+  },
+  {
+    name: "aria-invalid",
+    type: 'boolean | "true" | "false"',
+    required: "否",
+    description: "标记校验失败状态，触发错误边框样式",
+  },
+  {
+    name: "aria-describedby",
+    type: "string",
+    required: "否",
+    description: "关联错误提示或辅助说明元素的 ID",
+  },
+  {
+    name: "ref",
+    type: "Ref<HTMLInputElement>",
+    required: "否",
+    description: <>获取底层 <code>&lt;input type="checkbox"&gt;</code> 元素引用</>,
+  },
+  {
+    name: "className",
+    type: "string",
+    required: "否",
+    description: "附加到多选框控件的样式类名",
+  },
+];
 
 export function CheckboxExamples() {
+  const [states, setStates] = useState(initialStates);
+  const valueCells = propValueCells(states, stateProps);
+
+  function setChecked(row: number, checked: boolean) {
+    setStates((current) => current.map((state, index) =>
+      index === row ? { checked, indeterminate: false } : state));
+  }
+
   return (
     <section aria-labelledby="checkbox-title" className="mb-8">
       <h2 id="checkbox-title" className="text-lg">Checkbox 多选框</h2>
-      <ExampleTable label="Checkbox 多选框" className="[&_td]:align-top"
-        columns={[{ label: "Checkbox.disabled", values: ["none (preview)", "some"] }, "fieldset.disabled"]}>
-        <tr>{states.map((state) => <td key={state}><ColumnOptions state={state} /></td>)}</tr>
+      <ExampleTable label="Checkbox 多选框"
+        columns={[...stateProps, { label: "disabled", values: ["false", "true"] }]}>
+        {states.map((state, index) => (
+          <tr key={index}>
+            {valueCells[index]}
+            <td>
+              <Checkbox {...state} aria-label={`多选框示例 ${index + 1}`}
+                onChange={(event) => setChecked(index, event.currentTarget.checked)} />
+            </td>
+            <td><Checkbox {...state} disabled aria-label={`多选框示例 ${index + 1}（禁用）`} /></td>
+          </tr>
+        ))}
       </ExampleTable>
+      <PropsTable
+        label="Checkbox Props"
+        rows={checkboxProps}
+        note={<>其余原生 <code>&lt;input&gt;</code> 属性（不含 <code>type</code> 与 <code>children</code>）透传至复选框元素。</>}
+      />
     </section>
   );
 }

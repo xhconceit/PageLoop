@@ -1,10 +1,33 @@
 import { useState } from "react";
 import { Indicator } from "../../components/indicator";
 import { ExampleTable } from "./shared/example-table";
+import { PropsTable, type PropRow } from "./shared/props-table";
 import { segmentedDirections } from "./shared/navigation";
 
 const fontSizes = ["小号", "标准字号", "大号"];
 const sizeStyles = "relative whitespace-nowrap rounded-pill px-3 py-1 text-xs text-muted-foreground data-[selected=true]:font-semibold data-[selected=true]:text-foreground";
+
+const indicatorProps: readonly PropRow[] = [
+  {
+    name: "activeSelector",
+    type: "string",
+    required: "是",
+    description: "在直接父容器中匹配当前选中项的 CSS 选择器；无匹配项或目标不可见时自动隐藏",
+  },
+  {
+    name: "orientation",
+    type: '"horizontal" | "vertical"',
+    required: "否",
+    defaultValue: <>读父容器 <code>aria-orientation</code>，默认 <code>"horizontal"</code></>,
+    description: "控制滑块尺寸过渡维度（横排过渡宽度，竖排过渡高度）",
+  },
+  {
+    name: "className",
+    type: "string",
+    required: "否",
+    description: "自定义胶囊滑块的底色、圆角、阴影或过渡样式",
+  },
+];
 
 export function IndicatorExamples() {
   const [fontSize, setFontSize] = useState("标准字号");
@@ -36,6 +59,11 @@ export function IndicatorExamples() {
           </tr>
         ))}
       </ExampleTable>
+      <PropsTable
+        label="Indicator Props"
+        rows={indicatorProps}
+        note={<>其余原生 <code>&lt;span&gt;</code> 属性（不含 <code>children</code> 与 <code>hidden</code>）透传至指示器元素；组件内部固定设置 <code>aria-hidden="true"</code>。</>}
+      />
     </section>
   );
 }

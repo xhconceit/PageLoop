@@ -5,7 +5,7 @@ import { Button } from "./button";
 
 type SplitView = "both" | "first" | "second";
 
-type Pane = { id: string; label: string };
+type Pane = { id?: string; label: string };
 
 type ExpanderProps = Omit<ComponentProps<"div">, "children" | "role"> & {
   view: SplitView;

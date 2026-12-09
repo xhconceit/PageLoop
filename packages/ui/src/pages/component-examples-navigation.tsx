@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "../components/button";
 
-const categories = ["表单", "导航", "反馈", "操作", "信息展示"] as const;
+export const componentCategories = ["导航", "反馈", "信息展示", "表单", "操作"] as const;
 
 type ComponentExampleLink = {
   id: string;
   name: string;
   label: string;
-  category: (typeof categories)[number];
+  category: (typeof componentCategories)[number];
 };
 
 export function ComponentExamplesNavigation({ entries }: { entries: readonly ComponentExampleLink[] }) {
@@ -58,7 +58,7 @@ export function ComponentExamplesNavigation({ entries }: { entries: readonly Com
       </Button>
       <div id="component-examples-links"
         className={`${open ? "block" : "hidden"} absolute inset-x-0 top-full max-h-[60dvh] space-y-3 overflow-y-auto rounded-md border border-control-border bg-background p-2 shadow-md md:static md:block md:max-h-none md:overflow-visible md:rounded-none md:border-0 md:p-0 md:shadow-none`}>
-        {categories.map((category) => (
+        {componentCategories.map((category) => (
           <div key={category}>
             <h2 id={`component-category-${category}`} className="px-3 py-1 text-xs font-semibold">{category}</h2>
             <ul aria-labelledby={`component-category-${category}`}>

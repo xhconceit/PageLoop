@@ -1,6 +1,91 @@
 import { useState } from "react";
 import { Input } from "../../components/input";
 import { ExampleTable } from "./shared/example-table";
+import { PropsTable, type PropRow } from "./shared/props-table";
+
+const inputProps: readonly PropRow[] = [
+  {
+    name: "type",
+    type: "HTMLInputTypeAttribute",
+    required: "否",
+    defaultValue: <code>"text"</code>,
+    description: <>输入类型；设为 <code>"search"</code> 时在左侧展示搜索图标并留出内边距</>,
+  },
+  {
+    name: "value",
+    type: "string | number | readonly string[]",
+    required: "否",
+    description: "受控模式下的输入值",
+  },
+  {
+    name: "defaultValue",
+    type: "string | number | readonly string[]",
+    required: "否",
+    description: "非受控模式下的初始输入值",
+  },
+  {
+    name: "onChange",
+    type: "ChangeEventHandler<HTMLInputElement>",
+    required: "否",
+    description: "输入内容变更时的回调",
+  },
+  {
+    name: "placeholder",
+    type: "string",
+    required: "否",
+    description: "内容为空时的占位提示文案",
+  },
+  {
+    name: "inputMode",
+    type: '"none" | "text" | "decimal" | "numeric" | "tel" | "search" | "email" | "url"',
+    required: "否",
+    description: <>移动端软键盘类型提示（如数字输入用 <code>"numeric"</code>）</>,
+  },
+  {
+    name: "readOnly",
+    type: "boolean",
+    required: "否",
+    defaultValue: <code>false</code>,
+    description: "只读状态（保留聚焦、复制与表单提交能力，不可修改）",
+  },
+  {
+    name: "disabled",
+    type: "boolean",
+    required: "否",
+    defaultValue: <code>false</code>,
+    description: "禁用状态（灰底灰字，搜索图标同步变灰）",
+  },
+  {
+    name: "hidden",
+    type: "boolean",
+    required: "否",
+    description: <>隐藏输入框；为 <code>true</code> 时直接隐藏，不渲染搜索图标包装容器</>,
+  },
+  {
+    name: "aria-label",
+    type: "string",
+    required: "否",
+    description: <>未绑定 <code>&lt;label&gt;</code> 时提供无障碍名称</>,
+  },
+  {
+    name: "aria-invalid",
+    type: 'boolean | "true" | "false"',
+    required: "否",
+    description: "标记校验失败状态，触发错误边框与焦点环样式",
+  },
+  {
+    name: "aria-describedby",
+    type: "string",
+    required: "否",
+    description: "关联错误提示元素的 ID",
+  },
+  {
+    name: "className",
+    type: "string",
+    required: "否",
+    description: <>附加到 <code>&lt;input&gt;</code> 元素的样式类名</>,
+  },
+];
 
 export function InputExamples() {
   const [quantity, setQuantity] = useState("1");
@@ -34,6 +119,11 @@ export function InputExamples() {
           <td><Input type="search" disabled aria-label="搜索（禁用）" placeholder="搜索不可用" /></td>
         </tr>
       </ExampleTable>
+      <PropsTable
+        label="Input Props"
+        rows={inputProps}
+        note={<>其余原生 <code>&lt;input&gt;</code> 属性透传至底层输入元素。</>}
+      />
     </section>
   );
 }

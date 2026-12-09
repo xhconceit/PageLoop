@@ -1,0 +1,61 @@
+import type { ReactNode } from "react";
+import { ExampleTable } from "./example-table";
+
+export type PropRow = {
+  name: string;
+  type: string;
+  required: string;
+  defaultValue?: ReactNode;
+  description: ReactNode;
+};
+
+type PropsGroup = {
+  key: string;
+  rows: readonly PropRow[];
+};
+
+type PropsTableProps = {
+  label: string;
+  note?: ReactNode;
+} & (
+  | { rows: readonly PropRow[]; groups?: never }
+  | { groups: readonly PropsGroup[]; rows?: never }
+);
+
+const columns = ["Prop", "类型", "必填", "默认值", "说明"] as const;
+
+function renderPropRows(rows: readonly PropRow[]) {
+  return rows.map(({ name, type, required, defaultValue, description }) => (
+    <tr key={name}>
+      <th scope="row" className="whitespace-nowrap align-top"><code>{name}</code></th>
+      <td className="min-w-36 align-top font-normal wrap-anywhere"><code>{type}</code></td>
+      <td className={`whitespace-nowrap align-top font-normal ${required === "否" ? "text-muted-foreground" : "text-foreground"}`}>
+        {required}
+      </td>
+      <td className="min-w-20 align-top font-normal text-muted-foreground">
+        {defaultValue ?? "—"}
+      </td>
+      <td className="min-w-52 align-top font-normal">{description}</td>
+    </tr>
+  ));
+}
+
+export function PropsTable({ label, note, rows, groups }: PropsTableProps) {
+  return (
+    <>
+      <h3 className="mt-4 text-xs font-semibold">Props</h3>
+      {groups ? (
+        <ExampleTable
+          label={label}
+          columns={columns}
+          groups={groups.map(({ key, rows: groupRows }) => ({ key, rows: renderPropRows(groupRows) }))}
+        />
+      ) : (
+        <ExampleTable label={label} columns={columns}>
+          {renderPropRows(rows)}
+        </ExampleTable>
+      )}
+      {note && <p className="mt-2 text-xs font-normal text-muted-foreground">{note}</p>}
+    </>
+  );
+}

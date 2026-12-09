@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from "react";
 import { Button } from "../components/button";
-import { ComponentExamplesNavigation } from "./component-examples-navigation";
+import { ComponentExamplesNavigation, componentCategories } from "./component-examples-navigation";
 import { BadgeExamples } from "./examples/badge";
 import { BannerExamples } from "./examples/banner";
 import { ButtonExamples } from "./examples/button";
@@ -21,8 +21,8 @@ const componentExamples = [
   { name: "Segments", label: "分段控件", category: "导航", id: "segments-title", Example: SegmentsExamples },
   { name: "Tabs", label: "标签页", category: "导航", id: "tabs-title", Example: TabsExamples },
   { name: "Indicator", label: "选中指示器", category: "导航", id: "indicator-title", Example: IndicatorExamples },
-  { name: "Progress", label: "进度条", category: "反馈", id: "progress-title", Example: ProgressExamples },
   { name: "Pager", label: "页码分页器", category: "导航", id: "pager-title", Example: PagerExamples },
+  { name: "Progress", label: "进度条", category: "反馈", id: "progress-title", Example: ProgressExamples },
   { name: "Banner", label: "反馈横幅", category: "反馈", id: "banner-title", Example: BannerExamples },
   { name: "Badge", label: "徽标", category: "信息展示", id: "badge-title", Example: BadgeExamples },
   { name: "Checkbox", label: "多选框", category: "表单", id: "checkbox-title", Example: CheckboxExamples },
@@ -32,6 +32,9 @@ const componentExamples = [
   { name: "Input", label: "输入框", category: "表单", id: "input-title", Example: InputExamples },
   { name: "Button", label: "按钮", category: "操作", id: "button-title", Example: ButtonExamples },
 ] as const;
+
+const orderedComponentExamples = componentCategories.flatMap((category) =>
+  componentExamples.filter((entry) => entry.category === category));
 
 const pressedButtonStyles = [
   "aria-pressed:border-transparent aria-pressed:bg-accent-soft",
@@ -72,9 +75,9 @@ export default function ComponentExamplesPage() {
         </header>
 
         <div className="grid grid-cols-1 gap-y-3 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-x-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-x-8">
-          <ComponentExamplesNavigation entries={componentExamples} />
+          <ComponentExamplesNavigation entries={orderedComponentExamples} />
           <div className="min-w-0 [&>section:last-child]:min-h-dvh [&_h2]:scroll-mt-14 md:[&_h2]:scroll-mt-0">
-            {componentExamples.map(({ id, Example }) => <Example key={id} />)}
+            {orderedComponentExamples.map(({ id, Example }) => <Example key={id} />)}
           </div>
         </div>
       </div>

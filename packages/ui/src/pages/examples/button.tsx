@@ -1,4 +1,5 @@
 import { Button } from "../../components/button";
+import { PropsTable, type PropRow } from "./shared/props-table";
 
 const appearances = ["primary", "ink", "secondary", "danger", "tool", "link"] as const;
 const shapes = ["rect", "pill", "circle"] as const;
@@ -28,6 +29,87 @@ function ButtonSample({ variant, shape = "rect", size = "md", disabled }: Button
     </Button>
   );
 }
+
+const buttonProps: readonly PropRow[] = [
+  {
+    name: "variant",
+    type: '"primary" | "ink" | "secondary" | "danger" | "tool" | "link"',
+    required: "否",
+    defaultValue: <code>"primary"</code>,
+    description: "按钮操作语义外观",
+  },
+  {
+    name: "size",
+    type: '"xs" | "sm" | "md" | "lg"',
+    required: "否",
+    defaultValue: <code>"md"</code>,
+    description: "按钮高度、内边距与字号档位",
+  },
+  {
+    name: "shape",
+    type: '"rect" | "pill" | "circle"',
+    required: "否",
+    defaultValue: <code>"rect"</code>,
+    description: <>按钮轮廓形状（<code>circle</code> 为等宽高正圆）</>,
+  },
+  {
+    name: "asChild",
+    type: "boolean",
+    required: "否",
+    defaultValue: <code>false</code>,
+    description: <>通过 Radix <code>Slot.Root</code> 将按钮样式与禁用拦截合并到唯一子元素（如 <code>&lt;a&gt;</code>）</>,
+  },
+  {
+    name: "type",
+    type: '"button" | "submit" | "reset"',
+    required: "否",
+    defaultValue: <>原生默认 <code>"submit"</code></>,
+    description: <>原生按钮行为类型；非提交操作建议显式传入 <code>"button"</code></>,
+  },
+  {
+    name: "disabled",
+    type: "boolean",
+    required: "否",
+    defaultValue: <code>false</code>,
+    description: <>禁用按钮；配合 <code>asChild</code> 渲染链接时会自动拦截激活并转为 <code>aria-disabled="true"</code></>,
+  },
+  {
+    name: "aria-disabled",
+    type: 'boolean | "true" | "false"',
+    required: "否",
+    description: "保持可聚焦的禁用语义，同时拦截点击与回车/空格激活",
+  },
+  {
+    name: "aria-pressed",
+    type: 'boolean | "mixed"',
+    required: "否",
+    description: <>切换按钮按下状态（可配合 <code>aria-pressed:*</code> 样式）</>,
+  },
+  {
+    name: "aria-label",
+    type: "string",
+    required: "否",
+    description: "纯图标按钮必需的无障碍可读名称",
+  },
+  {
+    name: "onClick",
+    type: "MouseEventHandler<HTMLButtonElement>",
+    required: "否",
+    description: "点击或键盘激活按钮时的回调",
+  },
+  {
+    name: "children",
+    type: "ReactNode",
+    required: "否",
+    description: "按钮文案或图标内容",
+  },
+  {
+    name: "className",
+    type: "string",
+    required: "否",
+    description: "附加到按钮元素的样式类名",
+  },
+];
 
 export function ButtonExamples() {
   return (
@@ -73,6 +155,11 @@ export function ButtonExamples() {
           ))}
         </table>
       </div>
+      <PropsTable
+        label="Button Props"
+        rows={buttonProps}
+        note={<>其余原生 <code>&lt;button&gt;</code> 属性透传至底层按钮或 Slot 子元素。</>}
+      />
     </section>
   );
 }

@@ -27,7 +27,15 @@ test("组件目录按用途分组，每个中英文链接跳转到对应示例",
       name: heading.textContent!.trim(),
       hash: "#" + heading.id,
     })));
-  await expect(directory.getByRole("link")).toHaveCount(headings.length);
+  await expect(directory.getByRole("heading", { level: 2 })).toHaveText([
+    "导航", "反馈", "信息展示", "表单", "操作",
+  ]);
+  const directoryLinks = await directory.getByRole("link").evaluateAll((elements) =>
+    elements.map((link) => ({
+      name: link.textContent!.trim().replace(/\s+/g, " "),
+      hash: link.getAttribute("href"),
+    })));
+  expect(directoryLinks).toEqual(headings);
   for (const { name, hash } of headings) {
     const link = directory.locator(`a[href="${hash}"]`);
     await expect(link).toHaveCount(1);
