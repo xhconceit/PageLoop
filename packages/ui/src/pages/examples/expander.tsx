@@ -1,59 +1,28 @@
 import { useState } from "react";
-import { Expander, type SplitView } from "../../components/expander";
+import { Expander, type ExpanderPosition } from "../../components/expander";
 import { ExampleTable } from "./shared/example-table";
+import { propValueCells } from "./shared/prop-value-cells";
 import { PropsTable, type PropRow } from "./shared/props-table";
-
-const views = ["both", "first", "second"] as const;
-const visiblePanes: Record<SplitView, string> = {
-  both: "第一栏和第二栏",
-  first: "仅第一栏",
-  second: "仅第二栏",
-};
-
-function ExpanderSample({ initialView }: { initialView: SplitView }) {
-  const [view, setView] = useState(initialView);
-  const interactive = initialView === "both";
-
-  return (
-    <div role={interactive ? undefined : "img"} aria-label={interactive ? undefined : visiblePanes[view]}>
-      <Expander view={view} onViewChange={setView}
-        firstPane={{ label: "第一栏" }} secondPane={{ label: "第二栏" }}
-        inert={!interactive} aria-hidden={interactive ? undefined : true} />
-    </div>
-  );
-}
 
 const expanderProps: readonly PropRow[] = [
   {
-    name: "view",
-    type: '"both" | "first" | "second"',
+    name: "position",
+    type: '"left" | "center" | "right"',
     required: "是",
-    description: "当前可见的分栏视图；仅单栏可见时禁用对应栏的收起按钮",
+    description: <><code>center</code> 显示左右两个按钮；<code>left</code> 只显示右箭头，<code>right</code> 只显示左箭头，单侧状态下胶囊更宽大并由单个按钮占满。</>,
   },
   {
-    name: "onViewChange",
-    type: "(view: SplitView) => void",
+    name: "onPositionChange",
+    type: "(position: ExpanderPosition) => void",
     required: "是",
-    description: "点击按钮切换分栏显示状态时的回调，传入下一目标视图",
-  },
-  {
-    name: "firstPane",
-    type: "{ id?: string; label: string }",
-    required: "是",
-    description: <><code>label</code> 用于生成按钮名称。关联第一栏面板时传入其 <code>id</code>。</>,
-  },
-  {
-    name: "secondPane",
-    type: "{ id?: string; label: string }",
-    required: "是",
-    description: <><code>label</code> 用于生成按钮名称。关联第二栏面板时传入其 <code>id</code>。</>,
+    description: <>点中间的箭头时传入对应方向，点单箭头时传入 <code>center</code>。调用方据此更新位置。</>,
   },
   {
     name: "aria-label",
     type: "string",
     required: "否",
     defaultValue: <code>"分栏显隐控件"</code>,
-    description: "分组控件的无障碍名称；同页有多组分栏控件时用于区分",
+    description: "分组控件的无障碍名称，同页有多组分栏控件时用于区分。",
   },
   {
     name: "className",
@@ -63,17 +32,29 @@ const expanderProps: readonly PropRow[] = [
   },
 ];
 
+const initialPositions: readonly ExpanderPosition[] = ["center", "left", "right"];
+
 export function ExpanderExamples() {
+  // 每行一个可操作的胶囊，左侧 position 列随切换更新。
+  const [positions, setPositions] = useState<ExpanderPosition[]>(() => [...initialPositions]);
+  const rows = positions.map((position) => ({ position }));
+  const cells = propValueCells(rows, ["position"]);
+  const setRowPosition = (row: number) => (position: ExpanderPosition) =>
+    setPositions((current) => current.map((value, index) => index === row ? position : value));
+
   return (
     <section id="split-handle-title" aria-labelledby="expander-title" className="mb-8 scroll-mt-14 md:scroll-mt-0">
       <h2 id="expander-title" className="text-lg">
         <span id="split-view-controls-title" className="scroll-mt-14 md:scroll-mt-0">Expander 分栏显隐控件</span>
       </h2>
-      <ExampleTable label="分栏视图状态" columns={["view", "示例"]}>
-        {views.map((view) => (
-          <tr key={view}>
-            <th scope="row" className="w-1 whitespace-nowrap"><code>{view}</code></th>
-            <td><ExpanderSample initialView={view} /></td>
+      <ExampleTable label="分栏视图状态" columns={["position", "示例"]} className="[&_thead_th:first-child]:w-1">
+        {rows.map((row, index) => (
+          <tr key={index}>
+            {cells[index]}
+            <td>
+              <Expander aria-label={`分栏显隐控件 第 ${index + 1} 行`}
+                position={row.position} onPositionChange={setRowPosition(index)} />
+            </td>
           </tr>
         ))}
       </ExampleTable>

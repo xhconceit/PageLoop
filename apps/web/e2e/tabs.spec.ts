@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { expectIndicatorAligned } from "./expect-indicator-aligned";
 
-test("标签页表中 12 个预览按外观、方向对照选中与禁用状态", async ({ page }) => {
+test("标签页表中 12 组按外观、方向对照选中与禁用状态，并可直接切换", async ({ page }) => {
   await page.goto("/");
   const section = page.getByRole("region", { name: "Tabs 标签页", exact: true });
   await expect(section.getByRole("checkbox")).toHaveCount(0);
-  await expect(section.getByRole("tablist")).toHaveCount(1);
-  await expect(section.getByRole("tablist")).toHaveAccessibleName("标签页示例");
+  await expect(section.getByRole("tablist")).toHaveCount(13);
+  await expect(section.getByRole("tablist", { name: "标签页示例" })).toHaveCount(1);
   const table = section.getByRole("table", { name: "Tabs 标签页类型对照" });
   const states = ["可用", "部分禁用", "全部禁用"];
   const labels = ["常规", "通知", "隐私"];
@@ -16,25 +16,29 @@ test("标签页表中 12 个预览按外观、方向对照选中与禁用状态"
   await expect(table.getByRole("columnheader", { name: "TabsTrigger.disabled", exact: true })).toHaveAttribute("colspan", "3");
   await expect(headerRows.last().getByRole("columnheader")).toHaveText(["none", "some", "all"]);
   await expect(table.locator("tbody")).toHaveCount(2);
-  await expect(table.getByRole("img")).toHaveCount(12);
-  await expect(table.getByRole("tab")).toHaveCount(0);
+  await expect(table.getByRole("img")).toHaveCount(0);
+  await expect(table.locator("[inert]")).toHaveCount(0);
+  await expect(table.getByRole("tablist")).toHaveCount(12);
   for (const variant of ["pill", "rail"]) {
     const body = table.locator("tbody").filter({ has: page.getByText(variant, { exact: true }) });
     await expect(body.getByRole("row")).toHaveCount(2);
     for (const [direction, orientation] of [["横排", "horizontal"], ["竖排", "vertical"]]) {
       const row = body.getByRole("row").filter({ has: page.getByRole("rowheader", { name: orientation, exact: true }) });
       for (const [index, state] of states.entries()) {
-        const preview = row.getByRole("cell").nth(index).getByRole("img");
-        await expect(preview).toHaveAccessibleName(new RegExp(`${variant} ${direction} ${state}`));
-        const list = preview.locator('[data-slot="tabs"][inert] [role="tablist"]');
+        const list = row.getByRole("cell").nth(index).getByRole("tablist", { name: `${variant} ${direction} ${state}`, exact: true });
         await expect(list).toHaveAttribute("data-variant", variant);
         await expect(list).toHaveAttribute("aria-orientation", orientation);
-        await expect(list.locator('[role="tab"]')).toHaveText(labels);
+        await expect(list.getByRole("tab")).toHaveText(labels);
         const disabled = state === "全部禁用" ? labels : state === "部分禁用" ? ["通知"] : [];
         await expect(list.locator("button:disabled")).toHaveText(disabled);
         await expect(list.locator('[aria-selected="true"]')).toHaveText(state === "全部禁用" ? [] : ["常规"]);
-        await expect(preview).toHaveAccessibleName(state === "全部禁用" ? /无选中项/ : /已选：常规/);
-        if (disabled.length) await expect(preview).toHaveAccessibleName(new RegExp(`已禁用：${disabled.join("、")}`));
+        if (state === "全部禁用") continue;
+
+        const target = list.getByRole("tab", { name: "隐私" });
+        await target.click();
+        await expect(target).toHaveAttribute("aria-selected", "true");
+        await expect(list.locator('[aria-selected="true"]')).toHaveCount(1);
+        if (state === "部分禁用") await expect(list.getByRole("tab", { name: "通知" })).toBeDisabled();
       }
     }
   }
@@ -86,28 +90,25 @@ test("点击标签会切换对应面板，并支持键盘导航", async ({ page 
   await preview.press("Tab");
   const panel = page.getByRole("tabpanel", { name: "预览" });
   await expect(panel).toBeFocused();
-  await panel.press("Tab");
-  const previews = page.getByRole("table", { name: "Tabs 标签页类型对照" });
-  expect(await previews.evaluate((table) => table.contains(document.activeElement))).toBe(false);
 });
 
-test("rail 预览的滑块对齐选中标签，点击和尝试聚焦均不会激活预览项", async ({ page }) => {
+test("rail 表中的滑块跟随点击和方向键切换到新标签", async ({ page }) => {
   await page.goto("/");
   const table = page.getByRole("table", { name: "Tabs 标签页类型对照" });
-  for (const direction of ["横排", "竖排"]) {
-    const preview = table.getByRole("img", { name: new RegExp(`rail ${direction} 可用`) });
-    const selected = preview.locator('[role="tab"][aria-selected="true"]');
-    const second = preview.locator('[role="tab"]').filter({ hasText: "通知" });
-    const indicator = preview.locator('[data-slot="tabs-indicator"]');
+  for (const [direction, nextKey] of [["横排", "ArrowRight"], ["竖排", "ArrowDown"]] as const) {
+    const list = table.getByRole("tablist", { name: `rail ${direction} 可用`, exact: true });
+    const selected = list.locator('[role="tab"][aria-selected="true"]');
+    const indicator = list.locator('[data-slot="tabs-indicator"]');
     await expectIndicatorAligned(indicator, selected);
-    await second.click({ force: true });
-    await second.evaluate((tab) => (tab as HTMLElement).focus());
-    await expect(second).not.toBeFocused();
-    await expect(second).toHaveAttribute("aria-selected", "false");
-    await expect(selected).toHaveText("常规");
+    await list.getByRole("tab", { name: "通知" }).click();
+    await expect(selected).toHaveText("通知");
+    await expectIndicatorAligned(indicator, selected);
+    await page.keyboard.press(nextKey);
+    await expect(selected).toHaveText("隐私");
     await expectIndicatorAligned(indicator, selected);
   }
 });
+
 
 test("375px 宽度下按下、释放和键盘切换标签时高度稳定", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 820 });

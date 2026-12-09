@@ -19,23 +19,16 @@ const positions = [
   { page: 0, total: 0 },
 ];
 
-function PagerPreview({ page, total, customLabels = false }: {
+function PagerSample({ row, page, total, customLabels = false, onPageChange }: {
+  row: number;
   page: number;
   total: number;
   customLabels?: boolean;
+  onPageChange: (page: number) => void;
 }) {
-  const labels = customLabels ? itemLabels : undefined;
-  const status = total === 0 ? labels?.empty ?? "暂无页码" : labels?.status(page, total) ?? `${page} / ${total} 页`;
-  const description = [
-    status,
-    page <= 1 && `${labels?.previous ?? "上一页"}禁用`,
-    page >= total && `${labels?.next ?? "下一页"}禁用`,
-  ].filter(Boolean).join("，");
-
   return (
-    <div role="img" aria-label={description}>
-      <Pager inert aria-hidden="true" page={page} total={total} labels={labels} onPageChange={() => {}} />
-    </div>
+    <Pager aria-label={`${customLabels ? "自定义文案" : "默认文案"} 第 ${row + 1} 行`}
+      page={page} total={total} labels={customLabels ? itemLabels : undefined} onPageChange={onPageChange} />
   );
 }
 
@@ -87,9 +80,12 @@ const pagerProps: readonly PropRow[] = [
 ];
 
 export function PagerExamples() {
-  const [currentPage, setPage] = useState(positions[0].page);
-  const rows = positions.map((position, index) => index === 0 ? { ...position, page: currentPage } : position);
+  // 每行两个分页器共用同一个 page，左侧 page 列随翻页更新。
+  const [pages, setPages] = useState(() => positions.map(({ page }) => page));
+  const rows = positions.map((position, index) => ({ ...position, page: pages[index] }));
   const cells = propValueCells(rows, ["page", "total"]);
+  const setRowPage = (row: number) => (page: number) =>
+    setPages((current) => current.map((value, index) => index === row ? page : value));
 
   return (
     <section aria-labelledby="pager-title" className="mb-8">
@@ -98,12 +94,8 @@ export function PagerExamples() {
         {rows.map(({ page, total }, index) => (
           <tr key={index}>
             {cells[index]}
-            <td>
-              {index === 0
-                ? <Pager page={page} total={total} onPageChange={setPage} />
-                : <PagerPreview page={page} total={total} />}
-            </td>
-            <td><PagerPreview page={page} total={total} customLabels /></td>
+            <td><PagerSample row={index} page={page} total={total} onPageChange={setRowPage(index)} /></td>
+            <td><PagerSample row={index} page={page} total={total} customLabels onPageChange={setRowPage(index)} /></td>
           </tr>
         ))}
       </ExampleTable>

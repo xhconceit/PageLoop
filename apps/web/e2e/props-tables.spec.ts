@@ -4,7 +4,7 @@ const expectedComponentProps = [
   {
     region: "Expander 分栏显隐控件",
     table: "Expander Props",
-    props: ["view", "onViewChange", "firstPane", "secondPane", "aria-label", "className"],
+    props: ["position", "onPositionChange", "aria-label", "className"],
   },
   {
     region: "Segments 分段控件",

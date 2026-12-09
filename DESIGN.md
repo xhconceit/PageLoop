@@ -154,27 +154,33 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 
 ### 分栏显隐控件
 
-`Expander` 控制两个面板的可见性。页面按渲染顺序传入 `firstPane` 和 `secondPane`，并用 `view` 决定显示哪些面板。两个面板都可见时，每个按钮都能收起对应面板。只显示一个面板时，该面板的按钮禁用，另一个按钮用来恢复双栏。[Radix Collapsible](https://www.radix-ui.com/primitives/docs/components/collapsible#root)
+`Expander` 位于两栏的分界处。页面用 `position` 指定分界的位置，并在 `onPositionChange` 中接收下一位置，更新两栏布局。
 
-胶囊有 1px 边框、全圆角和轻阴影。两个 18 × 28px 按钮竖排，胶囊内边距和按钮间距均为 4px。悬停时用 `accent-soft` 底色和 `brand-accent` 箭头。分栏展开或收起使用 210ms 的 `ease-layout` 过渡。开启“减少动态效果”时直接就位。
+| `position` | 胶囊内的按钮 | 点击结果 |
+| --- | --- | --- |
+| `center` | 上方为 ‹，下方为 › | 点 ‹ 移到 `left`，点 › 移到 `right` |
+| `left` | › 占满胶囊内部 | 回到 `center`，恢复双栏 |
+| `right` | ‹ 占满胶囊内部 | 回到 `center`，恢复双栏 |
 
-Tab 移到可用按钮，Enter 或空格切换对应面板。按钮保留键盘焦点，通过 `aria-expanded` 报告展开状态。页面传入面板的 `id` 时，按钮通过 `aria-controls` 关联该面板。组件使用页面传入的 `label` 为按钮命名。例如，名称为「预览」的面板展开时，按钮名为「隐藏预览」，收起后变为「显示预览」。[WAI-ARIA Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)
+胶囊使用 1px 边框、全圆角和轻阴影，内边距和双按钮间距均为 4px。中间位置的胶囊为 28 × 70px，两个按钮各宽 18px；切换到 `left` 或 `right` 时胶囊放大为 38 × 76px，单个恢复按钮占满胶囊内部，箭头由 14px 放大到 16px。悬停时用 `accent-soft` 底色和 `brand-accent` 箭头，切换使用 420ms 的阻尼弹簧过渡（`ease-spring`，快速起步、约 3.8% 轻微过冲后平滑回落），开启“减少动态效果”时直接就位。
+
+箭头使用原生按钮，Tab 可聚焦，Enter 或空格可激活。中间位置的按钮分别命名为「向左收起」「向右收起」，两侧的单按钮按箭头方向命名为「向右恢复双栏」或「向左恢复双栏」。[Radix Themes Icon Button](https://www.radix-ui.com/themes/docs/components/icon-button)
 
 | 调用场景 | Prop | 类型 | 是否必填 | 默认行为 |
 | --- | --- | --- | --- | --- |
-| 指定可见面板 | `view` | `SplitView` | 是 | `"both"` 显示双栏，`"first"` 只显示第一个面板，`"second"` 只显示第二个面板 |
-| 响应展开或收起 | `onViewChange` | `(view: SplitView) => void` | 是 | 将下一种布局传给页面 |
-| 关联第一个面板 | `firstPane` | `{ id?: string; label: string }` | 是 | 用名称生成按钮提示，可传入面板 ID 建立关联 |
-| 关联第二个面板 | `secondPane` | `{ id?: string; label: string }` | 是 | 用名称生成按钮提示，可传入面板 ID 建立关联 |
+| 指定分界位置 | `position` | `ExpanderPosition` | 是 | 按上表显示该位置的按钮 |
+| 响应位置切换 | `onPositionChange` | `(position: ExpanderPosition) => void` | 是 | 激活按钮时传入下一位置 |
 | 区分多组分栏控件 | `aria-label` | `string` | 否 | 默认「分栏显隐控件」 |
+| 定位胶囊 | `className` | `string` | 否 | 样式类附加到外层容器 |
 
 ```tsx
-<Expander
-  view={view}
-  onViewChange={setView}
-  firstPane={{ id: "editor-panel", label: "编辑器" }}
-  secondPane={{ id: "preview-panel", label: "预览" }}
-/>
+import { useState } from "react";
+import { Expander, type ExpanderPosition } from "@pageloop/ui/components/expander";
+
+function ExpanderExample() {
+  const [position, setPosition] = useState<ExpanderPosition>("center");
+  return <Expander position={position} onPositionChange={setPosition} />;
+}
 ```
 
 ### 定义共用样式

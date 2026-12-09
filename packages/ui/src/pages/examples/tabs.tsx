@@ -6,30 +6,22 @@ import { segmentedStates, segmentedDirections } from "./shared/navigation";
 const previewLabels = ["常规", "通知", "隐私"] as const;
 const tabLabels = ["基本信息", "详情", "预览", "禁用"];
 
-function TabsPreview({ variant, direction, state }: {
+function TabsSample({ variant, direction, state }: {
   variant: "pill" | "rail";
   direction: (typeof segmentedDirections)[number];
   state: (typeof segmentedStates)[number];
 }) {
   const selected = state === "全部禁用" ? "" : previewLabels[0];
   const disabled = previewLabels.filter((_, index) => state === "全部禁用" || (state === "部分禁用" && index === 1));
-  const description = [
-    `${variant} ${direction.label} ${state}`,
-    `标签：${previewLabels.join("、")}`,
-    selected ? `已选：${selected}` : "无选中项",
-    disabled.length > 0 && `已禁用：${disabled.join("、")}`,
-  ].filter(Boolean).join("。");
 
   return (
-    <div role="img" aria-label={description}>
-      <Tabs inert aria-hidden="true" value={selected} orientation={direction.orientation}>
-        <TabsList variant={variant} aria-label="标签预览">
-          {previewLabels.map((label) => (
-            <TabsTrigger key={label} value={label} disabled={disabled.includes(label)}>{label}</TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-    </div>
+    <Tabs defaultValue={selected} orientation={direction.orientation}>
+      <TabsList variant={variant} aria-label={`${variant} ${direction.label} ${state}`}>
+        {previewLabels.map((label) => (
+          <TabsTrigger key={label} value={label} disabled={disabled.includes(label)}>{label}</TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   );
 }
 
@@ -237,7 +229,7 @@ export function TabsExamples() {
               )}
               <th scope="row"><code>{direction.orientation}</code></th>
               {segmentedStates.map((state) => (
-                <td key={state}><TabsPreview variant={variant} direction={direction} state={state} /></td>
+                <td key={state}><TabsSample variant={variant} direction={direction} state={state} /></td>
               ))}
             </tr>
           )),

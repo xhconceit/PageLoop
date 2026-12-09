@@ -136,9 +136,7 @@ export function TextareaExamples() {
             {cells[index]}
             <td>
               {props.minRows !== undefined && props.maxRows !== undefined ? <RequiredComment {...props} /> : (
-                <div role="img" aria-label={`${label}，内容为${text}`}>
-                  <Textarea {...props} inert aria-hidden="true" defaultValue={text} />
-                </div>
+                <Textarea {...props} aria-label={`${label}备注`} defaultValue={text} />
               )}
             </td>
             <td><Textarea {...props} readOnly aria-label={`${label}备注（只读）`} value={text} /></td>
