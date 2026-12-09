@@ -12,8 +12,8 @@ test("标签页表中 12 组按外观、方向对照选中与禁用状态，并�
   const labels = ["常规", "通知", "隐私"];
   const headerRows = table.locator("thead").getByRole("row");
   await expect(headerRows).toHaveCount(2);
-  await expect(headerRows.first().getByRole("columnheader")).toHaveText(["TabsList.variant", "Tabs.orientation", "TabsTrigger.disabled"]);
-  await expect(table.getByRole("columnheader", { name: "TabsTrigger.disabled", exact: true })).toHaveAttribute("colspan", "3");
+  await expect(headerRows.first().getByRole("columnheader")).toHaveText(["variant", "orientation", "子项禁用"]);
+  await expect(table.getByRole("columnheader", { name: "子项禁用", exact: true })).toHaveAttribute("colspan", "3");
   await expect(headerRows.last().getByRole("columnheader")).toHaveText(["none", "some", "all"]);
   await expect(table.locator("tbody")).toHaveCount(2);
   await expect(table.getByRole("img")).toHaveCount(0);

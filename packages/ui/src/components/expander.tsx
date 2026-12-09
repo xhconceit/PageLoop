@@ -3,11 +3,14 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 
-type ExpanderPosition = "left" | "center" | "right";
+type ExpanderSide = "left" | "right";
 
 type ExpanderProps = Omit<ComponentProps<"div">, "children" | "role"> & {
-  position: ExpanderPosition;
-  onPositionChange: (position: ExpanderPosition) => void;
+  /** 被收起的一栏；`null` 表示两栏都显示。 */
+  collapsed: ExpanderSide | null;
+  onCollapsedChange: (collapsed: ExpanderSide | null) => void;
+  /** 两栏元素的 id，传入后对应按钮通过 aria-controls 关联该栏。 */
+  controls?: { left?: string; right?: string };
 };
 
 const sides = [
@@ -23,9 +26,9 @@ const sides = [
   },
 ] as const;
 
-function Expander({ position, onPositionChange, className, ...props }: ExpanderProps) {
-  const centered = position === "center";
-  const visibleSides = sides.filter(({ edge }) => centered || position === edge);
+function Expander({ collapsed, onCollapsedChange, controls, className, ...props }: ExpanderProps) {
+  const centered = collapsed === null;
+  const visibleSides = sides.filter(({ edge }) => centered || collapsed === edge);
 
   return (
     <div
@@ -70,7 +73,8 @@ function Expander({ position, onPositionChange, className, ...props }: ExpanderP
               title={label}
               aria-label={label}
               aria-expanded={centered}
-              onClick={() => onPositionChange(centered ? edge : "center")}
+              aria-controls={controls?.[edge]}
+              onClick={() => onCollapsedChange(centered ? edge : null)}
             >
               <Arrow
                 aria-hidden="true"
@@ -87,4 +91,4 @@ function Expander({ position, onPositionChange, className, ...props }: ExpanderP
   );
 }
 
-export { Expander, type ExpanderPosition };
+export { Expander, type ExpanderSide };

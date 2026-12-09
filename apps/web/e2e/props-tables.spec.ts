@@ -4,16 +4,16 @@ const expectedComponentProps = [
   {
     region: "Expander 分栏显隐控件",
     table: "Expander Props",
-    props: ["position", "onPositionChange", "aria-label", "className"],
+    props: ["collapsed", "onCollapsedChange", "controls", "aria-label", "className"],
   },
   {
     region: "Segments 分段控件",
     table: "Segments Props",
     props: [
-      "Segments.activeSelector", "Segments.variant", "Segments.orientation", "Segments.indicatorSlot",
+      "Segments.value", "Segments.defaultValue", "Segments.onValueChange", "Segments.variant", "Segments.orientation", "Segments.disabled",
       "Segments.asChild", "Segments.role", "Segments.aria-label", "Segments.aria-labelledby",
       "Segments.aria-orientation", "Segments.children", "Segments.className",
-      "Segment.asChild", "Segment.type", "Segment.disabled", "Segment.aria-pressed",
+      "Segment.asChild", "Segment.type", "Segment.disabled", "Segment.value",
       "Segment.onClick", "Segment.children", "Segment.className",
     ],
   },
@@ -30,11 +30,6 @@ const expectedComponentProps = [
       "TabsContent.value", "TabsContent.forceMount", "TabsContent.asChild",
       "TabsContent.children", "TabsContent.className",
     ],
-  },
-  {
-    region: "Indicator 选中指示器",
-    table: "Indicator Props",
-    props: ["activeSelector", "orientation", "className"],
   },
   {
     region: "Pager 页码分页器",
@@ -85,9 +80,9 @@ const expectedComponentProps = [
     region: "Select 下拉选择器",
     table: "Select Props",
     props: [
-      "children", "multiple", "size", "value", "defaultValue", "onChange",
-      "disabled", "required", "form", "dir", "id", "aria-label",
-      "aria-labelledby", "aria-invalid", "aria-describedby", "ref", "className",
+      "Select.children", "Select.multiple", "Select.size", "Select.value", "Select.defaultValue", "Select.onChange",
+      "Select.disabled", "Select.required", "Select.form", "Select.dir", "Select.id", "Select.aria-label",
+      "Select.aria-labelledby", "Select.aria-invalid", "Select.aria-describedby", "Select.ref", "Select.className",
       "option.disabled",
     ],
   },
@@ -122,11 +117,27 @@ test("每个组件示例分区都通过表格展示完整的 Props 说明", asyn
     await expect(propsTable.locator("thead").getByRole("columnheader")).toHaveText([
       "Prop", "类型", "必填", "默认值", "说明",
     ]);
-    await expect(propsTable.locator("tbody").getByRole("rowheader")).toHaveText(props);
+    // 复合组件按子组件分组：组标题显示组件名，Prop 列只写 prop 名，这里拼成「组件.prop」对照。
+    const listed = await propsTable.locator("tbody").evaluateAll((bodies) => bodies.flatMap((body) => {
+      const group = body.querySelector('th[scope="rowgroup"]')?.textContent?.trim();
+      return Array.from(body.querySelectorAll('th[scope="row"]'), (cell) => {
+        const name = cell.textContent!.trim();
+        return group ? `${group}.${name}` : name;
+      });
+    }));
+    expect(listed).toEqual(props);
+    const groupNames = await propsTable.locator('th[scope="rowgroup"]').allTextContents();
+    const propNames = await propsTable.locator('th[scope="row"]').allTextContents();
+    expect(propNames.filter((name) => groupNames.some((group) => name.startsWith(`${group}.`)))).toEqual([]);
   }
 
-  await expect(page.getByRole("table", { name: "Segments Props" }).locator("tbody")).toHaveCount(2);
-  await expect(page.getByRole("table", { name: "Tabs Props" }).locator("tbody")).toHaveCount(4);
+  await expect(page.getByRole("table", { name: "Segments Props" }).locator('th[scope="rowgroup"]')).toHaveText(["Segments", "Segment"]);
+  await expect(page.getByRole("table", { name: "Tabs Props" }).locator('th[scope="rowgroup"]')).toHaveText([
+    "Tabs", "TabsList", "TabsTrigger", "TabsContent",
+  ]);
+  await expect(page.getByRole("table", { name: "Select Props" }).locator('th[scope="rowgroup"]')).toHaveText([
+    "Select", "option",
+  ]);
 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole("button", { name: "深色模式" }).click();

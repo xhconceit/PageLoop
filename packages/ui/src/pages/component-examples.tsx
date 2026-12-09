@@ -6,7 +6,6 @@ import { BannerExamples } from "./examples/banner";
 import { ButtonExamples } from "./examples/button";
 import { CheckboxExamples } from "./examples/checkbox";
 import { ExpanderExamples } from "./examples/expander";
-import { IndicatorExamples } from "./examples/indicator";
 import { InputExamples } from "./examples/input";
 import { PagerExamples } from "./examples/pager";
 import { ProgressExamples } from "./examples/progress";
@@ -20,7 +19,6 @@ const componentExamples = [
   { name: "Expander", label: "分栏显隐控件", category: "导航", id: "expander-title", Example: ExpanderExamples },
   { name: "Segments", label: "分段控件", category: "导航", id: "segments-title", Example: SegmentsExamples },
   { name: "Tabs", label: "标签页", category: "导航", id: "tabs-title", Example: TabsExamples },
-  { name: "Indicator", label: "选中指示器", category: "导航", id: "indicator-title", Example: IndicatorExamples },
   { name: "Pager", label: "页码分页器", category: "导航", id: "pager-title", Example: PagerExamples },
   { name: "Progress", label: "进度条", category: "反馈", id: "progress-title", Example: ProgressExamples },
   { name: "Banner", label: "反馈横幅", category: "反馈", id: "banner-title", Example: BannerExamples },

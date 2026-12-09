@@ -88,13 +88,13 @@ Prop 名称和取值应描述组件自身的内容、状态和操作。调用方
 
 每个基础组件的示例放在 `packages/ui/src/pages/examples/` 下的同名文件中，由展示页统一引用。[组件展示页](../packages/ui/src/pages/component-examples.tsx)
 
-**组件示例页的每个预览只展示组件本身。** 保留演示其状态和交互所需的子组件、文案与反馈。使用该组件的页面布局留在实际调用页面。例如，Expander 示例的每格只放一个胶囊，按 `position` 展示中间的双按钮和两侧各自占满胶囊的单按钮，左右面板由调用页面渲染。[Expander 示例](../packages/ui/src/pages/examples/expander.tsx)
+**组件示例页的每个预览只展示组件本身。** 保留演示其状态和交互所需的子组件、文案与反馈。使用该组件的页面布局留在实际调用页面。例如，Expander 示例的每格只放一个胶囊，按 `collapsed` 展示双栏时的两个按钮和收起一栏后占满胶囊的单按钮，左右面板由调用页面渲染。[Expander 示例](../packages/ui/src/pages/examples/expander.tsx)
 
 ### 基础组件示例表规范
 
 **每个示例格只放一个组件实例，不同的 prop 状态用行和列展开对照。** 例如，Checkbox 按 `checked` 和 `indeterminate` 的组合分行，按 `disabled` 的取值分列，每格只放一个多选框。复合组件按整体计为一个实例，例如一组 Tabs 包含其标签和面板。[Checkbox 示例](../packages/ui/src/pages/examples/checkbox.tsx)
 
-**每个组件按自己的公开 props 决定示例表的行和列。** 先读组件的类型和默认值，写出一个默认调用，再选择调用方需要比较的配置。配置列的表头直接使用 prop 名，例如 `variant`、`shape` 和 `readOnly`。复合组件标明 prop 归属，例如 `TabsList.variant`。可枚举的组合直接铺在表里，打开页面就能对照。连续数值选有意义的边界和中间值，例如 `Pager` 分别展示首页、中间页、末页、仅一项和空数据。[Pager 示例](../packages/ui/src/pages/examples/pager.tsx)
+**每个组件按自己的公开 props 决定示例表的行和列。** 先读组件的类型和默认值，写出一个默认调用，再选择调用方需要比较的配置。配置列的表头直接使用 prop 名，例如 `variant`、`shape` 和 `readOnly`，不加组件前缀。可枚举的组合直接铺在表里，打开页面就能对照。连续数值选有意义的边界和中间值，例如 `Pager` 分别展示首页、中间页、末页、仅一项和空数据。[Pager 示例](../packages/ui/src/pages/examples/pager.tsx)
 
 **同一个 prop 分成多列展示时，使用两行表头。** 第一行只写一次实际 prop 名，横跨该组所有列。第二行每列只写对应的取值或状态。没有子列的表头跨两行。例如，Button 的 `size` 横跨四列，下方依次是 `xs`、`sm`、`md`、`lg`。[Button 示例](../packages/ui/src/pages/examples/button.tsx)
 
@@ -110,16 +110,16 @@ Prop 名称和取值应描述组件自身的内容、状态和操作。调用方
 | 方向与形状 | 在每个外观组内按支持的方向、形状分行。形状的每个取值都要有可见示例。例如，Button 分别展示 `rect`、`pill`、`circle`。支持横排和竖排时，每种外观都要展示两个方向。 |
 | 尺寸 | 有多种预设尺寸时，默认按列展示全部取值。只有一种尺寸时，直接展示默认示例。 |
 | 整个组件禁用 | 组件本身支持 `disabled` 时设置禁用列。每种外观与方向的组合保留一个默认尺寸的禁用示例，同组的形状行共用这个示例。没有方向选项时，每种外观保留一个即可。 |
-| 逐项禁用 | 子项支持 `disabled` 时，以子项的 prop 名作为分组表头，例如 `TabsTrigger.disabled`。子列用 `none`、`some`、`all` 表示该行示例中没有、部分或全部子项被禁用。每种外观与方向的组合都展示这三种状态。 |
+| 逐项禁用 | 子项支持 `disabled` 时，分组表头统一用「子项禁用」（`Select` 等表单选项可用「选项禁用」），组件自身支持禁用时另外单列 `disabled`。子列用 `none`、`some`、`all` 表示该行示例中没有、部分或全部子项被禁用。每种外观与方向的组合都展示对应状态。 |
 | 操作 | 表中每个样本都使用可操作的真实组件，不用 `inert`、`aria-hidden` 或 `role="img"` 做静态预览。样本各自保存状态，初始值对应所在行和列的配置，禁用项保持不可操作。同一行的多个样本共用一个 prop 值时（如 Pager 的 `page`），操作任一样本都更新该行和左侧的 prop 值列。表中有多个同类组件时，用 `aria-label` 区分，例如「分栏显隐控件 第 1 行」。 |
 
-例如，`Segments` 负责外观和方向，`Segment` 接收 `disabled`。示例按组的三种外观分组，横排和竖排各占一行，每行比较分段项均可用、部分分段项禁用和全部分段项禁用。表中每组都可以直接点击或用键盘切换选中项，禁用项保持不可选。[Segments 示例](../packages/ui/src/pages/examples/segments.tsx)
+例如，`Segments` 负责外观、方向与整组禁用（`disabled`），`Segment` 也支持单独设置 `disabled`。示例按组的三种外观分组，横排和竖排各占一行，每行比较分段项均可用、部分分段项禁用和整组禁用。表中每组都可以直接点击或用键盘切换选中项，禁用项保持不可选。[Segments 示例](../packages/ui/src/pages/examples/segments.tsx)
 
 ### 组件 Props 说明表规范
 
 每个基础组件在示例表下方使用 `PropsTable` 列出该组件的公开 props，包含组件自身显式声明的 props，以及组件实现或规范依赖的关键原生与无障碍属性（如 `disabled`、`readOnly`、`aria-label`、`className`）。[PropsTable 实现](../packages/ui/src/pages/examples/shared/props-table.tsx)
 
-表格固定使用 `Prop`、`类型`、`必填`、`默认值`、`说明` 五列。复合组件在 `Prop` 列用 `子组件.prop` 标注归属（例如 `TabsList.variant`、`Segment.disabled`），并按子组件分组；其余通过 `ComponentProps` 或底层原语透传的属性在表格下方附一行说明。
+表格固定使用 `Prop`、`类型`、`必填`、`默认值`、`说明` 五列。复合组件按子组件分组，每组首行写组件名（例如 `TabsList`、`Segment`），`Prop` 列只写 prop 名，不加组件前缀；其余通过 `ComponentProps` 或底层原语透传的属性在表格下方附一行说明。
 
 ### 示例文案与验收
 

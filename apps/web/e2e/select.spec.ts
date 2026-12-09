@@ -30,7 +30,7 @@ test("三种显示方式直接对照选项状态和控件禁用", async ({ page 
   const states = ["全部可选", "部分选项禁用", "全部选项禁用", "控件禁用"];
   await expect(section.getByRole("radio")).toHaveCount(0);
   const headerRows = table.locator("thead").getByRole("row");
-  await expect(headerRows.first().getByRole("columnheader")).toHaveText(["multiple", "size", "option.disabled", "Select.disabled"]);
+  await expect(headerRows.first().getByRole("columnheader")).toHaveText(["multiple", "size", "选项禁用", "disabled"]);
   await expect(headerRows.last().getByRole("columnheader")).toHaveText(["none", "some", "all"]);
   const modeRows = table.locator("tbody").getByRole("row");
   await expect(modeRows.nth(0).getByRole("rowheader")).toHaveText(["false", "1"]);

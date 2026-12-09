@@ -153,8 +153,11 @@ const selectProps: readonly PropRow[] = [
     required: "否",
     description: "附加到下拉触发器或原生列表框的样式类名",
   },
+];
+
+const optionProps: readonly PropRow[] = [
   {
-    name: "option.disabled",
+    name: "disabled",
     type: "boolean",
     required: "否",
     defaultValue: <code>false</code>,
@@ -167,7 +170,7 @@ export function SelectExamples() {
     <section aria-labelledby="select-title" className="mb-8">
       <h2 id="select-title" className="text-lg">Select 下拉选择器</h2>
       <ExampleTable label="Select 下拉选择器"
-        columns={[...modeProps, { label: "option.disabled", values: ["none", "some", "all"] }, "Select.disabled"]}
+        columns={[...modeProps, { label: "选项禁用", values: ["none", "some", "all"] }, "disabled"]}
         className="[&_td]:min-w-40 [&_th]:whitespace-nowrap">
         {selectModes.map(({ label, multiple, size }, index) => (
           <tr key={label}>
@@ -187,7 +190,10 @@ export function SelectExamples() {
       </ExampleTable>
       <PropsTable
         label="Select Props"
-        rows={selectProps}
+        groups={[
+          { key: "Select", rows: selectProps },
+          { key: "option", rows: optionProps },
+        ]}
         note={<>其余原生 <code>&lt;select&gt;</code> 属性透传至底层 <code>&lt;select&gt;</code> 元素；<code>hidden</code>、<code>style</code>、<code>title</code>、<code>tabIndex</code>、<code>autoFocus</code> 会同步至下拉触发按钮。</>}
       />
     </section>

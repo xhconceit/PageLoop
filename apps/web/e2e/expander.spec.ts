@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-for (const [position, direction, reverse] of [
+for (const [collapsed, direction, reverse] of [
   ["left", "左", "右"],
   ["right", "右", "左"],
 ] as const) {
@@ -44,7 +44,7 @@ for (const [position, direction, reverse] of [
     expect(singleCapsule.height).toBeGreaterThan(capsule.height);
     expect(singleButton.width).toBeGreaterThan(top.width);
     expect(singleButton.height).toBeCloseTo(singleCapsule.height - 10);
-    if (position === "left") {
+    if (collapsed === "left") {
       await expect(headers).toHaveText(["left", "right"]);
       await expect(headers.first()).toHaveJSProperty("rowSpan", 2);
     } else {
@@ -54,7 +54,7 @@ for (const [position, direction, reverse] of [
     await expect(buttons).toHaveCount(2);
     await expect.poll(async () => (await controls.boundingBox())?.width ?? 0).toBeCloseTo(capsule.width);
     await expect.poll(async () => (await controls.boundingBox())?.height ?? 0).toBeCloseTo(capsule.height);
-    await expect(headers).toHaveText(["center", "left", "right"]);
+    await expect(headers).toHaveText(["null", "left", "right"]);
     await expect(headers.first()).toHaveJSProperty("rowSpan", 1);
   });
 }
@@ -86,18 +86,18 @@ test("窄屏示例表按三个位置各展示一个可操作的控件", async ({
   await page.goto("/#expander-title");
   const section = page.getByRole("region", { name: "Expander 分栏显隐控件" });
   const table = section.getByRole("table", { name: "分栏视图状态" });
-  await expect(table.getByRole("columnheader")).toHaveText(["position", "示例"]);
-  await expect(table.getByRole("rowheader")).toHaveText(["center", "left", "right"]);
+  await expect(table.getByRole("columnheader")).toHaveText(["collapsed", "示例"]);
+  await expect(table.getByRole("rowheader")).toHaveText(["null", "left", "right"]);
   await expect(table.getByRole("img")).toHaveCount(0);
   await expect(table.locator("[inert]")).toHaveCount(0);
-  for (const [index, position] of ["center", "left", "right"].entries()) {
+  for (const [index, collapsed] of [null, "left", "right"].entries()) {
     const row = table.locator("tbody tr").nth(index);
     const cell = row.getByRole("cell");
     const controls = cell.getByRole("group", { name: `分栏显隐控件 第 ${index + 1} 行`, exact: true });
     await expect(controls).toHaveCount(1);
     await expect(cell).toHaveText("");
     await expect(cell.locator("section, video")).toHaveCount(0);
-    await expect(row.getByRole("button")).toHaveCount(position === "center" ? 2 : 1);
+    await expect(row.getByRole("button")).toHaveCount(collapsed === null ? 2 : 1);
   }
   const controls = table.getByRole("group", { name: "分栏显隐控件 第 1 行", exact: true });
   await expect(controls).toBeInViewport();
@@ -106,10 +106,10 @@ test("窄屏示例表按三个位置各展示一个可操作的控件", async ({
   await controls.getByRole("button", { name: "向左恢复双栏" }).click();
   await expect(controls.getByRole("button")).toHaveCount(2);
 
-  // left 行可以恢复双栏，position 列同步更新。
+  // left 行可以恢复双栏，collapsed 列同步更新。
   const leftRow = table.locator("tbody tr").nth(1);
   await leftRow.getByRole("button", { name: "向右恢复双栏" }).click();
   await expect(leftRow.getByRole("button")).toHaveCount(2);
-  await expect(table.getByRole("rowheader")).toHaveText(["center", "right"]);
+  await expect(table.getByRole("rowheader")).toHaveText(["null", "right"]);
   await expect(table.getByRole("rowheader").first()).toHaveJSProperty("rowSpan", 2);
 });

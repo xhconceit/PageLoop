@@ -63,12 +63,22 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 
 ### 分段控件
 
-阅读侧栏和绘图工具选择器共用 `Segments` 和 `Segment`。组负责排列与背景，内部的 `Indicator` 按 `activeSelector` 跟随当前项。同一组内的按钮沿用组的外观。[分段控件实现](packages/ui/src/components/segments.tsx)
+阅读侧栏和绘图工具选择器共用 `Segments` 和 `Segment`。组负责排列、背景和选中状态，内部的滑动指示块跟随当前项（首次显示直接对齐，切换时平滑移动，开启“减少动态效果”时直接就位）。同一组内的按钮沿用组的外观。用法参照 Radix ToggleGroup 的单选模式。[分段控件实现](packages/ui/src/components/segments.tsx) · [Radix Toggle Group](https://www.radix-ui.com/primitives/docs/components/toggle-group)
+
+独立使用时，每个 `Segment` 传入 `value`，页面用 `Segments` 的 `value` 和 `onValueChange` 控制当前项，或用 `defaultValue` 只给初始值。组件为选中项设置 `aria-pressed="true"`，再次激活当前项不会取消选中。放在 `TabsList` 内时不传 `value`，由 Radix Tabs 通过 `aria-selected` 标记选中标签。
+
+```tsx
+const [tool, setTool] = useState("画笔");
+
+<Segments variant="toolbar" role="group" aria-label="绘图工具" value={tool} onValueChange={setTool}>
+  {["选择", "画笔", "橡皮", "文本"].map((name) => <Segment key={name} value={name}>{name}</Segment>)}
+</Segments>
+```
 
 | 用法 | 外观与方向 | 当前项和操作 |
 | --- | --- | --- |
 | 阅读侧栏 | `rail`，竖排，浅底与带阴影的选中块 | Tabs 维护选中的「练习」「笔记」或「书架」，上下键切换面板 |
-| 绘图工具选择器 | `toolbar`，横排或竖排，浅朱砂色指示块 | 在「选择」「画笔」「橡皮」「文本」之间切换，`aria-pressed` 标识当前工具 |
+| 绘图工具选择器 | `toolbar`，横排或竖排，浅朱砂色指示块 | 在「选择」「画笔」「橡皮」「文本」之间切换，页面用 `value` 和 `onValueChange` 记录当前工具 |
 | 学习视图标签 | 默认 `pill` 外观，可横排或竖排 | Tabs 维护选中标签及面板关联 |
 
 ### 标签页
@@ -84,18 +94,6 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 | 命名这组视图 | `TabsList` 的 `aria-label` 或 `aria-labelledby` | `string` | 至少一个 | 供读屏识别整组标签 |
 | 关联标签与内容 | `TabsTrigger` 和 `TabsContent` 的 `value` | `string` | 是 | 同组内用相同值配对 |
 | 暂停某个入口 | `TabsTrigger` 的 `disabled` | `boolean` | 否 | 默认可选，禁用后方向键跳过该项 |
-
-### 选中指示器
-
-`Indicator` 在同一个相对定位容器内跟随选中项，按该项的位置和大小绘制胶囊。首次显示时直接对齐，切换时平滑移动，开启“减少动态效果”时直接就位。选中状态和键盘操作由所在控件管理。组件名用单词 `Indicator` 表达标记当前项的用途。[React Aria SelectionIndicator](https://react-aria.adobe.com/selection#animated-selectionindicator) · [Mantine FloatingIndicator](https://mantine.dev/core/floating-indicator/) · [Base UI Tabs.Indicator](https://base-ui.com/react/components/tabs)
-
-| Prop | 类型 | 是否必填 | 用途 |
-| --- | --- | --- | --- |
-| `activeSelector` | `string` | 是 | 在父容器内匹配当前选中项的 CSS 选择器。没有匹配项时隐藏胶囊。 |
-| `orientation` | `"horizontal"` 或 `"vertical"` | 否 | 优先使用显式值，省略时读取直接父容器的 `aria-orientation`，两者均省略时按横排处理。 |
-| `className` | `string` | 否 | 调整胶囊的底色、圆角或阴影。 |
-
-独立用于按钮组时，把指示器与按钮放在同一个 `relative flex` 容器中。竖排时给容器加 `flex-col`，并为指示器指定 `orientation="vertical"`。页面更新按钮的 `aria-pressed`，指示器通过 `button[aria-pressed="true"]` 跟随选中项。`TabsList` 内置的指示器读取列表的 `aria-orientation`，通过 `[role="tab"][aria-selected="true"]` 跟随 Radix 选中的标签。
 
 ### 进度条
 
@@ -154,32 +152,39 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 
 ### 分栏显隐控件
 
-`Expander` 位于两栏的分界处。页面用 `position` 指定分界的位置，并在 `onPositionChange` 中接收下一位置，更新两栏布局。
+`Expander` 位于两栏的分界处。页面用 `collapsed` 指定哪一栏被收起（`null` 表示两栏都显示），并在 `onCollapsedChange` 中接收新的值，更新两栏布局。
 
-| `position` | 胶囊内的按钮 | 点击结果 |
+| `collapsed` | 胶囊内的按钮 | 点击结果 |
 | --- | --- | --- |
-| `center` | 上方为 ‹，下方为 › | 点 ‹ 移到 `left`，点 › 移到 `right` |
-| `left` | › 占满胶囊内部 | 回到 `center`，恢复双栏 |
-| `right` | ‹ 占满胶囊内部 | 回到 `center`，恢复双栏 |
+| `null` | 上方为 ‹，下方为 › | 点 ‹ 收起左栏（`left`），点 › 收起右栏（`right`） |
+| `left` | › 占满胶囊内部 | 回到 `null`，恢复双栏 |
+| `right` | ‹ 占满胶囊内部 | 回到 `null`，恢复双栏 |
 
-胶囊使用 1px 边框、全圆角和轻阴影，内边距和双按钮间距均为 4px。中间位置的胶囊为 28 × 70px，两个按钮各宽 18px；切换到 `left` 或 `right` 时胶囊放大为 38 × 76px，单个恢复按钮占满胶囊内部，箭头由 14px 放大到 16px。悬停时用 `accent-soft` 底色和 `brand-accent` 箭头，切换使用 420ms 的阻尼弹簧过渡（`ease-spring`，快速起步、约 3.8% 轻微过冲后平滑回落），开启“减少动态效果”时直接就位。
+胶囊使用 1px 边框、全圆角和轻阴影，内边距和双按钮间距均为 4px。两栏都显示时胶囊为 28 × 70px，两个按钮各宽 18px；收起一栏时胶囊放大为 38 × 76px，单个恢复按钮占满胶囊内部，箭头由 14px 放大到 16px。悬停时用 `accent-soft` 底色和 `brand-accent` 箭头，切换使用 420ms 的阻尼弹簧过渡（`ease-spring`，快速起步、约 3.8% 轻微过冲后平滑回落），开启“减少动态效果”时直接就位。
 
-箭头使用原生按钮，Tab 可聚焦，Enter 或空格可激活。中间位置的按钮分别命名为「向左收起」「向右收起」，两侧的单按钮按箭头方向命名为「向右恢复双栏」或「向左恢复双栏」。[Radix Themes Icon Button](https://www.radix-ui.com/themes/docs/components/icon-button)
+箭头使用原生按钮，Tab 可聚焦，Enter 或空格可激活。两栏都显示时的按钮分别命名为「向左收起」「向右收起」，两侧的单按钮按箭头方向命名为「向右恢复双栏」或「向左恢复双栏」。[Radix Themes Icon Button](https://www.radix-ui.com/themes/docs/components/icon-button)
 
 | 调用场景 | Prop | 类型 | 是否必填 | 默认行为 |
 | --- | --- | --- | --- | --- |
-| 指定分界位置 | `position` | `ExpanderPosition` | 是 | 按上表显示该位置的按钮 |
-| 响应位置切换 | `onPositionChange` | `(position: ExpanderPosition) => void` | 是 | 激活按钮时传入下一位置 |
+| 指定收起的一栏 | `collapsed` | `"left"`、`"right"` 或 `null` | 是 | `null` 显示双栏，按上表显示按钮 |
+| 响应收起或恢复 | `onCollapsedChange` | `(collapsed: ExpanderSide \| null) => void` | 是 | 收起时传入对应一栏，恢复时传入 `null` |
+| 关联两栏面板 | `controls` | `{ left?: string; right?: string }` | 否 | 传入两栏元素的 `id` 后，收起和恢复某一栏的按钮通过 `aria-controls` 指向该栏 |
 | 区分多组分栏控件 | `aria-label` | `string` | 否 | 默认「分栏显隐控件」 |
 | 定位胶囊 | `className` | `string` | 否 | 样式类附加到外层容器 |
 
 ```tsx
 import { useState } from "react";
-import { Expander, type ExpanderPosition } from "@pageloop/ui/components/expander";
+import { Expander, type ExpanderSide } from "@pageloop/ui/components/expander";
 
 function ExpanderExample() {
-  const [position, setPosition] = useState<ExpanderPosition>("center");
-  return <Expander position={position} onPositionChange={setPosition} />;
+  const [collapsed, setCollapsed] = useState<ExpanderSide | null>(null);
+  return (
+    <Expander
+      collapsed={collapsed}
+      onCollapsedChange={setCollapsed}
+      controls={{ left: "reader-panel", right: "practice-panel" }}
+    />
+  );
 }
 ```
 

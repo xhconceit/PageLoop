@@ -14,8 +14,7 @@ function Tabs({ className, ...props }: TabsProps) {
 function TabsList({ asChild, variant, children, ...props }: TabsListProps) {
   return (
     <TabsPrimitive.List {...props} asChild>
-      <Segments asChild={asChild} data-slot="tabs-list" variant={variant}
-        activeSelector='[role="tab"][aria-selected="true"]' indicatorSlot="tabs-indicator">
+      <Segments asChild={asChild} data-slot="tabs-list" variant={variant}>
         {children}
       </Segments>
     </TabsPrimitive.List>
