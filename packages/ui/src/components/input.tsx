@@ -1,5 +1,5 @@
 import type { ComponentProps, MouseEvent } from "react";
-import { Search } from "lucide-react";
+import { Icon } from "./icon";
 import {
   fieldSurfaceStyles,
   singleLineFieldSizeStyles,
@@ -54,9 +54,10 @@ function Input({ type = "text", className, style, ...props }: ComponentProps<"in
         type={type}
         className="peer h-full w-full min-w-0 bg-transparent text-inherit outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:placeholder:text-field-disabled-foreground"
       />
-      <Search
-        aria-hidden="true"
-        className="pointer-events-none order-first size-3.5 shrink-0 text-muted-foreground peer-disabled:text-field-disabled-foreground"
+      <Icon
+        name="search"
+        size="sm"
+        className="pointer-events-none order-first text-muted-foreground peer-disabled:text-field-disabled-foreground"
       />
     </span>
   );

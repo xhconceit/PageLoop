@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
+import { Icon, type IconName } from "./icon";
 
 type ExpanderSide = "left" | "right";
 
@@ -13,18 +13,22 @@ type ExpanderProps = Omit<ComponentProps<"div">, "children" | "role"> & {
   controls?: { left?: string; right?: string };
 };
 
-const sides = [
+const sides: readonly {
+  edge: ExpanderSide;
+  collapse: { icon: IconName; label: string };
+  restore: { icon: IconName; label: string };
+}[] = [
   {
     edge: "left",
-    collapse: { Arrow: ChevronLeft, label: "向左收起" },
-    restore: { Arrow: ChevronRight, label: "向右恢复双栏" },
+    collapse: { icon: "chevron-left", label: "向左收起" },
+    restore: { icon: "chevron-right", label: "向右恢复双栏" },
   },
   {
     edge: "right",
-    collapse: { Arrow: ChevronRight, label: "向右收起" },
-    restore: { Arrow: ChevronLeft, label: "向左恢复双栏" },
+    collapse: { icon: "chevron-right", label: "向右收起" },
+    restore: { icon: "chevron-left", label: "向左恢复双栏" },
   },
-] as const;
+];
 
 function Expander({ collapsed, onCollapsedChange, controls, className, ...props }: ExpanderProps) {
   const centered = collapsed === null;
@@ -51,7 +55,7 @@ function Expander({ collapsed, onCollapsedChange, controls, className, ...props 
         )}
       >
         {visibleSides.map(({ edge, collapse, restore }) => {
-          const { Arrow, label } = centered ? collapse : restore;
+          const { icon, label } = centered ? collapse : restore;
           const slotPosition = edge === "left"
             ? centered ? "top-0 bottom-[calc(50%+2px)]" : "top-0 bottom-0"
             : centered ? "top-[calc(50%+2px)] bottom-0" : "top-0 bottom-0";
@@ -76,12 +80,10 @@ function Expander({ collapsed, onCollapsedChange, controls, className, ...props 
               aria-controls={controls?.[edge]}
               onClick={() => onCollapsedChange(centered ? edge : null)}
             >
-              <Arrow
-                aria-hidden="true"
-                className={cn(
-                  "icon-line transition-[width,height] duration-spring ease-spring motion-reduce:transition-none",
-                  centered ? "size-3.5" : "size-4",
-                )}
+              <Icon
+                name={icon}
+                size={centered ? "sm" : "md"}
+                className="transition-[width,height] duration-spring ease-spring motion-reduce:transition-none"
               />
             </Button>
           );

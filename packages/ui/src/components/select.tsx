@@ -2,7 +2,7 @@ import {
   useCallback, useImperativeHandle, useLayoutEffect, useRef, useState,
   type ComponentProps, type ReactElement,
 } from "react";
-import { ChevronDown } from "lucide-react";
+import { Icon } from "./icon";
 import { Select as Menu } from "radix-ui";
 import { singleLineFieldStyles } from "../lib/field-styles";
 import { cn } from "../lib/utils";
@@ -115,7 +115,7 @@ function Dropdown({
           className={cn(singleLineFieldStyles, "flex items-center justify-between gap-2 text-start enabled:cursor-pointer", className)}
         >
           <span className="truncate">{selection.label}</span>
-          <Menu.Icon asChild><ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></Menu.Icon>
+          <Menu.Icon asChild><Icon name="chevron-down" className="text-muted-foreground" /></Menu.Icon>
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Content

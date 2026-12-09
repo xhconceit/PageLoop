@@ -1,7 +1,7 @@
-import { Check, X } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { feedbackStyles } from "../lib/feedback-styles";
 import { cn } from "../lib/utils";
+import { Icon } from "./icon";
 
 type BannerProps = ComponentProps<"div"> & {
   variant: keyof typeof feedbackStyles;
@@ -10,7 +10,6 @@ type BannerProps = ComponentProps<"div"> & {
 
 function Banner({ variant, children, className, role, ...props }: BannerProps) {
   const isError = variant === "error";
-  const Icon = isError ? X : Check;
 
   return (
     <div
@@ -24,7 +23,7 @@ function Banner({ variant, children, className, role, ...props }: BannerProps) {
         className,
       )}
     >
-      <Icon aria-hidden="true" className="size-4 shrink-0" />
+      <Icon name={isError ? "x" : "check"} />
       <div className="min-w-0 wrap-anywhere">{children}</div>
     </div>
   );

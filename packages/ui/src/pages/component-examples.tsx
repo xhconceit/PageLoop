@@ -6,6 +6,7 @@ import { BannerExamples } from "./examples/banner";
 import { ButtonExamples } from "./examples/button";
 import { CheckboxExamples } from "./examples/checkbox";
 import { ExpanderExamples } from "./examples/expander";
+import { IconExamples } from "./examples/icon";
 import { InputExamples } from "./examples/input";
 import { PagerExamples } from "./examples/pager";
 import { ProgressExamples } from "./examples/progress";
@@ -23,6 +24,7 @@ const componentExamples = [
   { name: "Progress", label: "进度条", category: "反馈", id: "progress-title", Example: ProgressExamples },
   { name: "Banner", label: "反馈横幅", category: "反馈", id: "banner-title", Example: BannerExamples },
   { name: "Badge", label: "徽标", category: "信息展示", id: "badge-title", Example: BadgeExamples },
+  { name: "Icon", label: "图标", category: "信息展示", id: "icon-title", Example: IconExamples },
   { name: "Checkbox", label: "多选框", category: "表单", id: "checkbox-title", Example: CheckboxExamples },
   { name: "Radio", label: "单选框", category: "表单", id: "radio-title", Example: RadioExamples },
   { name: "Textarea", label: "多行文本域", category: "表单", id: "textarea-title", Example: TextareaExamples },

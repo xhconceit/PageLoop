@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
+import { Icon } from "./icon";
 
 type PagerProps = Omit<ComponentProps<"nav">, "children"> & {
   page: number;
@@ -35,7 +35,7 @@ function Pager({ page, total, onPageChange, labels = {}, className, ...props }: 
     >
       <Button type="button" variant="tool" shape="circle" size="xs" className={arrowStyles}
         aria-label={previous} disabled={current <= 1} onClick={() => onPageChange(current - 1)}>
-        <ChevronLeft aria-hidden="true" className="icon-line size-3.5 rtl:rotate-180" />
+        <Icon name="chevron-left" size="sm" className="rtl:rotate-180" />
       </Button>
       <span className="inline-grid whitespace-nowrap text-end tabular-nums">
         {/* 按末页读数预留宽度，翻到两位数时按钮仍在原位。 */}
@@ -46,7 +46,7 @@ function Pager({ page, total, onPageChange, labels = {}, className, ...props }: 
       </span>
       <Button type="button" variant="tool" shape="circle" size="xs" className={arrowStyles}
         aria-label={next} disabled={current >= count} onClick={() => onPageChange(current + 1)}>
-        <ChevronRight aria-hidden="true" className="icon-line size-3.5 rtl:rotate-180" />
+        <Icon name="chevron-right" size="sm" className="rtl:rotate-180" />
       </Button>
     </nav>
   );

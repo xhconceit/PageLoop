@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
 import { Button } from "../components/button";
+import { Icon } from "../components/icon";
 
 export const componentCategories = ["导航", "反馈", "信息展示", "表单", "操作"] as const;
 
@@ -54,7 +54,7 @@ export function ComponentExamplesNavigation({ entries }: { entries: readonly Com
       <p className="mb-2 hidden px-3 text-xs font-semibold text-muted-foreground md:block">组件目录</p>
       <Button ref={toggle} type="button" variant="secondary" size="sm" className="gap-2 md:hidden"
         aria-expanded={open} aria-controls="component-examples-links" onClick={() => setOpen(!open)}>
-        组件目录 <ChevronDown aria-hidden="true" className={`size-4 ${open ? "rotate-180" : ""}`} />
+        组件目录 <Icon name="chevron-down" className={open ? "rotate-180" : undefined} />
       </Button>
       <div id="component-examples-links"
         className={`${open ? "block" : "hidden"} absolute inset-x-0 top-full max-h-[60dvh] space-y-3 overflow-y-auto rounded-md border border-control-border bg-background p-2 shadow-md md:static md:block md:max-h-none md:overflow-visible md:rounded-none md:border-0 md:p-0 md:shadow-none`}>
