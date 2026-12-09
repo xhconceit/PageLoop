@@ -1,6 +1,6 @@
-import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
+import * as React from "react";
 import { withPointerFocus } from "../lib/pointer-focus";
 import { cn } from "../lib/utils";
 
@@ -89,9 +89,7 @@ function Button({
 }: ButtonProps) {
   const Comp = asChild ? Slot.Root : "button";
   const child =
-    asChild && React.isValidElement<React.HTMLProps<HTMLElement>>(children)
-      ? children
-      : null;
+    asChild && React.isValidElement<React.HTMLProps<HTMLElement>>(children) ? children : null;
   const ariaDisabled = child?.props["aria-disabled"] ?? props["aria-disabled"];
   const guard =
     (asChild && disabled) || ariaDisabled === true || ariaDisabled === "true"

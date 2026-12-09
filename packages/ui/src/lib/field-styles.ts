@@ -16,10 +16,7 @@ export const fieldStyles = [
   "disabled:cursor-not-allowed disabled:border-transparent disabled:bg-field-disabled disabled:text-field-disabled-foreground",
 ];
 
-export const singleLineFieldStyles = [
-  ...fieldStyles,
-  singleLineFieldSizeStyles,
-];
+export const singleLineFieldStyles = [...fieldStyles, singleLineFieldSizeStyles];
 
 export const textEntryStateStyles =
   "[&[readonly]]:border-dashed [&[readonly]]:border-muted-foreground/50 [&[readonly]]:bg-transparent placeholder:text-muted-foreground disabled:placeholder:text-field-disabled-foreground";

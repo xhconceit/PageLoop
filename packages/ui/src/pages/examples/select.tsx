@@ -1,26 +1,39 @@
 import { useState } from "react";
 import { Select } from "../../components/select";
-import { PropsTable, type PropRow } from "./shared/props-table";
+import { type PropRow, PropsTable } from "./shared/props-table";
 
 const selectProps: readonly PropRow[] = [
   {
     name: "children",
     type: "ReactNode",
     required: "否",
-    description: <>传入 <code>&lt;option&gt;</code> 与 <code>&lt;optgroup&gt;</code> 选项，下拉菜单与原生列表均实时同步读取</>,
+    description: (
+      <>
+        传入 <code>&lt;option&gt;</code> 与 <code>&lt;optgroup&gt;</code>{" "}
+        选项，下拉菜单与原生列表均实时同步读取
+      </>
+    ),
   },
   {
     name: "multiple",
     type: "boolean",
     required: "否",
     defaultValue: <code>false</code>,
-    description: <>为 <code>true</code> 时渲染为支持多选的原生可见列表框</>,
+    description: (
+      <>
+        为 <code>true</code> 时渲染为支持多选的原生可见列表框
+      </>
+    ),
   },
   {
     name: "size",
     type: "number",
     required: "否",
-    description: <>列表可见行数；<code>&gt; 1</code> 时渲染为原生列表框，否则为 Radix 下拉浮层菜单</>,
+    description: (
+      <>
+        列表可见行数；<code>&gt; 1</code> 时渲染为原生列表框，否则为 Radix 下拉浮层菜单
+      </>
+    ),
   },
   {
     name: "value",
@@ -38,7 +51,11 @@ const selectProps: readonly PropRow[] = [
     name: "onChange",
     type: "ChangeEventHandler<HTMLSelectElement>",
     required: "否",
-    description: <>选中项变更时触发的原生表单 <code>change</code> 回调</>,
+    description: (
+      <>
+        选中项变更时触发的原生表单 <code>change</code> 回调
+      </>
+    ),
   },
   {
     name: "disabled",
@@ -58,7 +75,11 @@ const selectProps: readonly PropRow[] = [
     name: "form",
     type: "string",
     required: "否",
-    description: <>关联所属 <code>&lt;form&gt;</code> 的 ID，并在表单 <code>reset</code> 时同步恢复可见选项</>,
+    description: (
+      <>
+        关联所属 <code>&lt;form&gt;</code> 的 ID，并在表单 <code>reset</code> 时同步恢复可见选项
+      </>
+    ),
   },
   {
     name: "dir",
@@ -70,13 +91,21 @@ const selectProps: readonly PropRow[] = [
     name: "id",
     type: "string",
     required: "否",
-    description: <>控件 ID（下拉模式下挂在可见触发按钮上，配合 <code>&lt;label htmlFor&gt;</code> 使用）</>,
+    description: (
+      <>
+        控件 ID（下拉模式下挂在可见触发按钮上，配合 <code>&lt;label htmlFor&gt;</code> 使用）
+      </>
+    ),
   },
   {
     name: "aria-label",
     type: "string",
     required: "否",
-    description: <>未绑定 <code>&lt;label&gt;</code> 时提供无障碍名称</>,
+    description: (
+      <>
+        未绑定 <code>&lt;label&gt;</code> 时提供无障碍名称
+      </>
+    ),
   },
   {
     name: "aria-labelledby",
@@ -100,7 +129,11 @@ const selectProps: readonly PropRow[] = [
     name: "ref",
     type: "Ref<HTMLSelectElement>",
     required: "否",
-    description: <>获取底层 <code>&lt;select&gt;</code> 元素引用</>,
+    description: (
+      <>
+        获取底层 <code>&lt;select&gt;</code> 元素引用
+      </>
+    ),
   },
   {
     name: "className",
@@ -116,7 +149,11 @@ const optionProps: readonly PropRow[] = [
     type: "boolean",
     required: "否",
     defaultValue: <code>false</code>,
-    description: <>在子 <code>&lt;option&gt;</code> 上设置，用于禁用单个选项</>,
+    description: (
+      <>
+        在子 <code>&lt;option&gt;</code> 上设置，用于禁用单个选项
+      </>
+    ),
   },
 ];
 
@@ -126,25 +163,38 @@ export function SelectExamples() {
 
   return (
     <section aria-labelledby="select-title" className="mb-8">
-      <h2 id="select-title" className="text-lg">Select 下拉选择器</h2>
+      <h2 id="select-title" className="text-lg">
+        Select 下拉选择器
+      </h2>
       <div className="mt-3 flex flex-wrap items-start gap-6 text-xs">
         <div className="w-52">
-          <label htmlFor="select-color" className="mb-1 block">颜色（必选）</label>
-          <Select id="select-color" required value={color}
+          <label htmlFor="select-color" className="mb-1 block">
+            颜色（必选）
+          </label>
+          <Select
+            id="select-color"
+            required
+            value={color}
             onChange={(event) => setColor(event.currentTarget.value)}
-            aria-invalid={missing} aria-describedby={missing ? "select-color-error" : undefined}>
+            aria-invalid={missing}
+            aria-describedby={missing ? "select-color-error" : undefined}
+          >
             <option value="">选择颜色</option>
             <option value="red">红色</option>
             <option value="green">绿色</option>
             <option value="blue">蓝色</option>
-            <option value="gray" disabled>灰色（禁用）</option>
+            <option value="gray" disabled>
+              灰色（禁用）
+            </option>
           </Select>
           <p id="select-color-error" className={missing ? "mt-1 text-error" : "invisible mt-1"}>
             请选择颜色。
           </p>
         </div>
         <div className="w-52">
-          <label htmlFor="select-color-disabled" className="mb-1 block text-muted-foreground">禁用</label>
+          <label htmlFor="select-color-disabled" className="mb-1 block text-muted-foreground">
+            禁用
+          </label>
           <Select id="select-color-disabled" disabled defaultValue="red">
             <option value="red">红色</option>
             <option value="green">绿色</option>
@@ -158,7 +208,13 @@ export function SelectExamples() {
           { key: "Select", rows: selectProps },
           { key: "option", rows: optionProps },
         ]}
-        note={<>其余原生 <code>&lt;select&gt;</code> 属性透传至底层 <code>&lt;select&gt;</code> 元素；<code>hidden</code>、<code>style</code>、<code>title</code>、<code>tabIndex</code>、<code>autoFocus</code> 会同步至下拉触发按钮。</>}
+        note={
+          <>
+            其余原生 <code>&lt;select&gt;</code> 属性透传至底层 <code>&lt;select&gt;</code> 元素；
+            <code>hidden</code>、<code>style</code>、<code>title</code>、<code>tabIndex</code>、
+            <code>autoFocus</code> 会同步至下拉触发按钮。
+          </>
+        }
       />
     </section>
   );

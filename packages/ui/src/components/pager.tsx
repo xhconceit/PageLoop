@@ -15,7 +15,8 @@ type PagerProps = Omit<ComponentProps<"nav">, "children"> & {
   };
 };
 
-const arrowStyles = "size-6 border-0 bg-control-border/65 button-enabled:hover:bg-control-border button-enabled:hover:text-foreground";
+const arrowStyles =
+  "size-6 border-0 bg-control-border/65 button-enabled:hover:bg-control-border button-enabled:hover:text-foreground";
 
 function defaultStatus(page: number, total: number) {
   return `${page} / ${total} 页`;
@@ -24,28 +25,56 @@ function defaultStatus(page: number, total: number) {
 function Pager({ page, total, onPageChange, labels = {}, className, ...props }: PagerProps) {
   const count = Number.isSafeInteger(total) && total > 0 ? total : 0;
   const current = Math.min(count, Math.max(1, Number.isFinite(page) ? Math.trunc(page) : 1));
-  const { previous = "上一页", next = "下一页", empty = "暂无页码", status = defaultStatus } = labels;
+  const {
+    previous = "上一页",
+    next = "下一页",
+    empty = "暂无页码",
+    status = defaultStatus,
+  } = labels;
 
   return (
     <nav
       aria-label="分页"
       {...props}
       data-slot="pager"
-      className={cn("inline-flex items-center gap-2 align-middle font-sans text-xs font-normal text-foreground", className)}
+      className={cn(
+        "inline-flex items-center gap-2 align-middle font-sans text-xs font-normal text-foreground",
+        className,
+      )}
     >
-      <Button type="button" variant="tool" shape="circle" size="xs" className={arrowStyles}
-        aria-label={previous} disabled={current <= 1} onClick={() => onPageChange(current - 1)}>
+      <Button
+        type="button"
+        variant="tool"
+        shape="circle"
+        size="xs"
+        className={arrowStyles}
+        aria-label={previous}
+        disabled={current <= 1}
+        onClick={() => onPageChange(current - 1)}
+      >
         <Icon name="chevron-left" size="sm" className="rtl:rotate-180" />
       </Button>
       <span className="inline-grid whitespace-nowrap text-end tabular-nums">
         {/* 按末页读数预留宽度，翻到两位数时按钮仍在原位。 */}
-        {count > 0 && <span aria-hidden="true" className="invisible col-start-1 row-start-1">{status(count, count)}</span>}
+        {count > 0 && (
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1">
+            {status(count, count)}
+          </span>
+        )}
         <span role="status" aria-atomic="true" className="col-start-1 row-start-1">
           {count > 0 ? status(current, count) : empty}
         </span>
       </span>
-      <Button type="button" variant="tool" shape="circle" size="xs" className={arrowStyles}
-        aria-label={next} disabled={current >= count} onClick={() => onPageChange(current + 1)}>
+      <Button
+        type="button"
+        variant="tool"
+        shape="circle"
+        size="xs"
+        className={arrowStyles}
+        aria-label={next}
+        disabled={current >= count}
+        onClick={() => onPageChange(current + 1)}
+      >
         <Icon name="chevron-right" size="sm" className="rtl:rotate-180" />
       </Button>
     </nav>

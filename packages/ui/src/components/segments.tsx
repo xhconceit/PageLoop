@@ -1,6 +1,13 @@
-import { createContext, useContext, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
+import {
+  type ComponentProps,
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { cn } from "../lib/utils";
 
 const trackVariants = cva(
@@ -10,7 +17,8 @@ const trackVariants = cva(
       variant: {
         solid: "bg-muted-foreground/15 dark:bg-practice-surface",
         outline: "border border-control-border bg-practice-surface",
-        elevated: "border border-control-border bg-background shadow-md dark:bg-control dark:shadow-none",
+        elevated:
+          "border border-control-border bg-background shadow-md dark:bg-control dark:shadow-none",
       },
       size: {
         sm: "gap-0.5 p-0.75",
@@ -93,13 +101,17 @@ const SegmentsContext = createContext<SegmentsContextValue>({
   shape: "pill",
   disabled: false,
   value: undefined,
-  select: () => { },
+  select: () => {},
 });
 
 // 指示器跟随按下的分段项，或 Tabs 中选中的标签，与 theme.css 的 segment-active 保持一致。
 const activeSelector = '[aria-pressed="true"], [aria-selected="true"]';
 
-function Indicator({ orientation, slot, className }: {
+function Indicator({
+  orientation,
+  slot,
+  className,
+}: {
   orientation: "horizontal" | "vertical";
   slot: string;
   className?: string;
@@ -112,7 +124,7 @@ function Indicator({ orientation, slot, className }: {
     let target: Element | null = null;
 
     function align() {
-      if (!target || !target.getClientRects().length) {
+      if (!target?.getClientRects().length) {
         indicator.hidden = true;
         return;
       }
@@ -145,7 +157,12 @@ function Indicator({ orientation, slot, className }: {
     const changes = new MutationObserver((records) => {
       if (records.some((record) => record.target !== indicator)) syncTarget();
     });
-    changes.observe(track, { subtree: true, childList: true, attributes: true, characterData: true });
+    changes.observe(track, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    });
     syncTarget();
     return () => {
       changes.disconnect();
@@ -153,15 +170,7 @@ function Indicator({ orientation, slot, className }: {
     };
   }, [orientation]);
 
-  return (
-    <span
-      data-slot={slot}
-      ref={ref}
-      aria-hidden="true"
-      hidden
-      className={className}
-    />
-  );
+  return <span data-slot={slot} ref={ref} aria-hidden="true" hidden className={className} />;
 }
 
 type SegmentsProps = Omit<ComponentProps<"div">, "defaultValue"> & {
@@ -180,12 +189,25 @@ type SegmentsProps = Omit<ComponentProps<"div">, "defaultValue"> & {
 };
 
 function Segments({
-  asChild, variant = "solid", size = "md", shape = "pill", orientation, disabled = false, value, defaultValue, onValueChange,
-  className, children, ...props
+  asChild,
+  variant = "solid",
+  size = "md",
+  shape = "pill",
+  orientation,
+  disabled = false,
+  value,
+  defaultValue,
+  onValueChange,
+  className,
+  children,
+  ...props
 }: SegmentsProps) {
   const Track = asChild ? Slot.Root : "div";
   const direction = orientation ?? props["aria-orientation"] ?? "horizontal";
-  const indicatorSlot = (props as { "data-slot"?: string })["data-slot"] === "tabs-list" ? "tabs-indicator" : "indicator";
+  const indicatorSlot =
+    (props as { "data-slot"?: string })["data-slot"] === "tabs-list"
+      ? "tabs-indicator"
+      : "indicator";
   const [uncontrolled, setUncontrolled] = useState(defaultValue);
   const current = value !== undefined ? value : uncontrolled;
   function select(next: string) {
@@ -195,7 +217,9 @@ function Segments({
   }
   return (
     <SegmentsContext.Provider value={{ variant, size, shape, disabled, value: current, select }}>
-      <Track data-slot="segments" {...props}
+      <Track
+        data-slot="segments"
+        {...props}
         data-variant={variant}
         data-size={size}
         data-shape={shape}
@@ -204,8 +228,11 @@ function Segments({
         aria-disabled={disabled || props["aria-disabled"]}
         className={cn(trackVariants({ variant, size, shape }), className)}
       >
-        <Indicator slot={indicatorSlot} orientation={direction}
-          className={indicatorVariants({ variant, shape })} />
+        <Indicator
+          slot={indicatorSlot}
+          orientation={direction}
+          className={indicatorVariants({ variant, shape })}
+        />
         <Slot.Slottable>{children}</Slot.Slottable>
       </Track>
     </SegmentsContext.Provider>
@@ -224,7 +251,10 @@ function Segment({ asChild, value, disabled, className, onClick, ...props }: Seg
   const managed = value !== undefined;
   const itemDisabled = group.disabled || disabled;
   return (
-    <Item type="button" data-slot="segment" {...props}
+    <Item
+      type="button"
+      data-slot="segment"
+      {...props}
       disabled={itemDisabled}
       aria-pressed={managed ? group.value === value : props["aria-pressed"]}
       onClick={(event) => {
@@ -239,4 +269,4 @@ function Segment({ asChild, value, disabled, className, onClick, ...props }: Seg
   );
 }
 
-export { Segments, Segment, type SegmentsProps, type SegmentProps };
+export { Segment, type SegmentProps, Segments, type SegmentsProps };

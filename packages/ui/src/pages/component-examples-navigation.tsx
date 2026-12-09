@@ -11,13 +11,19 @@ type ComponentExampleLink = {
   category: (typeof componentCategories)[number];
 };
 
-export function ComponentExamplesNavigation({ entries }: { entries: readonly ComponentExampleLink[] }) {
+export function ComponentExamplesNavigation({
+  entries,
+}: {
+  entries: readonly ComponentExampleLink[];
+}) {
   const [open, setOpen] = useState(false);
   const [currentId, setCurrentId] = useState(entries[0]?.id);
   const toggle = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const headings = entries.map(({ id }) => document.getElementById(id)).filter((el) => el !== null);
+    const headings = entries
+      .map(({ id }) => document.getElementById(id))
+      .filter((el) => el !== null);
     if (!headings.length) return;
     let frame = 0;
     function updateCurrent() {
@@ -40,7 +46,8 @@ export function ComponentExamplesNavigation({ entries }: { entries: readonly Com
   }, [entries]);
 
   return (
-    <nav aria-label="组件目录"
+    <nav
+      aria-label="组件目录"
       className="sticky top-0 z-(--z-sticky) self-start border-b border-control-border bg-background py-1.5 md:top-4 md:max-h-[calc(100dvh-2rem)] md:overflow-y-auto md:border-r md:border-b-0 md:py-0 md:pr-3"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
@@ -50,27 +57,47 @@ export function ComponentExamplesNavigation({ entries }: { entries: readonly Com
           setOpen(false);
           toggle.current?.focus();
         }
-      }}>
-      <p className="mb-2 hidden px-3 text-xs font-semibold text-muted-foreground md:block">组件目录</p>
-      <Button ref={toggle} type="button" variant="secondary" size="sm" className="gap-2 md:hidden"
-        aria-expanded={open} aria-controls="component-examples-links" onClick={() => setOpen(!open)}>
+      }}
+    >
+      <p className="mb-2 hidden px-3 text-xs font-semibold text-muted-foreground md:block">
+        组件目录
+      </p>
+      <Button
+        ref={toggle}
+        type="button"
+        variant="secondary"
+        size="sm"
+        className="gap-2 md:hidden"
+        aria-expanded={open}
+        aria-controls="component-examples-links"
+        onClick={() => setOpen(!open)}
+      >
         组件目录 <Icon name="chevron-down" className={open ? "rotate-180" : undefined} />
       </Button>
-      <div id="component-examples-links"
-        className={`${open ? "block" : "hidden"} absolute inset-x-0 top-full max-h-[60dvh] space-y-3 overflow-y-auto rounded-md border border-control-border bg-background p-2 shadow-md md:static md:block md:max-h-none md:overflow-visible md:rounded-none md:border-0 md:p-0 md:shadow-none`}>
+      <div
+        id="component-examples-links"
+        className={`${open ? "block" : "hidden"} absolute inset-x-0 top-full max-h-[60dvh] space-y-3 overflow-y-auto rounded-md border border-control-border bg-background p-2 shadow-md md:static md:block md:max-h-none md:overflow-visible md:rounded-none md:border-0 md:p-0 md:shadow-none`}
+      >
         {componentCategories.map((category) => (
           <div key={category}>
-            <h2 id={`component-category-${category}`} className="px-3 py-1 text-xs font-semibold">{category}</h2>
+            <h2 id={`component-category-${category}`} className="px-3 py-1 text-xs font-semibold">
+              {category}
+            </h2>
             <ul aria-labelledby={`component-category-${category}`}>
-              {entries.filter((entry) => entry.category === category).map(({ id, name, label }) => (
-                <li key={id}>
-                  <a href={`#${id}`} aria-current={currentId === id ? "location" : undefined}
-                    onClick={() => setOpen(false)}
-                    className="flex flex-wrap items-baseline gap-x-2 rounded-sm px-3 py-1.5 text-sm text-muted-foreground hover:bg-practice-surface hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-accent aria-[current=location]:bg-accent-soft aria-[current=location]:font-semibold aria-[current=location]:text-brand-accent">
-                    <span>{name}</span> <span className="text-xs">{label}</span>
-                  </a>
-                </li>
-              ))}
+              {entries
+                .filter((entry) => entry.category === category)
+                .map(({ id, name, label }) => (
+                  <li key={id}>
+                    <a
+                      href={`#${id}`}
+                      aria-current={currentId === id ? "location" : undefined}
+                      onClick={() => setOpen(false)}
+                      className="flex flex-wrap items-baseline gap-x-2 rounded-sm px-3 py-1.5 text-sm text-muted-foreground hover:bg-practice-surface hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-accent aria-[current=location]:bg-accent-soft aria-[current=location]:font-semibold aria-[current=location]:text-brand-accent"
+                    >
+                      <span>{name}</span> <span className="text-xs">{label}</span>
+                    </a>
+                  </li>
+                ))}
             </ul>
           </div>
         ))}

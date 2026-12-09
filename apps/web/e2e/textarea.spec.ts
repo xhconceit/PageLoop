@@ -3,7 +3,13 @@ import { expect, test } from "@playwright/test";
 test("文本域展示默认缩放与自适应高度两种模式，并支持编辑、只读与禁用", async ({ page }) => {
   await page.goto("/#textarea-title");
   const table = page.getByRole("table", { name: "Textarea 多行文本域" });
-  await expect(table.getByRole("columnheader")).toHaveText(["minRows", "maxRows", "default", "readOnly", "disabled"]);
+  await expect(table.getByRole("columnheader")).toHaveText([
+    "minRows",
+    "maxRows",
+    "default",
+    "readOnly",
+    "disabled",
+  ]);
   await expect(table.locator("tbody tr")).toHaveCount(2);
 
   const defaultField = table.getByRole("textbox", { name: "默认备注", exact: true });

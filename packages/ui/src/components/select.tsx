@@ -1,11 +1,16 @@
-import {
-  useCallback, useImperativeHandle, useLayoutEffect, useRef, useState,
-  type ComponentProps, type ReactElement,
-} from "react";
-import { Icon } from "./icon";
 import { Select as Menu } from "radix-ui";
+import {
+  type ComponentProps,
+  type ReactElement,
+  useCallback,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { singleLineFieldStyles } from "../lib/field-styles";
 import { cn } from "../lib/utils";
+import { Icon } from "./icon";
 
 type SelectProps = ComponentProps<"select">;
 
@@ -17,7 +22,9 @@ function menuItems(parent: HTMLSelectElement | HTMLOptGroupElement): ReactElemen
       if (!items.length) return [];
       return [
         <Menu.Group key={index}>
-          <Menu.Label className="px-2 py-1 text-xxs text-muted-foreground">{child.label}</Menu.Label>
+          <Menu.Label className="px-2 py-1 text-xxs text-muted-foreground">
+            {child.label}
+          </Menu.Label>
           {items}
         </Menu.Group>,
       ];
@@ -38,14 +45,34 @@ function menuItems(parent: HTMLSelectElement | HTMLOptGroupElement): ReactElemen
 }
 
 function Dropdown({
-  children, className, id, hidden, style, title, tabIndex, autoFocus, ref,
-  disabled, required, form, value, defaultValue, onChange, ...props
+  children,
+  className,
+  id,
+  hidden,
+  style,
+  title,
+  tabIndex,
+  autoFocus,
+  ref,
+  disabled,
+  required,
+  form,
+  value,
+  defaultValue,
+  onChange,
+  ...props
 }: SelectProps) {
   const field = useRef<HTMLSelectElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const controlledValue = useRef(value);
-  const [selection, setSelection] = useState<{ label: string; index: number; items: ReactElement[] }>({
-    index: -1, label: "", items: [],
+  const [selection, setSelection] = useState<{
+    label: string;
+    index: number;
+    items: ReactElement[];
+  }>({
+    index: -1,
+    label: "",
+    items: [],
   });
   useImperativeHandle(ref, () => field.current!, []);
 
@@ -59,7 +86,12 @@ function Dropdown({
   useLayoutEffect(() => {
     const select = field.current!;
     const observer = new MutationObserver(syncSelection);
-    observer.observe(select, { childList: true, subtree: true, attributes: true, characterData: true });
+    observer.observe(select, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      characterData: true,
+    });
     return () => observer.disconnect();
   }, [syncSelection]);
 
@@ -81,12 +113,12 @@ function Dropdown({
       owner.removeEventListener("reset", afterReset);
       clearTimeout(timer);
     };
-  }, [form, value, syncSelection]);
+  }, [value, syncSelection]);
 
   useLayoutEffect(() => {
     controlledValue.current = value;
     syncSelection();
-  }, [value, defaultValue, syncSelection]);
+  }, [value, syncSelection]);
 
   function choose(item: string) {
     const select = field.current!;
@@ -104,26 +136,49 @@ function Dropdown({
     <span hidden={hidden} className="relative block min-w-0">
       {/* 使用同一个原生字段处理表单和 change 事件，Radix 管理可见的触发器和选项。 */}
       <Menu.unstable_Provider
-        value={String(selection.index)} onValueChange={choose} disabled={disabled} required={required}
+        value={String(selection.index)}
+        onValueChange={choose}
+        disabled={disabled}
+        required={required}
         dir={props.dir === "ltr" || props.dir === "rtl" ? props.dir : undefined}
       >
         <Menu.Trigger
-          ref={trigger} id={id} data-slot="select" style={style} title={title}
-          tabIndex={tabIndex} autoFocus={autoFocus} form={form} dir={props.dir}
-          aria-label={props["aria-label"]} aria-labelledby={props["aria-labelledby"]}
-          aria-describedby={props["aria-describedby"]} aria-invalid={props["aria-invalid"]}
-          className={cn(singleLineFieldStyles, "flex items-center justify-between gap-2 text-start enabled:cursor-pointer", className)}
+          ref={trigger}
+          id={id}
+          data-slot="select"
+          style={style}
+          title={title}
+          tabIndex={tabIndex}
+          autoFocus={autoFocus}
+          form={form}
+          dir={props.dir}
+          aria-label={props["aria-label"]}
+          aria-labelledby={props["aria-labelledby"]}
+          aria-describedby={props["aria-describedby"]}
+          aria-invalid={props["aria-invalid"]}
+          className={cn(
+            singleLineFieldStyles,
+            "flex items-center justify-between gap-2 text-start enabled:cursor-pointer",
+            className,
+          )}
         >
           <span className="truncate">{selection.label}</span>
-          <Menu.Icon asChild><Icon name="chevron-down" className="text-muted-foreground" /></Menu.Icon>
+          <Menu.Icon asChild>
+            <Icon name="chevron-down" className="text-muted-foreground" />
+          </Menu.Icon>
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Content
-            position="popper" align="start" sideOffset={4} collisionPadding={8}
+            position="popper"
+            align="start"
+            sideOffset={4}
+            collisionPadding={8}
             className="z-(--z-popover) w-(--radix-select-trigger-width) max-h-(--radix-select-content-available-height) overflow-hidden rounded-md border border-control-border bg-control font-sans text-foreground shadow-md"
           >
             <Menu.Viewport className="p-1">
-              {selection.items.length ? selection.items : (
+              {selection.items.length ? (
+                selection.items
+              ) : (
                 <div className="px-2 py-1 text-xs text-muted-foreground">暂无其他选项</div>
               )}
             </Menu.Viewport>
@@ -132,11 +187,23 @@ function Dropdown({
       </Menu.unstable_Provider>
       <select
         {...props}
-        ref={field} form={form} disabled={disabled} required={required}
-        value={value} defaultValue={defaultValue} aria-hidden="true" tabIndex={-1}
+        ref={field}
+        form={form}
+        disabled={disabled}
+        required={required}
+        value={value}
+        defaultValue={defaultValue}
+        aria-hidden="true"
+        tabIndex={-1}
         className="pointer-events-none sr-only"
-        onFocus={(event) => { props.onFocus?.(event); trigger.current?.focus(); }}
-        onChange={(event) => { onChange?.(event); syncSelection(); }}
+        onFocus={(event) => {
+          props.onFocus?.(event);
+          trigger.current?.focus();
+        }}
+        onChange={(event) => {
+          onChange?.(event);
+          syncSelection();
+        }}
       >
         {children}
       </select>
@@ -146,7 +213,13 @@ function Dropdown({
 
 function Select(props: SelectProps) {
   if (props.multiple || (props.size ?? 0) > 1) {
-    return <select {...props} data-slot="select" className={cn(singleLineFieldStyles, "h-auto dark:h-auto py-1", props.className)} />;
+    return (
+      <select
+        {...props}
+        data-slot="select"
+        className={cn(singleLineFieldStyles, "h-auto dark:h-auto py-1", props.className)}
+      />
+    );
   }
   return <Dropdown {...props} />;
 }

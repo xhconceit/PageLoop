@@ -1,6 +1,6 @@
+import { Expander } from "@pageloop/ui/components/expander";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Expander } from "@pageloop/ui/components/expander";
 
 function buttons(markup: string) {
   const container = markup.match(/<button[^>]*>/g) ?? [];
@@ -37,7 +37,11 @@ describe("Expander controls", () => {
   it("未传 controls 或只传一侧时，缺省的一侧不输出 aria-controls", () => {
     const none = renderToStaticMarkup(<Expander collapsed={null} onCollapsedChange={() => {}} />);
     const partial = renderToStaticMarkup(
-      <Expander collapsed={null} onCollapsedChange={() => {}} controls={{ right: "practice-panel" }} />,
+      <Expander
+        collapsed={null}
+        onCollapsedChange={() => {}}
+        controls={{ right: "practice-panel" }}
+      />,
     );
     expect(buttons(none).map(({ controls }) => controls)).toEqual([undefined, undefined]);
     expect(buttons(partial).map(({ controls }) => controls)).toEqual([undefined, "practice-panel"]);

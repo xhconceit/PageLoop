@@ -1,8 +1,11 @@
-import type { ComponentProps, CSSProperties } from "react";
 import { Progress as ProgressPrimitive } from "radix-ui";
+import type { ComponentProps, CSSProperties } from "react";
 import { cn } from "../lib/utils";
 
-type ProgressProps = Omit<ComponentProps<"div">, "children" | "role" | "aria-valuemin" | "aria-valuemax" | "aria-valuenow"> & {
+type ProgressProps = Omit<
+  ComponentProps<"div">,
+  "children" | "role" | "aria-valuemin" | "aria-valuemax" | "aria-valuenow"
+> & {
   value: number;
   max?: number;
   showPercentage?: boolean;
@@ -32,7 +35,10 @@ function Progress({ value, max = 100, showPercentage = true, className, ...props
         />
       </div>
       {showPercentage && (
-        <span aria-hidden="true" className="shrink-0 font-sans text-xxs font-normal tabular-nums text-muted-foreground">
+        <span
+          aria-hidden="true"
+          className="shrink-0 font-sans text-xxs font-normal tabular-nums text-muted-foreground"
+        >
           {Math.round(percent)}%
         </span>
       )}

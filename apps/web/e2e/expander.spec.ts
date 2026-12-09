@@ -12,7 +12,9 @@ for (const [collapsed, direction, reverse] of [
     const left = controls.getByRole("button", { name: "向左收起" });
     const right = controls.getByRole("button", { name: "向右收起" });
     const [capsule, top, bottom] = await Promise.all([
-      controls.boundingBox(), left.boundingBox(), right.boundingBox(),
+      controls.boundingBox(),
+      left.boundingBox(),
+      right.boundingBox(),
     ]);
     if (!capsule || !top || !bottom) throw new Error("中间位置应显示胶囊和两个按钮");
     expect(bottom.y).toBeGreaterThan(top.y + top.height);
@@ -37,7 +39,10 @@ for (const [collapsed, direction, reverse] of [
     expect(passedIntermediate).toBe(true);
     await expect.poll(async () => (await controls.boundingBox())?.width ?? 0).toBeCloseTo(38);
     await expect.poll(async () => (await controls.boundingBox())?.height ?? 0).toBeCloseTo(76);
-    const [singleCapsule, singleButton] = await Promise.all([controls.boundingBox(), restore.boundingBox()]);
+    const [singleCapsule, singleButton] = await Promise.all([
+      controls.boundingBox(),
+      restore.boundingBox(),
+    ]);
     if (!singleCapsule || !singleButton) throw new Error("收起后应显示胶囊和恢复按钮");
     expect(singleCapsule.width).toBeGreaterThan(capsule.width);
     expect(singleCapsule.height).toBeGreaterThan(capsule.height);
@@ -47,8 +52,12 @@ for (const [collapsed, direction, reverse] of [
 
     await restore.click();
     await expect(buttons).toHaveCount(2);
-    await expect.poll(async () => (await controls.boundingBox())?.width ?? 0).toBeCloseTo(capsule.width);
-    await expect.poll(async () => (await controls.boundingBox())?.height ?? 0).toBeCloseTo(capsule.height);
+    await expect
+      .poll(async () => (await controls.boundingBox())?.width ?? 0)
+      .toBeCloseTo(capsule.width);
+    await expect
+      .poll(async () => (await controls.boundingBox())?.height ?? 0)
+      .toBeCloseTo(capsule.height);
     await expect(section).toContainText("collapsed: null");
   });
 }
@@ -82,7 +91,10 @@ test("窄屏下只展示一个可操作控件，减少动态效果时关闭过�
   const controls = section.getByRole("group", { name: "分栏显隐控件", exact: true });
   await expect(controls).toHaveCount(1);
   await expect(controls).toBeInViewport();
-  await expect(controls.getByRole("button", { name: "向右收起" })).toHaveCSS("transition-property", "none");
+  await expect(controls.getByRole("button", { name: "向右收起" })).toHaveCSS(
+    "transition-property",
+    "none",
+  );
   await controls.getByRole("button", { name: "向右收起" }).click();
   await expect(controls.getByRole("button")).toHaveCount(1);
   await controls.getByRole("button", { name: "向左恢复双栏" }).click();

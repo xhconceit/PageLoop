@@ -1,5 +1,5 @@
 import { Button } from "../../components/button";
-import { PropsTable, type PropRow } from "./shared/props-table";
+import { type PropRow, PropsTable } from "./shared/props-table";
 
 const appearances = ["primary", "ink", "secondary", "danger", "tool", "link"] as const;
 const shapes = ["rect", "pill", "circle"] as const;
@@ -23,8 +23,14 @@ function ButtonSample({ variant, shape = "rect", size = "md", disabled }: Button
   }
 
   return (
-    <Button type="button" variant={variant} shape={shape} size={size} disabled={disabled}
-      aria-label={shape === "circle" ? `${variant} 圆形按钮（${size}）` : undefined}>
+    <Button
+      type="button"
+      variant={variant}
+      shape={shape}
+      size={size}
+      disabled={disabled}
+      aria-label={shape === "circle" ? `${variant} 圆形按钮（${size}）` : undefined}
+    >
       {shape === "circle" ? <span aria-hidden="true">＋</span> : label}
     </Button>
   );
@@ -50,28 +56,50 @@ const buttonProps: readonly PropRow[] = [
     type: '"rect" | "pill" | "circle"',
     required: "否",
     defaultValue: <code>"rect"</code>,
-    description: <>按钮轮廓形状（<code>circle</code> 为等宽高正圆）</>,
+    description: (
+      <>
+        按钮轮廓形状（<code>circle</code> 为等宽高正圆）
+      </>
+    ),
   },
   {
     name: "asChild",
     type: "boolean",
     required: "否",
     defaultValue: <code>false</code>,
-    description: <>通过 Radix <code>Slot.Root</code> 将按钮样式与禁用拦截合并到唯一子元素（如 <code>&lt;a&gt;</code>）</>,
+    description: (
+      <>
+        通过 Radix <code>Slot.Root</code> 将按钮样式与禁用拦截合并到唯一子元素（如{" "}
+        <code>&lt;a&gt;</code>）
+      </>
+    ),
   },
   {
     name: "type",
     type: '"button" | "submit" | "reset"',
     required: "否",
-    defaultValue: <>原生默认 <code>"submit"</code></>,
-    description: <>原生按钮行为类型；非提交操作建议显式传入 <code>"button"</code></>,
+    defaultValue: (
+      <>
+        原生默认 <code>"submit"</code>
+      </>
+    ),
+    description: (
+      <>
+        原生按钮行为类型；非提交操作建议显式传入 <code>"button"</code>
+      </>
+    ),
   },
   {
     name: "disabled",
     type: "boolean",
     required: "否",
     defaultValue: <code>false</code>,
-    description: <>禁用按钮；配合 <code>asChild</code> 渲染链接时会自动拦截激活并转为 <code>aria-disabled="true"</code></>,
+    description: (
+      <>
+        禁用按钮；配合 <code>asChild</code> 渲染链接时会自动拦截激活并转为{" "}
+        <code>aria-disabled="true"</code>
+      </>
+    ),
   },
   {
     name: "aria-disabled",
@@ -83,7 +111,11 @@ const buttonProps: readonly PropRow[] = [
     name: "aria-pressed",
     type: 'boolean | "mixed"',
     required: "否",
-    description: <>切换按钮按下状态（可配合 <code>aria-pressed:*</code> 样式）</>,
+    description: (
+      <>
+        切换按钮按下状态（可配合 <code>aria-pressed:*</code> 样式）
+      </>
+    ),
   },
   {
     name: "aria-label",
@@ -114,25 +146,53 @@ const buttonProps: readonly PropRow[] = [
 export function ButtonExamples() {
   return (
     <section aria-labelledby="button-title">
-      <h2 id="button-title" className="text-lg">Button 按钮</h2>
-      <div id="sizes" className="mt-3 scroll-mt-14 overflow-x-auto rounded-md border border-control-border md:scroll-mt-4">
-        <table id="button-examples-table" aria-labelledby="button-title" className="w-full text-left text-xs [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2">
+      <h2 id="button-title" className="text-lg">
+        Button 按钮
+      </h2>
+      <div
+        id="sizes"
+        className="mt-3 scroll-mt-14 overflow-x-auto rounded-md border border-control-border md:scroll-mt-4"
+      >
+        <table
+          id="button-examples-table"
+          aria-labelledby="button-title"
+          className="w-full text-left text-xs [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2"
+        >
           <colgroup span={2} />
           <colgroup span={sizes.length} />
           <colgroup span={1} />
           <thead className="bg-practice-surface text-muted-foreground">
             <tr>
-              <th scope="col" rowSpan={2}><code>variant</code></th>
-              <th scope="col" rowSpan={2}><code>shape</code></th>
-              <th scope="colgroup" colSpan={sizes.length} className="border-b border-control-border text-center"><code>size</code></th>
-              <th scope="col" rowSpan={2}><code>disabled</code></th>
+              <th scope="col" rowSpan={2}>
+                <code>variant</code>
+              </th>
+              <th scope="col" rowSpan={2}>
+                <code>shape</code>
+              </th>
+              <th
+                scope="colgroup"
+                colSpan={sizes.length}
+                className="border-b border-control-border text-center"
+              >
+                <code>size</code>
+              </th>
+              <th scope="col" rowSpan={2}>
+                <code>disabled</code>
+              </th>
             </tr>
             <tr>
-              {sizes.map((size) => <th key={size} scope="col"><code>{size}</code></th>)}
+              {sizes.map((size) => (
+                <th key={size} scope="col">
+                  <code>{size}</code>
+                </th>
+              ))}
             </tr>
           </thead>
           {appearances.map((variant) => (
-            <tbody key={variant} className="divide-y divide-control-border border-t border-control-border">
+            <tbody
+              key={variant}
+              className="divide-y divide-control-border border-t border-control-border"
+            >
               {shapes.map((shape, index) => (
                 <tr key={shape}>
                   {index === 0 && (
@@ -140,9 +200,13 @@ export function ButtonExamples() {
                       <code>{variant}</code>
                     </th>
                   )}
-                  <th scope="row" className="font-normal"><code>{shape}</code></th>
+                  <th scope="row" className="font-normal">
+                    <code>{shape}</code>
+                  </th>
                   {sizes.map((size) => (
-                    <td key={size}><ButtonSample variant={variant} shape={shape} size={size} /></td>
+                    <td key={size}>
+                      <ButtonSample variant={variant} shape={shape} size={size} />
+                    </td>
                   ))}
                   {index === 0 && (
                     <td rowSpan={shapes.length} className="align-top">
@@ -158,7 +222,11 @@ export function ButtonExamples() {
       <PropsTable
         label="Button Props"
         rows={buttonProps}
-        note={<>其余原生 <code>&lt;button&gt;</code> 属性透传至底层按钮或 Slot 子元素。</>}
+        note={
+          <>
+            其余原生 <code>&lt;button&gt;</code> 属性透传至底层按钮或 Slot 子元素。
+          </>
+        }
       />
     </section>
   );

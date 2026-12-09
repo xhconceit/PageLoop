@@ -30,9 +30,16 @@ test("分段选择和表格中 27 组外观、方向、形状、尺寸与禁用�
   const headerRows = table.locator("thead").getByRole("row");
   await expect(headerRows).toHaveCount(2);
   await expect(headerRows.first().getByRole("columnheader")).toHaveText([
-    "variant", "orientation", "shape", "size", "disabled",
+    "variant",
+    "orientation",
+    "shape",
+    "size",
+    "disabled",
   ]);
-  await expect(table.getByRole("columnheader", { name: "size", exact: true })).toHaveAttribute("colspan", "2");
+  await expect(table.getByRole("columnheader", { name: "size", exact: true })).toHaveAttribute(
+    "colspan",
+    "2",
+  );
   await expect(headerRows.last().getByRole("columnheader")).toHaveText(["sm", "md"]);
   await expect(table.locator("tbody")).toHaveCount(3);
   await expect(table.getByRole("img")).toHaveCount(0);
@@ -42,10 +49,16 @@ test("分段选择和表格中 27 组外观、方向、形状、尺寸与禁用�
   for (const variant of ["solid", "outline", "elevated"]) {
     const body = table.locator("tbody").filter({ has: page.getByText(variant, { exact: true }) });
     await expect(body.getByRole("row")).toHaveCount(4);
-    for (const [direction, orientation] of [["横排", "horizontal"], ["竖排", "vertical"]] as const) {
+    for (const [direction, orientation] of [
+      ["横排", "horizontal"],
+      ["竖排", "vertical"],
+    ] as const) {
       for (const shape of ["pill", "rect"] as const) {
         for (const size of ["sm", "md"] as const) {
-          const group = body.getByRole("group", { name: `${variant} ${direction} ${shape} ${size}`, exact: true });
+          const group = body.getByRole("group", {
+            name: `${variant} ${direction} ${shape} ${size}`,
+            exact: true,
+          });
           await expect(group).toHaveAttribute("data-variant", variant);
           await expect(group).toHaveAttribute("data-orientation", orientation);
           await expect(group).toHaveAttribute("data-shape", shape);
@@ -80,7 +93,10 @@ test("分段选择和表格中 27 组外观、方向、形状、尺寸与禁用�
   expect(smBox.height).toBeLessThan(mdBox.height);
   await expect(mdGroup).toHaveCSS("border-top-left-radius", "999px");
   await expect(rectGroup).toHaveCSS("border-top-left-radius", "10px");
-  await expect(rectGroup.locator('[data-slot="indicator"]')).toHaveCSS("border-top-left-radius", "8px");
+  await expect(rectGroup.locator('[data-slot="indicator"]')).toHaveCSS(
+    "border-top-left-radius",
+    "8px",
+  );
 
   // 用键盘切换表格里的一组。
   const keyboardGroup = table.getByRole("group", { name: "outline 竖排 rect sm", exact: true });
@@ -108,7 +124,9 @@ test("竖排分段滑块在切换时经过中间位置并对齐，减少动态�
     const pill = track.querySelector('[data-slot="indicator"]')!;
     const position = () => pill.getBoundingClientRect().top - track.getBoundingClientRect().top;
     const start = position();
-    const end = track.querySelectorAll("button")[2].getBoundingClientRect().top - track.getBoundingClientRect().top;
+    const end =
+      track.querySelectorAll("button")[2].getBoundingClientRect().top -
+      track.getBoundingClientRect().top;
     for (let frame = 0; frame < 120; frame++) {
       await new Promise(requestAnimationFrame);
       const current = position();

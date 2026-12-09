@@ -1,6 +1,6 @@
+import { Input } from "@pageloop/ui/components/input";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Input } from "@pageloop/ui/components/input";
 
 describe("Input search container styling", () => {
   it("普通输入框将 className 和 style 直接作用在 input 上", () => {
@@ -35,8 +35,10 @@ describe("Input search container styling", () => {
     expect(innerInputTag).not.toContain("max-width");
   });
 
-  it("搜索框传入 className=\"hidden\" 时隐藏外层容器，hidden 属性直接隐藏 input", () => {
-    const byClass = renderToStaticMarkup(<Input type="search" className="hidden" aria-label="搜索" />);
+  it('搜索框传入 className="hidden" 时隐藏外层容器，hidden 属性直接隐藏 input', () => {
+    const byClass = renderToStaticMarkup(
+      <Input type="search" className="hidden" aria-label="搜索" />,
+    );
     const outerTag = byClass.match(/^<span[^>]*>/)?.[0] ?? "";
     expect(outerTag).toContain("hidden");
     expect(outerTag).not.toMatch(/\bflex\b/);

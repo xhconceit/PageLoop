@@ -1,7 +1,7 @@
+import { Segment, Segments } from "@pageloop/ui/components/segments";
+import { Tabs, TabsList, TabsTrigger } from "@pageloop/ui/components/tabs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Segments, Segment } from "@pageloop/ui/components/segments";
-import { Tabs, TabsList, TabsTrigger } from "@pageloop/ui/components/tabs";
 
 describe("Segments size and shape props", () => {
   it("默认使用 solid、md 与 pill", () => {
@@ -20,7 +20,14 @@ describe("Segments size and shape props", () => {
 
   it("支持独立组合 variant、size 与 shape", () => {
     const markup = renderToStaticMarkup(
-      <Segments variant="elevated" size="sm" shape="rect" defaultValue="画笔" role="group" aria-label="工具">
+      <Segments
+        variant="elevated"
+        size="sm"
+        shape="rect"
+        defaultValue="画笔"
+        role="group"
+        aria-label="工具"
+      >
         <Segment value="画笔">画笔</Segment>
         <Segment value="橡皮">橡皮</Segment>
       </Segments>,

@@ -14,9 +14,14 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test --config apps/web/playwright.config.ts"
+    "test:e2e": "playwright test --config apps/web/playwright.config.ts",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "check": "biome check .",
+    "check:fix": "biome check --write ."
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.10",
     "@playwright/test": "^1.65.1",
     "@tauri-apps/cli": "3.0.0-alpha.6",
     "@types/node": "^26.6.11",

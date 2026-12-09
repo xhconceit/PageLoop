@@ -12,9 +12,15 @@ test("标签页表中 24 组按外观、方向、形状与尺寸对照，并可�
   const headerRows = table.locator("thead").getByRole("row");
   await expect(headerRows).toHaveCount(2);
   await expect(headerRows.first().getByRole("columnheader")).toHaveText([
-    "variant", "orientation", "shape", "size",
+    "variant",
+    "orientation",
+    "shape",
+    "size",
   ]);
-  await expect(table.getByRole("columnheader", { name: "size", exact: true })).toHaveAttribute("colspan", "2");
+  await expect(table.getByRole("columnheader", { name: "size", exact: true })).toHaveAttribute(
+    "colspan",
+    "2",
+  );
   await expect(headerRows.last().getByRole("columnheader")).toHaveText(["sm", "md"]);
   await expect(table.locator("tbody")).toHaveCount(3);
   await expect(table.getByRole("img")).toHaveCount(0);
@@ -24,10 +30,16 @@ test("标签页表中 24 组按外观、方向、形状与尺寸对照，并可�
   for (const variant of ["solid", "outline", "elevated"] as const) {
     const body = table.locator("tbody").filter({ has: page.getByText(variant, { exact: true }) });
     await expect(body.getByRole("row")).toHaveCount(4);
-    for (const [direction, orientation] of [["横排", "horizontal"], ["竖排", "vertical"]] as const) {
+    for (const [direction, orientation] of [
+      ["横排", "horizontal"],
+      ["竖排", "vertical"],
+    ] as const) {
       for (const shape of ["pill", "rect"] as const) {
         for (const size of ["sm", "md"] as const) {
-          const list = body.getByRole("tablist", { name: `${variant} ${direction} ${shape} ${size}`, exact: true });
+          const list = body.getByRole("tablist", {
+            name: `${variant} ${direction} ${shape} ${size}`,
+            exact: true,
+          });
           await expect(list).toHaveAttribute("data-variant", variant);
           await expect(list).toHaveAttribute("aria-orientation", orientation);
           await expect(list).toHaveAttribute("data-shape", shape);
@@ -97,7 +109,10 @@ test("点击标签会切换对应面板，并支持键盘导航", async ({ page 
 test("outline rect sm 表中的滑块跟随点击和方向键切换到新标签", async ({ page }) => {
   await page.goto("/");
   const table = page.getByRole("table", { name: "Tabs 标签页类型对照" });
-  for (const [direction, nextKey] of [["横排", "ArrowRight"], ["竖排", "ArrowDown"]] as const) {
+  for (const [direction, nextKey] of [
+    ["横排", "ArrowRight"],
+    ["竖排", "ArrowDown"],
+  ] as const) {
     const list = table.getByRole("tablist", { name: `outline ${direction} rect sm`, exact: true });
     const selected = list.locator('[role="tab"][aria-selected="true"]');
     const indicator = list.locator('[data-slot="tabs-indicator"]');
@@ -120,12 +135,18 @@ test("375px 宽度下按下、释放和键盘切换标签时高度稳定", async
   const indicator = tabs.locator('[data-slot="tabs-indicator"]');
   await expectIndicatorAligned(indicator, tabs.getByRole("tab", { selected: true }));
 
-  const measure = () => tabs.evaluate((list) => {
-    const track = list.getBoundingClientRect();
-    const pill = list.querySelector('[data-slot="tabs-indicator"]')!.getBoundingClientRect();
-    const tabsRoot = list.closest('[data-slot="tabs"]')!.getBoundingClientRect();
-    return { listHeight: track.height, pillTop: pill.top - track.top, pillHeight: pill.height, tabsHeight: tabsRoot.height };
-  });
+  const measure = () =>
+    tabs.evaluate((list) => {
+      const track = list.getBoundingClientRect();
+      const pill = list.querySelector('[data-slot="tabs-indicator"]')?.getBoundingClientRect();
+      const tabsRoot = list.closest('[data-slot="tabs"]')?.getBoundingClientRect();
+      return {
+        listHeight: track.height,
+        pillTop: pill.top - track.top,
+        pillHeight: pill.height,
+        tabsHeight: tabsRoot.height,
+      };
+    });
   const initial = await measure();
   async function expectStable() {
     const current = await measure();
@@ -160,25 +181,34 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
 
     const target = (await preview.boundingBox())!;
     // 在胶囊真正经过中点的渲染帧暂停，然后从这个位置点击折返。
-    await indicator.evaluate((element, midpoint) => {
-      element.addEventListener("transitionrun", () => {
-        function observe() {
-          const running = element.getAnimations();
-          if (!running.length) return;
-          if (element.getBoundingClientRect().x < midpoint) {
+    await indicator.evaluate(
+      (element, midpoint) => {
+        element.addEventListener(
+          "transitionrun",
+          () => {
+            function observe() {
+              const running = element.getAnimations();
+              if (!running.length) return;
+              if (element.getBoundingClientRect().x < midpoint) {
+                requestAnimationFrame(observe);
+                return;
+              }
+              running.forEach((animation) => animation.pause());
+            }
             requestAnimationFrame(observe);
-            return;
-          }
-          running.forEach((animation) => animation.pause());
-        }
-        requestAnimationFrame(observe);
-      }, { once: true });
-    }, (start.x + target.x) / 2);
+          },
+          { once: true },
+        );
+      },
+      (start.x + target.x) / 2,
+    );
 
     await preview.click();
     await expect(preview).toHaveAttribute("aria-selected", "true");
-    const hasPausedTransition = () => indicator.evaluate((element) =>
-      element.getAnimations().some((animation) => animation.playState === "paused"));
+    const hasPausedTransition = () =>
+      indicator.evaluate((element) =>
+        element.getAnimations().some((animation) => animation.playState === "paused"),
+      );
     if (reducedMotion === "no-preference") {
       await expect.poll(hasPausedTransition).toBe(true);
       const middle = (await indicator.boundingBox())!;

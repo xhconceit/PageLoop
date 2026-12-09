@@ -1,6 +1,6 @@
 import { Progress } from "../../components/progress";
 import { ExampleTable } from "./shared/example-table";
-import { PropsTable, type PropRow } from "./shared/props-table";
+import { type PropRow, PropsTable } from "./shared/props-table";
 
 const progressStates = [
   { label: "未开始", value: 0 },
@@ -13,14 +13,22 @@ const progressProps: readonly PropRow[] = [
     name: "value",
     type: "number",
     required: "是",
-    description: <>当前完成数值，自动钳制在 <code>[0, max]</code> 区间（非有限数值按 <code>0</code> 处理）</>,
+    description: (
+      <>
+        当前完成数值，自动钳制在 <code>[0, max]</code> 区间（非有限数值按 <code>0</code> 处理）
+      </>
+    ),
   },
   {
     name: "max",
     type: "number",
     required: "否",
     defaultValue: <code>100</code>,
-    description: <>总量上限；需为大于 <code>0</code> 的有限数值，否则回退为 <code>100</code></>,
+    description: (
+      <>
+        总量上限；需为大于 <code>0</code> 的有限数值，否则回退为 <code>100</code>
+      </>
+    ),
   },
   {
     name: "showPercentage",
@@ -45,27 +53,52 @@ const progressProps: readonly PropRow[] = [
     name: "className",
     type: "string",
     required: "否",
-    description: <>附加到外层进度条容器的样式类名（如传入 <code>w-full</code> 占满宽度）</>,
+    description: (
+      <>
+        附加到外层进度条容器的样式类名（如传入 <code>w-full</code> 占满宽度）
+      </>
+    ),
   },
 ];
 
 export function ProgressExamples() {
   return (
     <section aria-labelledby="progress-title" className="mb-8">
-      <h2 id="progress-title" className="text-lg">Progress 进度条</h2>
-      <ExampleTable label="进度条读数" columns={["value", { label: "showPercentage", values: ["true", "false"] }]}>
+      <h2 id="progress-title" className="text-lg">
+        Progress 进度条
+      </h2>
+      <ExampleTable
+        label="进度条读数"
+        columns={["value", { label: "showPercentage", values: ["true", "false"] }]}
+      >
         {progressStates.map(({ label, value }) => (
           <tr key={label}>
-            <th scope="row" className="whitespace-nowrap"><code>{value}</code></th>
-            <td><Progress value={value} max={5} aria-label={`${label}（显示百分比）`} /></td>
-            <td><Progress value={value} max={5} showPercentage={false} aria-label={`${label}（隐藏百分比）`} /></td>
+            <th scope="row" className="whitespace-nowrap">
+              <code>{value}</code>
+            </th>
+            <td>
+              <Progress value={value} max={5} aria-label={`${label}（显示百分比）`} />
+            </td>
+            <td>
+              <Progress
+                value={value}
+                max={5}
+                showPercentage={false}
+                aria-label={`${label}（隐藏百分比）`}
+              />
+            </td>
           </tr>
         ))}
       </ExampleTable>
       <PropsTable
         label="Progress Props"
         rows={progressProps}
-        note={<>其余原生 <code>&lt;div&gt;</code> 属性（不含 <code>children</code>、<code>role</code> 与 <code>aria-value*</code>）透传至 Radix <code>Progress.Root</code>。</>}
+        note={
+          <>
+            其余原生 <code>&lt;div&gt;</code> 属性（不含 <code>children</code>、<code>role</code> 与{" "}
+            <code>aria-value*</code>）透传至 Radix <code>Progress.Root</code>。
+          </>
+        }
       />
     </section>
   );

@@ -1,6 +1,6 @@
+import { Icon, iconNames } from "@pageloop/ui/components/icon";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Icon, iconNames } from "@pageloop/ui/components/icon";
 
 describe("Icon component", () => {
   it("默认使用 md（16px）、icon-line 且对读屏隐藏", () => {
@@ -27,7 +27,7 @@ describe("Icon component", () => {
     }
   });
 
-  it("传入 aria-label 或 aria-labelledby 时切换为 role=\"img\" 并移除 aria-hidden", () => {
+  it('传入 aria-label 或 aria-labelledby 时切换为 role="img" 并移除 aria-hidden', () => {
     const byLabel = renderToStaticMarkup(<Icon name="upload" aria-label="上传教材" />);
     expect(byLabel).toContain('role="img"');
     expect(byLabel).toContain('aria-label="上传教材"');

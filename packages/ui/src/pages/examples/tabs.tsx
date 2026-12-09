@@ -1,7 +1,12 @@
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/tabs";
 import { ExampleTable } from "./shared/example-table";
-import { PropsTable, type PropRow } from "./shared/props-table";
-import { segmentedDirections, segmentedShapes, segmentedSizes, segmentedVariants } from "./shared/navigation";
+import {
+  segmentedDirections,
+  segmentedShapes,
+  segmentedSizes,
+  segmentedVariants,
+} from "./shared/navigation";
+import { type PropRow, PropsTable } from "./shared/props-table";
 
 const previewLabels = ["常规", "通知", "隐私"] as const;
 const tabLabels = ["基本信息", "详情", "预览", "禁用"];
@@ -13,15 +18,19 @@ type TabsSampleProps = {
   size?: (typeof segmentedSizes)[number];
 };
 
-function TabsSample({
-  variant, direction, shape = "pill", size = "md",
-}: TabsSampleProps) {
+function TabsSample({ variant, direction, shape = "pill", size = "md" }: TabsSampleProps) {
   return (
     <Tabs defaultValue={previewLabels[0]} orientation={direction.orientation}>
-      <TabsList variant={variant} size={size} shape={shape}
-        aria-label={`${variant} ${direction.label} ${shape} ${size}`}>
+      <TabsList
+        variant={variant}
+        size={size}
+        shape={shape}
+        aria-label={`${variant} ${direction.label} ${shape} ${size}`}
+      >
         {previewLabels.map((itemLabel) => (
-          <TabsTrigger key={itemLabel} value={itemLabel}>{itemLabel}</TabsTrigger>
+          <TabsTrigger key={itemLabel} value={itemLabel}>
+            {itemLabel}
+          </TabsTrigger>
         ))}
       </TabsList>
     </Tabs>
@@ -52,7 +61,11 @@ const tabsRootProps: readonly PropRow[] = [
     type: '"horizontal" | "vertical"',
     required: "否",
     defaultValue: <code>"horizontal"</code>,
-    description: <>标签排列方向与方向键导航轴向，同时同步至 <code>TabsList</code> 与内置指示器</>,
+    description: (
+      <>
+        标签排列方向与方向键导航轴向，同时同步至 <code>TabsList</code> 与内置指示器
+      </>
+    ),
   },
   {
     name: "dir",
@@ -79,7 +92,11 @@ const tabsRootProps: readonly PropRow[] = [
     name: "children",
     type: "ReactNode",
     required: "否",
-    description: <>包含 <code>TabsList</code> 与对应的 <code>TabsContent</code></>,
+    description: (
+      <>
+        包含 <code>TabsList</code> 与对应的 <code>TabsContent</code>
+      </>
+    ),
   },
   {
     name: "className",
@@ -141,7 +158,11 @@ const tabsListProps: readonly PropRow[] = [
     name: "children",
     type: "ReactNode",
     required: "否",
-    description: <>一组 <code>TabsTrigger</code></>,
+    description: (
+      <>
+        一组 <code>TabsTrigger</code>
+      </>
+    ),
   },
   {
     name: "className",
@@ -156,7 +177,11 @@ const tabsTriggerProps: readonly PropRow[] = [
     name: "value",
     type: "string",
     required: "是",
-    description: <>与对应 <code>TabsContent</code> 配对的唯一标签值</>,
+    description: (
+      <>
+        与对应 <code>TabsContent</code> 配对的唯一标签值
+      </>
+    ),
   },
   {
     name: "disabled",
@@ -191,7 +216,11 @@ const tabsContentProps: readonly PropRow[] = [
     name: "value",
     type: "string",
     required: "是",
-    description: <>与对应 <code>TabsTrigger</code> 配对的内容面板值</>,
+    description: (
+      <>
+        与对应 <code>TabsTrigger</code> 配对的内容面板值
+      </>
+    ),
   },
   {
     name: "forceMount",
@@ -224,22 +253,26 @@ export function TabsExamples() {
   const rowsPerVariant = segmentedDirections.length * segmentedShapes.length;
   return (
     <section aria-labelledby="tabs-title" className="mb-8">
-      <h2 id="tabs-title" className="text-lg">Tabs 标签页</h2>
+      <h2 id="tabs-title" className="text-lg">
+        Tabs 标签页
+      </h2>
       <Tabs defaultValue={tabLabels[0]} className="mt-3 text-sm">
         <TabsList aria-label="标签页示例">
           {tabLabels.map((label) => (
-            <TabsTrigger key={label} value={label} disabled={label === "禁用"}>{label}</TabsTrigger>
+            <TabsTrigger key={label} value={label} disabled={label === "禁用"}>
+              {label}
+            </TabsTrigger>
           ))}
         </TabsList>
         {tabLabels.map((label) => (
-          <TabsContent key={label} value={label}>{label}面板</TabsContent>
+          <TabsContent key={label} value={label}>
+            {label}面板
+          </TabsContent>
         ))}
       </Tabs>
-      <ExampleTable label="Tabs 标签页类型对照"
-        columns={[
-          "variant", "orientation", "shape",
-          { label: "size", values: segmentedSizes },
-        ]}
+      <ExampleTable
+        label="Tabs 标签页类型对照"
+        columns={["variant", "orientation", "shape", { label: "size", values: segmentedSizes }]}
         className="[&_td]:whitespace-nowrap [&_th]:whitespace-nowrap"
         groups={segmentedVariants.map((variant) => ({
           key: variant,
@@ -247,19 +280,28 @@ export function TabsExamples() {
             segmentedShapes.map((shape, shapeIndex) => (
               <tr key={`${direction.orientation}:${shape}`}>
                 {directionIndex === 0 && shapeIndex === 0 && (
-                  <th scope="rowgroup" rowSpan={rowsPerVariant} className="align-top"><code>{variant}</code></th>
+                  <th scope="rowgroup" rowSpan={rowsPerVariant} className="align-top">
+                    <code>{variant}</code>
+                  </th>
                 )}
                 {shapeIndex === 0 && (
-                  <th scope="row" rowSpan={segmentedShapes.length} className="align-top"><code>{direction.orientation}</code></th>
+                  <th scope="row" rowSpan={segmentedShapes.length} className="align-top">
+                    <code>{direction.orientation}</code>
+                  </th>
                 )}
-                <th scope="row" className="font-normal"><code>{shape}</code></th>
+                <th scope="row" className="font-normal">
+                  <code>{shape}</code>
+                </th>
                 {segmentedSizes.map((size) => (
-                  <td key={size}><TabsSample variant={variant} direction={direction} shape={shape} size={size} /></td>
+                  <td key={size}>
+                    <TabsSample variant={variant} direction={direction} shape={shape} size={size} />
+                  </td>
                 ))}
               </tr>
             )),
           ),
-        }))} />
+        }))}
+      />
       <PropsTable
         label="Tabs Props"
         groups={[
@@ -268,7 +310,12 @@ export function TabsExamples() {
           { key: "TabsTrigger", rows: tabsTriggerProps },
           { key: "TabsContent", rows: tabsContentProps },
         ]}
-        note={<>其余属性透传至对应的 Radix Tabs 原语（<code>Root</code> / <code>List</code> / <code>Trigger</code> / <code>Content</code>）。</>}
+        note={
+          <>
+            其余属性透传至对应的 Radix Tabs 原语（<code>Root</code> / <code>List</code> /{" "}
+            <code>Trigger</code> / <code>Content</code>）。
+          </>
+        }
       />
     </section>
   );

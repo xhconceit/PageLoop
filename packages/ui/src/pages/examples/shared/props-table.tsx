@@ -28,9 +28,15 @@ const columns = ["Prop", "类型", "必填", "默认值", "说明"] as const;
 function renderPropRows(rows: readonly PropRow[], group?: string) {
   const propRows = rows.map(({ name, type, required, defaultValue, description }) => (
     <tr key={name}>
-      <th scope="row" className="whitespace-nowrap align-top"><code>{name}</code></th>
-      <td className="min-w-36 align-top font-normal wrap-anywhere"><code>{type}</code></td>
-      <td className={`whitespace-nowrap align-top font-normal ${required === "否" ? "text-muted-foreground" : "text-foreground"}`}>
+      <th scope="row" className="whitespace-nowrap align-top">
+        <code>{name}</code>
+      </th>
+      <td className="min-w-36 align-top font-normal wrap-anywhere">
+        <code>{type}</code>
+      </td>
+      <td
+        className={`whitespace-nowrap align-top font-normal ${required === "否" ? "text-muted-foreground" : "text-foreground"}`}
+      >
         {required}
       </td>
       <td className="min-w-20 align-top font-normal text-muted-foreground">
@@ -42,7 +48,9 @@ function renderPropRows(rows: readonly PropRow[], group?: string) {
   if (!group) return propRows;
   return [
     <tr key={`group:${group}`} className="bg-practice-surface/60">
-      <th scope="rowgroup" colSpan={columns.length} className="text-foreground"><code>{group}</code></th>
+      <th scope="rowgroup" colSpan={columns.length} className="text-foreground">
+        <code>{group}</code>
+      </th>
     </tr>,
     ...propRows,
   ];
@@ -56,7 +64,10 @@ export function PropsTable({ label, note, rows, groups }: PropsTableProps) {
         <ExampleTable
           label={label}
           columns={columns}
-          groups={groups.map(({ key, rows: groupRows }) => ({ key, rows: renderPropRows(groupRows, key) }))}
+          groups={groups.map(({ key, rows: groupRows }) => ({
+            key,
+            rows: renderPropRows(groupRows, key),
+          }))}
         />
       ) : (
         <ExampleTable label={label} columns={columns}>

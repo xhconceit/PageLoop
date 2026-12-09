@@ -1,4 +1,3 @@
-import type { ComponentProps } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import {
   Check,
@@ -10,6 +9,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import type { ComponentProps } from "react";
 import { cn } from "../lib/utils";
 
 const icons = {
@@ -65,4 +65,4 @@ function Icon({ name, size = "md", strokeWidth, className, ...props }: IconProps
   );
 }
 
-export { Icon, iconNames, type IconName, type IconSize, type IconProps };
+export { Icon, type IconName, type IconProps, type IconSize, iconNames };

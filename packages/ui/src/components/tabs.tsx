@@ -1,9 +1,10 @@
-import { useState, type ComponentProps } from "react";
 import { Tabs as TabsPrimitive } from "radix-ui";
+import { type ComponentProps, useState } from "react";
 import { cn } from "../lib/utils";
-import { Segments, Segment, type SegmentsProps } from "./segments";
+import { Segment, Segments, type SegmentsProps } from "./segments";
 
-type TabsProps = ComponentProps<typeof TabsPrimitive.Root> & ({ defaultValue: string } | { value: string });
+type TabsProps = ComponentProps<typeof TabsPrimitive.Root> &
+  ({ defaultValue: string } | { value: string });
 type TabsListProps = ComponentProps<typeof TabsPrimitive.List> &
   Pick<SegmentsProps, "variant" | "size" | "shape"> &
   ({ "aria-label": string } | { "aria-labelledby": string });
@@ -22,7 +23,15 @@ function TabsList({ asChild, variant, size, shape, children, ...props }: TabsLis
   );
 }
 
-function TabsTrigger({ asChild, className, children, onMouseDown, onKeyDown, onBlur, ...props }: ComponentProps<typeof TabsPrimitive.Trigger>) {
+function TabsTrigger({
+  asChild,
+  className,
+  children,
+  onMouseDown,
+  onKeyDown,
+  onBlur,
+  ...props
+}: ComponentProps<typeof TabsPrimitive.Trigger>) {
   const [pointerFocused, setPointerFocused] = useState(false);
 
   return (
@@ -32,7 +41,8 @@ function TabsTrigger({ asChild, className, children, onMouseDown, onKeyDown, onB
       onMouseDown={(event) => {
         onMouseDown?.(event);
         // Radix 会在主键按下时主动聚焦，浏览器可能因此匹配 :focus-visible。
-        if (!event.defaultPrevented && event.button === 0 && !event.ctrlKey) setPointerFocused(true);
+        if (!event.defaultPrevented && event.button === 0 && !event.ctrlKey)
+          setPointerFocused(true);
       }}
       onKeyDown={(event) => {
         setPointerFocused(false);
@@ -43,8 +53,11 @@ function TabsTrigger({ asChild, className, children, onMouseDown, onKeyDown, onB
         onBlur?.(event);
       }}
     >
-      <Segment asChild={asChild} data-slot="tabs-trigger"
-        className={cn(pointerFocused && "focus-visible:outline-none", className)}>
+      <Segment
+        asChild={asChild}
+        data-slot="tabs-trigger"
+        className={cn(pointerFocused && "focus-visible:outline-none", className)}
+      >
         {children}
       </Segment>
     </TabsPrimitive.Trigger>
@@ -65,4 +78,4 @@ function TabsContent({ className, ...props }: ComponentProps<typeof TabsPrimitiv
   );
 }
 
-export { Tabs, TabsList, TabsTrigger, TabsContent };
+export { Tabs, TabsContent, TabsList, TabsTrigger };

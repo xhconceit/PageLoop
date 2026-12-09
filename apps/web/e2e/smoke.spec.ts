@@ -9,12 +9,19 @@ test("应用骨架可以加载", async ({ page }) => {
 test("默认窗口首屏可见分栏显隐控件，直达链接在首次加载后定位到标题", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 });
   await page.goto("/");
-  await expect(page.getByRole("group", { name: "分栏显隐控件", exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("group", { name: "分栏显隐控件", exact: true })).toBeInViewport({
+    ratio: 1,
+  });
 
   await page.goto("about:blank");
   await page.goto("/#pager-title");
-  await expect.poll(() => page.locator("#pager-title").evaluate((heading) =>
-    Math.abs(heading.getBoundingClientRect().top))).toBeLessThanOrEqual(1);
+  await expect
+    .poll(() =>
+      page
+        .locator("#pager-title")
+        .evaluate((heading) => Math.abs(heading.getBoundingClientRect().top)),
+    )
+    .toBeLessThanOrEqual(1);
 });
 
 test("组件目录按用途分组，每个中英文链接跳转到对应示例", async ({ page }) => {
@@ -24,17 +31,23 @@ test("组件目录按用途分组，每个中英文链接跳转到对应示例",
 
   const headings = await page.locator("main section h2[id]").evaluateAll((elements) =>
     elements.map((heading) => ({
-      name: heading.textContent!.trim(),
-      hash: "#" + heading.id,
-    })));
+      name: heading.textContent?.trim(),
+      hash: `#${heading.id}`,
+    })),
+  );
   await expect(directory.getByRole("heading", { level: 2 })).toHaveText([
-    "导航", "反馈", "信息展示", "表单", "操作",
+    "导航",
+    "反馈",
+    "信息展示",
+    "表单",
+    "操作",
   ]);
   const directoryLinks = await directory.getByRole("link").evaluateAll((elements) =>
     elements.map((link) => ({
-      name: link.textContent!.trim().replace(/\s+/g, " "),
+      name: link.textContent?.trim().replace(/\s+/g, " "),
       hash: link.getAttribute("href"),
-    })));
+    })),
+  );
   expect(directoryLinks).toEqual(headings);
   for (const { name, hash } of headings) {
     const link = directory.locator(`a[href="${hash}"]`);
@@ -56,8 +69,9 @@ test("组件目录按用途分组，每个中英文链接跳转到对应示例",
   await directory.getByRole("link", { name: "Button 按钮", exact: true }).click();
   await expect(page).toHaveURL(/#button-title$/);
   const buttonHeading = page.getByRole("heading", { name: "Button 按钮" });
-  await expect.poll(() => buttonHeading.evaluate((heading) =>
-    Math.abs(heading.getBoundingClientRect().top))).toBeLessThanOrEqual(1);
+  await expect
+    .poll(() => buttonHeading.evaluate((heading) => Math.abs(heading.getBoundingClientRect().top)))
+    .toBeLessThanOrEqual(1);
 });
 
 test("窄屏目录支持键盘展开和跳转，选择后收起", async ({ page }) => {

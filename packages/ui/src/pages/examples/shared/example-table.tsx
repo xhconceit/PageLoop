@@ -11,35 +11,63 @@ type ExampleTableProps = {
   | { groups: readonly { key: string; rows: ReactNode }[]; children?: never }
 );
 
-export function ExampleTable({ label, columns, className = "", children, groups }: ExampleTableProps) {
+export function ExampleTable({
+  label,
+  columns,
+  className = "",
+  children,
+  groups,
+}: ExampleTableProps) {
   const bodies = groups ?? [{ key: "examples", rows: children }];
   const columnGroups = columns.filter((column) => typeof column !== "string");
   const hasColumnGroups = columnGroups.length > 0;
   return (
     <div className="mt-3 overflow-x-auto rounded-md border border-control-border">
       <table aria-label={label} className={`w-full text-left text-xs ${className}`}>
-        {hasColumnGroups && columns.map((column) => typeof column === "string"
-          ? <colgroup key={column} span={1} />
-          : <colgroup key={column.label} span={column.values.length} />)}
+        {hasColumnGroups &&
+          columns.map((column) =>
+            typeof column === "string" ? (
+              <colgroup key={column} span={1} />
+            ) : (
+              <colgroup key={column.label} span={column.values.length} />
+            ),
+          )}
         <thead className="bg-practice-surface text-muted-foreground [&_th]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2">
           <tr>
-            {columns.map((column) => typeof column === "string" ? (
-              <th key={column} scope="col" rowSpan={hasColumnGroups ? 2 : undefined}>{column}</th>
-            ) : (
-              <th key={column.label} scope="colgroup" colSpan={column.values.length}
-                className="border-b border-control-border text-center">{column.label}</th>
-            ))}
+            {columns.map((column) =>
+              typeof column === "string" ? (
+                <th key={column} scope="col" rowSpan={hasColumnGroups ? 2 : undefined}>
+                  {column}
+                </th>
+              ) : (
+                <th
+                  key={column.label}
+                  scope="colgroup"
+                  colSpan={column.values.length}
+                  className="border-b border-control-border text-center"
+                >
+                  {column.label}
+                </th>
+              ),
+            )}
           </tr>
           {hasColumnGroups && (
             <tr>
-              {columnGroups.flatMap(({ label, values }) => values.map((value) => (
-                <th key={`${label}:${value}`} scope="col">{value}</th>
-              )))}
+              {columnGroups.flatMap(({ label, values }) =>
+                values.map((value) => (
+                  <th key={`${label}:${value}`} scope="col">
+                    {value}
+                  </th>
+                )),
+              )}
             </tr>
           )}
         </thead>
         {bodies.map(({ key, rows }) => (
-          <tbody key={key} className="divide-y divide-control-border border-control-border [&+tbody]:border-t [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2 [&_th]:font-medium">
+          <tbody
+            key={key}
+            className="divide-y divide-control-border border-control-border [&+tbody]:border-t [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2 [&_th]:font-medium"
+          >
             {rows}
           </tbody>
         ))}

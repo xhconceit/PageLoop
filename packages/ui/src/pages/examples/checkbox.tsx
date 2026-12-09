@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Checkbox } from "../../components/checkbox";
-import { PropsTable, type PropRow } from "./shared/props-table";
+import { type PropRow, PropsTable } from "./shared/props-table";
 
 const items = ["教材", "练习", "笔记"] as const;
 
@@ -10,7 +10,11 @@ const checkboxProps: readonly PropRow[] = [
     type: "boolean",
     required: "否",
     defaultValue: <code>false</code>,
-    description: <>控制部分选中横线状态（同步原生 DOM <code>indeterminate</code> 属性，常用于全选框）</>,
+    description: (
+      <>
+        控制部分选中横线状态（同步原生 DOM <code>indeterminate</code> 属性，常用于全选框）
+      </>
+    ),
   },
   {
     name: "checked",
@@ -35,7 +39,11 @@ const checkboxProps: readonly PropRow[] = [
     type: "boolean",
     required: "否",
     defaultValue: <code>false</code>,
-    description: <>禁用当前多选框（也可配合外层 <code>&lt;fieldset disabled&gt;</code> 整组禁用）</>,
+    description: (
+      <>
+        禁用当前多选框（也可配合外层 <code>&lt;fieldset disabled&gt;</code> 整组禁用）
+      </>
+    ),
   },
   {
     name: "name",
@@ -72,7 +80,11 @@ const checkboxProps: readonly PropRow[] = [
     name: "ref",
     type: "Ref<HTMLInputElement>",
     required: "否",
-    description: <>获取底层 <code>&lt;input type="checkbox"&gt;</code> 元素引用</>,
+    description: (
+      <>
+        获取底层 <code>&lt;input type="checkbox"&gt;</code> 元素引用
+      </>
+    ),
   },
   {
     name: "className",
@@ -93,12 +105,15 @@ export function CheckboxExamples() {
 
   function toggleItem(item: string) {
     setSelected((current) =>
-      current.includes(item) ? current.filter((value) => value !== item) : [...current, item]);
+      current.includes(item) ? current.filter((value) => value !== item) : [...current, item],
+    );
   }
 
   return (
     <section aria-labelledby="checkbox-title" className="mb-8">
-      <h2 id="checkbox-title" className="text-lg">Checkbox 多选框</h2>
+      <h2 id="checkbox-title" className="text-lg">
+        Checkbox 多选框
+      </h2>
       <div className="mt-3 flex flex-wrap items-start gap-8 text-xs">
         <div className="flex flex-col gap-2">
           <label className="inline-flex cursor-pointer items-center gap-2 font-medium">
@@ -108,8 +123,12 @@ export function CheckboxExamples() {
           <div className="flex flex-col gap-1.5 ps-5">
             {items.map((item) => (
               <label key={item} className="inline-flex cursor-pointer items-center gap-2">
-                <Checkbox name="study-items" value={item} checked={selected.includes(item)}
-                  onChange={() => toggleItem(item)} />
+                <Checkbox
+                  name="study-items"
+                  value={item}
+                  checked={selected.includes(item)}
+                  onChange={() => toggleItem(item)}
+                />
                 {item}
               </label>
             ))}
@@ -130,7 +149,12 @@ export function CheckboxExamples() {
       <PropsTable
         label="Checkbox Props"
         rows={checkboxProps}
-        note={<>其余原生 <code>&lt;input&gt;</code> 属性（不含 <code>type</code> 与 <code>children</code>）透传至复选框元素。</>}
+        note={
+          <>
+            其余原生 <code>&lt;input&gt;</code> 属性（不含 <code>type</code> 与{" "}
+            <code>children</code>）透传至复选框元素。
+          </>
+        }
       />
     </section>
   );

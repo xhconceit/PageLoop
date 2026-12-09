@@ -1,4 +1,4 @@
-import { useImperativeHandle, useLayoutEffect, useRef, type ComponentProps } from "react";
+import { type ComponentProps, useImperativeHandle, useLayoutEffect, useRef } from "react";
 import { choiceControlStyles } from "../lib/field-styles";
 import { withPointerFocus } from "../lib/pointer-focus";
 import { cn } from "../lib/utils";

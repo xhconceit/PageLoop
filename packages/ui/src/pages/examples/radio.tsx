@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Radio } from "../../components/radio";
-import { PropsTable, type PropRow } from "./shared/props-table";
+import { type PropRow, PropsTable } from "./shared/props-table";
 
 const options = [
   { value: "A", label: "选项 A", disabled: false },
@@ -44,7 +44,11 @@ const radioProps: readonly PropRow[] = [
     type: "boolean",
     required: "否",
     defaultValue: <code>false</code>,
-    description: <>禁用当前单选框（也可配合外层 <code>&lt;fieldset disabled&gt;</code> 整组禁用）</>,
+    description: (
+      <>
+        禁用当前单选框（也可配合外层 <code>&lt;fieldset disabled&gt;</code> 整组禁用）
+      </>
+    ),
   },
   {
     name: "required",
@@ -78,15 +82,28 @@ export function RadioExamples() {
 
   return (
     <section aria-labelledby="radio-title" className="mb-8">
-      <h2 id="radio-title" className="text-lg">Radio 单选框</h2>
+      <h2 id="radio-title" className="text-lg">
+        Radio 单选框
+      </h2>
       <div className="mt-3 flex flex-wrap items-start gap-8 text-xs">
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1.5 text-muted-foreground">单选组</legend>
           {options.map(({ value, label, disabled }) => (
-            <label key={value}
-              className={disabled ? "inline-flex cursor-not-allowed items-center gap-2 text-muted-foreground" : "inline-flex cursor-pointer items-center gap-2"}>
-              <Radio name="radio-example" value={value} disabled={disabled}
-                checked={selected === value} onChange={() => setSelected(value)} />
+            <label
+              key={value}
+              className={
+                disabled
+                  ? "inline-flex cursor-not-allowed items-center gap-2 text-muted-foreground"
+                  : "inline-flex cursor-pointer items-center gap-2"
+              }
+            >
+              <Radio
+                name="radio-example"
+                value={value}
+                disabled={disabled}
+                checked={selected === value}
+                onChange={() => setSelected(value)}
+              />
               {label}
             </label>
           ))}
@@ -106,7 +123,12 @@ export function RadioExamples() {
       <PropsTable
         label="Radio Props"
         rows={radioProps}
-        note={<>其余原生 <code>&lt;input&gt;</code> 属性（不含 <code>type</code> 与 <code>children</code>）透传至单选框元素。</>}
+        note={
+          <>
+            其余原生 <code>&lt;input&gt;</code> 属性（不含 <code>type</code> 与{" "}
+            <code>children</code>）透传至单选框元素。
+          </>
+        }
       />
     </section>
   );

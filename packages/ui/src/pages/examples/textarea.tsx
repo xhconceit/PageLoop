@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Textarea } from "../../components/textarea";
 import { ExampleTable } from "./shared/example-table";
 import { propValueCells } from "./shared/prop-value-cells";
-import { PropsTable, type PropRow } from "./shared/props-table";
+import { type PropRow, PropsTable } from "./shared/props-table";
 
 const heightProps = ["minRows", "maxRows"] as const;
 const heightModes = [
@@ -16,11 +16,26 @@ function RequiredComment({ minRows, maxRows }: { minRows: number; maxRows: numbe
 
   return (
     <>
-      <label htmlFor="textarea-range-comment" className="mb-1 block">留言（必填）</label>
-      <Textarea id="textarea-range-comment" minRows={minRows} maxRows={maxRows} required
-        placeholder="输入留言" value={comment} onChange={(event) => setComment(event.currentTarget.value)}
-        aria-invalid={missing} aria-describedby={missing ? "textarea-range-comment-error" : undefined} />
-      <p id="textarea-range-comment-error" className={missing ? "mt-1 text-error" : "invisible mt-1"}>请填写留言。</p>
+      <label htmlFor="textarea-range-comment" className="mb-1 block">
+        留言（必填）
+      </label>
+      <Textarea
+        id="textarea-range-comment"
+        minRows={minRows}
+        maxRows={maxRows}
+        required
+        placeholder="输入留言"
+        value={comment}
+        onChange={(event) => setComment(event.currentTarget.value)}
+        aria-invalid={missing}
+        aria-describedby={missing ? "textarea-range-comment-error" : undefined}
+      />
+      <p
+        id="textarea-range-comment-error"
+        className={missing ? "mt-1 text-error" : "invisible mt-1"}
+      >
+        请填写留言。
+      </p>
     </>
   );
 }
@@ -30,19 +45,32 @@ const textareaProps: readonly PropRow[] = [
     name: "minRows",
     type: "number",
     required: "否",
-    description: <>自适应高度的最小行数（<code>&gt;= 1</code> 向下取整）；传入 <code>minRows</code> 或 <code>maxRows</code> 即启用自适应</>,
+    description: (
+      <>
+        自适应高度的最小行数（<code>&gt;= 1</code> 向下取整）；传入 <code>minRows</code> 或{" "}
+        <code>maxRows</code> 即启用自适应
+      </>
+    ),
   },
   {
     name: "maxRows",
     type: "number",
     required: "否",
-    description: <>自适应高度的最大行数（<code>&gt;= 1</code> 向下取整且不小于下限），超出后在框内滚动</>,
+    description: (
+      <>
+        自适应高度的最大行数（<code>&gt;= 1</code> 向下取整且不小于下限），超出后在框内滚动
+      </>
+    ),
   },
   {
     name: "rows",
     type: "number",
     required: "否",
-    description: <>原生初始行数；仅传 <code>maxRows</code> 时也参与最小行数推导</>,
+    description: (
+      <>
+        原生初始行数；仅传 <code>maxRows</code> 时也参与最小行数推导
+      </>
+    ),
   },
   {
     name: "value",
@@ -105,13 +133,21 @@ const textareaProps: readonly PropRow[] = [
     name: "style",
     type: "CSSProperties",
     required: "否",
-    description: <>内联样式（自适应高度模式下与 <code>react-textarea-autosize</code> 类型一致）</>,
+    description: (
+      <>
+        内联样式（自适应高度模式下与 <code>react-textarea-autosize</code> 类型一致）
+      </>
+    ),
   },
   {
     name: "ref",
     type: "Ref<HTMLTextAreaElement>",
     required: "否",
-    description: <>获取底层 <code>&lt;textarea&gt;</code> 元素引用</>,
+    description: (
+      <>
+        获取底层 <code>&lt;textarea&gt;</code> 元素引用
+      </>
+    ),
   },
   {
     name: "className",
@@ -122,21 +158,33 @@ const textareaProps: readonly PropRow[] = [
 ];
 
 export function TextareaExamples() {
-  const cells = propValueCells(heightModes.map(({ props }) => props), heightProps);
+  const cells = propValueCells(
+    heightModes.map(({ props }) => props),
+    heightProps,
+  );
   return (
     <section aria-labelledby="textarea-title" className="mb-8">
-      <h2 id="textarea-title" className="text-lg">Textarea 多行文本域</h2>
-      <ExampleTable label="Textarea 多行文本域" columns={[...heightProps, "default", "readOnly", "disabled"]}
-        className="[&_td]:min-w-48 [&_th]:whitespace-nowrap">
+      <h2 id="textarea-title" className="text-lg">
+        Textarea 多行文本域
+      </h2>
+      <ExampleTable
+        label="Textarea 多行文本域"
+        columns={[...heightProps, "default", "readOnly", "disabled"]}
+        className="[&_td]:min-w-48 [&_th]:whitespace-nowrap"
+      >
         {heightModes.map(({ label, props, text }, index) => (
           <tr key={label}>
             {cells[index]}
             <td>
-              {props.minRows !== undefined && props.maxRows !== undefined ? <RequiredComment {...props} /> : (
+              {props.minRows !== undefined && props.maxRows !== undefined ? (
+                <RequiredComment {...props} />
+              ) : (
                 <Textarea {...props} aria-label={`${label}备注`} defaultValue={text} />
               )}
             </td>
-            <td><Textarea {...props} readOnly aria-label={`${label}备注（只读）`} value={text} /></td>
+            <td>
+              <Textarea {...props} readOnly aria-label={`${label}备注（只读）`} value={text} />
+            </td>
             {index === 0 && (
               <td rowSpan={heightModes.length} className="align-top">
                 <Textarea disabled aria-label="备注（禁用）" placeholder="不可编辑" />
@@ -148,7 +196,11 @@ export function TextareaExamples() {
       <PropsTable
         label="Textarea Props"
         rows={textareaProps}
-        note={<>其余原生 <code>&lt;textarea&gt;</code> 属性透传至底层文本域元素。</>}
+        note={
+          <>
+            其余原生 <code>&lt;textarea&gt;</code> 属性透传至底层文本域元素。
+          </>
+        }
       />
     </section>
   );

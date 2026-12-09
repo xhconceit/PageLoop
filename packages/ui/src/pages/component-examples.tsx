@@ -17,24 +17,73 @@ import { TabsExamples } from "./examples/tabs";
 import { TextareaExamples } from "./examples/textarea";
 
 const componentExamples = [
-  { name: "Expander", label: "分栏显隐控件", category: "导航", id: "expander-title", Example: ExpanderExamples },
-  { name: "Segments", label: "分段控件", category: "导航", id: "segments-title", Example: SegmentsExamples },
+  {
+    name: "Expander",
+    label: "分栏显隐控件",
+    category: "导航",
+    id: "expander-title",
+    Example: ExpanderExamples,
+  },
+  {
+    name: "Segments",
+    label: "分段控件",
+    category: "导航",
+    id: "segments-title",
+    Example: SegmentsExamples,
+  },
   { name: "Tabs", label: "标签页", category: "导航", id: "tabs-title", Example: TabsExamples },
-  { name: "Pager", label: "页码分页器", category: "导航", id: "pager-title", Example: PagerExamples },
-  { name: "Progress", label: "进度条", category: "反馈", id: "progress-title", Example: ProgressExamples },
-  { name: "Banner", label: "反馈横幅", category: "反馈", id: "banner-title", Example: BannerExamples },
+  {
+    name: "Pager",
+    label: "页码分页器",
+    category: "导航",
+    id: "pager-title",
+    Example: PagerExamples,
+  },
+  {
+    name: "Progress",
+    label: "进度条",
+    category: "反馈",
+    id: "progress-title",
+    Example: ProgressExamples,
+  },
+  {
+    name: "Banner",
+    label: "反馈横幅",
+    category: "反馈",
+    id: "banner-title",
+    Example: BannerExamples,
+  },
   { name: "Badge", label: "徽标", category: "信息展示", id: "badge-title", Example: BadgeExamples },
   { name: "Icon", label: "图标", category: "信息展示", id: "icon-title", Example: IconExamples },
-  { name: "Checkbox", label: "多选框", category: "表单", id: "checkbox-title", Example: CheckboxExamples },
+  {
+    name: "Checkbox",
+    label: "多选框",
+    category: "表单",
+    id: "checkbox-title",
+    Example: CheckboxExamples,
+  },
   { name: "Radio", label: "单选框", category: "表单", id: "radio-title", Example: RadioExamples },
-  { name: "Textarea", label: "多行文本域", category: "表单", id: "textarea-title", Example: TextareaExamples },
-  { name: "Select", label: "下拉选择器", category: "表单", id: "select-title", Example: SelectExamples },
+  {
+    name: "Textarea",
+    label: "多行文本域",
+    category: "表单",
+    id: "textarea-title",
+    Example: TextareaExamples,
+  },
+  {
+    name: "Select",
+    label: "下拉选择器",
+    category: "表单",
+    id: "select-title",
+    Example: SelectExamples,
+  },
   { name: "Input", label: "输入框", category: "表单", id: "input-title", Example: InputExamples },
   { name: "Button", label: "按钮", category: "操作", id: "button-title", Example: ButtonExamples },
 ] as const;
 
 const orderedComponentExamples = componentCategories.flatMap((category) =>
-  componentExamples.filter((entry) => entry.category === category));
+  componentExamples.filter((entry) => entry.category === category),
+);
 
 const pressedButtonStyles = [
   "aria-pressed:border-transparent aria-pressed:bg-accent-soft",
@@ -77,7 +126,9 @@ export default function ComponentExamplesPage() {
         <div className="grid grid-cols-1 gap-y-3 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-x-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-x-8">
           <ComponentExamplesNavigation entries={orderedComponentExamples} />
           <div className="min-w-0 [&>section:last-child]:min-h-dvh [&_h2]:scroll-mt-14 md:[&_h2]:scroll-mt-0">
-            {orderedComponentExamples.map(({ id, Example }) => <Example key={id} />)}
+            {orderedComponentExamples.map(({ id, Example }) => (
+              <Example key={id} />
+            ))}
           </div>
         </div>
       </div>

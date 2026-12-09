@@ -16,7 +16,9 @@ export function hidePointerFocus(element: HTMLElement) {
   element.addEventListener("blur", restore);
 }
 
-export function withPointerFocus<T extends HTMLElement>(onPointerDown?: PointerEventHandler<T>): PointerEventHandler<T> {
+export function withPointerFocus<T extends HTMLElement>(
+  onPointerDown?: PointerEventHandler<T>,
+): PointerEventHandler<T> {
   return (event) => {
     if (event.button === 0) hidePointerFocus(event.currentTarget);
     onPointerDown?.(event);

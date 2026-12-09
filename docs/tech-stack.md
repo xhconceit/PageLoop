@@ -15,5 +15,3 @@ PageLoop 的界面工程位于 `apps/web`，共享样式放在 `packages/ui`。
 - **Vite** 用于启动本地开发服务和构建前端。
 - **Vitest** 已配置为单元测试工具，运行命令是 `pnpm test`。
 - **Playwright** 用于浏览器测试。当前用例会打开首页，检查页面标题和 React 挂载节点。
-
-

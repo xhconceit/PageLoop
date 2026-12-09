@@ -11,8 +11,15 @@ test("按钮表直接展示四档尺寸、三种形状和各外观的禁用示�
   await expect(section.locator("output")).toHaveCount(0);
   const headerRows = table.locator("thead").getByRole("row");
   await expect(headerRows).toHaveCount(2);
-  await expect(headerRows.first().getByRole("columnheader")).toHaveText(["variant", "shape", "size", "disabled"]);
-  await expect(headerRows.first().getByRole("columnheader", { name: "size", exact: true })).toHaveAttribute("colspan", String(sizes.length));
+  await expect(headerRows.first().getByRole("columnheader")).toHaveText([
+    "variant",
+    "shape",
+    "size",
+    "disabled",
+  ]);
+  await expect(
+    headerRows.first().getByRole("columnheader", { name: "size", exact: true }),
+  ).toHaveAttribute("colspan", String(sizes.length));
   await expect(headerRows.last().getByRole("columnheader")).toHaveText(sizes);
   const bodies = table.locator("tbody");
   await expect(bodies).toHaveCount(variants.length);
@@ -21,16 +28,27 @@ test("按钮表直接展示四档尺寸、三种形状和各外观的禁用示�
     const body = bodies.filter({ has: page.getByText(variant, { exact: true }) });
     const rows = body.getByRole("row");
     await expect(rows).toHaveCount(shapes.length);
-    const samples = await rows.evaluateAll((elements) => elements.map((row) =>
-      Array.from(row.querySelectorAll<HTMLElement>('[data-slot="button"]'), (item) => ({
-        key: [item.dataset.variant, item.dataset.shape, item.dataset.size].join("/"),
-        disabled: item.matches(':disabled, [aria-disabled="true"]'),
-      }))));
-    expect(samples.map((row) => row.filter((item) => !item.disabled).map((item) => item.key))).toEqual(
-      shapes.map((shape) => sizes.map((size) => [variant, shape, size].join("/"))));
-    expect(samples.flat().filter((item) => item.disabled).map((item) => item.key)).toEqual([`${variant}/rect/md`]);
+    const samples = await rows.evaluateAll((elements) =>
+      elements.map((row) =>
+        Array.from(row.querySelectorAll<HTMLElement>('[data-slot="button"]'), (item) => ({
+          key: [item.dataset.variant, item.dataset.shape, item.dataset.size].join("/"),
+          disabled: item.matches(':disabled, [aria-disabled="true"]'),
+        })),
+      ),
+    );
+    expect(
+      samples.map((row) => row.filter((item) => !item.disabled).map((item) => item.key)),
+    ).toEqual(shapes.map((shape) => sizes.map((size) => [variant, shape, size].join("/"))));
+    expect(
+      samples
+        .flat()
+        .filter((item) => item.disabled)
+        .map((item) => item.key),
+    ).toEqual([`${variant}/rect/md`]);
 
-    const buttons = body.getByRole("button", { name: /\S/, disabled: false }).and(body.locator('button[type="button"]'));
+    const buttons = body
+      .getByRole("button", { name: /\S/, disabled: false })
+      .and(body.locator('button[type="button"]'));
     await expect(buttons).toHaveCount(shapes.length * sizes.length - (variant === "link" ? 1 : 0));
     const lastCells = body.locator("td:last-child");
     if (variant === "link") {

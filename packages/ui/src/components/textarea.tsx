@@ -1,4 +1,4 @@
-import { useImperativeHandle, useRef, type ComponentProps } from "react";
+import { type ComponentProps, useImperativeHandle, useRef } from "react";
 import TextareaAutosize from "react-textarea-autosize";
 import { fieldStyles, textEntryStateStyles } from "../lib/field-styles";
 import { cn } from "../lib/utils";
@@ -13,14 +13,16 @@ type TextareaProps =
     });
 
 function rowCount(value?: number) {
-  return value !== undefined && Number.isFinite(value) && value >= 1 ? Math.floor(value) : undefined;
+  return value !== undefined && Number.isFinite(value) && value >= 1
+    ? Math.floor(value)
+    : undefined;
 }
 
 function Textarea(props: TextareaProps) {
   const baseStyles = cn(fieldStyles, textEntryStateStyles, "block py-2");
   const field = useRef<HTMLTextAreaElement>(null);
   const autoSize = props.minRows !== undefined || props.maxRows !== undefined;
-  useImperativeHandle(props.ref, () => field.current!, [autoSize]);
+  useImperativeHandle(props.ref, () => field.current!, []);
 
   if (autoSize) {
     const { minRows, maxRows, rows, className, ...fieldProps } = props;

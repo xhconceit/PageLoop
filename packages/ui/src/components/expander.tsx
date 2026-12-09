@@ -56,9 +56,14 @@ function Expander({ collapsed, onCollapsedChange, controls, className, ...props 
       >
         {visibleSides.map(({ edge, collapse, restore }) => {
           const { icon, label } = centered ? collapse : restore;
-          const slotPosition = edge === "left"
-            ? centered ? "top-0 bottom-[calc(50%+2px)]" : "top-0 bottom-0"
-            : centered ? "top-[calc(50%+2px)] bottom-0" : "top-0 bottom-0";
+          const slotPosition =
+            edge === "left"
+              ? centered
+                ? "top-0 bottom-[calc(50%+2px)]"
+                : "top-0 bottom-0"
+              : centered
+                ? "top-[calc(50%+2px)] bottom-0"
+                : "top-0 bottom-0";
 
           return (
             <Button

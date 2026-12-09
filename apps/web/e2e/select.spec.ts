@@ -10,7 +10,10 @@ test("必选颜色菜单排除当前项，支持禁用选项、清空校验与�
   const menu = page.locator('[role="listbox"]');
   await color.click();
   await expect(menu.getByRole("option")).toHaveText(["选择颜色", "绿色", "蓝色", "灰色（禁用）"]);
-  await expect(menu.getByRole("option", { name: "灰色（禁用）" })).toHaveAttribute("data-disabled", "");
+  await expect(menu.getByRole("option", { name: "灰色（禁用）" })).toHaveAttribute(
+    "data-disabled",
+    "",
+  );
   await menu.getByRole("option", { name: "选择颜色" }).click();
   await expect(color).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByText("请选择颜色。", { exact: true })).toBeVisible();

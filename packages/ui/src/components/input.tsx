@@ -1,5 +1,4 @@
 import type { ComponentProps, MouseEvent } from "react";
-import { Icon } from "./icon";
 import {
   fieldSurfaceStyles,
   singleLineFieldSizeStyles,
@@ -7,6 +6,7 @@ import {
   textEntryStateStyles,
 } from "../lib/field-styles";
 import { cn } from "../lib/utils";
+import { Icon } from "./icon";
 
 const searchContainerStyles = [
   ...fieldSurfaceStyles,
