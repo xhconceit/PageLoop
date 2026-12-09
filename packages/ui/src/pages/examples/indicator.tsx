@@ -12,7 +12,7 @@ export function IndicatorExamples() {
   return (
     <section id="selection-indicator-title" aria-labelledby="indicator-title" className="mb-8 scroll-mt-14 md:scroll-mt-0">
       <h2 id="indicator-title" className="text-lg">Indicator 选中指示器</h2>
-      <ExampleTable label="Indicator 选中指示器类型对照" columns={["方向", "示例"]}>
+      <ExampleTable label="Indicator 选中指示器类型对照" columns={["orientation", "示例"]}>
         {segmentedDirections.map(({ orientation, label }) => (
           <tr key={orientation}>
             <th scope="row">{label}{orientation === "horizontal" ? "选择" : "预览"} <code>{orientation}</code></th>

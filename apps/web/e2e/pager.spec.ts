@@ -3,18 +3,23 @@ import { expect, test } from "@playwright/test";
 test("分页表直接展示五种初始位置的默认与自定义文案", async ({ page }) => {
   await page.goto("/#pager-title");
   const table = page.getByRole("table", { name: "分页示例" });
-  await expect(table.getByRole("columnheader")).toHaveText(["初始位置", "默认文案", "自定义文案"]);
+  const headerRows = table.locator("thead").getByRole("row");
+  await expect(headerRows.first().getByRole("columnheader")).toHaveText(["page", "total", "labels"]);
+  await expect(headerRows.last().getByRole("columnheader")).toHaveText(["default", "custom"]);
   await expect(table.getByRole("navigation")).toHaveCount(1);
-  await expect(table.getByRole("rowheader")).toHaveText(["中间页", "首页", "末页", "仅一项", "空数据"]);
   const cases = [
-    { label: "中间页", normal: "3 / 5 页", custom: "第 3 / 5 项", previousDisabled: false, nextDisabled: false },
-    { label: "首页", normal: "1 / 5 页", custom: "第 1 / 5 项", previousDisabled: true, nextDisabled: false },
-    { label: "末页", normal: "5 / 5 页", custom: "第 5 / 5 项", previousDisabled: false, nextDisabled: true },
-    { label: "仅一项", normal: "1 / 1 页", custom: "第 1 / 1 项", previousDisabled: true, nextDisabled: true },
-    { label: "空数据", normal: "暂无页码", custom: "暂无条目", previousDisabled: true, nextDisabled: true },
+    { headers: ["3", "5"], normal: "3 / 5 页", custom: "第 3 / 5 项", previousDisabled: false, nextDisabled: false },
+    { headers: ["1"], normal: "1 / 5 页", custom: "第 1 / 5 项", previousDisabled: true, nextDisabled: false },
+    { headers: ["5"], normal: "5 / 5 页", custom: "第 5 / 5 项", previousDisabled: false, nextDisabled: true },
+    { headers: ["1", "1"], normal: "1 / 1 页", custom: "第 1 / 1 项", previousDisabled: true, nextDisabled: true },
+    { headers: ["0", "0"], normal: "暂无页码", custom: "暂无条目", previousDisabled: true, nextDisabled: true },
   ];
-  for (const example of cases) {
-    const row = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: example.label }) });
+  const rows = table.locator("tbody").getByRole("row");
+  await expect(rows).toHaveCount(cases.length);
+  await expect(rows.first().getByRole("rowheader", { name: "5", exact: true })).toHaveJSProperty("rowSpan", 3);
+  for (const [rowIndex, example] of cases.entries()) {
+    const row = rows.nth(rowIndex);
+    await expect(row.getByRole("rowheader")).toHaveText(example.headers);
     const samples = row.locator('[data-slot="pager"]');
     await expect(samples).toHaveCount(2);
     for (const [index, text] of [example.normal, example.custom].entries()) {
@@ -36,6 +41,9 @@ test("键盘和鼠标可在同一示例中翻页，首尾禁用对应方向", as
   const status = pager.getByRole("status");
   await previous.press("Space");
   await expect(status).toHaveText("2 / 5 页");
+  const interactiveRow = table.getByRole("row").filter({ has: page.getByRole("navigation", { name: "分页" }) });
+  await expect(interactiveRow.getByRole("rowheader")).toHaveText(["2", "5"]);
+  await expect(interactiveRow.getByRole("img")).toHaveAccessibleName("第 2 / 5 项");
   await page.keyboard.press("Tab");
   await expect(next).toBeFocused();
   await page.keyboard.press("Enter");
@@ -44,7 +52,16 @@ test("键盘和鼠标可在同一示例中翻页，首尾禁用对应方向", as
   await previous.click();
   await expect(status).toHaveText("1 / 5 页");
   await expect(previous).toBeDisabled();
-  for (let click = 0; click < 4; click++) await next.click();
+  const firstPagePreviewRow = table.locator("tbody tr").nth(1);
+  const pageCell = interactiveRow.getByRole("rowheader").first();
+  await expect(pageCell).toHaveJSProperty("rowSpan", 2);
+  await expect(firstPagePreviewRow.getByRole("rowheader")).toHaveCount(0);
+  await next.press("Enter");
+  await expect(next).toBeFocused();
+  await expect(pageCell).toHaveText("2");
+  await expect(pageCell).toHaveJSProperty("rowSpan", 1);
+  await expect(firstPagePreviewRow.getByRole("rowheader")).toHaveText(["1"]);
+  for (let click = 0; click < 3; click++) await next.click();
   await expect(status).toHaveText("5 / 5 页");
   await expect(next).toBeDisabled();
   await previous.click();

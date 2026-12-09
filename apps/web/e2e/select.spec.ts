@@ -29,8 +29,15 @@ test("三种显示方式直接对照选项状态和控件禁用", async ({ page 
   const table = section.getByRole("table");
   const states = ["全部可选", "部分选项禁用", "全部选项禁用", "控件禁用"];
   await expect(section.getByRole("radio")).toHaveCount(0);
-  await expect(table.getByRole("columnheader")).toHaveText(["显示方式", ...states]);
-  await expect(table.getByRole("rowheader")).toHaveText(["下拉单选", "可见单选列表", "可见多选列表"]);
+  const headerRows = table.locator("thead").getByRole("row");
+  await expect(headerRows.first().getByRole("columnheader")).toHaveText(["multiple", "size", "option.disabled", "Select.disabled"]);
+  await expect(headerRows.last().getByRole("columnheader")).toHaveText(["none", "some", "all"]);
+  const modeRows = table.locator("tbody").getByRole("row");
+  await expect(modeRows.nth(0).getByRole("rowheader")).toHaveText(["false", "1"]);
+  await expect(modeRows.nth(0).getByRole("rowheader", { name: "false" })).toHaveAttribute("rowspan", "2");
+  await expect(modeRows.nth(1).getByRole("rowheader")).toHaveText(["3"]);
+  await expect(modeRows.nth(1).getByRole("rowheader")).toHaveAttribute("rowspan", "2");
+  await expect(modeRows.nth(2).getByRole("rowheader")).toHaveText(["true"]);
 
   const menu = page.locator('[role="listbox"]');
   for (const state of ["部分选项禁用", "全部选项禁用"]) {

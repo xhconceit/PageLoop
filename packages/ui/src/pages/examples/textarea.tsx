@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { Textarea } from "../../components/textarea";
 import { ExampleTable } from "./shared/example-table";
+import { propValueCells } from "./shared/prop-value-cells";
 
+const heightProps = ["rows", "minRows", "maxRows"] as const;
 const heightModes = [
   { label: "默认", props: {}, text: "多行文本" },
   { label: "固定初始 3 行", props: { rows: 3 }, text: "第一行\n第二行\n第三行" },
   { label: "自适应 · 至少 3 行", props: { minRows: 3 }, text: "第一行" },
   { label: "自适应 · 最多 6 行", props: { maxRows: 6 }, text: "第一行\n第二行\n第三行\n第四行\n第五行\n第六行\n第七行" },
   { label: "自适应 · 3–6 行", props: { minRows: 3, maxRows: 6 }, text: "第一行\n第二行" },
-] as const;
+];
 
 function RequiredComment({ minRows, maxRows }: { minRows: number; maxRows: number }) {
   const [comment, setComment] = useState("");
@@ -26,16 +28,17 @@ function RequiredComment({ minRows, maxRows }: { minRows: number; maxRows: numbe
 }
 
 export function TextareaExamples() {
+  const cells = propValueCells(heightModes.map(({ props }) => props), heightProps);
   return (
     <section aria-labelledby="textarea-title" className="mb-8">
       <h2 id="textarea-title" className="text-lg">Textarea 多行文本域</h2>
-      <ExampleTable label="Textarea 多行文本域" columns={["高度模式", "常态", "只读", "禁用"]}
+      <ExampleTable label="Textarea 多行文本域" columns={[...heightProps, "default", "readOnly", "disabled"]}
         className="[&_td]:min-w-48 [&_th]:whitespace-nowrap">
         {heightModes.map(({ label, props, text }, index) => (
           <tr key={label}>
-            <th scope="row">{label}</th>
+            {cells[index]}
             <td>
-              {"minRows" in props && "maxRows" in props ? <RequiredComment {...props} /> : (
+              {props.minRows !== undefined && props.maxRows !== undefined ? <RequiredComment {...props} /> : (
                 <div role="img" aria-label={`${label}，内容为${text}`}>
                   <Textarea {...props} inert aria-hidden="true" defaultValue={text} />
                 </div>

@@ -62,7 +62,7 @@ test("表格直接呈现三种初始视图，仅一组分栏可操作", async ({
   const section = page.getByRole("region", { name: "Expander 分栏显隐控件" });
   await expect(section.getByRole("heading", { level: 2 })).toHaveAttribute("id", "expander-title");
   const table = section.getByRole("table", { name: "分栏视图状态" });
-  await expect(table.getByRole("columnheader")).toHaveText(["初始视图", "分栏"]);
+  await expect(table.getByRole("columnheader")).toHaveText(["view", "分栏"]);
   await expect(table.getByRole("rowheader")).toHaveText(["both", "first", "second"]);
   await expect(table.getByRole("group", { name: "分栏显隐控件" })).toHaveCount(1);
   for (const view of ["both", "first", "second"]) {

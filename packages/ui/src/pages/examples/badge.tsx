@@ -5,7 +5,7 @@ export function BadgeExamples() {
   return (
     <section aria-labelledby="badge-title" className="mb-8">
       <h2 id="badge-title" className="text-lg">Badge 徽标</h2>
-      <ExampleTable label="徽标外观" columns={["外观", "示例"]}>
+      <ExampleTable label="徽标外观" columns={["variant", "示例"]}>
         <tr>
           <th scope="row"><code>neutral</code>（默认）</th>
           <td><Badge>草稿</Badge></td>

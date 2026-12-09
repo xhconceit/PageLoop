@@ -9,7 +9,11 @@ test("按钮表直接展示四档尺寸、三种形状和各外观的禁用示�
   const sizes = ["xs", "sm", "md", "lg"];
   await expect(section.getByRole("checkbox")).toHaveCount(0);
   await expect(section.locator("output")).toHaveCount(0);
-  await expect(table.getByRole("columnheader")).toHaveText(["外观", "形状", ...sizes, "禁用"]);
+  const headerRows = table.locator("thead").getByRole("row");
+  await expect(headerRows).toHaveCount(2);
+  await expect(headerRows.first().getByRole("columnheader")).toHaveText(["variant", "shape", "size", "disabled"]);
+  await expect(headerRows.first().getByRole("columnheader", { name: "size", exact: true })).toHaveAttribute("colspan", String(sizes.length));
+  await expect(headerRows.last().getByRole("columnheader")).toHaveText(sizes);
   const bodies = table.locator("tbody");
   await expect(bodies).toHaveCount(variants.length);
 

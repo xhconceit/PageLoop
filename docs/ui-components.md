@@ -90,9 +90,13 @@ Prop 名称和取值应描述组件自身的内容、状态和操作。调用方
 
 ### 基础组件示例表规范
 
-**每个组件按自己的公开 props 决定示例表的行和列。** 先读组件的类型和默认值，写出一个默认调用，再选择调用方需要比较的配置。复合组件要标明 prop 传给哪个子组件。可枚举的组合直接铺在表里，打开页面就能对照。连续数值选有意义的边界和中间值，例如 `Pager` 分别展示首页、中间页、末页、仅一项和空数据。[Pager 示例](../packages/ui/src/pages/examples/pager.tsx)
+**每个组件按自己的公开 props 决定示例表的行和列。** 先读组件的类型和默认值，写出一个默认调用，再选择调用方需要比较的配置。配置列的表头直接使用 prop 名，例如 `variant`、`shape` 和 `readOnly`。复合组件标明 prop 归属，例如 `TabsList.variant`。可枚举的组合直接铺在表里，打开页面就能对照。连续数值选有意义的边界和中间值，例如 `Pager` 分别展示首页、中间页、末页、仅一项和空数据。[Pager 示例](../packages/ui/src/pages/examples/pager.tsx)
 
-同名 prop 也要按实际含义展示。例如，Button 的 `size` 决定按钮大小，表格直接并排列出 `xs`、`sm`、`md`、`lg` 四列。Select 的原生 `size` 决定列表显示的行数，适合和 `multiple` 一起演示下拉单选、列表单选和列表多选。[Button 示例](../packages/ui/src/pages/examples/button.tsx) · [Select 示例](../packages/ui/src/pages/examples/select.tsx)
+**同一个 prop 分成多列展示时，使用两行表头。** 第一行只写一次实际 prop 名，横跨该组所有列。第二行每列只写对应的取值或状态。没有子列的表头跨两行。例如，Button 的 `size` 横跨四列，下方依次是 `xs`、`sm`、`md`、`lg`。[Button 示例](../packages/ui/src/pages/examples/button.tsx)
+
+**按多个 prop 的组合分行时，每个 prop 单独占一列。** 单元格显示该行传给组件的实际值，省略的可选 prop 显示为 `undefined`。例如，Select 的列表单选和列表多选都传入 `size={3}`，两行的 `multiple` 列分别显示 `false` 和 `true`。[Select 示例](../packages/ui/src/pages/examples/select.tsx)
+
+**同一列中连续相同的 prop 值共用一个单元格。** 每列独立计算 `rowSpan`，遇到不同值就开始新的单元格。例如，Select 的 `multiple` 列在前两行共用 `false`，`size` 列在后两行共用 `3`。交互改变 prop 值时，按当前值重新计算跨度。
 
 从下表选取适用于当前组件的规则，其余对照项根据该组件的用法确定。
 
@@ -102,7 +106,7 @@ Prop 名称和取值应描述组件自身的内容、状态和操作。调用方
 | 方向与形状 | 在每个外观组内按支持的方向、形状分行。形状的每个取值都要有可见示例。例如，Button 分别展示 `rect`、`pill`、`circle`。支持横排和竖排时，每种外观都要展示两个方向。 |
 | 尺寸 | 有多种预设尺寸时，默认按列展示全部取值。只有一种尺寸时，直接展示默认示例。 |
 | 整个组件禁用 | 组件本身支持 `disabled` 时设置禁用列。每种外观与方向的组合保留一个默认尺寸的禁用示例，同组的形状行共用这个示例。没有方向选项时，每种外观保留一个即可。 |
-| 逐项禁用 | 子项支持 `disabled` 时，按实际子项命名表头，例如「部分标签禁用」「全部标签禁用」。对每种外观与方向的组合展示可用、部分子项禁用和全部子项禁用。 |
+| 逐项禁用 | 子项支持 `disabled` 时，以子项的 prop 名作为分组表头，例如 `TabsTrigger.disabled`。子列用 `none`、`some`、`all` 表示该行示例中没有、部分或全部子项被禁用。每种外观与方向的组合都展示这三种状态。 |
 | 操作 | 每种操作保留一个可操作示例，优先用表中已有的样本。例如，Button 的链接样本可以跳回表头，Pager 的中间页可以前后翻页，其余单元格直接呈现对应状态。 |
 
 例如，`Segments` 负责外观和方向，`Segment` 接收 `disabled`。示例按组的三种外观分组，横排和竖排各占一行，每行比较分段项均可用、部分分段项禁用和全部分段项禁用。[Segments 示例](../packages/ui/src/pages/examples/segments.tsx)

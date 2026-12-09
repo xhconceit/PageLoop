@@ -41,7 +41,8 @@ export function RadioExamples() {
   return (
     <section aria-labelledby="radio-title" className="mb-8">
       <h2 id="radio-title" className="text-lg">Radio 单选框</h2>
-      <ExampleTable label="Radio 单选框" columns={states} className="[&_td]:align-top">
+      <ExampleTable label="Radio 单选框" className="[&_td]:align-top"
+        columns={[{ label: "Radio.disabled", values: ["none (preview)", "some"] }, "fieldset.disabled"]}>
         <tr>{states.map((state) => <td key={state}><SortOptions state={state} /></td>)}</tr>
       </ExampleTable>
     </section>

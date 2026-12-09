@@ -49,7 +49,8 @@ export function CheckboxExamples() {
   return (
     <section aria-labelledby="checkbox-title" className="mb-8">
       <h2 id="checkbox-title" className="text-lg">Checkbox 多选框</h2>
-      <ExampleTable label="Checkbox 多选框" columns={states} className="[&_td]:align-top">
+      <ExampleTable label="Checkbox 多选框" className="[&_td]:align-top"
+        columns={[{ label: "Checkbox.disabled", values: ["none (preview)", "some"] }, "fieldset.disabled"]}>
         <tr>{states.map((state) => <td key={state}><ColumnOptions state={state} /></td>)}</tr>
       </ExampleTable>
     </section>

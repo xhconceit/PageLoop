@@ -36,7 +36,9 @@ test("逐项选择与全选联动，取消最后一项后恢复提示", async ({
 test("直接展示可用、部分禁用和整组禁用的勾选状态", async ({ page }) => {
   await page.goto("/#checkbox-title");
   const table = page.getByRole("table", { name: "Checkbox 多选框" });
-  await expect(table.getByRole("columnheader")).toHaveText(["选项均可用（预览）", "部分选项禁用", "整组禁用"]);
+  const headerRows = table.locator("thead").getByRole("row");
+  await expect(headerRows.first().getByRole("columnheader")).toHaveText(["Checkbox.disabled", "fieldset.disabled"]);
+  await expect(headerRows.last().getByRole("columnheader")).toHaveText(["none (preview)", "some"]);
   const [preview, partial, disabled] = await table.getByRole("cell").all();
   await expect(preview.locator("input:disabled")).toHaveCount(0);
   await expect(preview.locator("input:checked")).toHaveCount(1);

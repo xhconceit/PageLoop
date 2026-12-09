@@ -51,7 +51,8 @@ export function SegmentsExamples() {
         </Segments>
       </div>
       <h3 className="mt-4 text-xs font-semibold">外观预览</h3>
-      <ExampleTable label="Segments 分段控件" columns={["分段组外观", "分段组方向", "分段项均可用", "部分分段项禁用", "全部分段项禁用"]}
+      <ExampleTable label="Segments 分段控件"
+        columns={["Segments.variant", "Segments.orientation", { label: "Segment.disabled", values: ["none", "some", "all"] }]}
         className="[&_td]:whitespace-nowrap [&_th]:whitespace-nowrap"
         groups={segmentedExamples.map((example) => ({
           key: example.variant,
@@ -60,7 +61,7 @@ export function SegmentsExamples() {
               {index === 0 && (
                 <th scope="rowgroup" rowSpan={segmentedDirections.length} className="align-top"><code>{example.variant}</code></th>
               )}
-              <th scope="row">{direction.label}</th>
+              <th scope="row"><code>{direction.orientation}</code></th>
               {segmentedStates.map((state) => (
                 <td key={state}><SegmentedPreview example={example} state={state} direction={direction} /></td>
               ))}

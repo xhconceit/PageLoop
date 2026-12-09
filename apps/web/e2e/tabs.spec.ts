@@ -10,7 +10,11 @@ test("标签页表中 12 个预览按外观、方向对照选中与禁用状态"
   const table = section.getByRole("table", { name: "Tabs 标签页类型对照" });
   const states = ["可用", "部分禁用", "全部禁用"];
   const labels = ["常规", "通知", "隐私"];
-  await expect(table.getByRole("columnheader")).toHaveText(["TabsList 外观", "Tabs 方向", "标签均可用", "部分标签禁用", "全部标签禁用"]);
+  const headerRows = table.locator("thead").getByRole("row");
+  await expect(headerRows).toHaveCount(2);
+  await expect(headerRows.first().getByRole("columnheader")).toHaveText(["TabsList.variant", "Tabs.orientation", "TabsTrigger.disabled"]);
+  await expect(table.getByRole("columnheader", { name: "TabsTrigger.disabled", exact: true })).toHaveAttribute("colspan", "3");
+  await expect(headerRows.last().getByRole("columnheader")).toHaveText(["none", "some", "all"]);
   await expect(table.locator("tbody")).toHaveCount(2);
   await expect(table.getByRole("img")).toHaveCount(12);
   await expect(table.getByRole("tab")).toHaveCount(0);
@@ -18,7 +22,7 @@ test("标签页表中 12 个预览按外观、方向对照选中与禁用状态"
     const body = table.locator("tbody").filter({ has: page.getByText(variant, { exact: true }) });
     await expect(body.getByRole("row")).toHaveCount(2);
     for (const [direction, orientation] of [["横排", "horizontal"], ["竖排", "vertical"]]) {
-      const row = body.getByRole("row").filter({ has: page.getByRole("rowheader", { name: direction, exact: true }) });
+      const row = body.getByRole("row").filter({ has: page.getByRole("rowheader", { name: orientation, exact: true }) });
       for (const [index, state] of states.entries()) {
         const preview = row.getByRole("cell").nth(index).getByRole("img");
         await expect(preview).toHaveAccessibleName(new RegExp(`${variant} ${direction} ${state}`));

@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 
+type ExampleColumn = string | { label: string; values: readonly string[] };
+
 type ExampleTableProps = {
   label: string;
-  columns: readonly string[];
+  columns: readonly ExampleColumn[];
   className?: string;
 } & (
   | { children: ReactNode; groups?: never }
@@ -11,11 +13,30 @@ type ExampleTableProps = {
 
 export function ExampleTable({ label, columns, className = "", children, groups }: ExampleTableProps) {
   const bodies = groups ?? [{ key: "examples", rows: children }];
+  const columnGroups = columns.filter((column) => typeof column !== "string");
+  const hasColumnGroups = columnGroups.length > 0;
   return (
     <div className="mt-3 overflow-x-auto rounded-md border border-control-border">
       <table aria-label={label} className={`w-full text-left text-xs ${className}`}>
-        <thead className="bg-practice-surface text-muted-foreground">
-          <tr>{columns.map((column) => <th key={column} scope="col" className="whitespace-nowrap px-3 py-2">{column}</th>)}</tr>
+        {hasColumnGroups && columns.map((column) => typeof column === "string"
+          ? <colgroup key={column} span={1} />
+          : <colgroup key={column.label} span={column.values.length} />)}
+        <thead className="bg-practice-surface text-muted-foreground [&_th]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2">
+          <tr>
+            {columns.map((column) => typeof column === "string" ? (
+              <th key={column} scope="col" rowSpan={hasColumnGroups ? 2 : undefined}>{column}</th>
+            ) : (
+              <th key={column.label} scope="colgroup" colSpan={column.values.length}
+                className="border-b border-control-border text-center">{column.label}</th>
+            ))}
+          </tr>
+          {hasColumnGroups && (
+            <tr>
+              {columnGroups.flatMap(({ label, values }) => values.map((value) => (
+                <th key={`${label}:${value}`} scope="col">{value}</th>
+              )))}
+            </tr>
+          )}
         </thead>
         {bodies.map(({ key, rows }) => (
           <tbody key={key} className="divide-y divide-control-border border-control-border [&+tbody]:border-t [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2 [&_th]:font-medium">

@@ -29,7 +29,9 @@ test("排序必选、方向键切换和禁用在同一组单选框中生效", as
   await expect(byName).toHaveCSS("outline-style", "solid");
   await expect(order.getByRole("radio", { name: "手动排序" })).toBeDisabled();
   const table = page.getByRole("table", { name: "Radio 单选框" });
-  await expect(table.getByRole("columnheader")).toHaveText(["选项均可用（预览）", "部分选项禁用", "整组禁用"]);
+  const headerRows = table.locator("thead").getByRole("row");
+  await expect(headerRows.first().getByRole("columnheader")).toHaveText(["Radio.disabled", "fieldset.disabled"]);
+  await expect(headerRows.last().getByRole("columnheader")).toHaveText(["none (preview)", "some"]);
   const [preview, partial, disabled] = await table.getByRole("cell").all();
   await expect(preview.locator("input:disabled")).toHaveCount(0);
   await expect(preview.locator("input:checked")).toHaveCount(1);

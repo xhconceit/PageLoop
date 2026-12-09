@@ -52,7 +52,7 @@ export function ExpanderExamples() {
       <h2 id="expander-title" className="text-lg">
         <span id="split-view-controls-title" className="scroll-mt-14 md:scroll-mt-0">Expander 分栏显隐控件</span>
       </h2>
-      <ExampleTable label="分栏视图状态" columns={["初始视图", "分栏"]}>
+      <ExampleTable label="分栏视图状态" columns={["view", "分栏"]}>
         {views.map((view) => (
           <tr key={view}>
             <th scope="row" className="w-1 whitespace-nowrap"><code>{view}</code></th>

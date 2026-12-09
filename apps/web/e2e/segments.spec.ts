@@ -20,7 +20,11 @@ test("分段选择只有一组可操作按钮，表格展示 18 种外观、方�
 
   const table = section.getByRole("table");
   const states = ["可用", "部分禁用", "全部禁用"];
-  await expect(table.getByRole("columnheader")).toHaveText(["分段组外观", "分段组方向", "分段项均可用", "部分分段项禁用", "全部分段项禁用"]);
+  const headerRows = table.locator("thead").getByRole("row");
+  await expect(headerRows).toHaveCount(2);
+  await expect(headerRows.first().getByRole("columnheader")).toHaveText(["Segments.variant", "Segments.orientation", "Segment.disabled"]);
+  await expect(table.getByRole("columnheader", { name: "Segment.disabled", exact: true })).toHaveAttribute("colspan", "3");
+  await expect(headerRows.last().getByRole("columnheader")).toHaveText(["none", "some", "all"]);
   await expect(table.locator("tbody")).toHaveCount(3);
   await expect(table.getByRole("img")).toHaveCount(18);
   await expect(table.getByRole("button")).toHaveCount(0);
@@ -29,7 +33,7 @@ test("分段选择只有一组可操作按钮，表格展示 18 种外观、方�
     const body = table.locator("tbody").filter({ has: page.getByText(variant, { exact: true }) });
     await expect(body.getByRole("row")).toHaveCount(2);
     for (const [direction, orientation] of [["横排", "horizontal"], ["竖排", "vertical"]]) {
-      const row = body.getByRole("row").filter({ has: page.getByRole("rowheader", { name: direction, exact: true }) });
+      const row = body.getByRole("row").filter({ has: page.getByRole("rowheader", { name: orientation, exact: true }) });
       for (const [index, state] of states.entries()) {
         const preview = row.getByRole("cell").nth(index).getByRole("img");
         const group = preview.locator('[data-slot="segments"][inert]');

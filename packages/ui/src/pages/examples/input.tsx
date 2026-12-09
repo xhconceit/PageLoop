@@ -9,10 +9,10 @@ export function InputExamples() {
   return (
     <section aria-labelledby="input-title" className="mb-8">
       <h2 id="input-title" className="text-lg">Input 输入框</h2>
-      <ExampleTable label="Input 输入框" columns={["类型", "常态", "只读", "禁用"]}
+      <ExampleTable label="Input 输入框" columns={["type", "default", "readOnly", "disabled"]}
         className="[&_td]:min-w-44 [&_th]:whitespace-nowrap">
         <tr>
-          <th scope="row">单行文本（默认）</th>
+          <th scope="row"><code>text</code></th>
           <td>
             <label htmlFor="input-quantity" className="mb-1 block">数量（0–32）</label>
             <Input id="input-quantity" value={quantity} inputMode="numeric"
@@ -26,7 +26,7 @@ export function InputExamples() {
           <td><Input disabled aria-label="数量（禁用）" value="1" /></td>
         </tr>
         <tr>
-          <th scope="row">搜索</th>
+          <th scope="row"><code>search</code></th>
           <td>
             <Input type="search" aria-label="搜索关键词" placeholder="搜索关键词" />
           </td>

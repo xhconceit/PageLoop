@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pager } from "../../components/pager";
 import { ExampleTable } from "./shared/example-table";
+import { propValueCells } from "./shared/prop-value-cells";
 
 const itemLabels = {
   previous: "上一项",
@@ -10,18 +11,18 @@ const itemLabels = {
 };
 
 const positions = [
-  { label: "中间页", page: 3, total: 5 },
-  { label: "首页", page: 1, total: 5 },
-  { label: "末页", page: 5, total: 5 },
-  { label: "仅一项", page: 1, total: 1 },
-  { label: "空数据", page: 0, total: 0 },
+  { page: 3, total: 5 },
+  { page: 1, total: 5 },
+  { page: 5, total: 5 },
+  { page: 1, total: 1 },
+  { page: 0, total: 0 },
 ];
 
-function PagerPreview({ position, customLabels = false }: {
-  position: (typeof positions)[number];
+function PagerPreview({ page, total, customLabels = false }: {
+  page: number;
+  total: number;
   customLabels?: boolean;
 }) {
-  const { page, total } = position;
   const labels = customLabels ? itemLabels : undefined;
   const status = total === 0 ? labels?.empty ?? "暂无页码" : labels?.status(page, total) ?? `${page} / ${total} 页`;
   const description = [
@@ -38,21 +39,23 @@ function PagerPreview({ position, customLabels = false }: {
 }
 
 export function PagerExamples() {
-  const [page, setPage] = useState(positions[0].page);
+  const [currentPage, setPage] = useState(positions[0].page);
+  const rows = positions.map((position, index) => index === 0 ? { ...position, page: currentPage } : position);
+  const cells = propValueCells(rows, ["page", "total"]);
 
   return (
     <section aria-labelledby="pager-title" className="mb-8">
       <h2 id="pager-title" className="text-lg">Pager 页码分页器</h2>
-      <ExampleTable label="分页示例" columns={["初始位置", "默认文案", "自定义文案"]}>
-        {positions.map((position, index) => (
-          <tr key={position.label}>
-            <th scope="row" className="whitespace-nowrap">{position.label}</th>
+      <ExampleTable label="分页示例" columns={["page", "total", { label: "labels", values: ["default", "custom"] }]}>
+        {rows.map(({ page, total }, index) => (
+          <tr key={index}>
+            {cells[index]}
             <td>
               {index === 0
-                ? <Pager page={page} total={position.total} onPageChange={setPage} />
-                : <PagerPreview position={position} />}
+                ? <Pager page={page} total={total} onPageChange={setPage} />
+                : <PagerPreview page={page} total={total} />}
             </td>
-            <td><PagerPreview position={position} customLabels /></td>
+            <td><PagerPreview page={page} total={total} customLabels /></td>
           </tr>
         ))}
       </ExampleTable>

@@ -57,7 +57,8 @@ export function TabsExamples() {
         </Tabs>
       </div>
       <h3 className="mt-4 text-xs font-semibold">外观预览</h3>
-      <ExampleTable label="Tabs 标签页类型对照" columns={["TabsList 外观", "Tabs 方向", "标签均可用", "部分标签禁用", "全部标签禁用"]}
+      <ExampleTable label="Tabs 标签页类型对照"
+        columns={["TabsList.variant", "Tabs.orientation", { label: "TabsTrigger.disabled", values: ["none", "some", "all"] }]}
         className="[&_td]:min-w-40 [&_th]:whitespace-nowrap"
         groups={(["pill", "rail"] as const).map((variant) => ({
           key: variant,
@@ -66,7 +67,7 @@ export function TabsExamples() {
               {index === 0 && (
                 <th scope="rowgroup" rowSpan={segmentedDirections.length} className="align-top"><code>{variant}</code></th>
               )}
-              <th scope="row">{direction.label}</th>
+              <th scope="row"><code>{direction.orientation}</code></th>
               {segmentedStates.map((state) => (
                 <td key={state}><TabsPreview variant={variant} direction={direction} state={state} /></td>
               ))}
