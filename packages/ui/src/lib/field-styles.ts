@@ -19,7 +19,7 @@ export const fieldStyles = [
 export const singleLineFieldStyles = [...fieldStyles, singleLineFieldSizeStyles];
 
 export const textEntryStateStyles =
-  "[&[readonly]]:border-dashed [&[readonly]]:border-muted-foreground/50 [&[readonly]]:bg-transparent placeholder:text-muted-foreground disabled:placeholder:text-field-disabled-foreground";
+  "[&[readonly]]:bg-practice-surface placeholder:text-muted-foreground disabled:placeholder:text-field-disabled-foreground";
 
 // Radio 和 Checkbox 共用尺寸、选中色、键盘焦点及校验反馈。
 export const choiceControlStyles = [

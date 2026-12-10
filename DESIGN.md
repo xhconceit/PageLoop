@@ -300,7 +300,7 @@ function ExpanderExample() {
 ### 交互态
 
 - **键盘焦点**　按钮使用 2px 外环，与边缘间隔 2px。输入框、下拉和文本域聚焦时，边框变为朱砂色，并显示宽 3px、透明度 14% 的同色外环。深色模式使用珊瑚朱砂色。
-- **字段错误与锁定**　`aria-invalid="true"` 或原生表单验证报错后，字段以红色显示。错误说明可用 `aria-describedby` 关联。禁用字段使用无边框的 `bg-field-disabled` 实心灰底与 `text-field-disabled-foreground` 灰字；只读字段（`readOnly`）使用透明底色、虚线边框（`border-dashed border-muted-foreground/50`）与正常正文色，保留可读、复制与聚焦能力。
+- **字段错误与锁定**　`aria-invalid="true"` 或原生表单验证报错后，字段以红色显示。错误说明可用 `aria-describedby` 关联。禁用字段使用无边框的 `bg-field-disabled` 实心灰底与 `text-field-disabled-foreground` 灰字；只读字段（`readOnly`）使用 `bg-practice-surface` 浅底、实线 `border-control-border` 边框与正常正文色，保留可读、复制与聚焦能力。
 - **禁用状态**：提交条件尚未满足的按钮、尚未解锁的操作项使用 `opacity: 0.45`，
   并禁用对应操作。
 

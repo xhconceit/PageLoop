@@ -16,7 +16,7 @@ const searchContainerStyles = [
   "has-[>input:enabled:is([aria-invalid=true],:user-invalid)]:border-error",
   "has-[>input:enabled:is([aria-invalid=true],:user-invalid)]:text-error",
   "has-[>input:enabled:is([aria-invalid=true],:user-invalid)]:focus-within:ring-error/14",
-  "has-[>input[readonly]]:border-dashed has-[>input[readonly]]:border-muted-foreground/50 has-[>input[readonly]]:bg-transparent",
+  "has-[>input[readonly]]:bg-practice-surface",
   "has-[>input:disabled]:cursor-not-allowed has-[>input:disabled]:border-transparent has-[>input:disabled]:bg-field-disabled has-[>input:disabled]:text-field-disabled-foreground",
 ];
 
