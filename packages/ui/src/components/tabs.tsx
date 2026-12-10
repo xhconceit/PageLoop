@@ -41,8 +41,9 @@ function TabsTrigger({
       onMouseDown={(event) => {
         onMouseDown?.(event);
         // Radix 会在主键按下时主动聚焦，浏览器可能因此匹配 :focus-visible。
-        if (!event.defaultPrevented && event.button === 0 && !event.ctrlKey)
+        if (!event.defaultPrevented && event.button === 0 && !event.ctrlKey) {
           setPointerFocused(true);
+        }
       }}
       onKeyDown={(event) => {
         setPointerFocused(false);
@@ -70,8 +71,8 @@ function TabsContent({ className, ...props }: ComponentProps<typeof TabsPrimitiv
       {...props}
       data-slot="tabs-content"
       className={cn(
-        "mt-3 min-w-0 wrap-anywhere rounded-sm data-[state=inactive]:hidden",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent",
+        "mt-3 min-w-0 rounded-sm wrap-anywhere data-[state=inactive]:hidden",
+        "focus-visible:outline-brand-accent focus-visible:outline-2 focus-visible:outline-offset-2",
         className,
       )}
     />

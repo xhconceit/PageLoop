@@ -31,6 +31,7 @@ function Pager({ page, total, onPageChange, labels = {}, className, ...props }: 
     empty = "暂无页码",
     status = defaultStatus,
   } = labels;
+  const statusText = count > 0 ? status(current, count) : empty;
 
   return (
     <nav
@@ -38,7 +39,7 @@ function Pager({ page, total, onPageChange, labels = {}, className, ...props }: 
       {...props}
       data-slot="pager"
       className={cn(
-        "inline-flex items-center gap-2 align-middle font-sans text-xs font-normal text-foreground",
+        "text-foreground inline-flex items-center gap-2 align-middle font-sans text-xs font-normal",
         className,
       )}
     >
@@ -54,7 +55,7 @@ function Pager({ page, total, onPageChange, labels = {}, className, ...props }: 
       >
         <Icon name="chevron-left" size="sm" className="rtl:rotate-180" />
       </Button>
-      <span className="inline-grid whitespace-nowrap text-end tabular-nums">
+      <span className="inline-grid text-end whitespace-nowrap tabular-nums">
         {/* 按末页读数预留宽度，翻到两位数时按钮仍在原位。 */}
         {count > 0 && (
           <span aria-hidden="true" className="invisible col-start-1 row-start-1">
@@ -62,7 +63,7 @@ function Pager({ page, total, onPageChange, labels = {}, className, ...props }: 
           </span>
         )}
         <span role="status" aria-atomic="true" className="col-start-1 row-start-1">
-          {count > 0 ? status(current, count) : empty}
+          {statusText}
         </span>
       </span>
       <Button

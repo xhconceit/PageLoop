@@ -88,8 +88,11 @@ test("分段选择和表格中 27 组外观、方向、形状、尺寸与禁用�
   const smGroup = table.getByRole("group", { name: "solid 横排 pill sm", exact: true });
   const mdGroup = table.getByRole("group", { name: "solid 横排 pill md", exact: true });
   const rectGroup = table.getByRole("group", { name: "solid 横排 rect md", exact: true });
-  const smBox = (await smGroup.boundingBox())!;
-  const mdBox = (await mdGroup.boundingBox())!;
+  const smBox = await smGroup.boundingBox();
+  const mdBox = await mdGroup.boundingBox();
+  if (!smBox || !mdBox) {
+    throw new Error("缺少 sm 或 md 分段控件尺寸");
+  }
   expect(smBox.height).toBeLessThan(mdBox.height);
   await expect(mdGroup).toHaveCSS("border-top-left-radius", "999px");
   await expect(rectGroup).toHaveCSS("border-top-left-radius", "10px");
@@ -121,7 +124,10 @@ test("竖排分段滑块在切换时经过中间位置并对齐，减少动态�
   await expectIndicatorAligned(indicator, first);
 
   const moving = group.evaluate(async (track) => {
-    const pill = track.querySelector('[data-slot="indicator"]')!;
+    const pill = track.querySelector('[data-slot="indicator"]');
+    if (!pill) {
+      throw new Error("缺少分段滑块指示器");
+    }
     const position = () => pill.getBoundingClientRect().top - track.getBoundingClientRect().top;
     const start = position();
     const end =
@@ -130,7 +136,9 @@ test("竖排分段滑块在切换时经过中间位置并对齐，减少动态�
     for (let frame = 0; frame < 120; frame++) {
       await new Promise(requestAnimationFrame);
       const current = position();
-      if (current > start + 1 && current < end - 1) return true;
+      if (current > start + 1 && current < end - 1) {
+        return true;
+      }
     }
     return false;
   });

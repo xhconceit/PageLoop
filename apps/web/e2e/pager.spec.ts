@@ -20,7 +20,9 @@ test("分页器展示默认文案、自定义文案与空状态，鼠标和键�
   await previous.click();
   await expect(status).toHaveText("1 / 5 页");
   await expect(previous).toBeDisabled();
-  for (let click = 0; click < 4; click++) await next.click();
+  for (let click = 0; click < 4; click++) {
+    await next.click();
+  }
   await expect(status).toHaveText("5 / 5 页");
   await expect(next).toBeDisabled();
   await previous.click();

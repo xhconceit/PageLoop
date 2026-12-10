@@ -43,7 +43,7 @@ describe("Expander controls", () => {
         controls={{ right: "practice-panel" }}
       />,
     );
-    expect(buttons(none).map(({ controls }) => controls)).toEqual([undefined, undefined]);
-    expect(buttons(partial).map(({ controls }) => controls)).toEqual([undefined, "practice-panel"]);
+    expect(buttons(none).map((item) => item.controls)).toEqual([undefined, undefined]);
+    expect(buttons(partial).map((item) => item.controls)).toEqual([undefined, "practice-panel"]);
   });
 });

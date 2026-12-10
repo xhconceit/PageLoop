@@ -13,7 +13,9 @@ export function propValueCells<K extends string>(
     while (start < rows.length) {
       const value = rows[start][prop];
       let end = start + 1;
-      while (end < rows.length && rows[end][prop] === value) end++;
+      while (end < rows.length && rows[end][prop] === value) {
+        end++;
+      }
 
       cells[start].push(
         <th key={prop} scope="row" rowSpan={end - start}>

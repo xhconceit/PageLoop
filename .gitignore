@@ -17,6 +17,7 @@ blob-report/
 *.local
 *.log
 pnpm-debug.log*
+.pnpm-store
 
 # 编辑器与系统文件
 .DS_Store

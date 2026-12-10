@@ -22,6 +22,8 @@ function ButtonSample({ variant, shape = "rect", size = "md", disabled }: Button
     );
   }
 
+  const content = shape === "circle" ? <span aria-hidden="true">＋</span> : label;
+
   return (
     <Button
       type="button"
@@ -31,7 +33,7 @@ function ButtonSample({ variant, shape = "rect", size = "md", disabled }: Button
       disabled={disabled}
       aria-label={shape === "circle" ? `${variant} 圆形按钮（${size}）` : undefined}
     >
-      {shape === "circle" ? <span aria-hidden="true">＋</span> : label}
+      {content}
     </Button>
   );
 }
@@ -151,7 +153,7 @@ export function ButtonExamples() {
       </h2>
       <div
         id="sizes"
-        className="mt-3 scroll-mt-14 overflow-x-auto rounded-md border border-control-border md:scroll-mt-4"
+        className="border-control-border mt-3 scroll-mt-14 overflow-x-auto rounded-md border md:scroll-mt-4"
       >
         <table
           id="button-examples-table"
@@ -172,7 +174,7 @@ export function ButtonExamples() {
               <th
                 scope="colgroup"
                 colSpan={sizes.length}
-                className="border-b border-control-border text-center"
+                className="border-control-border border-b text-center"
               >
                 <code>size</code>
               </th>
@@ -191,7 +193,7 @@ export function ButtonExamples() {
           {appearances.map((variant) => (
             <tbody
               key={variant}
-              className="divide-y divide-control-border border-t border-control-border"
+              className="divide-control-border border-control-border divide-y border-t"
             >
               {shapes.map((shape, index) => (
                 <tr key={shape}>

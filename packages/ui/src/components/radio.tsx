@@ -15,7 +15,7 @@ function Radio({ className, ...props }: RadioProps) {
       className={cn(
         choiceControlStyles,
         // 内边距隔开外圈和圆点，选中时只填充内容区。
-        "inline-block rounded-circle bg-clip-content p-0.75",
+        "rounded-circle inline-block bg-clip-content p-0.75",
         className,
       )}
     />

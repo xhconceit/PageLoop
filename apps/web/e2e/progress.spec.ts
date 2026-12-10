@@ -36,11 +36,13 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
         );
         await expect
           .poll(() =>
-            indicator.evaluate(
-              (element) =>
-                element.getBoundingClientRect().width /
-                element.parentElement?.getBoundingClientRect().width,
-            ),
+            indicator.evaluate((element) => {
+              const parent = element.parentElement;
+              if (!parent) {
+                throw new Error("progress indicator 缺少父级轨道元素");
+              }
+              return element.getBoundingClientRect().width / parent.getBoundingClientRect().width;
+            }),
           )
           .toBeCloseTo(value / 5, 2);
       }

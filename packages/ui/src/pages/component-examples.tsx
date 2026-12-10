@@ -98,7 +98,9 @@ export default function ComponentExamplesPage() {
   useLayoutEffect(() => {
     // 直达组件示例时，浏览器可能在 React 挂载标题前就已尝试定位。
     const id = window.location.hash.slice(1);
-    if (id) document.getElementById(id)?.scrollIntoView();
+    if (id) {
+      document.getElementById(id)?.scrollIntoView();
+    }
   }, []);
 
   function toggleTheme() {
@@ -106,9 +108,9 @@ export default function ComponentExamplesPage() {
   }
 
   return (
-    <main className="min-h-screen bg-background px-4 py-6 font-sans text-foreground sm:px-8 sm:py-10">
+    <main className="bg-background text-foreground min-h-screen px-4 py-6 font-sans sm:px-8 sm:py-10">
       <div className="mx-auto max-w-6xl">
-        <header className="mb-3 md:mb-5 flex flex-wrap items-center justify-between gap-3">
+        <header className="mb-3 flex flex-wrap items-center justify-between gap-3 md:mb-5">
           <h1 className="text-xl">基础组件</h1>
           <Button
             type="button"
@@ -125,7 +127,7 @@ export default function ComponentExamplesPage() {
 
         <div className="grid grid-cols-1 gap-y-3 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-x-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-x-8">
           <ComponentExamplesNavigation entries={orderedComponentExamples} />
-          <div className="min-w-0 [&>section:last-child]:min-h-dvh [&_h2]:scroll-mt-14 md:[&_h2]:scroll-mt-0">
+          <div className="min-w-0 [&_h2]:scroll-mt-14 md:[&_h2]:scroll-mt-0 [&>section:last-child]:min-h-dvh">
             {orderedComponentExamples.map(({ id, Example }) => (
               <Example key={id} />
             ))}

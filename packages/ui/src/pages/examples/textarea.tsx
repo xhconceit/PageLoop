@@ -32,7 +32,7 @@ function RequiredComment({ minRows, maxRows }: { minRows: number; maxRows: numbe
       />
       <p
         id="textarea-range-comment-error"
-        className={missing ? "mt-1 text-error" : "invisible mt-1"}
+        className={missing ? "text-error mt-1" : "invisible mt-1"}
       >
         请填写留言。
       </p>

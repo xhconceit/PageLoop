@@ -22,7 +22,7 @@ export function ExampleTable({
   const columnGroups = columns.filter((column) => typeof column !== "string");
   const hasColumnGroups = columnGroups.length > 0;
   return (
-    <div className="mt-3 overflow-x-auto rounded-md border border-control-border">
+    <div className="border-control-border mt-3 overflow-x-auto rounded-md border">
       <table aria-label={label} className={`w-full text-left text-xs ${className}`}>
         {hasColumnGroups &&
           columns.map((column) =>
@@ -32,7 +32,7 @@ export function ExampleTable({
               <colgroup key={column.label} span={column.values.length} />
             ),
           )}
-        <thead className="bg-practice-surface text-muted-foreground [&_th]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2">
+        <thead className="bg-practice-surface text-muted-foreground [&_th]:px-3 [&_th]:py-2 [&_th]:whitespace-nowrap">
           <tr>
             {columns.map((column) =>
               typeof column === "string" ? (
@@ -44,7 +44,7 @@ export function ExampleTable({
                   key={column.label}
                   scope="colgroup"
                   colSpan={column.values.length}
-                  className="border-b border-control-border text-center"
+                  className="border-control-border border-b text-center"
                 >
                   {column.label}
                 </th>
@@ -53,9 +53,9 @@ export function ExampleTable({
           </tr>
           {hasColumnGroups && (
             <tr>
-              {columnGroups.flatMap(({ label, values }) =>
+              {columnGroups.flatMap(({ label: groupLabel, values }) =>
                 values.map((value) => (
-                  <th key={`${label}:${value}`} scope="col">
+                  <th key={`${groupLabel}:${value}`} scope="col">
                     {value}
                   </th>
                 )),
@@ -66,7 +66,7 @@ export function ExampleTable({
         {bodies.map(({ key, rows }) => (
           <tbody
             key={key}
-            className="divide-y divide-control-border border-control-border [&+tbody]:border-t [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2 [&_th]:font-medium"
+            className="divide-control-border border-control-border divide-y [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2 [&_th]:font-medium [&+tbody]:border-t"
           >
             {rows}
           </tbody>

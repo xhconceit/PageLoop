@@ -1,4 +1,4 @@
-import { type ComponentProps, useImperativeHandle, useRef } from "react";
+import { type ComponentProps, useCallback } from "react";
 import TextareaAutosize from "react-textarea-autosize";
 import { fieldStyles, textEntryStateStyles } from "../lib/field-styles";
 import { cn } from "../lib/utils";
@@ -20,19 +20,30 @@ function rowCount(value?: number) {
 
 function Textarea(props: TextareaProps) {
   const baseStyles = cn(fieldStyles, textEntryStateStyles, "block py-2");
-  const field = useRef<HTMLTextAreaElement>(null);
+  const { ref } = props;
+  const assignRef = useCallback(
+    (node: HTMLTextAreaElement | null) => {
+      if (typeof ref === "function") {
+        ref(node);
+        return;
+      }
+      if (ref) {
+        ref.current = node;
+      }
+    },
+    [ref],
+  );
   const autoSize = props.minRows !== undefined || props.maxRows !== undefined;
-  useImperativeHandle(props.ref, () => field.current!, []);
 
   if (autoSize) {
-    const { minRows, maxRows, rows, className, ...fieldProps } = props;
+    const { minRows, maxRows, rows, className, ref: _ref, ...fieldProps } = props;
     const upper = rowCount(maxRows);
     const lower = rowCount(minRows) ?? Math.min(rowCount(rows) ?? 1, upper ?? Infinity);
 
     return (
       <TextareaAutosize
         {...fieldProps}
-        ref={field}
+        ref={assignRef}
         data-slot="textarea"
         minRows={lower}
         maxRows={upper === undefined ? undefined : Math.max(lower, upper)}
@@ -42,11 +53,11 @@ function Textarea(props: TextareaProps) {
     );
   }
 
-  const { className, minRows, maxRows, ...fieldProps } = props;
+  const { className, minRows, maxRows, ref: _ref, ...fieldProps } = props;
   return (
     <textarea
       {...fieldProps}
-      ref={field}
+      ref={assignRef}
       data-slot="textarea"
       className={cn(baseStyles, "min-h-19 resize-y leading-relaxed", className)}
     />

@@ -24,7 +24,9 @@ export function ComponentExamplesNavigation({
     const headings = entries
       .map(({ id }) => document.getElementById(id))
       .filter((el) => el !== null);
-    if (!headings.length) return;
+    if (!headings.length) {
+      return;
+    }
     let frame = 0;
     function updateCurrent() {
       frame = 0;
@@ -33,7 +35,9 @@ export function ComponentExamplesNavigation({
       setCurrentId((current ?? headings[0]).id);
     }
     function scheduleUpdate() {
-      if (!frame) frame = requestAnimationFrame(updateCurrent);
+      if (!frame) {
+        frame = requestAnimationFrame(updateCurrent);
+      }
     }
     updateCurrent();
     window.addEventListener("scroll", scheduleUpdate, { passive: true });
@@ -48,9 +52,11 @@ export function ComponentExamplesNavigation({
   return (
     <nav
       aria-label="组件目录"
-      className="sticky top-0 z-(--z-sticky) self-start border-b border-control-border bg-background py-1.5 md:top-4 md:max-h-[calc(100dvh-2rem)] md:overflow-y-auto md:border-r md:border-b-0 md:py-0 md:pr-3"
+      className="border-control-border bg-background sticky top-0 z-(--z-sticky) self-start border-b py-1.5 md:top-4 md:max-h-[calc(100dvh-2rem)] md:overflow-y-auto md:border-r md:border-b-0 md:py-0 md:pr-3"
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setOpen(false);
+        }
       }}
       onKeyDown={(event) => {
         if (open && event.key === "Escape") {
@@ -59,7 +65,7 @@ export function ComponentExamplesNavigation({
         }
       }}
     >
-      <p className="mb-2 hidden px-3 text-xs font-semibold text-muted-foreground md:block">
+      <p className="text-muted-foreground mb-2 hidden px-3 text-xs font-semibold md:block">
         组件目录
       </p>
       <Button
@@ -76,7 +82,7 @@ export function ComponentExamplesNavigation({
       </Button>
       <div
         id="component-examples-links"
-        className={`${open ? "block" : "hidden"} absolute inset-x-0 top-full max-h-[60dvh] space-y-3 overflow-y-auto rounded-md border border-control-border bg-background p-2 shadow-md md:static md:block md:max-h-none md:overflow-visible md:rounded-none md:border-0 md:p-0 md:shadow-none`}
+        className={`${open ? "block" : "hidden"} border-control-border bg-background absolute inset-x-0 top-full max-h-[60dvh] space-y-3 overflow-y-auto rounded-md border p-2 shadow-md md:static md:block md:max-h-none md:overflow-visible md:rounded-none md:border-0 md:p-0 md:shadow-none`}
       >
         {componentCategories.map((category) => (
           <div key={category}>
@@ -92,7 +98,7 @@ export function ComponentExamplesNavigation({
                       href={`#${id}`}
                       aria-current={currentId === id ? "location" : undefined}
                       onClick={() => setOpen(false)}
-                      className="flex flex-wrap items-baseline gap-x-2 rounded-sm px-3 py-1.5 text-sm text-muted-foreground hover:bg-practice-surface hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-accent aria-[current=location]:bg-accent-soft aria-[current=location]:font-semibold aria-[current=location]:text-brand-accent"
+                      className="text-muted-foreground hover:bg-practice-surface hover:text-foreground focus-visible:outline-brand-accent aria-[current=location]:bg-accent-soft aria-[current=location]:text-brand-accent flex flex-wrap items-baseline gap-x-2 rounded-sm px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 aria-[current=location]:font-semibold"
                     >
                       <span>{name}</span> <span className="text-xs">{label}</span>
                     </a>

@@ -21,9 +21,13 @@ const searchContainerStyles = [
 ];
 
 function focusSearchInput(event: MouseEvent<HTMLSpanElement>) {
-  if (event.target instanceof Element && event.target.closest("input")) return;
+  if (event.target instanceof Element && event.target.closest("input")) {
+    return;
+  }
   const field = event.currentTarget.querySelector("input");
-  if (!field || field.disabled) return;
+  if (!field || field.disabled) {
+    return;
+  }
   event.preventDefault();
   field.focus();
 }
@@ -53,12 +57,12 @@ function Input({ type = "text", className, style, ...props }: ComponentProps<"in
       <input
         {...props}
         type={type}
-        className="peer h-full w-full min-w-0 bg-transparent text-inherit outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:placeholder:text-field-disabled-foreground"
+        className="peer placeholder:text-muted-foreground disabled:placeholder:text-field-disabled-foreground h-full w-full min-w-0 bg-transparent text-inherit outline-hidden disabled:cursor-not-allowed"
       />
       <Icon
         name="search"
         size="sm"
-        className="pointer-events-none order-first text-muted-foreground peer-disabled:text-field-disabled-foreground"
+        className="text-muted-foreground peer-disabled:text-field-disabled-foreground pointer-events-none order-first"
       />
     </span>
   );

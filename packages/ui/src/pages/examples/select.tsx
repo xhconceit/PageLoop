@@ -187,12 +187,12 @@ export function SelectExamples() {
               灰色（禁用）
             </option>
           </Select>
-          <p id="select-color-error" className={missing ? "mt-1 text-error" : "invisible mt-1"}>
+          <p id="select-color-error" className={missing ? "text-error mt-1" : "invisible mt-1"}>
             请选择颜色。
           </p>
         </div>
         <div className="w-52">
-          <label htmlFor="select-color-disabled" className="mb-1 block text-muted-foreground">
+          <label htmlFor="select-color-disabled" className="text-muted-foreground mb-1 block">
             禁用
           </label>
           <Select id="select-color-disabled" disabled defaultValue="red">

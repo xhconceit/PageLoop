@@ -51,11 +51,11 @@ test("按钮表直接展示四档尺寸、三种形状和各外观的禁用示�
       .and(body.locator('button[type="button"]'));
     await expect(buttons).toHaveCount(shapes.length * sizes.length - (variant === "link" ? 1 : 0));
     const lastCells = body.locator("td:last-child");
-    if (variant === "link") {
-      await expect(lastCells.getByRole("link", { disabled: true })).toHaveCount(1);
-    } else {
-      await expect(lastCells.locator("button:disabled")).toHaveCount(1);
-    }
+    const disabledControl =
+      variant === "link"
+        ? lastCells.getByRole("link", { disabled: true })
+        : lastCells.locator("button:disabled");
+    await expect(disabledControl).toHaveCount(1);
   }
 
   const sizeLink = table.getByRole("link", { name: "查看尺寸", exact: true, disabled: false });

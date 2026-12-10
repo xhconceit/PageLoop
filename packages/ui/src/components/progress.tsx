@@ -24,24 +24,24 @@ function Progress({ value, max = 100, showPercentage = true, className, ...props
       data-slot="progress"
       className={cn("inline-flex w-fit max-w-full items-center gap-2 align-middle", className)}
     >
-      <div className="h-1.5 w-27.5 min-w-0 flex-auto overflow-hidden rounded-pill bg-control-border forced-colors:forced-color-adjust-none forced-colors:bg-[GrayText]">
+      <div className="rounded-pill bg-control-border h-1.5 w-27.5 min-w-0 flex-auto overflow-hidden forced-colors:bg-[GrayText] forced-colors:forced-color-adjust-none">
         <ProgressPrimitive.Indicator
           data-slot="progress-indicator"
           className={cn(
-            "h-full w-(--progress-width) rounded-pill bg-brand-accent forced-colors:bg-[Highlight]",
-            "transition-[width] duration-normal ease-layout motion-safe:starting:w-0 motion-reduce:transition-none",
+            "rounded-pill bg-brand-accent h-full w-(--progress-width) forced-colors:bg-[Highlight]",
+            "duration-normal ease-layout transition-[width] motion-reduce:transition-none motion-safe:starting:w-0",
           )}
           style={{ "--progress-width": `${percent}%` } as CSSProperties}
         />
       </div>
-      {showPercentage && (
+      {showPercentage ? (
         <span
           aria-hidden="true"
-          className="shrink-0 font-sans text-xxs font-normal tabular-nums text-muted-foreground"
+          className="text-xxs text-muted-foreground shrink-0 font-sans font-normal tabular-nums"
         >
           {Math.round(percent)}%
         </span>
-      )}
+      ) : null}
     </ProgressPrimitive.Root>
   );
 }

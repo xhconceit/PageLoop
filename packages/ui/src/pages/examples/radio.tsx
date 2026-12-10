@@ -87,13 +87,13 @@ export function RadioExamples() {
       </h2>
       <div className="mt-3 flex flex-wrap items-start gap-8 text-xs">
         <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-1.5 text-muted-foreground">单选组</legend>
+          <legend className="text-muted-foreground mb-1.5">单选组</legend>
           {options.map(({ value, label, disabled }) => (
             <label
               key={value}
               className={
                 disabled
-                  ? "inline-flex cursor-not-allowed items-center gap-2 text-muted-foreground"
+                  ? "text-muted-foreground inline-flex cursor-not-allowed items-center gap-2"
                   : "inline-flex cursor-pointer items-center gap-2"
               }
             >
@@ -108,7 +108,7 @@ export function RadioExamples() {
             </label>
           ))}
         </fieldset>
-        <fieldset disabled className="flex flex-col gap-1.5 text-muted-foreground">
+        <fieldset disabled className="text-muted-foreground flex flex-col gap-1.5">
           <legend className="mb-1.5">整组禁用</legend>
           <label className="inline-flex cursor-not-allowed items-center gap-2">
             <Radio name="radio-disabled-example" value="A" defaultChecked={false} />

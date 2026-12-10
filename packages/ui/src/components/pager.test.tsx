@@ -1,10 +1,7 @@
-import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Pager } from "./pager";
-
-afterEach(cleanup);
 
 describe("Pager", () => {
   it("首页禁用上一页，末页禁用下一页，点击触发 onPageChange", async () => {

@@ -80,7 +80,7 @@ export function IconExamples() {
         {iconNames.map((name) => (
           <li
             key={name}
-            className="flex items-center gap-2 rounded-md border border-control-border px-3 py-2 text-xs"
+            className="border-control-border flex items-center gap-2 rounded-md border px-3 py-2 text-xs"
           >
             <Icon name={name} />
             <code>{name}</code>

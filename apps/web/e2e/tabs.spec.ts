@@ -72,7 +72,11 @@ test("点击标签会切换对应面板，并支持键盘导航", async ({ page 
     await expect(selected).toHaveAccessibleName(name);
     await expect(panel).toBeVisible();
     await expect(panel).toContainText(content);
-    await expect(selected).toHaveAttribute("aria-controls", (await panel.getAttribute("id"))!);
+    const panelId = await panel.getAttribute("id");
+    if (!panelId) {
+      throw new Error(`标签面板 ${name} 缺少 id`);
+    }
+    await expect(selected).toHaveAttribute("aria-controls", panelId);
   }
 
   await expectView("基本信息", "基本信息面板");
@@ -140,6 +144,9 @@ test("375px 宽度下按下、释放和键盘切换标签时高度稳定", async
       const track = list.getBoundingClientRect();
       const pill = list.querySelector('[data-slot="tabs-indicator"]')?.getBoundingClientRect();
       const tabsRoot = list.closest('[data-slot="tabs"]')?.getBoundingClientRect();
+      if (!pill || !tabsRoot) {
+        throw new Error("缺少 tabs 指示条或根容器");
+      }
       return {
         listHeight: track.height,
         pillTop: pill.top - track.top,
@@ -147,6 +154,7 @@ test("375px 宽度下按下、释放和键盘切换标签时高度稳定", async
         tabsHeight: tabsRoot.height,
       };
     });
+
   const initial = await measure();
   async function expectStable() {
     const current = await measure();
@@ -166,73 +174,98 @@ test("375px 宽度下按下、释放和键盘切换标签时高度稳定", async
   await expectStable();
 });
 
-for (const reducedMotion of ["no-preference", "reduce"] as const) {
-  const behavior = reducedMotion === "reduce" ? "直接对齐新标签" : "滑动并缩放至新标签";
-  test(`选中胶囊在 ${reducedMotion} 时${behavior}`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion });
-    await page.goto("/");
-    const tabs = page.getByRole("tablist", { name: "标签页示例" });
-    const basic = tabs.getByRole("tab", { name: "基本信息" });
-    const preview = tabs.getByRole("tab", { name: "预览" });
-    const indicator = tabs.locator('[data-slot="tabs-indicator"]');
-    await tabs.scrollIntoViewIfNeeded();
-    await expectIndicatorAligned(indicator, basic);
-    const start = (await indicator.boundingBox())!;
+test("选中胶囊在 no-preference 时滑动并缩放至新标签", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const tabs = page.getByRole("tablist", { name: "标签页示例" });
+  const basic = tabs.getByRole("tab", { name: "基本信息" });
+  const preview = tabs.getByRole("tab", { name: "预览" });
+  const indicator = tabs.locator('[data-slot="tabs-indicator"]');
+  await tabs.scrollIntoViewIfNeeded();
+  await expectIndicatorAligned(indicator, basic);
+  const start = await indicator.boundingBox();
+  const target = await preview.boundingBox();
+  if (!start || !target) {
+    throw new Error("缺少标签或指示条边界尺寸");
+  }
 
-    const target = (await preview.boundingBox())!;
-    // 在胶囊真正经过中点的渲染帧暂停，然后从这个位置点击折返。
-    await indicator.evaluate(
-      (element, midpoint) => {
-        element.addEventListener(
-          "transitionrun",
-          () => {
-            function observe() {
-              const running = element.getAnimations();
-              if (!running.length) return;
-              if (element.getBoundingClientRect().x < midpoint) {
-                requestAnimationFrame(observe);
-                return;
-              }
-              running.forEach((animation) => animation.pause());
+  // 在胶囊真正经过中点的渲染帧暂停，然后从这个位置点击折返。
+  await indicator.evaluate(
+    (element, midpoint) => {
+      element.addEventListener(
+        "transitionrun",
+        () => {
+          function observe() {
+            const running = element.getAnimations();
+            if (!running.length) {
+              return;
             }
-            requestAnimationFrame(observe);
-          },
-          { once: true },
-        );
-      },
-      (start.x + target.x) / 2,
-    );
-
-    await preview.click();
-    await expect(preview).toHaveAttribute("aria-selected", "true");
-    const hasPausedTransition = () =>
-      indicator.evaluate((element) =>
-        element.getAnimations().some((animation) => animation.playState === "paused"),
+            if (element.getBoundingClientRect().x < midpoint) {
+              requestAnimationFrame(observe);
+              return;
+            }
+            for (const animation of running) {
+              animation.pause();
+            }
+          }
+          requestAnimationFrame(observe);
+        },
+        { once: true },
       );
-    if (reducedMotion === "no-preference") {
-      await expect.poll(hasPausedTransition).toBe(true);
-      const middle = (await indicator.boundingBox())!;
-      const target = (await preview.boundingBox())!;
-      expect(middle.x).toBeGreaterThan(start.x);
-      expect(middle.x).toBeLessThan(target.x);
-      expect(middle.width).toBeLessThan(start.width);
-      expect(middle.width).toBeGreaterThan(target.width);
-      const returning = indicator.evaluate(async (element, homeX) => {
-        const positions: number[] = [];
-        do {
-          await new Promise(requestAnimationFrame);
-          positions.push(element.getBoundingClientRect().x);
-        } while (positions.at(-1)! > homeX + 1 && positions.length < 120);
-        return positions;
-      }, start.x);
-      await basic.click();
-      const frames = await returning;
-      expect(Math.max(...frames)).toBeLessThanOrEqual(middle.x + 1);
-      expect(frames.some((x) => x > start.x + 1 && x < middle.x - 1)).toBe(true);
-      await expectIndicatorAligned(indicator, basic);
-    } else {
-      await expectIndicatorAligned(indicator, preview);
+    },
+    (start.x + target.x) / 2,
+  );
+
+  await preview.click();
+  await expect(preview).toHaveAttribute("aria-selected", "true");
+  const hasPausedTransition = () =>
+    indicator.evaluate((element) =>
+      element.getAnimations().some((animation) => animation.playState === "paused"),
+    );
+  await expect.poll(hasPausedTransition).toBe(true);
+  const middle = await indicator.boundingBox();
+  const previewBox = await preview.boundingBox();
+  if (!middle || !previewBox) {
+    throw new Error("缺少动画中点时的标签或指示条边界尺寸");
+  }
+  expect(middle.x).toBeGreaterThan(start.x);
+  expect(middle.x).toBeLessThan(previewBox.x);
+  expect(middle.width).toBeLessThan(start.width);
+  expect(middle.width).toBeGreaterThan(previewBox.width);
+
+  const returning = indicator.evaluate(async (element, homeX) => {
+    const positions: number[] = [];
+    let currentX = Number.POSITIVE_INFINITY;
+    while (currentX > homeX + 1 && positions.length < 120) {
+      await new Promise(requestAnimationFrame);
+      currentX = element.getBoundingClientRect().x;
+      positions.push(currentX);
     }
-    expect(await hasPausedTransition()).toBe(false);
-  });
-}
+    return positions;
+  }, start.x);
+  await basic.click();
+  const frames = await returning;
+  expect(Math.max(...frames)).toBeLessThanOrEqual(middle.x + 1);
+  expect(frames.some((x) => x > start.x + 1 && x < middle.x - 1)).toBe(true);
+  await expectIndicatorAligned(indicator, basic);
+  expect(await hasPausedTransition()).toBe(false);
+});
+
+test("选中胶囊在 reduce 时直接对齐新标签", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const tabs = page.getByRole("tablist", { name: "标签页示例" });
+  const basic = tabs.getByRole("tab", { name: "基本信息" });
+  const preview = tabs.getByRole("tab", { name: "预览" });
+  const indicator = tabs.locator('[data-slot="tabs-indicator"]');
+  await tabs.scrollIntoViewIfNeeded();
+  await expectIndicatorAligned(indicator, basic);
+
+  await preview.click();
+  await expect(preview).toHaveAttribute("aria-selected", "true");
+  await expectIndicatorAligned(indicator, preview);
+  const hasPausedTransition = await indicator.evaluate((element) =>
+    element.getAnimations().some((animation) => animation.playState === "paused"),
+  );
+  expect(hasPausedTransition).toBe(false);
+});

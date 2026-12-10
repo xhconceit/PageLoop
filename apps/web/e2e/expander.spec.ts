@@ -16,7 +16,9 @@ for (const [collapsed, direction, reverse] of [
       left.boundingBox(),
       right.boundingBox(),
     ]);
-    if (!capsule || !top || !bottom) throw new Error("中间位置应显示胶囊和两个按钮");
+    if (!capsule || !top || !bottom) {
+      throw new Error("中间位置应显示胶囊和两个按钮");
+    }
     expect(bottom.y).toBeGreaterThan(top.y + top.height);
     const reverseIcon = controls.getByRole("button", { name: `向${reverse}收起` }).locator("svg");
     const reverseArrow = await reverseIcon.innerHTML();
@@ -32,7 +34,9 @@ for (const [collapsed, direction, reverse] of [
       for (let frame = 0; frame < 60; frame++) {
         await new Promise(requestAnimationFrame);
         const height = button.getBoundingClientRect().height;
-        if (height > startHeight + 1 && height < 66 - 1) return true;
+        if (height > startHeight + 1 && height < 66 - 1) {
+          return true;
+        }
       }
       return false;
     }, top.height);
@@ -43,7 +47,9 @@ for (const [collapsed, direction, reverse] of [
       controls.boundingBox(),
       restore.boundingBox(),
     ]);
-    if (!singleCapsule || !singleButton) throw new Error("收起后应显示胶囊和恢复按钮");
+    if (!singleCapsule || !singleButton) {
+      throw new Error("收起后应显示胶囊和恢复按钮");
+    }
     expect(singleCapsule.width).toBeGreaterThan(capsule.width);
     expect(singleCapsule.height).toBeGreaterThan(capsule.height);
     expect(singleButton.width).toBeGreaterThan(top.width);

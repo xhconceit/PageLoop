@@ -134,7 +134,7 @@ export function CheckboxExamples() {
             ))}
           </div>
         </div>
-        <div className="flex flex-col gap-1.5 text-muted-foreground">
+        <div className="text-muted-foreground flex flex-col gap-1.5">
           <span className="mb-0.5">禁用</span>
           <label className="inline-flex cursor-not-allowed items-center gap-2">
             <Checkbox disabled />

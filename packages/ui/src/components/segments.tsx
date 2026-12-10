@@ -16,9 +16,9 @@ const trackVariants = cva(
     variants: {
       variant: {
         solid: "bg-muted-foreground/15 dark:bg-practice-surface",
-        outline: "border border-control-border bg-practice-surface",
+        outline: "border-control-border bg-practice-surface border",
         elevated:
-          "border border-control-border bg-background shadow-md dark:bg-control dark:shadow-none",
+          "border-control-border bg-background dark:bg-control border shadow-md dark:shadow-none",
       },
       size: {
         sm: "gap-0.5 p-0.75",
@@ -42,9 +42,9 @@ const indicatorVariants = cva(
   {
     variants: {
       variant: {
-        solid: "bg-control shadow-xs dark:bg-control-border",
-        outline: "bg-control shadow-xs dark:bg-control-border",
-        elevated: "bg-accent-soft shadow-none dark:bg-accent-soft",
+        solid: "bg-control dark:bg-control-border shadow-xs",
+        outline: "bg-control dark:bg-control-border shadow-xs",
+        elevated: "bg-accent-soft dark:bg-accent-soft shadow-none",
       },
       shape: {
         pill: "rounded-pill",
@@ -57,10 +57,10 @@ const indicatorVariants = cva(
 
 const segmentItemVariants = cva(
   [
-    "relative inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap py-0 text-center font-sans text-muted-foreground",
+    "text-muted-foreground relative inline-flex shrink-0 cursor-pointer items-center justify-center py-0 text-center font-sans whitespace-nowrap",
     "segment-active:font-semibold forced-colors:segment-active:underline",
-    "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-accent",
-    "disabled:cursor-not-allowed disabled:text-field-disabled-foreground disabled:segment-active:text-field-disabled-foreground dark:disabled:opacity-60",
+    "focus-visible:outline-brand-accent focus-visible:outline-2 focus-visible:-outline-offset-2",
+    "disabled:text-field-disabled-foreground disabled:segment-active:text-field-disabled-foreground disabled:cursor-not-allowed dark:disabled:opacity-60",
   ],
   {
     variants: {
@@ -70,7 +70,7 @@ const segmentItemVariants = cva(
         elevated: "enabled:hover:text-brand-accent segment-active:text-brand-accent",
       },
       size: {
-        sm: "h-5.5 px-2 text-xxs font-medium",
+        sm: "text-xxs h-5.5 px-2 font-medium",
         md: "h-6.5 px-3 text-xs font-medium",
       },
       shape: {
@@ -119,8 +119,13 @@ function Indicator({
   const ref = useRef<HTMLSpanElement>(null);
 
   useLayoutEffect(() => {
-    const indicator = ref.current!;
-    const track = indicator.parentElement!;
+    const current = ref.current;
+    const parent = current?.parentElement;
+    if (!current || !parent) {
+      return;
+    }
+    const indicator = current;
+    const track = parent;
     let target: Element | null = null;
 
     function align() {
@@ -148,14 +153,20 @@ function Indicator({
       resize.observe(track);
       // 相邻项的宽度或高度变化时，目标也可能只移动而不改变尺寸。
       for (const child of track.children) {
-        if (child !== indicator) resize.observe(child);
+        if (child !== indicator) {
+          resize.observe(child);
+        }
       }
-      if (target && target.parentElement !== track) resize.observe(target);
+      if (target && target.parentElement !== track) {
+        resize.observe(target);
+      }
       align();
     }
 
     const changes = new MutationObserver((records) => {
-      if (records.some((record) => record.target !== indicator)) syncTarget();
+      if (records.some((record) => record.target !== indicator)) {
+        syncTarget();
+      }
     });
     changes.observe(track, {
       subtree: true,
@@ -211,8 +222,12 @@ function Segments({
   const [uncontrolled, setUncontrolled] = useState(defaultValue);
   const current = value !== undefined ? value : uncontrolled;
   function select(next: string) {
-    if (disabled || next === current) return;
-    if (value === undefined) setUncontrolled(next);
+    if (disabled || next === current) {
+      return;
+    }
+    if (value === undefined) {
+      setUncontrolled(next);
+    }
     onValueChange?.(next);
   }
   return (
@@ -259,7 +274,9 @@ function Segment({ asChild, value, disabled, className, onClick, ...props }: Seg
       aria-pressed={managed ? group.value === value : props["aria-pressed"]}
       onClick={(event) => {
         onClick?.(event);
-        if (managed && !itemDisabled && !event.defaultPrevented) group.select(value);
+        if (managed && !itemDisabled && !event.defaultPrevented) {
+          group.select(value);
+        }
       }}
       className={cn(
         segmentItemVariants({ variant: group.variant, size: group.size, shape: group.shape }),

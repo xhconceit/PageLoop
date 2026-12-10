@@ -42,16 +42,16 @@ function Expander({ collapsed, onCollapsedChange, controls, className, ...props 
       {...props}
       data-slot="expander"
       className={cn(
-        "inline-flex w-fit shrink-0 rounded-pill border border-control-border p-1",
+        "rounded-pill border-control-border inline-flex w-fit shrink-0 border p-1",
         "bg-practice-surface shadow-xs",
-        "transition-[height] duration-spring ease-spring motion-reduce:transition-none",
+        "duration-spring ease-spring transition-[height] motion-reduce:transition-none",
         centered ? "h-17.5" : "h-19",
         className,
       )}
     >
       <div
         className={cn(
-          "relative h-full transition-[width] duration-spring ease-spring motion-reduce:transition-none",
+          "duration-spring ease-spring relative h-full transition-[width] motion-reduce:transition-none",
           centered ? "w-4.5" : "w-7",
         )}
       >
@@ -74,9 +74,9 @@ function Expander({ collapsed, onCollapsedChange, controls, className, ...props 
               shape="pill"
               size="xs"
               className={cn(
-                "absolute inset-x-0 h-auto w-full border-0 px-0 after:absolute after:inset-y-0 after:-inset-x-1",
-                "transition-[top,bottom,opacity,color,background-color,border-color] duration-spring ease-spring",
-                "motion-safe:starting:opacity-0 motion-reduce:transition-none",
+                "absolute inset-x-0 h-auto w-full border-0 px-0 after:absolute after:-inset-x-1 after:inset-y-0",
+                "duration-spring ease-spring transition-[top,bottom,opacity,color,background-color,border-color]",
+                "motion-reduce:transition-none motion-safe:starting:opacity-0",
                 "button-enabled:hover:bg-accent-soft button-enabled:hover:text-brand-accent dark:button-enabled:hover:bg-brand-accent/15",
                 slotPosition,
               )}
@@ -89,7 +89,7 @@ function Expander({ collapsed, onCollapsedChange, controls, className, ...props 
               <Icon
                 name={icon}
                 size={centered ? "sm" : "md"}
-                className="transition-[width,height] duration-spring ease-spring motion-reduce:transition-none"
+                className="duration-spring ease-spring transition-[width,height] motion-reduce:transition-none"
               />
             </Button>
           );

@@ -3,7 +3,6 @@ import {
   type ComponentProps,
   type ReactElement,
   useCallback,
-  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -16,27 +15,31 @@ type SelectProps = ComponentProps<"select">;
 
 // 从实际 option 读取文本和值，也支持动态选项、optgroup 和空字符串选项。
 function menuItems(parent: HTMLSelectElement | HTMLOptGroupElement): ReactElement[] {
-  return Array.from(parent.children).flatMap((child, index) => {
+  return Array.from(parent.children).flatMap((child) => {
     if (child instanceof HTMLOptGroupElement && !child.hidden) {
       const items = menuItems(child);
-      if (!items.length) return [];
+      if (!items.length) {
+        return [];
+      }
       return [
-        <Menu.Group key={index}>
-          <Menu.Label className="px-2 py-1 text-xxs text-muted-foreground">
+        <Menu.Group key={`group-${child.label}-${String(items[0].key)}`}>
+          <Menu.Label className="text-xxs text-muted-foreground px-2 py-1">
             {child.label}
           </Menu.Label>
           {items}
         </Menu.Group>,
       ];
     }
-    if (!(child instanceof HTMLOptionElement) || child.hidden || child.selected) return [];
+    if (!(child instanceof HTMLOptionElement) || child.hidden || child.selected) {
+      return [];
+    }
     return [
       <Menu.Item
-        key={index}
+        key={`option-${child.index}-${child.value}`}
         value={String(child.index)}
         textValue={child.label}
         disabled={child.matches(":disabled")}
-        className="flex min-h-8 cursor-default select-none items-center rounded-sm px-2 py-1 text-xs font-normal outline-none data-highlighted:bg-practice-surface data-disabled:text-field-disabled-foreground"
+        className="data-highlighted:bg-practice-surface data-disabled:text-field-disabled-foreground flex min-h-8 cursor-default items-center rounded-sm px-2 py-1 text-xs font-normal outline-none select-none"
       >
         <Menu.ItemText>{child.label}</Menu.ItemText>
       </Menu.Item>,
@@ -74,17 +77,34 @@ function Dropdown({
     label: "",
     items: [],
   });
-  useImperativeHandle(ref, () => field.current!, []);
+  const assignFieldRef = useCallback(
+    (node: HTMLSelectElement | null) => {
+      field.current = node;
+      if (typeof ref === "function") {
+        return ref(node);
+      }
+      if (ref) {
+        ref.current = node;
+      }
+    },
+    [ref],
+  );
 
   const syncSelection = useCallback(() => {
-    const select = field.current!;
+    const select = field.current;
+    if (!select) {
+      return;
+    }
     const index = select.selectedIndex;
     const label = select.options[index]?.label ?? "";
     setSelection({ index, label, items: menuItems(select) });
   }, []);
 
   useLayoutEffect(() => {
-    const select = field.current!;
+    const select = field.current;
+    if (!select) {
+      return;
+    }
     const observer = new MutationObserver(syncSelection);
     observer.observe(select, {
       childList: true,
@@ -96,15 +116,19 @@ function Dropdown({
   }, [syncSelection]);
 
   useLayoutEffect(() => {
-    const select = field.current!;
-    const owner = select.form;
-    if (!owner) return;
+    const select = field.current;
+    const owner = select?.form;
+    if (!select || !owner) {
+      return;
+    }
     let timer: ReturnType<typeof setTimeout>;
     function afterReset() {
       // 浏览器在 reset 事件结束后才恢复 option 的默认选中项。
       clearTimeout(timer);
       timer = setTimeout(() => {
-        if (value != null) select.value = String(value);
+        if (value != null && field.current) {
+          field.current.value = String(value);
+        }
         syncSelection();
       }, 0);
     }
@@ -121,14 +145,21 @@ function Dropdown({
   }, [value, syncSelection]);
 
   function choose(item: string) {
-    const select = field.current!;
+    const select = field.current;
+    if (!select) {
+      return;
+    }
     const index = Number(item);
-    if (index < 0 || index === select.selectedIndex || select.matches(":disabled")) return;
+    if (index < 0 || index === select.selectedIndex || select.matches(":disabled")) {
+      return;
+    }
     select.selectedIndex = index;
     select.dispatchEvent(new Event("input", { bubbles: true }));
     select.dispatchEvent(new Event("change", { bubbles: true }));
     // onChange 可以接受、转换或拒绝这次选择。受控时以页面最终传入的值为准。
-    if (controlledValue.current != null) select.value = String(controlledValue.current);
+    if (controlledValue.current != null) {
+      select.value = String(controlledValue.current);
+    }
     syncSelection();
   }
 
@@ -173,13 +204,13 @@ function Dropdown({
             align="start"
             sideOffset={4}
             collisionPadding={8}
-            className="z-(--z-popover) w-(--radix-select-trigger-width) max-h-(--radix-select-content-available-height) overflow-hidden rounded-md border border-control-border bg-control font-sans text-foreground shadow-md"
+            className="border-control-border bg-control text-foreground z-(--z-popover) max-h-(--radix-select-content-available-height) w-(--radix-select-trigger-width) overflow-hidden rounded-md border font-sans shadow-md"
           >
             <Menu.Viewport className="p-1">
               {selection.items.length ? (
                 selection.items
               ) : (
-                <div className="px-2 py-1 text-xs text-muted-foreground">暂无其他选项</div>
+                <div className="text-muted-foreground px-2 py-1 text-xs">暂无其他选项</div>
               )}
             </Menu.Viewport>
           </Menu.Content>
@@ -187,7 +218,7 @@ function Dropdown({
       </Menu.unstable_Provider>
       <select
         {...props}
-        ref={field}
+        ref={assignFieldRef}
         form={form}
         disabled={disabled}
         required={required}
@@ -217,7 +248,7 @@ function Select(props: SelectProps) {
       <select
         {...props}
         data-slot="select"
-        className={cn(singleLineFieldStyles, "h-auto dark:h-auto py-1", props.className)}
+        className={cn(singleLineFieldStyles, "h-auto py-1 dark:h-auto", props.className)}
       />
     );
   }

@@ -4,7 +4,9 @@ const pointerFocusAttribute = "data-pageloop-pointer-focus";
 
 // 点击已有键盘焦点的元素时，浏览器可能继续匹配 :focus-visible。
 export function hidePointerFocus(element: HTMLElement) {
-  if (!element.matches(":focus-visible") || element.hasAttribute(pointerFocusAttribute)) return;
+  if (!element.matches(":focus-visible") || element.hasAttribute(pointerFocusAttribute)) {
+    return;
+  }
   element.setAttribute(pointerFocusAttribute, "");
 
   function restore() {
@@ -20,7 +22,9 @@ export function withPointerFocus<T extends HTMLElement>(
   onPointerDown?: PointerEventHandler<T>,
 ): PointerEventHandler<T> {
   return (event) => {
-    if (event.button === 0) hidePointerFocus(event.currentTarget);
+    if (event.button === 0) {
+      hidePointerFocus(event.currentTarget);
+    }
     onPointerDown?.(event);
   };
 }

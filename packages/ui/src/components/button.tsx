@@ -25,23 +25,23 @@ const buttonVariants = cva([buttonBase, "gap-1.5 py-0"], {
   variants: {
     variant: {
       primary:
-        "border-transparent bg-primary text-primary-foreground button-enabled:hover:bg-primary-hover",
+        "bg-primary text-primary-foreground button-enabled:hover:bg-primary-hover border-transparent",
       ink: "border-ink-border bg-ink text-ink-foreground button-enabled:hover:bg-ink-hover",
       secondary: [outlinedControl, "text-foreground"],
       danger:
         "border-danger-border bg-danger-soft text-danger-foreground button-enabled:hover:border-error",
-      tool: [outlinedControl, "font-medium text-muted-foreground"],
-      link: "border-transparent bg-transparent text-brand-accent underline-offset-2 button-enabled:hover:underline",
+      tool: [outlinedControl, "text-muted-foreground font-medium"],
+      link: "text-brand-accent button-enabled:hover:underline border-transparent bg-transparent underline-offset-2",
     },
     size: {
-      xs: "h-7 gap-1.25 px-2.5 text-xxs",
-      sm: "h-7.5 px-2.5 text-xxs",
+      xs: "text-xxs h-7 gap-1.25 px-2.5",
+      sm: "text-xxs h-7.5 px-2.5",
       md: "h-8.5 px-3.5 text-xs",
       lg: "h-10 px-6 text-sm",
     },
     shape: {
       rect: "rounded-sm",
-      circle: "aspect-square rounded-circle px-0",
+      circle: "rounded-circle aspect-square px-0",
       pill: "rounded-pill",
     },
   },
@@ -67,7 +67,9 @@ function stopActivation(event: React.SyntheticEvent) {
 }
 
 function stopActivationKey(event: React.KeyboardEvent) {
-  if (event.key === "Enter" || event.key === " ") stopActivation(event);
+  if (event.key === "Enter" || event.key === " ") {
+    stopActivation(event);
+  }
 }
 
 const disabledEvents = {
@@ -76,6 +78,26 @@ const disabledEvents = {
   onKeyDownCapture: stopActivationKey,
   onKeyUpCapture: stopActivationKey,
 };
+
+function cloneDisabledChild(
+  child: React.ReactElement<React.HTMLProps<HTMLElement>>,
+  disabled: boolean | undefined,
+  fallbackRole: React.AriaRole | undefined,
+  fallbackTabIndex: number | undefined,
+) {
+  const isLink = child.type === "a" && child.props.href != null;
+  const tabIndex = disabled
+    ? -1
+    : (child.props.tabIndex ?? fallbackTabIndex ?? (isLink ? 0 : undefined));
+
+  return React.cloneElement(child, {
+    ...disabledEvents,
+    "aria-disabled": true,
+    ...(disabled && child.type === "button" ? { disabled: true } : undefined),
+    ...(isLink ? { href: undefined, role: child.props.role ?? fallbackRole ?? "link" } : undefined),
+    tabIndex,
+  });
+}
 
 function Button({
   className,
@@ -91,28 +113,11 @@ function Button({
   const child =
     asChild && React.isValidElement<React.HTMLProps<HTMLElement>>(children) ? children : null;
   const ariaDisabled = child?.props["aria-disabled"] ?? props["aria-disabled"];
-  const guard =
-    (asChild && disabled) || ariaDisabled === true || ariaDisabled === "true"
-      ? disabledEvents
-      : undefined;
-  let content = children;
-
-  // Slot 会先执行子元素的事件处理器，因此两层都需要拦截激活事件。
-  if (child && guard) {
-    const isLink = child.type === "a" && child.props.href != null;
-    content = React.cloneElement(child, {
-      ...guard,
-      "aria-disabled": true,
-      ...(disabled && child.type === "button" && { disabled: true }),
-      ...(isLink && {
-        href: undefined,
-        role: child.props.role ?? props.role ?? "link",
-      }),
-      tabIndex: disabled
-        ? -1
-        : (child.props.tabIndex ?? props.tabIndex ?? (isLink ? 0 : undefined)),
-    });
-  }
+  const isDisabled =
+    Boolean(asChild && disabled) || ariaDisabled === true || ariaDisabled === "true";
+  const guard = isDisabled ? disabledEvents : undefined;
+  const content =
+    child && guard ? cloneDisabledChild(child, disabled, props.role, props.tabIndex) : children;
 
   return (
     <Comp

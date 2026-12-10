@@ -28,24 +28,26 @@ const columns = ["Prop", "类型", "必填", "默认值", "说明"] as const;
 function renderPropRows(rows: readonly PropRow[], group?: string) {
   const propRows = rows.map(({ name, type, required, defaultValue, description }) => (
     <tr key={name}>
-      <th scope="row" className="whitespace-nowrap align-top">
+      <th scope="row" className="align-top whitespace-nowrap">
         <code>{name}</code>
       </th>
       <td className="min-w-36 align-top font-normal wrap-anywhere">
         <code>{type}</code>
       </td>
       <td
-        className={`whitespace-nowrap align-top font-normal ${required === "否" ? "text-muted-foreground" : "text-foreground"}`}
+        className={`align-top font-normal whitespace-nowrap ${required === "否" ? "text-muted-foreground" : "text-foreground"}`}
       >
         {required}
       </td>
-      <td className="min-w-20 align-top font-normal text-muted-foreground">
+      <td className="text-muted-foreground min-w-20 align-top font-normal">
         {defaultValue ?? "—"}
       </td>
       <td className="min-w-52 align-top font-normal">{description}</td>
     </tr>
   ));
-  if (!group) return propRows;
+  if (!group) {
+    return propRows;
+  }
   return [
     <tr key={`group:${group}`} className="bg-practice-surface/60">
       <th scope="rowgroup" colSpan={columns.length} className="text-foreground">
@@ -74,7 +76,7 @@ export function PropsTable({ label, note, rows, groups }: PropsTableProps) {
           {renderPropRows(rows)}
         </ExampleTable>
       )}
-      {note && <p className="mt-2 text-xs font-normal text-muted-foreground">{note}</p>}
+      {note ? <p className="text-muted-foreground mt-2 text-xs font-normal">{note}</p> : null}
     </>
   );
 }

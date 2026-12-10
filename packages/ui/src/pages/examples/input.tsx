@@ -133,7 +133,7 @@ export function InputExamples() {
               aria-invalid={invalid}
               aria-describedby={invalid ? "input-quantity-error" : undefined}
             />
-            <p id="input-quantity-error" className={invalid ? "mt-1 text-error" : "invisible mt-1"}>
+            <p id="input-quantity-error" className={invalid ? "text-error mt-1" : "invisible mt-1"}>
               请输入 0 到 32 之间的整数。
             </p>
           </td>

@@ -27,6 +27,12 @@
   },
   "linter": {
     "enabled": true,
+    "domains": {
+      "react": "recommended",
+      "test": "recommended",
+      "playwright": "all",
+      "types": "recommended"
+    },
     "rules": {
       "preset": "recommended",
       "a11y": {
@@ -37,27 +43,144 @@
           }
         }
       },
+      "complexity": {
+        "noExcessiveCognitiveComplexity": "error",
+        "noExcessiveNestedTestSuites": "error"
+      },
+      "performance": {
+        "noAwaitInLoops": "error",
+        "noReExportAll": "error"
+      },
+      "suspicious": {
+        "noConsole": "error",
+        "noImportCycles": "error",
+        "noShadow": "error",
+        "noLeakedRender": "error",
+        "noConditionalExpect": "error"
+      },
       "style": {
-        "noNonNullAssertion": "off",
+        "noNonNullAssertion": "error",
+        "useBlockStatements": "error",
+        "useConsistentTypeDefinitions": {
+          "level": "error",
+          "options": {
+            "style": "type"
+          }
+        },
+        "useFilenamingConvention": {
+          "level": "error",
+          "options": {
+            "filenameCases": ["kebab-case"]
+          }
+        },
         "noRestrictedImports": {
           "level": "error",
           "options": {
             "paths": {
               "lucide-react": "请统一使用 @pageloop/ui/components/icon 的 Icon 组件。"
-            }
+            },
+            "patterns": [
+              {
+                "group": [
+                  "vitest",
+                  "vitest/**",
+                  "@testing-library/**",
+                  "@playwright/test",
+                  "@playwright/test/**"
+                ],
+                "message": "业务与组件源码中不得引入测试库。"
+              }
+            ]
           }
         }
+      },
+      "nursery": {
+        "noTailwindConflictingClasses": "error",
+        "noTailwindRawColors": "error",
+        "noTailwindArbitraryValue": {
+          "level": "error",
+          "options": {
+            "allowedCategories": ["motion"],
+            "allowedClasses": [
+              "bg-[GrayText]",
+              "bg-[Highlight]",
+              "max-h-[calc(100dvh-2rem)]",
+              "max-h-[60dvh]",
+              "grid-cols-[14rem_minmax(0,1fr)]",
+              "grid-cols-[17rem_minmax(0,1fr)]"
+            ]
+          }
+        },
+        "useTailwindSortedClasses": "error",
+        "noReturnInTest": "error"
       }
     }
   },
 
   "overrides": [
     {
+      "includes": ["apps/web/src/App.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useFilenamingConvention": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/ui/src/components/icon.tsx"],
       "linter": {
         "rules": {
           "style": {
-            "noRestrictedImports": "off"
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "vitest",
+                      "vitest/**",
+                      "@testing-library/**",
+                      "@playwright/test",
+                      "@playwright/test/**"
+                    ],
+                    "message": "业务与组件源码中不得引入测试库。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "apps/web/e2e/**",
+        "apps/web/playwright.config.ts",
+        "vitest.config.ts",
+        "vitest.setup.ts"
+      ],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noTailwindArbitraryValue": "off",
+            "useTailwindSortedClasses": "off"
+          },
+          "performance": {
+            "noAwaitInLoops": "off"
+          },
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "lucide-react": "请统一使用 @pageloop/ui/components/icon 的 Icon 组件。"
+                }
+              }
+            }
           }
         }
       }
