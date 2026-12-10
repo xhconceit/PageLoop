@@ -43,6 +43,7 @@ function Input({ type = "text", className, style, ...props }: ComponentProps<"in
   }
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: 外层容器仅用于点击图标或留白时将焦点转发至内部 input
     <span
       data-slot="input"
       style={style}

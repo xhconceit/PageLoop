@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite apps/web",
-    "build": "tsc --noEmit && vite build apps/web",
+    "build": "tsc -p tsconfig.app.json --noEmit && vite build apps/web",
     "preview": "vite preview apps/web",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -24,7 +24,11 @@
     "@biomejs/biome": "2.6.10",
     "@playwright/test": "^1.65.1",
     "@tauri-apps/cli": "3.0.0-alpha.6",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
     "@types/node": "^26.6.11",
+    "jsdom": "^31.0.1",
     "typescript": "^6.0.3",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"

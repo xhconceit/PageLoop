@@ -35,6 +35,7 @@ function Expander({ collapsed, onCollapsedChange, controls, className, ...props 
   const visibleSides = sides.filter(({ edge }) => centered || collapsed === edge);
 
   return (
+    // biome-ignore lint/a11y/useSemanticElements: 分栏按钮组使用 WAI-ARIA group 角色，非表单 fieldset
     <div
       role="group"
       aria-label="分栏显隐控件"
