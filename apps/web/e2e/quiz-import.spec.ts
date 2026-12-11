@@ -9,8 +9,10 @@ const prefixPrompt = "一个目的地址同时匹配 /16 和 /24 两条路由，
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("导入教材 TXT", { exact: true }).setInputFiles(bookFile);
+  const quizImport = page.getByRole("button", { name: "导入题库 JSON", exact: true });
+  await expect(quizImport).toBeEnabled();
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "导入题库 JSON", exact: true }).press("Enter");
+  await quizImport.press("Enter");
   await (await chooser).setFiles(quizFile);
   await expect(page.getByText(/路由选择入门\.json/)).toBeVisible();
 });

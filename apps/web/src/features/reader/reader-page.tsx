@@ -56,11 +56,18 @@ export function ReaderPage() {
           <h1 className="min-w-0 text-3xl font-bold wrap-anywhere">{book?.title ?? "教材阅读"}</h1>
           <div className="flex flex-wrap gap-2">
             <ImportButton kind="book" onImport={importFile} />
-            {book ? (
-              <ImportButton kind="quiz" disabled={loading === "book"} onImport={importFile} />
-            ) : null}
+            <ImportButton
+              kind="quiz"
+              disabled={!book || loading === "book"}
+              onImport={importFile}
+            />
           </div>
         </div>
+        {!book ? (
+          <p className="text-muted-foreground mt-3 text-sm">
+            先导入 TXT 教材，再导入配套的 JSON 题库。
+          </p>
+        ) : null}
         {loading ? (
           <p role="status" className="text-muted-foreground mt-4 text-sm">
             {loading === "book" ? "正在读取教材…" : "正在核对题库…"}
@@ -113,7 +120,7 @@ export function ReaderPage() {
         ) : (
           <div className="border-control-border mt-7 border-t pt-6">
             <p className="text-muted-foreground text-sm">
-              选择本地 UTF-8 编码的 TXT 教材。每个小节的编号和标题独占一行，其后是该节正文。
+              文件使用 UTF-8 编码。教材中每个小节的编号和标题独占一行，其后是该节正文。
             </p>
             <figure className="bg-practice-surface max-w-reader mt-6 rounded-lg p-6">
               <figcaption className="text-muted-foreground mb-4 text-xs">TXT 格式示例</figcaption>

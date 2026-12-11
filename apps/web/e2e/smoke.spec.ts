@@ -1,10 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-test("首页直接显示教材阅读和导入入口", async ({ page }) => {
+test("首页显示教材和题库导入入口，导入教材前禁用题库按钮", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle("PageLoop");
   await expect(page.getByRole("heading", { level: 1, name: "教材阅读" })).toBeVisible();
   await expect(page.getByRole("button", { name: "导入教材 TXT", exact: true })).toBeVisible();
+  const quizImport = page.getByRole("button", { name: "导入题库 JSON", exact: true });
+  await expect(quizImport).toBeVisible();
+  await expect(quizImport).toBeDisabled();
+  await expect(page.getByText("先导入 TXT 教材，再导入配套的 JSON 题库。")).toBeVisible();
 });
 
 test("默认窗口首屏可见分栏显隐控件，直达链接在首次加载后定位到标题", async ({ page }) => {
