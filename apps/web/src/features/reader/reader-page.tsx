@@ -1,51 +1,47 @@
+import { parseQuiz } from "@pageloop/quiz";
 import { parseTextbook, type Textbook } from "@pageloop/reader";
 import { Banner } from "@pageloop/ui/components/banner";
-import { Button } from "@pageloop/ui/components/button";
-import { Icon } from "@pageloop/ui/components/icon";
 import { useRef, useState } from "react";
-
-async function readTextbook(file: File) {
-  if (!/\.txt$/i.test(file.name)) {
-    throw new Error("请选择扩展名为 .txt 的教材文件。");
-  }
-  let text: string;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
-  } catch {
-    throw new Error("无法读取教材，请确认文件为 UTF-8 编码的文本后重试。");
-  }
-  return parseTextbook(text, file.name.slice(0, -4) || "未命名教材");
-}
+import { ImportButton, type ImportKind, readImportFile } from "./local-import";
+import { type ImportedQuiz, QuizImportSummary } from "./quiz-import-summary";
 
 export function ReaderPage() {
   const [book, setBook] = useState<Textbook | null>(null);
+  const [quiz, setQuiz] = useState<ImportedQuiz | null>(null);
   const [selected, setSelected] = useState(0);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const picker = useRef<HTMLInputElement>(null);
+  const [loading, setLoading] = useState<ImportKind | null>(null);
   const sectionHeading = useRef<HTMLHeadingElement>(null);
   const latestImport = useRef(0);
   const section = book?.sections[selected];
 
-  async function importBook(file: File) {
+  function applyImport(kind: ImportKind, fileName: string, text: string) {
+    if (kind === "book") {
+      setBook(parseTextbook(text, fileName.slice(0, -4) || "未命名教材"));
+      setQuiz(null);
+      setSelected(0);
+    } else if (book) {
+      setQuiz({ fileName, questions: parseQuiz(text, book.sections) });
+    }
+  }
+
+  async function importFile(file: File, kind: ImportKind) {
     const request = ++latestImport.current;
-    setLoading(true);
+    setLoading(kind);
     setError("");
     try {
-      const nextBook = await readTextbook(file);
-      if (request === latestImport.current) {
-        setBook(nextBook);
-        setSelected(0);
+      const text = await readImportFile(file, kind);
+      if (request !== latestImport.current) {
+        return;
       }
+      applyImport(kind, file.name, text);
     } catch (cause) {
-      if (request === latestImport.current) {
-        setError(cause instanceof Error ? cause.message : "导入失败，请重新选择教材。");
+      if (request !== latestImport.current) {
+        return;
       }
-    } finally {
-      if (request === latestImport.current) {
-        setLoading(false);
-      }
+      setError(cause instanceof Error ? cause.message : "导入失败，请重新选择文件。");
     }
+    setLoading(null);
   }
 
   return (
@@ -58,35 +54,24 @@ export function ReaderPage() {
       <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="min-w-0 text-3xl font-bold wrap-anywhere">{book?.title ?? "教材阅读"}</h1>
-          <input
-            ref={picker}
-            type="file"
-            accept=".txt,text/plain"
-            aria-label="导入教材 TXT"
-            hidden
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
-              if (file) {
-                void importBook(file);
-              }
-            }}
-          />
-          <Button type="button" variant="ink" onClick={() => picker.current?.click()}>
-            <Icon name="upload" />
-            导入教材 TXT
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <ImportButton kind="book" onImport={importFile} />
+            {book ? (
+              <ImportButton kind="quiz" disabled={loading === "book"} onImport={importFile} />
+            ) : null}
+          </div>
         </div>
         {loading ? (
           <p role="status" className="text-muted-foreground mt-4 text-sm">
-            正在读取教材…
+            {loading === "book" ? "正在读取教材…" : "正在核对题库…"}
           </p>
         ) : null}
         {error ? (
           <Banner variant="error" className="mt-4">
-            {error}
+            <span className="wrap-anywhere whitespace-pre-wrap">{error}</span>
           </Banner>
         ) : null}
+        {quiz ? <QuizImportSummary quiz={quiz} /> : null}
         {book && section ? (
           <div className="border-control-border mt-7 flex flex-col gap-8 border-t pt-6 md:flex-row md:gap-10">
             <nav
