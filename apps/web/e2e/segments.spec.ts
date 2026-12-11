@@ -46,7 +46,11 @@ test("分段选择和表格中 27 组外观、方向、形状、尺寸与禁用�
   await expect(table.locator("[inert]")).toHaveCount(0);
   await expect(table.getByRole("group")).toHaveCount(27);
 
-  for (const variant of ["solid", "outline", "elevated"]) {
+  for (const [variant, labels] of [
+    ["solid", ["日", "周", "月"]],
+    ["outline", ["布局", "颜色", "字体"]],
+    ["elevated", ["选择", "画笔", "橡皮", "文本"]],
+  ] as const) {
     const body = table.locator("tbody").filter({ has: page.getByText(variant, { exact: true }) });
     await expect(body.getByRole("row")).toHaveCount(4);
     for (const [direction, orientation] of [
@@ -65,7 +69,7 @@ test("分段选择和表格中 27 组外观、方向、形状、尺寸与禁用�
           await expect(group).toHaveAttribute("data-size", size);
           await expect(group).not.toHaveAttribute("data-disabled");
           const buttons = group.getByRole("button");
-          const labels = await buttons.allTextContents();
+          await expect(buttons).toHaveText(labels);
           await expect(group.locator("button:disabled")).toHaveCount(0);
           await expect(group.locator('[aria-pressed="true"]')).toHaveText([labels[0]]);
 
@@ -125,14 +129,13 @@ test("竖排分段滑块在切换时经过中间位置并对齐，减少动态�
 
   const moving = group.evaluate(async (track) => {
     const pill = track.querySelector('[data-slot="indicator"]');
-    if (!pill) {
-      throw new Error("缺少分段滑块指示器");
+    const target = track.querySelectorAll("button")[2];
+    if (!pill || !target) {
+      throw new Error("缺少分段滑块指示器或目标按钮");
     }
     const position = () => pill.getBoundingClientRect().top - track.getBoundingClientRect().top;
     const start = position();
-    const end =
-      track.querySelectorAll("button")[2].getBoundingClientRect().top -
-      track.getBoundingClientRect().top;
+    const end = target.getBoundingClientRect().top - track.getBoundingClientRect().top;
     for (let frame = 0; frame < 120; frame++) {
       await new Promise(requestAnimationFrame);
       const current = position();

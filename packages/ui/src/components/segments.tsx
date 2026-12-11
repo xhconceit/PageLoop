@@ -185,18 +185,18 @@ function Indicator({
 }
 
 type SegmentsProps = Omit<ComponentProps<"div">, "defaultValue"> & {
-  asChild?: boolean;
-  variant?: SegmentVariant;
-  size?: SegmentSize;
-  shape?: SegmentShape;
-  orientation?: "horizontal" | "vertical";
+  asChild?: boolean | undefined;
+  variant?: SegmentVariant | undefined;
+  size?: SegmentSize | undefined;
+  shape?: SegmentShape | undefined;
+  orientation?: "horizontal" | "vertical" | undefined;
   /** 禁用整组分段控件，组内所有 Segment 均不可操作。 */
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   /** 受控模式下当前选中的分段值。 */
-  value?: string;
+  value?: string | undefined;
   /** 非受控模式下初始选中的分段值。 */
-  defaultValue?: string;
-  onValueChange?: (value: string) => void;
+  defaultValue?: string | undefined;
+  onValueChange?: ((value: string) => void) | undefined;
 };
 
 function Segments({
@@ -255,9 +255,9 @@ function Segments({
 }
 
 type SegmentProps = Omit<ComponentProps<"button">, "value"> & {
-  asChild?: boolean;
+  asChild?: boolean | undefined;
   /** 分段值。传入后由 Segments 管理选中状态和 aria-pressed。 */
-  value?: string;
+  value?: string | undefined;
 };
 
 function Segment({ asChild, value, disabled, className, onClick, ...props }: SegmentProps) {

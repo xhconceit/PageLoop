@@ -24,15 +24,17 @@ export function ComponentExamplesNavigation({
     const headings = entries
       .map(({ id }) => document.getElementById(id))
       .filter((el) => el !== null);
-    if (!headings.length) {
+    const first = headings[0];
+    if (!first) {
       return;
     }
+    const firstHeading = first;
     let frame = 0;
     function updateCurrent() {
       frame = 0;
-      const top = parseFloat(getComputedStyle(headings[0]).scrollMarginTop) + 1;
+      const top = parseFloat(getComputedStyle(firstHeading).scrollMarginTop) + 1;
       const current = headings.findLast((heading) => heading.getBoundingClientRect().top <= top);
-      setCurrentId((current ?? headings[0]).id);
+      setCurrentId((current ?? firstHeading).id);
     }
     function scheduleUpdate() {
       if (!frame) {

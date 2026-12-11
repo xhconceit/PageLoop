@@ -18,11 +18,12 @@ function menuItems(parent: HTMLSelectElement | HTMLOptGroupElement): ReactElemen
   return Array.from(parent.children).flatMap((child) => {
     if (child instanceof HTMLOptGroupElement && !child.hidden) {
       const items = menuItems(child);
-      if (!items.length) {
+      const firstItem = items[0];
+      if (!firstItem) {
         return [];
       }
       return [
-        <Menu.Group key={`group-${child.label}-${String(items[0].key)}`}>
+        <Menu.Group key={`group-${child.label}-${String(firstItem.key)}`}>
           <Menu.Label className="text-xxs text-muted-foreground px-2 py-1">
             {child.label}
           </Menu.Label>

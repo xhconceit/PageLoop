@@ -11,13 +11,13 @@ export function propValueCells<K extends string>(
   for (const prop of props) {
     let start = 0;
     while (start < rows.length) {
-      const value = rows[start][prop];
+      const value = rows[start]?.[prop];
       let end = start + 1;
-      while (end < rows.length && rows[end][prop] === value) {
+      while (end < rows.length && rows[end]?.[prop] === value) {
         end++;
       }
 
-      cells[start].push(
+      cells[start]?.push(
         <th key={prop} scope="row" rowSpan={end - start}>
           <code>{String(value)}</code>
         </th>,

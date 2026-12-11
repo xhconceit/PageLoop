@@ -9,7 +9,7 @@ import {
 import { type PropRow, PropsTable } from "./shared/props-table";
 
 const previewLabels = ["常规", "通知", "隐私"] as const;
-const tabLabels = ["基本信息", "详情", "预览", "禁用"];
+const tabLabels = ["基本信息", "详情", "预览", "禁用"] as const;
 
 type TabsSampleProps = {
   variant: (typeof segmentedVariants)[number];

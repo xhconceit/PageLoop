@@ -7,8 +7,8 @@ type NativeTextareaProps = ComponentProps<"textarea">;
 type TextareaProps =
   | (NativeTextareaProps & { minRows?: undefined; maxRows?: undefined })
   | (Omit<NativeTextareaProps, "style"> & {
-      minRows?: number;
-      maxRows?: number;
+      minRows?: number | undefined;
+      maxRows?: number | undefined;
       style?: ComponentProps<typeof TextareaAutosize>["style"];
     });
 
@@ -36,7 +36,7 @@ function Textarea(props: TextareaProps) {
   const autoSize = props.minRows !== undefined || props.maxRows !== undefined;
 
   if (autoSize) {
-    const { minRows, maxRows, rows, className, ref: _ref, ...fieldProps } = props;
+    const { minRows, maxRows, rows, style, className, ref: _ref, ...fieldProps } = props;
     const upper = rowCount(maxRows);
     const lower = rowCount(minRows) ?? Math.min(rowCount(rows) ?? 1, upper ?? Infinity);
 
@@ -46,7 +46,8 @@ function Textarea(props: TextareaProps) {
         ref={assignRef}
         data-slot="textarea"
         minRows={lower}
-        maxRows={upper === undefined ? undefined : Math.max(lower, upper)}
+        {...(upper === undefined ? undefined : { maxRows: Math.max(lower, upper) })}
+        {...(style === undefined ? undefined : { style })}
         // 自动高度按整行测量，使用主题的 20px 行高，避免恰好达到上限时提前滚动。
         className={cn(baseStyles, "resize-none overflow-y-auto leading-5", className)}
       />
