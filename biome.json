@@ -95,6 +95,16 @@
         }
       },
       "nursery": {
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error",
+        "noUnsafeReturn": "error",
+        "useAwaitThenable": "error",
+        "useExhaustiveSwitchCases": {
+          "level": "error",
+          "options": {
+            "requireExplicitCase": true
+          }
+        },
         "noTailwindConflictingClasses": "error",
         "noTailwindRawColors": "error",
         "noTailwindArbitraryValue": {
@@ -171,6 +181,10 @@
           },
           "performance": {
             "noAwaitInLoops": "off"
+          },
+          "suspicious": {
+            "noSkippedTests": "error",
+            "useExpect": "error"
           },
           "style": {
             "noRestrictedImports": {
