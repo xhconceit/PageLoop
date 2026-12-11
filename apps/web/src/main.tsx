@@ -1,5 +1,6 @@
-import { lazy, StrictMode, Suspense } from "react";
+import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router";
 import App from "./App";
 import "./index.css";
 
@@ -8,17 +9,10 @@ if (!root) {
   throw new Error("Missing #root mount element");
 }
 
-const ComponentExamplesPage = lazy(() => import("@pageloop/ui/pages/component-examples"));
-const isComponentGallery = /^\/components\/?$/.test(window.location.pathname);
-
 createRoot(root).render(
   <StrictMode>
-    {isComponentGallery ? (
-      <Suspense fallback={null}>
-        <ComponentExamplesPage />
-      </Suspense>
-    ) : (
+    <BrowserRouter>
       <App />
-    )}
+    </BrowserRouter>
   </StrictMode>,
 );

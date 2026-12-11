@@ -1,14 +1,18 @@
 import { parseQuiz } from "@pageloop/quiz";
-import { parseTextbook, type Textbook } from "@pageloop/reader";
+import { parseTextbook } from "@pageloop/reader";
 import { Banner } from "@pageloop/ui/components/banner";
 import { useRef, useState } from "react";
 import { ImportButton, type ImportKind, readImportFile } from "./local-import";
-import { type ImportedQuiz, QuizImportSummary } from "./quiz-import-summary";
+import { QuizImportSummary } from "./quiz-import-summary";
+import { useReaderStore } from "./reader-store";
 
 export function ReaderPage() {
-  const [book, setBook] = useState<Textbook | null>(null);
-  const [quiz, setQuiz] = useState<ImportedQuiz | null>(null);
-  const [selected, setSelected] = useState(0);
+  const book = useReaderStore((state) => state.book);
+  const quiz = useReaderStore((state) => state.quiz);
+  const selected = useReaderStore((state) => state.selectedSectionIndex);
+  const replaceBook = useReaderStore((state) => state.replaceBook);
+  const replaceQuiz = useReaderStore((state) => state.replaceQuiz);
+  const selectSection = useReaderStore((state) => state.selectSection);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState<ImportKind | null>(null);
   const sectionHeading = useRef<HTMLHeadingElement>(null);
@@ -17,11 +21,15 @@ export function ReaderPage() {
 
   function applyImport(kind: ImportKind, fileName: string, text: string) {
     if (kind === "book") {
-      setBook(parseTextbook(text, fileName.slice(0, -4) || "未命名教材"));
-      setQuiz(null);
-      setSelected(0);
-    } else if (book) {
-      setQuiz({ fileName, questions: parseQuiz(text, book.sections) });
+      replaceBook(parseTextbook(text, fileName.slice(0, -4) || "未命名教材"));
+    } else {
+      const currentBook = useReaderStore.getState().book;
+      if (currentBook) {
+        replaceQuiz({
+          fileName,
+          questions: parseQuiz(text, currentBook.sections),
+        });
+      }
     }
   }
 
@@ -94,7 +102,7 @@ export function ReaderPage() {
                       aria-current={index === selected ? "location" : undefined}
                       className="text-muted-foreground hover:bg-practice-surface aria-[current=location]:bg-accent-soft aria-[current=location]:text-brand-accent focus-visible:outline-brand-accent block w-full cursor-pointer rounded-sm px-2 py-2 text-left text-sm wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2 aria-[current=location]:font-semibold"
                       onClick={() => {
-                        setSelected(index);
+                        selectSection(index);
                         sectionHeading.current?.scrollIntoView({ block: "nearest" });
                       }}
                     >

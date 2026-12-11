@@ -11,6 +11,17 @@ test("首页显示教材和题库导入入口，导入教材前禁用题库按�
   await expect(page.getByText("先导入 TXT 教材，再导入配套的 JSON 题库。")).toBeVisible();
 });
 
+test("访问未知路径时回退到首页阅读页", async ({ page }) => {
+  await page.goto("/not-found");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "教材阅读",
+    }),
+  ).toBeVisible();
+});
+
 test("默认窗口首屏可见分栏显隐控件，直达链接在首次加载后定位到标题", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 });
   await page.goto("/components");
