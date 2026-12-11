@@ -1,9 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-test("应用骨架可以加载", async ({ page }) => {
+test("应用启动后显示基础组件页", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle("PageLoop");
-  await expect(page.locator("#root")).toBeAttached();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "基础组件", exact: true }),
+  ).toBeVisible();
 });
 
 test("默认窗口首屏可见分栏显隐控件，直达链接在首次加载后定位到标题", async ({ page }) => {
@@ -74,7 +76,7 @@ test("组件目录按用途分组，每个中英文链接跳转到对应示例",
     .toBeLessThanOrEqual(1);
 });
 
-test("窄屏目录支持键盘展开和跳转，选择后收起", async ({ page }) => {
+test("窄屏目录支持键盘展开、Escape 收起回焦与跳转后收起", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
   const directory = page.getByRole("navigation", { name: "组件目录" });
@@ -83,6 +85,15 @@ test("窄屏目录支持键盘展开和跳转，选择后收起", async ({ page 
   await toggle.press("Enter");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   const link = directory.getByRole("link", { name: "Input 输入框", exact: true });
+  await expect(link).toBeVisible();
+
+  await link.focus();
+  await page.keyboard.press("Escape");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toBeFocused();
+  await expect(link).toBeHidden();
+
+  await toggle.press("Enter");
   await expect(link).toBeVisible();
   await link.press("Enter");
   await expect(page).toHaveURL(/#input-title$/);

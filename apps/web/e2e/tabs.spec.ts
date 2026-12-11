@@ -261,11 +261,13 @@ test("选中胶囊在 reduce 时直接对齐新标签", async ({ page }) => {
   await tabs.scrollIntoViewIfNeeded();
   await expectIndicatorAligned(indicator, basic);
 
+  const transitions = await indicator.evaluateHandle((element: HTMLElement) => {
+    const properties: string[] = [];
+    element.addEventListener("transitionrun", (event) => properties.push(event.propertyName));
+    return properties;
+  });
   await preview.click();
   await expect(preview).toHaveAttribute("aria-selected", "true");
   await expectIndicatorAligned(indicator, preview);
-  const hasPausedTransition = await indicator.evaluate((element) =>
-    element.getAnimations().some((animation) => animation.playState === "paused"),
-  );
-  expect(hasPausedTransition).toBe(false);
+  expect(await transitions.jsonValue()).toEqual([]);
 });

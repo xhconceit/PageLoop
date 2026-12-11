@@ -1,8 +1,9 @@
 import { Input } from "@pageloop/ui/components/input";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-describe("Input search container styling", () => {
+describe("Input", () => {
   it("普通输入框将 className 和 style 直接作用在 input 上", () => {
     const markup = renderToStaticMarkup(
       <Input className="mt-3 w-64" style={{ maxWidth: "12rem" }} aria-label="姓名" />,
@@ -46,5 +47,31 @@ describe("Input search container styling", () => {
     const byProp = renderToStaticMarkup(<Input type="search" hidden aria-label="搜索" />);
     expect(byProp).toMatch(/^<input\b/);
     expect(byProp).toContain("hidden");
+  });
+
+  it("点击搜索框外层容器或图标时将焦点转发至内部输入框，禁用时不转发焦点", () => {
+    const { container, rerender } = render(<Input type="search" aria-label="搜索关键词" />);
+    const searchbox = screen.getByRole("searchbox", { name: "搜索关键词" });
+    const wrapper = container.querySelector('[data-slot="input"]');
+    const icon = container.querySelector("svg");
+    if (!(wrapper instanceof HTMLElement) || !(icon instanceof SVGElement)) {
+      throw new Error("缺少搜索框外层容器或搜索图标");
+    }
+
+    const downOnIcon = fireEvent.mouseDown(icon);
+    expect(downOnIcon).toBe(false);
+    expect(searchbox).toHaveFocus();
+
+    searchbox.blur();
+    expect(searchbox).not.toHaveFocus();
+
+    const downOnInput = fireEvent.mouseDown(searchbox);
+    expect(downOnInput).toBe(true);
+
+    rerender(<Input type="search" disabled aria-label="搜索关键词" />);
+    searchbox.blur();
+    const downWhenDisabled = fireEvent.mouseDown(wrapper);
+    expect(downWhenDisabled).toBe(true);
+    expect(searchbox).not.toHaveFocus();
   });
 });

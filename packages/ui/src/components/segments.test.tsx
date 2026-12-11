@@ -1,9 +1,11 @@
 import { Segment, Segments } from "@pageloop/ui/components/segments";
 import { Tabs, TabsList, TabsTrigger } from "@pageloop/ui/components/tabs";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-describe("Segments size and shape props", () => {
+describe("Segments", () => {
   it("默认使用 solid、md 与 pill", () => {
     const markup = renderToStaticMarkup(
       <Segments defaultValue="日" role="group" aria-label="周期">
@@ -56,5 +58,55 @@ describe("Segments size and shape props", () => {
     expect(markup).toContain('data-shape="rect"');
     expect(markup).toContain("text-xxs");
     expect(markup).toContain("rounded-sm");
+  });
+
+  it("仅在激活其他可用项且未调用 preventDefault 时触发 onValueChange", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+
+    const { rerender } = render(
+      <Segments defaultValue="日" onValueChange={onValueChange} role="group" aria-label="周期">
+        <Segment value="日">日</Segment>
+        <Segment value="周">周</Segment>
+        <Segment
+          value="月"
+          onClick={(event) => {
+            event.preventDefault();
+          }}
+        >
+          月
+        </Segment>
+        <Segment value="年" disabled>
+          年
+        </Segment>
+      </Segments>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "日" }));
+    await user.click(screen.getByRole("button", { name: "月" }));
+    await user.click(screen.getByRole("button", { name: "年" }));
+    expect(onValueChange).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "周" }));
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+    expect(onValueChange).toHaveBeenCalledWith("周");
+
+    rerender(
+      <Segments
+        disabled
+        defaultValue="日"
+        onValueChange={onValueChange}
+        role="group"
+        aria-label="周期"
+      >
+        <Segment value="日">日</Segment>
+        <Segment value="周">周</Segment>
+      </Segments>,
+    );
+    const day = screen.getByRole("button", { name: "日", pressed: false });
+    await user.click(day);
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+    expect(day).toBeDisabled();
+    expect(screen.getByRole("button", { pressed: true })).toHaveAccessibleName("周");
   });
 });

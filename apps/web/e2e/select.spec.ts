@@ -7,7 +7,18 @@ test("必选颜色菜单排除当前项，支持禁用选项、清空校验与�
   await expect(section.getByRole("combobox")).toHaveCount(2);
 
   const color = section.getByRole("combobox", { name: "颜色（必选）" });
+  const disabledSelect = section.getByRole("combobox", { name: "禁用" });
+  const propsTable = section.getByRole("table", { name: "Select Props", exact: true });
+  const error = section.getByText("请选择颜色。", { exact: true });
   const menu = page.locator('[role="listbox"]');
+  const pageTop = (locator: typeof propsTable) =>
+    locator.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+
+  await expect(color).toHaveAttribute("aria-invalid", "false");
+  await expect(color).not.toHaveAttribute("aria-describedby");
+  await expect(error).toBeHidden();
+  const desktopPropsTop = await pageTop(propsTable);
+
   await color.click();
   await expect(menu.getByRole("option")).toHaveText(["选择颜色", "绿色", "蓝色", "灰色（禁用）"]);
   await expect(menu.getByRole("option", { name: "灰色（禁用）" })).toHaveAttribute(
@@ -16,13 +27,18 @@ test("必选颜色菜单排除当前项，支持禁用选项、清空校验与�
   );
   await menu.getByRole("option", { name: "选择颜色" }).click();
   await expect(color).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByText("请选择颜色。", { exact: true })).toBeVisible();
+  await expect(color).toHaveAttribute("aria-describedby", "select-color-error");
+  await expect(error).toBeVisible();
+  expect(await pageTop(propsTable)).toBeCloseTo(desktopPropsTop, 1);
 
   await color.click();
   await expect(menu.getByRole("option")).toHaveText(["红色", "绿色", "蓝色", "灰色（禁用）"]);
   await menu.getByRole("option", { name: "红色" }).click();
   await expect(color).toHaveText("红色");
   await expect(color).toHaveAttribute("aria-invalid", "false");
+  await expect(color).not.toHaveAttribute("aria-describedby");
+  await expect(error).toBeHidden();
+  expect(await pageTop(propsTable)).toBeCloseTo(desktopPropsTop, 1);
   await expect(color).toBeFocused();
   await color.press("ArrowDown");
   await expect(menu).toBeVisible();
@@ -30,5 +46,28 @@ test("必选颜色菜单排除当前项，支持禁用选项、清空校验与�
   await expect(menu).toHaveCount(0);
   await expect(color).toBeFocused();
 
-  await expect(section.getByRole("combobox", { name: "禁用" })).toBeDisabled();
+  await expect(disabledSelect).toBeDisabled();
+
+  // 窄屏下依次触发错误、修正并再次触发错误，下方换行控件与表格位置保持不变。
+  await page.setViewportSize({ width: 375, height: 812 });
+  const narrowDisabledTop = await pageTop(disabledSelect);
+  const narrowPropsTop = await pageTop(propsTable);
+
+  await color.click();
+  await menu.getByRole("option", { name: "选择颜色" }).click();
+  await expect(error).toBeVisible();
+  expect(await pageTop(disabledSelect)).toBeCloseTo(narrowDisabledTop, 1);
+  expect(await pageTop(propsTable)).toBeCloseTo(narrowPropsTop, 1);
+
+  await color.click();
+  await menu.getByRole("option", { name: "绿色" }).click();
+  await expect(error).toBeHidden();
+  expect(await pageTop(disabledSelect)).toBeCloseTo(narrowDisabledTop, 1);
+  expect(await pageTop(propsTable)).toBeCloseTo(narrowPropsTop, 1);
+
+  await color.click();
+  await menu.getByRole("option", { name: "选择颜色" }).click();
+  await expect(error).toBeVisible();
+  expect(await pageTop(disabledSelect)).toBeCloseTo(narrowDisabledTop, 1);
+  expect(await pageTop(propsTable)).toBeCloseTo(narrowPropsTop, 1);
 });

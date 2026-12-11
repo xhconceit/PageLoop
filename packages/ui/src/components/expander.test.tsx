@@ -6,6 +6,7 @@ function buttons(markup: string) {
   const container = markup.match(/<button[^>]*>/g) ?? [];
   return container.map((tag) => ({
     label: tag.match(/aria-label="([^"]*)"/)?.[1],
+    expanded: tag.match(/aria-expanded="([^"]*)"/)?.[1],
     controls: tag.match(/aria-controls="([^"]*)"/)?.[1],
   }));
 }
@@ -18,8 +19,8 @@ describe("Expander controls", () => {
       <Expander collapsed={null} onCollapsedChange={() => {}} controls={controls} />,
     );
     expect(buttons(markup)).toEqual([
-      { label: "向左收起", controls: "reader-panel" },
-      { label: "向右收起", controls: "practice-panel" },
+      { label: "向左收起", expanded: "true", controls: "reader-panel" },
+      { label: "向右收起", expanded: "true", controls: "practice-panel" },
     ]);
   });
 
@@ -30,8 +31,12 @@ describe("Expander controls", () => {
     const right = renderToStaticMarkup(
       <Expander collapsed="right" onCollapsedChange={() => {}} controls={controls} />,
     );
-    expect(buttons(left)).toEqual([{ label: "向右恢复双栏", controls: "reader-panel" }]);
-    expect(buttons(right)).toEqual([{ label: "向左恢复双栏", controls: "practice-panel" }]);
+    expect(buttons(left)).toEqual([
+      { label: "向右恢复双栏", expanded: "false", controls: "reader-panel" },
+    ]);
+    expect(buttons(right)).toEqual([
+      { label: "向左恢复双栏", expanded: "false", controls: "practice-panel" },
+    ]);
   });
 
   it("未传 controls 或只传一侧时，缺省的一侧不输出 aria-controls", () => {
