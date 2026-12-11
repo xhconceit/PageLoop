@@ -1,22 +1,24 @@
 import { expect, test } from "@playwright/test";
 
-test("应用启动后显示基础组件页", async ({ page }) => {
+test("首页直接显示教材阅读和导入入口", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle("PageLoop");
-  await expect(
-    page.getByRole("heading", { level: 1, name: "基础组件", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "教材阅读" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "导入教材 TXT", exact: true })).toBeVisible();
 });
 
 test("默认窗口首屏可见分栏显隐控件，直达链接在首次加载后定位到标题", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 });
-  await page.goto("/");
+  await page.goto("/components");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "基础组件", exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole("group", { name: "分栏显隐控件", exact: true })).toBeInViewport({
     ratio: 1,
   });
 
   await page.goto("about:blank");
-  await page.goto("/#pager-title");
+  await page.goto("/components#pager-title");
   await expect
     .poll(() =>
       page
@@ -27,7 +29,7 @@ test("默认窗口首屏可见分栏显隐控件，直达链接在首次加载�
 });
 
 test("组件目录按用途分组，每个中英文链接跳转到对应示例", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/components");
   const directory = page.getByRole("navigation", { name: "组件目录" });
   await expect(directory).toBeVisible();
 
@@ -69,7 +71,7 @@ test("组件目录按用途分组，每个中英文链接跳转到对应示例",
     await expect(list.getByRole("link", { name, exact: true })).toBeVisible();
   }
   await directory.getByRole("link", { name: "Button 按钮", exact: true }).click();
-  await expect(page).toHaveURL(/#button-title$/);
+  await expect(page).toHaveURL(/\/components#button-title$/);
   const buttonHeading = page.getByRole("heading", { name: "Button 按钮" });
   await expect
     .poll(() => buttonHeading.evaluate((heading) => Math.abs(heading.getBoundingClientRect().top)))
@@ -78,7 +80,7 @@ test("组件目录按用途分组，每个中英文链接跳转到对应示例",
 
 test("窄屏目录支持键盘展开、Escape 收起回焦与跳转后收起", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/");
+  await page.goto("/components");
   const directory = page.getByRole("navigation", { name: "组件目录" });
   const toggle = directory.getByRole("button", { name: "组件目录" });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -96,7 +98,7 @@ test("窄屏目录支持键盘展开、Escape 收起回焦与跳转后收起", a
   await toggle.press("Enter");
   await expect(link).toBeVisible();
   await link.press("Enter");
-  await expect(page).toHaveURL(/#input-title$/);
+  await expect(page).toHaveURL(/\/components#input-title$/);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(link).toBeHidden();
   await expect(page.getByRole("heading", { name: "Input 输入框" })).toBeInViewport({ ratio: 1 });

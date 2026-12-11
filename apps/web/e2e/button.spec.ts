@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("按钮表直接展示四档尺寸、三种形状和各外观的禁用示例，链接可跳回表头", async ({ page }) => {
-  await page.goto("/#button-title");
+  await page.goto("/components#button-title");
   const section = page.getByRole("region", { name: "Button 按钮", exact: true });
   const table = section.getByRole("table", { name: "Button 按钮", exact: true });
   const variants = ["primary", "ink", "secondary", "danger", "tool", "link"];
@@ -64,12 +64,12 @@ test("按钮表直接展示四档尺寸、三种形状和各外观的禁用示�
   await expect(sizeLink).toHaveAttribute("data-size", "md");
   await expect(sizeLink).toHaveAttribute("href", "#sizes");
   await sizeLink.press("Enter");
-  await expect(page).toHaveURL(/#sizes$/);
+  await expect(page).toHaveURL(/\/components#sizes$/);
   await expect(table.locator("thead")).toBeInViewport();
 });
 
 test("键盘聚焦按钮后点击会收起描边，再用键盘激活会恢复描边", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/components");
   const toggle = page.getByRole("button", { name: "深色模式" });
   await expect(toggle).toBeVisible();
   await page.keyboard.press("Tab");

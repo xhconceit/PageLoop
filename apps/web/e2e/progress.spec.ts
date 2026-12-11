@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`进度表在 ${reducedMotion} 下直接展示三种进度和两种读数样式`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion });
-    await page.goto("/#progress-title");
+    await page.goto("/components#progress-title");
     const section = page.getByRole("region", { name: "Progress 进度条" });
     const table = section.getByRole("table", { name: "进度条读数" });
     const headerRows = table.locator("thead").getByRole("row");

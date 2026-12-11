@@ -1,5 +1,5 @@
-import ComponentExamplesPage from "@pageloop/ui/pages/component-examples";
+import { ReaderPage } from "./features/reader/reader-page";
 
 export default function App() {
-  return <ComponentExamplesPage />;
+  return <ReaderPage />;
 }

@@ -16,7 +16,7 @@ PageLoop 是为使用教材和配套题库自学的人设计的。读到“最�
 
 ## 当前进度
 
-Web 应用的基础工程、首批公共组件和测试配置已就绪。下一步开发教材与题库导入，让学习者按小节找到配套题。[七个开发阶段与当前进度](docs/development-workflow.md)
+已完成 **5.1 导入教材，按节阅读**。学习者可以导入本地 TXT 教材，按目录切换小节、阅读原文。下一步是 **5.2 导入题库，核对所属小节**。[七个开发阶段与当前进度](docs/development-workflow.md)
 
 ## 本地开发
 
@@ -27,13 +27,15 @@ pnpm install
 pnpm dev
 ```
 
-打开终端显示的本地地址。首页目前展示公共组件示例，阅读与答题界面仍待实现。
+打开终端显示的本地地址，首页 `/` 即可导入 UTF-8 编码的本地 TXT 教材。点击目录中的小节标题即可阅读原文。[样例教材《路由选择入门》](examples/路由选择入门.txt)
+
+原有的 `/reader` 地址也可以打开教材阅读页。开发时访问 `/components` 查看公共组件示例。
 
 ## 代码结构
 
 要修改首页，从 `apps/web/src/App.tsx` 开始。阅读、答题和数据存储分别有自己的包目录：
 
-- `packages/reader/` 为教材阅读功能预留。
+- `packages/reader/` 解析 TXT 教材的小节标题与正文。
 - `packages/quiz/` 为答题功能预留。
 - `packages/storage/` 为数据存储预留。
 - `packages/ui/` 放公共组件、主题样式和工具函数。新增或修改组件时参考[公共组件开发规范](docs/ui-components.md)。
@@ -53,4 +55,4 @@ pnpm dev
 pnpm exec playwright install chromium
 ```
 
-运行 `pnpm test:e2e`。测试会打开首页，检查页面标题是否为 `PageLoop`，并确认页面中存在 `#root` 挂载节点。
+运行 `pnpm test:e2e`。浏览器测试覆盖从首页导入样例教材并切换小节的流程，以及 `/components` 示例页中的组件交互。

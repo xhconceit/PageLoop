@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("全选框随子项勾选自动切换 indeterminate 与全选，支持键盘和禁用态", async ({ page }) => {
-  await page.goto("/#checkbox-title");
+  await page.goto("/components#checkbox-title");
   const section = page.getByRole("region", { name: "Checkbox 多选框" });
   const selectAll = section.getByRole("checkbox", { name: "全选" });
   const textbook = section.getByRole("checkbox", { name: "教材" });

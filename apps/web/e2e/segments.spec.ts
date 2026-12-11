@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectIndicatorAligned } from "./expect-indicator-aligned";
 
 test("分段选择和表格中 27 组外观、方向、形状、尺寸与禁用组合都可以直接切换", async ({ page }) => {
-  await page.goto("/#segments-title");
+  await page.goto("/components#segments-title");
   const section = page.getByRole("region", { name: "Segments 分段控件" });
   await expect(section.getByRole("heading", { level: 2 })).toHaveAttribute("id", "segments-title");
   const choices = section.getByRole("group", { name: "时间单位" });
@@ -116,7 +116,7 @@ test("分段选择和表格中 27 组外观、方向、形状、尺寸与禁用�
 });
 
 test("竖排分段滑块在切换时经过中间位置并对齐，减少动态效果时直接就位", async ({ page }) => {
-  await page.goto("/#segments-title");
+  await page.goto("/components#segments-title");
   const table = page.getByRole("table", { name: "Segments 分段控件" });
   const group = table.getByRole("group", { name: "solid 竖排 pill md", exact: true });
   const indicator = group.locator('[data-slot="indicator"]');

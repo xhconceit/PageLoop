@@ -220,7 +220,7 @@ const expectedComponentProps = [
 ];
 
 test("每个组件示例分区都通过表格展示完整的 Props 说明", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/components");
 
   await expect(page.locator("main section:has(> h2[id])")).toHaveCount(
     expectedComponentProps.length,

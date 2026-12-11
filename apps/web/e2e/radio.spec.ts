@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("单选组支持鼠标和方向键切换，单项与整组禁用不可选", async ({ page }) => {
-  await page.goto("/#radio-title");
+  await page.goto("/components#radio-title");
   const section = page.getByRole("region", { name: "Radio 单选框", exact: true });
   const optionA = section.getByRole("radio", { name: "选项 A" });
   const optionB = section.getByRole("radio", { name: "选项 B" });

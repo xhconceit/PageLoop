@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("输入框展示普通文本与搜索两种类型，支持编辑、搜索图标点击聚焦、只读与禁用", async ({
   page,
 }) => {
-  await page.goto("/#input-title");
+  await page.goto("/components#input-title");
   const section = page.getByRole("region", { name: "Input 输入框", exact: true });
   const table = section.getByRole("table", { name: "Input 输入框", exact: true });
   await expect(table.getByRole("columnheader")).toHaveText([
@@ -38,7 +38,7 @@ test("输入框展示普通文本与搜索两种类型，支持编辑、搜索�
 });
 
 test("数量校验在桌面和窄屏下动态关联错误提示，且显隐切换时下方内容位置不变", async ({ page }) => {
-  await page.goto("/#input-title");
+  await page.goto("/components#input-title");
   const section = page.getByRole("region", { name: "Input 输入框", exact: true });
   const quantity = section.getByRole("textbox", { name: "数量（0–32）", exact: true });
   const error = section.getByText("请输入 0 到 32 之间的整数。", { exact: true });

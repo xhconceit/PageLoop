@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectIndicatorAligned } from "./expect-indicator-aligned";
 
 test("标签页表中 24 组按外观、方向、形状与尺寸对照，并可直接切换", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/components");
   const section = page.getByRole("region", { name: "Tabs 标签页", exact: true });
   await expect(section.getByRole("checkbox")).toHaveCount(0);
   await expect(section.getByRole("tablist")).toHaveCount(25);
@@ -59,7 +59,7 @@ test("标签页表中 24 组按外观、方向、形状与尺寸对照，并可�
 });
 
 test("点击标签会切换对应面板，并支持键盘导航", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/components");
   const tabs = page.getByRole("tablist", { name: "标签页示例" });
   const basic = tabs.getByRole("tab", { name: "基本信息" });
   const details = tabs.getByRole("tab", { name: "详情" });
@@ -111,7 +111,7 @@ test("点击标签会切换对应面板，并支持键盘导航", async ({ page 
 });
 
 test("outline rect sm 表中的滑块跟随点击和方向键切换到新标签", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/components");
   const table = page.getByRole("table", { name: "Tabs 标签页类型对照" });
   for (const [direction, nextKey] of [
     ["横排", "ArrowRight"],
@@ -132,7 +132,7 @@ test("outline rect sm 表中的滑块跟随点击和方向键切换到新标签"
 
 test("375px 宽度下按下、释放和键盘切换标签时高度稳定", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 820 });
-  await page.goto("/");
+  await page.goto("/components");
   const tabs = page.getByRole("tablist", { name: "标签页示例" });
   const details = tabs.getByRole("tab", { name: "详情" });
   const preview = tabs.getByRole("tab", { name: "预览" });
@@ -176,7 +176,7 @@ test("375px 宽度下按下、释放和键盘切换标签时高度稳定", async
 
 test("选中胶囊在 no-preference 时滑动并缩放至新标签", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/");
+  await page.goto("/components");
   const tabs = page.getByRole("tablist", { name: "标签页示例" });
   const basic = tabs.getByRole("tab", { name: "基本信息" });
   const preview = tabs.getByRole("tab", { name: "预览" });
@@ -253,7 +253,7 @@ test("选中胶囊在 no-preference 时滑动并缩放至新标签", async ({ pa
 
 test("选中胶囊在 reduce 时直接对齐新标签", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/components");
   const tabs = page.getByRole("tablist", { name: "标签页示例" });
   const basic = tabs.getByRole("tab", { name: "基本信息" });
   const preview = tabs.getByRole("tab", { name: "预览" });

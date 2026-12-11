@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("必选颜色菜单排除当前项，支持禁用选项、清空校验与键盘操作", async ({ page }) => {
-  await page.goto("/#select-title");
+  await page.goto("/components#select-title");
   const section = page.getByRole("region", { name: "Select 下拉选择器" });
   await expect(section.getByRole("listbox")).toHaveCount(0);
   await expect(section.getByRole("combobox")).toHaveCount(2);

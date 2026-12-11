@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("分页器展示默认文案、自定义文案与空状态，鼠标和键盘可翻页并在首尾禁用", async ({ page }) => {
-  await page.goto("/#pager-title");
+  await page.goto("/components#pager-title");
   const section = page.getByRole("region", { name: "Pager 页码分页器" });
   await expect(section.getByRole("navigation")).toHaveCount(3);
 

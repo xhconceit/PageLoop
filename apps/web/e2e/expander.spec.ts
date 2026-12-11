@@ -5,7 +5,7 @@ for (const [collapsed, direction, reverse] of [
   ["right", "右", "左"],
 ] as const) {
   test(`向${direction}收起后仅反向按钮占满胶囊，点击可恢复`, async ({ page }) => {
-    await page.goto("/#expander-title");
+    await page.goto("/components#expander-title");
     const section = page.getByRole("region", { name: "Expander 分栏显隐控件" });
     const controls = section.getByRole("group", { name: "分栏显隐控件", exact: true });
     const buttons = controls.getByRole("button");
@@ -69,7 +69,7 @@ for (const [collapsed, direction, reverse] of [
 }
 
 test("用键盘向两侧收起和恢复时，焦点始终留在可操作按钮上", async ({ page }) => {
-  await page.goto("/#expander-title");
+  await page.goto("/components#expander-title");
   await page.getByRole("button", { name: "深色模式" }).click();
   const controls = page.getByRole("group", { name: "分栏显隐控件", exact: true });
   await controls.getByRole("button", { name: "向左收起" }).focus();
@@ -92,7 +92,7 @@ test("用键盘向两侧收起和恢复时，焦点始终留在可操作按钮�
 test("窄屏下只展示一个可操作控件，减少动态效果时关闭过渡", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/#expander-title");
+  await page.goto("/components#expander-title");
   const section = page.getByRole("region", { name: "Expander 分栏显隐控件" });
   const controls = section.getByRole("group", { name: "分栏显隐控件", exact: true });
   await expect(controls).toHaveCount(1);
