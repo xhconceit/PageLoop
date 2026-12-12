@@ -202,6 +202,22 @@ function ExpanderExample() {
 }
 ```
 
+### 模态弹窗
+
+[Dialog](packages/ui/src/components/dialog.tsx) 用于需要暂时中断当前操作的表单和提示。沿用 [Radix Dialog](https://www.radix-ui.com/primitives/docs/components/dialog) 的焦点管理、键盘交互和标题关联。默认调用和受控表单见[弹窗示例](packages/ui/src/pages/examples/dialog.tsx)，可在 `/components#dialog-title` 操作。
+
+| 组件                           | 属性                                  | 用途与默认行为                                                                                           |
+| ------------------------------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Dialog                         | `open`、`defaultOpen`、`onOpenChange` | 默认关闭。由调用方控制时，配合使用 `open` 和 `onOpenChange`。                                            |
+| DialogTrigger、DialogClose     | `asChild`、`disabled`                 | 默认渲染按钮。组合 Button 时使用 `asChild`，为纯图标操作提供可读名称。                                   |
+| DialogContent                  | `size`                                | 默认 `md`（最大宽度 492px），`sm`（最大宽度 450px）适合短表单。四周至少留 16px，内容超高时在弹窗内滚动。 |
+| DialogHeader、DialogFooter     | `children`、`className`               | 头部纵向排列标题与说明，底部操作靠右排列，窄屏允许换行。                                                 |
+| DialogTitle、DialogDescription | `children`、`asChild`                 | 每个弹窗提供标题。省略说明时，给 DialogContent 传入 `aria-describedby={undefined}`。                     |
+
+DialogContent 内置 Portal 和遮罩。遮罩使用 `bg-overlay`，弹窗使用 `bg-background`、`rounded-xl` 和 `shadow-lg`。开关动画使用 210ms 淡入淡出和缩放，开启减少动态效果后直接切换。
+
+Tab 和 Shift+Tab 在弹窗内循环。Esc 或点击遮罩默认关闭弹窗，焦点返回触发器。需要保留输入时，可在 `onEscapeKeyDown` 或 `onPointerDownOutside` 调用 `preventDefault()`。取消按钮使用 DialogClose，异步提交由业务层在保存成功后关闭。
+
 ### 定义共用样式
 
 - **定义位置**　先检查 `packages/ui/src/styles/theme.css`。已有定义可以复用，需要新增的字号、圆角和阴影放在 `@theme` 中。

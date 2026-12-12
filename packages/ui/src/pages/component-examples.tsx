@@ -5,6 +5,7 @@ import { BadgeExamples } from "./examples/badge";
 import { BannerExamples } from "./examples/banner";
 import { ButtonExamples } from "./examples/button";
 import { CheckboxExamples } from "./examples/checkbox";
+import { DialogExamples } from "./examples/dialog";
 import { ExpanderExamples } from "./examples/expander";
 import { IconExamples } from "./examples/icon";
 import { InputExamples } from "./examples/input";
@@ -78,6 +79,7 @@ const componentExamples = [
     Example: SelectExamples,
   },
   { name: "Input", label: "输入框", category: "表单", id: "input-title", Example: InputExamples },
+  { name: "Dialog", label: "弹窗", category: "操作", id: "dialog-title", Example: DialogExamples },
   { name: "Button", label: "按钮", category: "操作", id: "button-title", Example: ButtonExamples },
 ] as const;
 

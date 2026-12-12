@@ -15,6 +15,7 @@
 /* 默认浅色主题。颜色用途见项目根目录 DESIGN.md 的「颜色的用途」。 */
 :root {
   color-scheme: light;
+  --overlay: color-mix(in srgb, var(--neutral-900) 24%, transparent);
   --background: var(--neutral-50);
   /* 教材正文的纸面底色 */
   --practice-surface: var(--neutral-100);
@@ -47,6 +48,7 @@
 /* 深色主题 */
 .dark {
   color-scheme: dark;
+  --overlay: color-mix(in srgb, var(--neutral-950) 65%, transparent);
   --background: var(--neutral-900);
   /* 教材正文的纸面底色 */
   --practice-surface: var(--neutral-850);
@@ -83,6 +85,7 @@
 
 @theme inline {
   /* 教材、练习面板和文字 */
+  --color-overlay: var(--overlay);
   --color-background: var(--background);
   --color-practice-surface: var(--practice-surface);
   --color-foreground: var(--foreground);
@@ -181,6 +184,8 @@
   --spacing: 4px;
   /* 教材正文最大行宽：max-w-reader = 680px */
   --container-reader: 680px;
+  --container-dialog-sm: 450px;
+  --container-dialog-md: 492px;
 
   /* 圆角：XS 到 XL 采用设计稿示例的半径 */
   --radius-xs: 4px;
