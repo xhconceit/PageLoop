@@ -7,8 +7,10 @@ export function LibraryPage() {
   return (
     <main className="flex h-full flex-col">
       {/* 页面标题 */}
-      <div className="library-container flex items-center justify-between py-8">
-        <h1 className="font-display text-xl">资料库</h1>
+      <div
+        className={`library-container flex items-center justify-between border-b pt-5.5 pb-4 ${hasBook ? "border-transparent" : "border-control-border"}`}
+      >
+        <h1 className="font-display text-xxl">资料库</h1>
       </div>
 
       {/* 根据教材状态显示不同内容 */}

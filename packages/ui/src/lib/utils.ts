@@ -5,7 +5,7 @@ export const cn = createCn({
   extend: {
     theme: {
       radius: ["pill", "circle"],
-      text: ["xxs"],
+      text: ["xxs", "xxl", "display"],
       ease: ["standard", "layout", "spring"],
     },
     classGroups: {

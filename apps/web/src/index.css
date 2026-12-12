@@ -25,3 +25,7 @@
 @utility book-illustration {
   width: clamp(186px, 20vw, 264px);
 }
+
+@utility welcome-gap {
+  column-gap: clamp(30px, 4.5vw, 66px);
+}

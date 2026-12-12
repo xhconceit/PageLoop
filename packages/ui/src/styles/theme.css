@@ -148,6 +148,16 @@
   --text-xl: 24px;
   --text-xl--line-height: var(--leading-tight);
   --text-xl--font-weight: var(--font-weight-bold);
+  --text-xxl: 26px;
+  --text-xxl--line-height: var(--leading-tight);
+  --text-xxl--font-weight: var(--font-weight-semibold);
+
+  /* 空状态展示标题随窗口宽度缩放。 */
+  --text-display: clamp(29px, 2.8vw, 39px);
+  --text-display--line-height: var(--leading-tight);
+  --text-display--font-weight: var(--font-weight-semibold);
+  --text-display--letter-spacing: 0.015em;
+  --leading-welcome: 1.65;
 
   /* 字重 */
   --font-weight-thin: 100;
