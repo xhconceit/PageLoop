@@ -4,3 +4,11 @@
 
 /* Tailwind v4 默认只扫描应用自身源码，这里补充 workspace UI 包。 */
 @source "../../../packages/ui/src";
+
+@utility title-bar-columns {
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+}
+
+@utility title-bar-width {
+  max-width: min(36vw, 540px);
+}

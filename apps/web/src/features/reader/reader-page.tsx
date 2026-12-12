@@ -53,12 +53,7 @@ export function ReaderPage() {
   }
 
   return (
-    <div className="bg-background text-foreground min-h-screen font-sans">
-      <header className="border-control-border border-b">
-        <div className="mx-auto max-w-6xl px-5 py-4 sm:px-8">
-          <span className="font-serif text-lg font-bold">PageLoop</span>
-        </div>
-      </header>
+    <div className="min-h-full">
       <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="min-w-0 text-3xl font-bold wrap-anywhere">{book?.title ?? "教材阅读"}</h1>

@@ -8,7 +8,9 @@ test("首页显示教材和题库导入入口，导入教材前禁用题库按�
   const quizImport = page.getByRole("button", { name: "导入题库 JSON", exact: true });
   await expect(quizImport).toBeVisible();
   await expect(quizImport).toBeDisabled();
-  await expect(page.getByText("先导入 TXT 教材，再导入配套的 JSON 题库。")).toBeVisible();
+  await expect(
+    page.getByRole("main").getByText("先导入 TXT 教材，再导入配套的 JSON 题库。"),
+  ).toBeVisible();
 });
 
 test("访问未知路径时回退到首页阅读页", async ({ page }) => {

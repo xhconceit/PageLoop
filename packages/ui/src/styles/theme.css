@@ -14,6 +14,7 @@
 
 /* 默认浅色主题。颜色用途见项目根目录 DESIGN.md 的「颜色的用途」。 */
 :root {
+  color-scheme: light;
   --background: var(--neutral-50);
   /* 教材正文的纸面底色 */
   --practice-surface: var(--neutral-100);
@@ -45,6 +46,7 @@
 
 /* 深色主题 */
 .dark {
+  color-scheme: dark;
   --background: var(--neutral-900);
   /* 教材正文的纸面底色 */
   --practice-surface: var(--neutral-850);
