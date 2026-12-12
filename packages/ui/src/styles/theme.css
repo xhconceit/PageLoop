@@ -116,7 +116,11 @@
     "Noto Sans SC", "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI",
     sans-serif;
 
-  /* 教材正文：在阅读器切换到宋体模式时使用 */
+  /* 展示标题优先使用原型中的宋体，教材正文保留独立字体栈。 */
+  --font-display:
+    "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", STSong, SimSun, Georgia, serif;
+
+  /* 阅读字体：教材正文和书籍封面 */
   --font-serif:
     "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
 

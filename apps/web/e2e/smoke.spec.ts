@@ -1,7 +1,22 @@
 import { expect, test } from "@playwright/test";
 
-test("首页显示教材和题库导入入口，导入教材前禁用题库按钮", async ({ page }) => {
+test("空资料库的书本插画能加载并随窗口缩放", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
+  const book = page.getByRole("region", { name: "从一本教材开始" }).locator("img");
+  await expect(book).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(() => book.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(book).toHaveCSS("width", "264px");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(book).toHaveCSS("width", "186px");
+  await expect(book).toBeInViewport({ ratio: 1 });
+});
+
+test("从资料库进入教材和题库导入界面，导入教材前禁用题库按钮", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "导入学习资料" }).press("Enter");
   await expect(page).toHaveTitle("PageLoop");
   await expect(page.getByRole("heading", { level: 1, name: "教材阅读" })).toBeVisible();
   await expect(page.getByRole("button", { name: "导入教材 TXT", exact: true })).toBeVisible();
@@ -13,13 +28,13 @@ test("首页显示教材和题库导入入口，导入教材前禁用题库按�
   ).toBeVisible();
 });
 
-test("访问未知路径时回退到首页阅读页", async ({ page }) => {
+test("访问未知路径时回退到资料库首页", async ({ page }) => {
   await page.goto("/not-found");
   await expect(page).toHaveURL(/\/$/);
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: "教材阅读",
+      name: "资料库",
     }),
   ).toBeVisible();
 });

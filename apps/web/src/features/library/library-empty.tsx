@@ -1,0 +1,46 @@
+import { Button } from "@pageloop/ui/components/button";
+import { Icon } from "@pageloop/ui/components/icon";
+import { Link } from "react-router";
+import openBook from "../../assets/illustrations/open-book.svg";
+
+export function LibraryEmpty() {
+  return (
+    <section
+      aria-labelledby="library-empty-title"
+      className="flex min-h-0 flex-1 overflow-auto px-7 py-8"
+    >
+      <div className="desktop:grid-cols-2 desktop:gap-16 m-auto grid items-center gap-8 pb-12">
+        {/* 左侧书本插画 */}
+        <div className="flex justify-center">
+          <img
+            src={openBook}
+            alt=""
+            width={220}
+            height={132}
+            className="book-illustration h-auto max-w-full"
+          />
+        </div>
+
+        {/* 右侧引导内容 */}
+        <div className="desktop:text-left text-center">
+          <h2 id="library-empty-title" className="font-display text-xl">
+            从一本教材开始
+          </h2>
+
+          <p className="text-muted-foreground mt-3 text-xs leading-normal font-normal">
+            选择一份教材和配套的 JSON 题库。
+          </p>
+
+          <Button variant="primary" size="lg" className="mt-5" asChild>
+            <Link to="/reader">
+              <Icon name="plus" />
+              导入学习资料
+            </Link>
+          </Button>
+
+          <p className="text-muted-foreground text-xxs mt-3">教材支持 TXT，题库支持 JSON</p>
+        </div>
+      </div>
+    </section>
+  );
+}

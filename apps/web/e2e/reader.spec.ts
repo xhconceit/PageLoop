@@ -9,6 +9,7 @@ const prefixBody = "当目的地址同时匹配多条路由时，路由器优先
 
 test("从首页导入示例教材，按原书顺序列出小节，切换时只显示当前节原文", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("link", { name: "导入学习资料" }).press("Enter");
 
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "导入教材 TXT", exact: true }).press("Enter");

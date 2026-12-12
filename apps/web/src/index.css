@@ -12,3 +12,16 @@
 @utility title-bar-width {
   max-width: min(36vw, 540px);
 }
+
+@utility library-container {
+  width: min(calc(100% - 32px), 1060px);
+  margin-inline: auto;
+
+  @media (width >= 960px) {
+    width: min(calc(100% - 80px), 1060px);
+  }
+}
+
+@utility book-illustration {
+  width: clamp(186px, 20vw, 264px);
+}
