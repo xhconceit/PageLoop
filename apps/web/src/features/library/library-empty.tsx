@@ -1,7 +1,7 @@
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
-import { Link } from "react-router";
 import openBook from "../../assets/illustrations/open-book.svg";
+import { ImportDialog } from "../import/import-dialog";
 
 export function LibraryEmpty() {
   return (
@@ -31,12 +31,12 @@ export function LibraryEmpty() {
             选择一份教材和配套的 JSON 题库。
           </p>
 
-          <Button variant="ink" size="lg" className="mt-5 px-4" asChild>
-            <Link to="/reader">
+          <ImportDialog>
+            <Button type="button" variant="ink" size="lg" className="mt-5 px-4">
               <Icon name="plus" />
               导入学习资料
-            </Link>
-          </Button>
+            </Button>
+          </ImportDialog>
 
           <p className="text-muted-foreground text-xxs leading-welcome mt-3 font-normal">
             教材支持 TXT，题库支持 JSON

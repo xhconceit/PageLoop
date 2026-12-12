@@ -1,33 +1,36 @@
+import { Button } from "@pageloop/ui/components/button";
+import { Icon } from "@pageloop/ui/components/icon";
+import { ImportDialog } from "../import/import-dialog";
 import { useReaderStore } from "../reader/reader-store";
+import { CurrentMaterial } from "./current-material";
 import { LibraryEmpty } from "./library-empty";
+import { MaterialCatalog } from "./material-catalog";
 
 export function LibraryPage() {
-  const hasBook = useReaderStore((state) => state.book !== null);
+  const materials = useReaderStore((state) => state.materials);
+  const current = materials[0];
 
   return (
     <main className="flex h-full flex-col">
-      {/* 页面标题 */}
       <div
-        className={`library-container flex items-center justify-between border-b pt-5.5 pb-4 ${hasBook ? "border-transparent" : "border-control-border"}`}
+        className={`library-container flex shrink-0 items-center justify-between gap-3 border-b pt-5.5 pb-4 ${current ? "border-transparent" : "border-control-border"}`}
       >
         <h1 className="font-display text-xxl">资料库</h1>
+        {current ? (
+          <ImportDialog>
+            <Button type="button" variant="secondary" className="h-9 px-3">
+              <Icon name="plus" />
+              导入学习资料
+            </Button>
+          </ImportDialog>
+        ) : null}
       </div>
 
-      {/* 根据教材状态显示不同内容 */}
-      {hasBook ? (
+      {current ? (
         <div className="min-h-0 flex-1 overflow-auto">
-          <div className="library-container space-y-6 pb-8">
-            <section className="bg-practice-surface border-control-border rounded-lg border p-8">
-              <h2 className="font-display text-lg">最近学习</h2>
-            </section>
-
-            <section>
-              <h2 className="font-display text-lg">当前教材配套文件</h2>
-            </section>
-
-            <section>
-              <h2 className="font-display text-lg">全部资料</h2>
-            </section>
+          <div className="library-container space-y-6.25 pb-8">
+            <CurrentMaterial key={current.id} material={current} />
+            <MaterialCatalog materials={materials} />
           </div>
         </div>
       ) : (

@@ -7,13 +7,19 @@ const prefixTitle = "1.2 最长前缀匹配";
 const defaultBody = "当目的地址没有匹配到更具体的路由时，路由器可以使用默认路由转发。";
 const prefixBody = "当目的地址同时匹配多条路由时，路由器优先选择前缀最长的那一条。";
 
-test("从首页导入示例教材，按原书顺序列出小节，切换时只显示当前节原文", async ({ page }) => {
+test("从首页仅导入示例教材，按原书顺序列出小节，切换时只显示当前节原文", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "导入学习资料" }).press("Enter");
+  await page.getByRole("button", { name: "导入学习资料" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "导入学习资料" });
+  const start = dialog.getByRole("button", { name: "开始学习" });
+  await expect(start).toBeDisabled();
 
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "导入教材 TXT", exact: true }).press("Enter");
+  await dialog.getByRole("button", { name: "选择教材文件" }).press("Enter");
   await (await chooser).setFiles(routingFile);
+  await expect(start).toBeEnabled();
+  await start.press("Enter");
+  await expect(page).toHaveURL(/\/reader$/);
   await expect(page.getByRole("heading", { level: 1, name: "路由选择入门" })).toBeVisible();
 
   const directory = page.getByRole("navigation", { name: "小节目录" });

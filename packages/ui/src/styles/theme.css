@@ -155,6 +155,14 @@
   --text-xxl--line-height: var(--leading-tight);
   --text-xxl--font-weight: var(--font-weight-semibold);
 
+  /* 资料库分区标题和最近学习的小节标题。 */
+  --text-section: 20px;
+  --text-section--line-height: var(--leading-snug);
+  --text-section--font-weight: var(--font-weight-semibold);
+  --text-feature: clamp(26px, 2.5vw, 34px);
+  --text-feature--line-height: 1.25;
+  --text-feature--font-weight: var(--font-weight-semibold);
+
   /* 空状态展示标题随窗口宽度缩放。 */
   --text-display: clamp(29px, 2.8vw, 39px);
   --text-display--line-height: var(--leading-tight);

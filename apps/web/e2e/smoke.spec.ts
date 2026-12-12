@@ -14,9 +14,8 @@ test("空资料库的书本插画能加载并随窗口缩放", async ({ page }) 
   await expect(book).toBeInViewport({ ratio: 1 });
 });
 
-test("从资料库进入教材和题库导入界面，导入教材前禁用题库按钮", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("link", { name: "导入学习资料" }).press("Enter");
+test("直接打开阅读页仍能选择教材，导入教材前禁用题库按钮", async ({ page }) => {
+  await page.goto("/reader");
   await expect(page).toHaveTitle("PageLoop");
   await expect(page.getByRole("heading", { level: 1, name: "教材阅读" })).toBeVisible();
   await expect(page.getByRole("button", { name: "导入教材 TXT", exact: true })).toBeVisible();

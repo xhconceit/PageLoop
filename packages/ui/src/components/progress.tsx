@@ -8,10 +8,18 @@ type ProgressProps = Omit<
 > & {
   value: number;
   max?: number;
+  size?: "sm" | "md";
   showPercentage?: boolean;
 } & ({ "aria-label": string } | { "aria-labelledby": string });
 
-function Progress({ value, max = 100, showPercentage = true, className, ...props }: ProgressProps) {
+function Progress({
+  value,
+  max = 100,
+  size = "md",
+  showPercentage = true,
+  className,
+  ...props
+}: ProgressProps) {
   const total = Number.isFinite(max) && max > 0 ? max : 100;
   const completed = Number.isFinite(value) ? Math.min(total, Math.max(0, value)) : 0;
   const percent = (completed / total) * 100;
@@ -22,9 +30,20 @@ function Progress({ value, max = 100, showPercentage = true, className, ...props
       value={completed}
       max={total}
       data-slot="progress"
-      className={cn("inline-flex w-fit max-w-full items-center gap-2 align-middle", className)}
+      data-size={size}
+      className={cn(
+        "inline-flex w-fit max-w-full min-w-0 items-center align-middle",
+        size === "sm" ? "gap-2.5" : "gap-2",
+        className,
+      )}
     >
-      <div className="rounded-pill bg-control-border h-1.5 w-27.5 min-w-0 flex-auto overflow-hidden forced-colors:bg-[GrayText] forced-colors:forced-color-adjust-none">
+      <div
+        data-slot="progress-track"
+        className={cn(
+          "rounded-pill bg-control-border min-w-0 flex-auto overflow-hidden forced-colors:bg-[GrayText] forced-colors:forced-color-adjust-none",
+          size === "sm" ? "h-0.75 w-9.5" : "h-1.5 w-27.5",
+        )}
+      >
         <ProgressPrimitive.Indicator
           data-slot="progress-indicator"
           className={cn(
@@ -37,7 +56,10 @@ function Progress({ value, max = 100, showPercentage = true, className, ...props
       {showPercentage ? (
         <span
           aria-hidden="true"
-          className="text-xxs text-muted-foreground shrink-0 font-sans font-normal tabular-nums"
+          className={cn(
+            "text-muted-foreground shrink-0 font-sans font-normal tabular-nums",
+            size === "sm" ? "text-xs" : "text-xxs",
+          )}
         >
           {Math.round(percent)}%
         </span>

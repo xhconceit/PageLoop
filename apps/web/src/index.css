@@ -29,3 +29,27 @@
 @utility welcome-gap {
   column-gap: clamp(30px, 4.5vw, 66px);
 }
+
+@utility recent-study {
+  grid-template-columns: minmax(0, 1fr) 76px;
+  padding-inline: calc(var(--spacing) * 4);
+
+  @media (width >= 640px) {
+    grid-template-columns: minmax(0, 1fr) clamp(138px, 23%, 240px);
+    padding-inline: clamp(22px, 3.4vw, 44px);
+  }
+}
+
+@utility catalog-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 70px;
+  align-items: center;
+  column-gap: 5px;
+  padding-inline: 6px;
+
+  @media (width >= 640px) {
+    grid-template-columns: minmax(0, 1fr) minmax(76px, 18%) minmax(84px, 19%);
+    column-gap: 10px;
+    padding-inline: 12px;
+  }
+}

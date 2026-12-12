@@ -1,0 +1,115 @@
+/* 同一本书在两种主题中保留相同的布面和印刷配色。 */
+.book-cover {
+  display: block;
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  border-radius: 2px 4px 3px 2px;
+  background: repeating-linear-gradient(0deg, #ffffff04 0 1px, transparent 1px 3px), var(--cloth);
+  box-shadow:
+    1px 1px #efede5,
+    2px 2px #c4c1b9,
+    3px 3px var(--cloth),
+    5px 7px 8px -5px #20202055;
+}
+
+.book-cover:not(.book-cover-mini)::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 10px;
+  background: linear-gradient(
+    90deg,
+    #0005,
+    transparent 27%,
+    #fff1 48%,
+    #0003 72%,
+    #fff2 84%,
+    transparent
+  );
+}
+
+.book-cover::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 9px;
+  height: 42%;
+}
+
+.book-cover-mini {
+  border: 1px solid #1e1e1e24;
+  box-shadow:
+    inset 3px 0 #0002,
+    inset 4px 0 #fff2,
+    1px 1px 1px #2e2e2e1a;
+}
+
+.book-cover-mini::after {
+  left: 6px;
+  height: 44%;
+}
+
+.book-cover[data-cloth="ink"] {
+  --cloth: #1c222d;
+  color: #f7f5f0;
+  &::after {
+    background: repeating-radial-gradient(
+      ellipse farthest-corner at 8% 114%,
+      transparent 0 10%,
+      #9da6b5 10.5% 12%,
+      transparent 12.5% 15%
+    );
+  }
+}
+
+.book-cover[data-cloth="slate"] {
+  --cloth: var(--vermilion-700);
+  color: var(--vermilion-50);
+  &::after {
+    background: repeating-linear-gradient(
+      133deg,
+      transparent 0 6%,
+      var(--vermilion-200) 6.5% 10%,
+      transparent 10.5% 14%
+    );
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  }
+}
+
+.book-cover[data-cloth="charcoal"] {
+  --cloth: var(--sage-600);
+  color: #f5f7f6;
+  &::after {
+    background: repeating-linear-gradient(
+      0deg,
+      transparent 0 12%,
+      var(--sage-200) 12.5% 16%,
+      transparent 16.5% 20%
+    );
+    clip-path: polygon(
+      0 70%,
+      24% 70%,
+      24% 47%,
+      49% 47%,
+      49% 23%,
+      74% 23%,
+      74% 0,
+      100% 0,
+      100% 100%,
+      0 100%
+    );
+  }
+}
+
+.book-cover[data-cloth="pewter"] {
+  --cloth: #e8eaee;
+  color: #181c24;
+  &::after {
+    background: repeating-radial-gradient(
+      circle farthest-side at 58% 2%,
+      #7d838f 0 8%,
+      transparent 9% 21%
+    );
+    clip-path: ellipse(57% 94% at 59% 2%);
+  }
+}

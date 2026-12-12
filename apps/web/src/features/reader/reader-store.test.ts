@@ -1,6 +1,6 @@
 import type { Textbook } from "@pageloop/reader";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { ImportedQuiz } from "./quiz-import-summary";
+import type { ImportedQuiz } from "../import/prepare-import";
 import { useReaderStore } from "./reader-store";
 
 const routingBook: Textbook = {
@@ -31,37 +31,92 @@ const routingQuiz: ImportedQuiz = {
 
 describe("useReaderStore", () => {
   beforeEach(() => {
-    useReaderStore.setState({ book: null, quiz: null, selectedSectionIndex: 0 });
+    useReaderStore.setState(useReaderStore.getInitialState());
   });
 
-  it("初始状态为空教材、空题库并选中第一节", () => {
-    const state = useReaderStore.getState();
-    expect(state.book).toBeNull();
-    expect(state.quiz).toBeNull();
-    expect(state.selectedSectionIndex).toBe(0);
+  it("空资料库忽略打开、切换小节和替换题库的请求", () => {
+    const { openMaterial, selectSection, replaceQuiz } = useReaderStore.getState();
+    openMaterial(1);
+    selectSection(1);
+    replaceQuiz(routingQuiz);
+    expect(useReaderStore.getState().materials).toEqual([]);
   });
 
-  it("导入教材、题库并切换小节后更新对应状态", () => {
-    useReaderStore.getState().replaceBook(routingBook);
-    useReaderStore.getState().replaceQuiz(routingQuiz);
-    useReaderStore.getState().selectSection(1);
+  it("一次更新资料名称、文件和配套题库，保留教材原标题", () => {
+    const updates: string[] = [];
+    const unsubscribe = useReaderStore.subscribe((state) => {
+      updates.push(state.materials[0]?.materialName ?? "");
+    });
+    useReaderStore.getState().replaceBook(routingBook, {
+      fileName: "网络.txt",
+      name: " 网络复习 ",
+      quiz: routingQuiz,
+    });
+    unsubscribe();
 
-    const state = useReaderStore.getState();
-    expect(state.book).toEqual(routingBook);
-    expect(state.quiz).toEqual(routingQuiz);
-    expect(state.selectedSectionIndex).toBe(1);
+    expect(updates).toEqual(["网络复习"]);
+    expect(useReaderStore.getState().materials).toEqual([
+      {
+        id: 1,
+        materialName: "网络复习",
+        book: routingBook,
+        bookFileName: "网络.txt",
+        quiz: routingQuiz,
+        selectedSectionIndex: 0,
+      },
+    ]);
   });
 
-  it("更换教材时清空旧题库并重置到第一节", () => {
-    useReaderStore.getState().replaceBook(routingBook);
-    useReaderStore.getState().replaceQuiz(routingQuiz);
-    useReaderStore.getState().selectSection(1);
+  it("新教材从第一节开始，再次打开旧教材恢复它的小节和题库", () => {
+    const { replaceBook, selectSection, replaceQuiz, openMaterial } = useReaderStore.getState();
+    replaceBook(routingBook);
+    selectSection(1);
+    replaceQuiz(routingQuiz);
+    replaceBook(switchingBook, { fileName: "交换.txt" });
 
-    useReaderStore.getState().replaceBook(switchingBook);
+    expect(useReaderStore.getState().materials[0]).toMatchObject({
+      id: 2,
+      book: switchingBook,
+      materialName: "交换基础",
+      quiz: null,
+      selectedSectionIndex: 0,
+    });
 
-    const state = useReaderStore.getState();
-    expect(state.book).toEqual(switchingBook);
-    expect(state.quiz).toBeNull();
-    expect(state.selectedSectionIndex).toBe(0);
+    openMaterial(1);
+    expect(useReaderStore.getState().materials[0]).toMatchObject({
+      book: routingBook,
+      quiz: routingQuiz,
+      selectedSectionIndex: 1,
+    });
+    replaceBook(switchingBook);
+    openMaterial(2);
+    expect(useReaderStore.getState().materials.map((item) => item.id)).toEqual([2, 3, 1]);
+  });
+
+  it("重复导入同名文件时，切换小节和更换题库仅影响当前一份", () => {
+    const { replaceBook, selectSection, replaceQuiz, openMaterial } = useReaderStore.getState();
+    const options = { fileName: "网络.txt", name: "网络复习" };
+    replaceBook(routingBook, options);
+    replaceBook(routingBook, options);
+    openMaterial(1);
+    selectSection(1);
+    replaceQuiz(routingQuiz);
+    openMaterial(2);
+
+    expect(useReaderStore.getState().materials).toMatchObject([
+      { id: 2, selectedSectionIndex: 0, quiz: null },
+      { id: 1, selectedSectionIndex: 1, quiz: routingQuiz },
+    ]);
+  });
+
+  it("无效资料编号和越界小节不会改变当前阅读位置", () => {
+    const { replaceBook, selectSection, openMaterial } = useReaderStore.getState();
+    replaceBook(routingBook);
+    selectSection(1);
+    openMaterial(999);
+    selectSection(-1);
+    selectSection(0.5);
+    selectSection(2);
+    expect(useReaderStore.getState().materials).toMatchObject([{ id: 1, selectedSectionIndex: 1 }]);
   });
 });

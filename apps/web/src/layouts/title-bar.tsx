@@ -7,7 +7,7 @@ import { useTheme } from "../hooks/use-theme";
 export function TitleBar() {
   const { dark, toggleTheme } = useTheme();
   const isReader = useMatch("/reader") !== null;
-  const bookTitle = useReaderStore((state) => state.book?.title);
+  const bookTitle = useReaderStore((state) => state.materials[0]?.book.title);
 
   const title = isReader ? (bookTitle ?? "教材阅读") : "PageLoop · 资料库";
 
@@ -66,7 +66,8 @@ export function TitleBar() {
         >
           <h2 className="mb-3 font-semibold">使用帮助</h2>
           <p className="text-muted-foreground text-sm leading-relaxed">
-            先导入 TXT 教材，再导入配套的 JSON 题库。 点击目录中的小节标题即可阅读对应内容。
+            导入 TXT 教材时可以同时选择 JSON
+            题库。点击目录中的小节即可阅读。返回资料库后，在「全部资料」中切换教材。刷新页面会清空本次导入的资料和进度。
           </p>
         </div>
       </div>

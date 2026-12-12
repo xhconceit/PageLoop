@@ -1,56 +1,19 @@
-import { parseQuiz } from "@pageloop/quiz";
-import { parseTextbook } from "@pageloop/reader";
 import { Banner } from "@pageloop/ui/components/banner";
-import { useRef, useState } from "react";
-import { ImportButton, type ImportKind, readImportFile } from "./local-import";
+import { useRef } from "react";
+import { useMaterialImport } from "../import/use-material-import";
+import { ImportButton } from "./local-import";
 import { QuizImportSummary } from "./quiz-import-summary";
 import { useReaderStore } from "./reader-store";
 
 export function ReaderPage() {
-  const book = useReaderStore((state) => state.book);
-  const quiz = useReaderStore((state) => state.quiz);
-  const selected = useReaderStore((state) => state.selectedSectionIndex);
-  const replaceBook = useReaderStore((state) => state.replaceBook);
-  const replaceQuiz = useReaderStore((state) => state.replaceQuiz);
+  const current = useReaderStore((state) => state.materials[0]);
+  const book = current?.book;
+  const quiz = current?.quiz;
+  const selected = current?.selectedSectionIndex ?? 0;
   const selectSection = useReaderStore((state) => state.selectSection);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState<ImportKind | null>(null);
+  const { importFile, loading, error } = useMaterialImport();
   const sectionHeading = useRef<HTMLHeadingElement>(null);
-  const latestImport = useRef(0);
   const section = book?.sections[selected];
-
-  function applyImport(kind: ImportKind, fileName: string, text: string) {
-    if (kind === "book") {
-      replaceBook(parseTextbook(text, fileName.slice(0, -4) || "未命名教材"));
-    } else {
-      const currentBook = useReaderStore.getState().book;
-      if (currentBook) {
-        replaceQuiz({
-          fileName,
-          questions: parseQuiz(text, currentBook.sections),
-        });
-      }
-    }
-  }
-
-  async function importFile(file: File, kind: ImportKind) {
-    const request = ++latestImport.current;
-    setLoading(kind);
-    setError("");
-    try {
-      const text = await readImportFile(file, kind);
-      if (request !== latestImport.current) {
-        return;
-      }
-      applyImport(kind, file.name, text);
-    } catch (cause) {
-      if (request !== latestImport.current) {
-        return;
-      }
-      setError(cause instanceof Error ? cause.message : "导入失败，请重新选择文件。");
-    }
-    setLoading(null);
-  }
 
   return (
     <div className="min-h-full">

@@ -4,8 +4,10 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  File,
   Plus,
   Search,
+  SquareMenu,
   Upload,
   X,
 } from "lucide-react";
@@ -21,6 +23,8 @@ const icons = {
   "chevron-down": ChevronDown,
   plus: Plus,
   upload: Upload,
+  file: File,
+  "square-menu": SquareMenu,
 } as const;
 
 type IconName = keyof typeof icons;

@@ -31,6 +31,13 @@ const progressProps: readonly PropRow[] = [
     ),
   },
   {
+    name: "size",
+    type: '"sm" | "md"',
+    required: "否",
+    defaultValue: <code>md</code>,
+    description: "小号轨道为 38 × 3px，默认轨道为 110 × 6px。空间不足时轨道可缩短。",
+  },
+  {
     name: "showPercentage",
     type: "boolean",
     required: "否",
@@ -69,26 +76,42 @@ export function ProgressExamples() {
       </h2>
       <ExampleTable
         label="进度条读数"
-        columns={["value", { label: "showPercentage", values: ["true", "false"] }]}
+        columns={["value", "showPercentage", { label: "size", values: ["sm", "md"] }]}
       >
-        {progressStates.map(({ label, value }) => (
-          <tr key={label}>
-            <th scope="row" className="whitespace-nowrap">
-              <code>{value}</code>
-            </th>
-            <td>
-              <Progress value={value} max={5} aria-label={`${label}（显示百分比）`} />
-            </td>
-            <td>
-              <Progress
-                value={value}
-                max={5}
-                showPercentage={false}
-                aria-label={`${label}（隐藏百分比）`}
-              />
-            </td>
-          </tr>
-        ))}
+        {progressStates.flatMap(({ label, value }) =>
+          [true, false].map((showPercentage) => {
+            const name = `${label}（${showPercentage ? "显示百分比" : "隐藏百分比"}）`;
+            return (
+              <tr key={name}>
+                {showPercentage ? (
+                  <th scope="row" rowSpan={2}>
+                    <code>{value}</code>
+                  </th>
+                ) : null}
+                <th scope="row">
+                  <code>{String(showPercentage)}</code>
+                </th>
+                <td>
+                  <Progress
+                    size="sm"
+                    value={value}
+                    max={5}
+                    showPercentage={showPercentage}
+                    aria-label={`小号${name}`}
+                  />
+                </td>
+                <td>
+                  <Progress
+                    value={value}
+                    max={5}
+                    showPercentage={showPercentage}
+                    aria-label={`默认${name}`}
+                  />
+                </td>
+              </tr>
+            );
+          }),
+        )}
       </ExampleTable>
       <PropsTable
         label="Progress Props"

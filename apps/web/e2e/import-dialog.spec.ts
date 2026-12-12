@@ -1,0 +1,68 @@
+import { fileURLToPath } from "node:url";
+import { expect, test } from "@playwright/test";
+
+const bookFile = fileURLToPath(new URL("../../../examples/路由选择入门.txt", import.meta.url));
+const quizFile = fileURLToPath(new URL("../../../examples/路由选择入门.json", import.meta.url));
+
+test("用键盘导入教材和题库，自定义资料名称并保留教材原标题", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "导入学习资料" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "导入学习资料" });
+  const name = dialog.getByRole("textbox", { name: "资料名称" });
+  const start = dialog.getByRole("button", { name: "开始学习" });
+
+  const chooseBook = page.waitForEvent("filechooser");
+  await dialog.getByRole("button", { name: "选择教材文件" }).press("Enter");
+  await (await chooseBook).setFiles(bookFile);
+  await expect(name).toHaveValue("路由选择入门");
+
+  const chooseQuiz = page.waitForEvent("filechooser");
+  await dialog.getByRole("button", { name: "选择配套题库" }).press("Enter");
+  await (await chooseQuiz).setFiles(quizFile);
+  await name.fill("网络层复习");
+  await expect(start).toBeEnabled();
+  await start.press("Enter");
+
+  await expect(page.getByRole("heading", { name: "路由选择入门", level: 1 })).toBeVisible();
+  await expect(page.getByRole("region", { name: "已导入的题库" })).toContainText(
+    "路由选择入门.json",
+  );
+  await page.getByRole("link", { name: /首页|资料库/ }).press("Enter");
+  await expect(page.getByRole("main")).toContainText("网络层复习");
+});
+
+test("窄屏拖入一套资料后，取消校验失败的新导入仍能继续原小节和题库", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "导入学习资料" });
+  const dialog = page.getByRole("dialog", { name: "导入学习资料" });
+  const start = dialog.getByRole("button", { name: "开始学习" });
+  await trigger.click();
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await dialog.getByText(/拖放/).drop({ files: [quizFile, bookFile] });
+  await start.click();
+
+  await page.getByRole("button", { name: "1.2 最长前缀匹配" }).click();
+  await page.getByRole("link", { name: /首页|资料库/ }).click();
+  await trigger.click();
+  await dialog.getByLabel("教材文件", { exact: true }).setInputFiles({
+    name: "另一份教材.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("另一份教材\n\n1.1 默认路由\n\n这里只有第一节。"),
+  });
+  await expect(start).toBeEnabled();
+  await dialog.getByLabel("配套题库", { exact: true }).setInputFiles(quizFile);
+  const error = dialog.getByRole("alert");
+  await expect(error).toContainText(/第\s*2\s*题/);
+  await expect(error).toContainText("1.2 最长前缀匹配");
+  await expect(start).toBeDisabled();
+  await dialog.getByRole("button", { name: "取消" }).click();
+  await expect(trigger).toBeFocused();
+
+  await page.getByRole("link", { name: "继续阅读与做题" }).click();
+  await expect(page.getByRole("heading", { name: "路由选择入门", level: 1 })).toBeVisible();
+  await expect(page.getByRole("article")).toContainText("1.2 最长前缀匹配");
+  await expect(page.getByRole("region", { name: "已导入的题库" })).toContainText(
+    "路由选择入门.json",
+  );
+});

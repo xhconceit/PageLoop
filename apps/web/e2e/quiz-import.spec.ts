@@ -7,8 +7,7 @@ const defaultPrompt = "什么时候会用到默认路由？";
 const prefixPrompt = "一个目的地址同时匹配 /16 和 /24 两条路由，应优先选择哪条？为什么？";
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("link", { name: "导入学习资料" }).press("Enter");
+  await page.goto("/reader");
   await page.getByLabel("导入教材 TXT", { exact: true }).setInputFiles(bookFile);
   const quizImport = page.getByRole("button", { name: "导入题库 JSON", exact: true });
   await expect(quizImport).toBeEnabled();

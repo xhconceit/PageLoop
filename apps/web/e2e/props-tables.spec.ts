@@ -84,7 +84,7 @@ const expectedComponentProps = [
   {
     region: "Progress 进度条",
     table: "Progress Props",
-    props: ["value", "max", "showPercentage", "aria-label", "aria-labelledby", "className"],
+    props: ["value", "max", "size", "showPercentage", "aria-label", "aria-labelledby", "className"],
   },
   {
     region: "Banner 反馈横幅",

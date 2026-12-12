@@ -113,7 +113,9 @@ const [tool, setTool] = useState("画笔");
 
 `Progress` 展示学习进度。章节掌握度可以直接传百分数，书架卡片可以传已读页数和总页数。接口沿用 Radix 的 `value` 和 `max`。参照 React Aria 的做法，由组件根据同一组数值计算填充比例和右侧百分比。[Radix Progress](https://www.radix-ui.com/primitives/docs/components/progress) · [React Aria ProgressBar](https://react-aria.adobe.com/ProgressBar#value)
 
-轨道默认宽 110px、高 6px，轨道与填充的两端都用全圆角。轨道沿用 `control-border`，填充使用 `brand-accent`。右侧间隔 8px，以 `text-muted-foreground` 和等宽数字显示四舍五入后的整数百分比。
+默认尺寸 `md` 的轨道宽 110px、高 6px，右侧间隔 8px 显示 `text-xxs` 读数。资料库列表使用 `sm`，轨道宽 38px、高 3px，右侧间隔 10px 显示 `text-xs`（13px）读数。列宽不足时优先缩短轨道，保留完整读数。
+
+轨道与填充的两端都用全圆角。轨道沿用 `control-border`，填充使用 `brand-accent`。读数使用 `text-muted-foreground`、`font-normal` 和等宽数字，百分比四舍五入到整数。
 
 首次显示时，填充从零延伸到当前进度。数值变化时，从当前宽度平滑过渡到新位置，沿用 `duration-normal`（210ms）和 `ease-layout`。百分比和读屏数值随数据立即更新。开启“减少动态效果”时，填充直接就位。
 
@@ -121,6 +123,7 @@ const [tool, setTool] = useState("画笔");
 | -------------------------------- | --------------------------------- | ------------------ | -------- | ----------------------------------- |
 | 指定当前掌握度或已读页数         | `value`                           | `number`           | 是       | 相对于总量计算进度，从 0 开始       |
 | 按教材页数计算阅读进度           | `max`                             | 大于 0 的 `number` | 否       | 默认 100，传入总页数时按页数计算    |
+| 紧凑列表或常规进度展示           | `size`                            | `"sm" \| "md"`     | 否       | 默认 `md`，同步设置轨道与读数样式   |
 | 页面已有进度文案时隐藏右侧百分比 | `showPercentage`                  | `boolean`          | 否       | 默认 `true`                         |
 | 让读屏识别正在展示的进度         | `aria-label` 或 `aria-labelledby` | `string`           | 至少一个 | 传入名称，或引用页面上已有标题的 ID |
 
@@ -128,6 +131,7 @@ const [tool, setTool] = useState("画笔");
 
 ```tsx
 <Progress aria-label="章节掌握度" value={68} />
+<Progress size="sm" value={selectedSectionIndex + 1} max={book.sections.length} aria-label="阅读进度" />
 <Progress aria-label="阅读进度" value={142} max={318} showPercentage={false} className="w-full" />
 ```
 
@@ -240,6 +244,8 @@ Tab 和 Shift+Tab 在弹窗内循环。Esc 或点击遮罩默认关闭弹窗，�
 | 空资料库欢迎标题           | `text-display`（29–39px） | 600        | `font-display`，行高 1.3，字间距 0.015em，字号随视口宽度按 2.8vw 缩放      |
 | 空资料库引导说明和格式提示 | `text-base` / `text-xxs`  | 400        | `leading-welcome`（1.65）                                                  |
 | 资料库主标题               | `text-xxl`（26px）        | 600        | `font-display`，`leading-tight`（1.3）                                     |
+| 最近学习的小节标题         | `text-feature`（26–34px） | 600        | `font-display`，行高 1.25，字号随视口宽度按 2.5vw 缩放，最多两行           |
+| 资料库分区标题             | `text-section`（20px）    | 600        | `font-display`，`leading-snug`（1.4）                                      |
 | 其他页面主标题             | 20–24px                   | 650 或 700 | `leading-tight`（1.3）                                                     |
 | 标题下方的说明文字         | 13px                      | 400        | `leading-normal`（1.5）                                                    |
 | 教材章节标题               | 17–18px                   | 600 或 650 | `leading-snug`（1.4）                                                      |
