@@ -1,5 +1,21 @@
 @import "./palette.css";
 
+/* 与 Tailwind 内置断点统一使用 rem，确保按宽度排序。像素值按默认 16px 换算。 */
+@theme {
+  --breakpoint-3xs: 24rem;
+  --breakpoint-2xs: 25rem;
+  --breakpoint-xs: 27.5625rem; /* 441px */
+  --breakpoint-xs-plus: 33.1875rem; /* 531px */
+  --breakpoint-md-plus: 60rem; /* 960px */
+}
+
+/* 视口高度与宽高组合。 */
+@custom-variant max-h-xs (@media (height <= 24rem));
+@custom-variant compact (@media (width < --theme(--breakpoint-md-plus)) and (height < 47.5rem));
+@custom-variant compact-wide (
+  @media (30rem <= width < --theme(--breakpoint-md-plus)) and (height <= 25rem)
+);
+
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant field-invalid (&:enabled:is([aria-invalid="true"], :user-invalid));
 @custom-variant segment-active (
@@ -222,7 +238,4 @@
     1
   );
   /* 阻尼弹簧曲线（约 3.8% 轻微过冲后平滑回落） */
-
-  --breakpoint-xs: 441px;
-  --breakpoint-desktop: 960px;
 }

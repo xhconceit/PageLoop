@@ -1,7 +1,7 @@
 @reference "../../index.css";
 
 .study-panes {
-  @variant desktop {
+  @variant md-plus {
     --gap: clamp(20px, 2vw, 32px);
     --reading-width: calc((100% - var(--gap)) * 0.52);
     --panel-width: calc(100% - var(--reading-width) - var(--gap));

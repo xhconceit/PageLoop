@@ -204,7 +204,7 @@ export function CurrentMaterial({ material, label, summary, recent, multiple, re
                 </MaterialLink>
               </Button>
             ) : null}
-            <div className="flex items-center gap-1 max-[440px]:basis-full md:gap-3">
+            <div className="max-xs:basis-full flex items-center gap-1 md:gap-3">
               <Button
                 asChild
                 variant="link"

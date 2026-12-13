@@ -2,7 +2,14 @@ import { Button } from "@pageloop/ui/components/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@pageloop/ui/components/dialog";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Segment, Segments } from "@pageloop/ui/components/segments";
-import { type KeyboardEventHandler, type ReactNode, type Ref, useRef } from "react";
+import {
+  type KeyboardEventHandler,
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { ReadingNote } from "./reader-store";
 
 const tools = [
@@ -26,7 +33,7 @@ export function StudyRail({ ref, active, onSelect, onKeyDown }: RailProps) {
       ref={ref}
       aria-label="学习工具"
       onKeyDown={onKeyDown}
-      className="border-control-border bg-practice-surface/65 absolute inset-y-0 left-full ml-3 flex w-11.5 justify-center border-l py-3"
+      className="border-control-border bg-practice-surface/65 md-plus:flex absolute inset-y-0 left-full ml-3 hidden w-11.5 justify-center border-l py-3"
     >
       <Segments
         variant="elevated"
@@ -39,7 +46,6 @@ export function StudyRail({ ref, active, onSelect, onKeyDown }: RailProps) {
           <Segment
             key={id}
             className="h-11.5 w-9 flex-col gap-1 px-0"
-            id={`open-${id}`}
             aria-expanded={active === id}
             aria-pressed={active === id}
             aria-controls={id}
@@ -69,60 +75,117 @@ export function StudyRail({ ref, active, onSelect, onKeyDown }: RailProps) {
   );
 }
 
-type DrawerProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  tool: StudyTool;
-  onSelect: (tool: StudyTool) => void;
-  onRead: ReadSource;
-  children: (read: ReadSource) => ReactNode;
-};
+type DrawerState = "closed" | "requested" | "open" | "closing";
 
-export function StudyDrawer({ open, onOpenChange, tool, onSelect, children, onRead }: DrawerProps) {
+export function useStudyDrawer(initialRequest: boolean) {
+  const [state, setState] = useState<DrawerState>(initialRequest ? "requested" : "closed");
+  const bar = useRef<HTMLElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  const activeButton = useRef<HTMLButtonElement>(null);
   const afterClose = useRef<(() => void) | null>(null);
 
+  // 仅在直达或打开抽屉期间关注实际入口。工具栏隐藏时解除模态，之后重新出现也不重开。
+  const watchBar = state === "requested" || state === "open";
+  useEffect(() => {
+    const toolbar = bar.current;
+    if (!watchBar || !toolbar) {
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) {
+        opener.current = null;
+        setState("closed");
+      } else {
+        setState((current) => (current === "requested" ? "open" : current));
+      }
+    });
+    observer.observe(toolbar);
+    return () => observer.disconnect();
+  }, [watchBar]);
+
+  return {
+    bar,
+    open: state === "open",
+    active: state === "open" || state === "closing",
+    requestOpen() {
+      if (state === "closed") {
+        setState("requested");
+      }
+    },
+    openFrom(button: HTMLButtonElement) {
+      opener.current = button;
+      setState("open");
+    },
+    close(read?: () => void) {
+      afterClose.current = read ?? null;
+      setState("closing");
+    },
+    finishClose() {
+      setState("closed");
+      // 等抽屉解除焦点限制，再定位正文或返回打开它的按钮。
+      if (afterClose.current) {
+        afterClose.current();
+        afterClose.current = null;
+      } else {
+        const button =
+          opener.current ?? bar.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]');
+        button?.focus({ preventScroll: true });
+      }
+      opener.current = null;
+    },
+  };
+}
+
+type BarProps = {
+  ref: Ref<HTMLElement>;
+  active: StudyTool | null;
+  onSelect: (tool: StudyTool, button: HTMLButtonElement) => void;
+};
+
+export function StudyBar({ ref, active, onSelect }: BarProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <nav
-        aria-label="学习工具"
-        className="border-control-border flex justify-evenly border-t py-1"
-      >
-        {tools.map(({ id, label, icon }) => (
-          <Button
-            key={id}
-            ref={id === tool ? activeButton : undefined}
-            type="button"
-            variant="tool"
-            className="h-10 w-2/5 border-0 bg-transparent"
-            aria-haspopup="dialog"
-            id={`open-${id}`}
-            aria-expanded={open && tool === id}
-            onClick={(event) => {
-              opener.current = event.currentTarget;
-              onSelect(id);
-              onOpenChange(true);
-            }}
-          >
-            <Icon name={icon} />
-            {label}
-          </Button>
-        ))}
-      </nav>
+    <nav
+      ref={ref}
+      aria-label="学习工具"
+      className="border-control-border md-plus:hidden flex justify-evenly border-t py-1"
+    >
+      {tools.map(({ id, label, icon }) => (
+        <Button
+          key={id}
+          type="button"
+          variant="tool"
+          className="h-10 w-2/5 border-0 bg-transparent"
+          aria-haspopup="dialog"
+          id={`open-${id}`}
+          aria-expanded={active === id}
+          onClick={(event) => onSelect(id, event.currentTarget)}
+        >
+          <Icon name={icon} />
+          {label}
+        </Button>
+      ))}
+    </nav>
+  );
+}
+
+type DrawerProps = {
+  open: boolean;
+  onClose: () => void;
+  onClosed: () => void;
+  tool: StudyTool;
+  onSelect: (tool: StudyTool) => void;
+  children: ReactNode;
+};
+
+export function StudyDrawer({ open, onClose, onClosed, tool, onSelect, children }: DrawerProps) {
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
       <DialogContent
         aria-describedby={undefined}
         className="bg-practice-surface slide-in-from-right slide-out-to-right zoom-in-100 zoom-out-100 absolute inset-y-0 right-0 h-full gap-0 overflow-hidden rounded-none border-0 p-0 sm:p-0"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          if (afterClose.current) {
-            // 等抽屉解除焦点限制，再定位正文。
-            opener.current = null;
-            afterClose.current();
-            afterClose.current = null;
-          } else {
-            // 从资料库直达时没有页内触发器，返回底部对应的工具按钮。
-            (opener.current ?? activeButton.current)?.focus({ preventScroll: true });
+          if (!open) {
+            onClosed();
           }
         }}
       >
@@ -147,10 +210,7 @@ export function StudyDrawer({ open, onOpenChange, tool, onSelect, children, onRe
             </Button>
           </DialogClose>
         </div>
-        {children((note) => {
-          afterClose.current = () => onRead(note);
-          onOpenChange(false);
-        })}
+        {children}
       </DialogContent>
     </Dialog>
   );

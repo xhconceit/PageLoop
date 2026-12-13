@@ -101,9 +101,9 @@ export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }:
     <header
       className={`${readingGutter} border-control-border flex h-12.5 shrink-0 items-center gap-1 border-b`}
     >
-      <Icon name="book" className="text-muted-foreground mr-1 max-[400px]:hidden" />
+      <Icon name="book" className="text-muted-foreground max-2xs:hidden mr-1" />
       <span
-        className="desktop:text-md desktop:font-semibold min-w-0 flex-1 truncate text-sm font-semibold"
+        className="md-plus:text-md md-plus:font-semibold min-w-0 flex-1 truncate text-sm font-semibold"
         title={title}
       >
         {title}

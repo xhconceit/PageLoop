@@ -30,7 +30,6 @@ export type ReadingHandle = {
 type ReadingProps = {
   material: LibraryMaterial;
   section: Textbook["sections"][number];
-  concealed: boolean;
   ref: Ref<ReadingHandle>;
   question: QuizQuestion | undefined;
   onLocate: () => void;
@@ -43,7 +42,6 @@ type ReadingProps = {
 export function ReadingPane({
   material,
   section,
-  concealed,
   ref,
   question,
   onLocate,
@@ -120,8 +118,7 @@ export function ReadingPane({
     <section
       id="reading-pane"
       aria-label="教材阅读"
-      className="bg-background desktop:w-(--reading-width) desktop:group-data-[collapsed=right]/panes:w-full desktop:inert:invisible desktop:motion-safe:transition-[width] desktop:motion-safe:duration-210 desktop:motion-safe:ease-layout absolute inset-y-0 left-0 flex min-h-0 w-full min-w-0 flex-col"
-      inert={concealed}
+      className="bg-background md-plus:w-(--reading-width) md-plus:group-data-[collapsed=right]/panes:w-full md-plus:group-data-[collapsed=left]/panes:invisible md-plus:motion-safe:transition-[width] md-plus:motion-safe:duration-210 md-plus:motion-safe:ease-layout absolute inset-y-0 left-0 flex min-h-0 w-full min-w-0 flex-col"
     >
       <ReadingToolbar
         material={material}
@@ -164,7 +161,7 @@ export function ReadingPane({
             onEditNote={editNote}
             scrollRef={textRef}
             size={size}
-            enabled={!concealed && !editingNote}
+            enabled={!editingNote}
             onNote={openNote}
           />
         </article>
@@ -189,16 +186,16 @@ export function ReadingPane({
             type="button"
             variant="tool"
             aria-haspopup="dialog"
-            className="hover:bg-accent-soft hover:text-brand-accent h-11 border-0 bg-transparent px-1.5 font-normal @max-[320px]:px-0"
+            className="hover:bg-accent-soft hover:text-brand-accent h-11 border-0 bg-transparent px-1.5 font-normal @max-xs:px-0"
             onClick={() => openNote(null)}
           >
-            <Icon name="pencil-line" size="sm" className="@max-[320px]:hidden" />
+            <Icon name="pencil-line" size="sm" className="@max-xs:hidden" />
             {currentNote(material, null) ? "编辑笔记" : "记笔记"}
           </Button>
         </div>
         <Pager
           aria-label={pdf ? "教材页码" : "教材小节"}
-          className="[&>button]:bg-practice-surface text-md shrink-0 @max-[400px]:gap-1 @max-[400px]:text-xs @max-[400px]:leading-loose @max-[400px]:font-normal [&>button]:size-8.5 @max-[400px]:[&>button]:size-7"
+          className="[&>button]:bg-practice-surface text-md shrink-0 @max-sm:gap-1 @max-sm:text-xs @max-sm:leading-loose @max-sm:font-normal [&>button]:size-8.5 @max-sm:[&>button]:size-7"
           page={index + 1}
           total={book.sections.length}
           onPageChange={(page) => selectSection(page - 1)}
@@ -214,11 +211,11 @@ export function ReadingPane({
               type="button"
               variant="link"
               size="sm"
-              className="h-11 px-1 @max-[320px]:px-0"
+              className="h-11 px-1 @max-xs:px-0"
               onClick={() => onReturn(returnNumber)}
             >
               <span>
-                回第 {returnNumber} 题<span className="@max-[400px]:hidden">重答</span>
+                回第 {returnNumber} 题<span className="@max-sm:hidden">重答</span>
               </span>
             </Button>
           ) : question ? (
@@ -227,11 +224,11 @@ export function ReadingPane({
               variant="link"
               size="sm"
               aria-label="定位到当前题目出处"
-              className="dark:text-muted-foreground dark:hover:text-foreground h-11 px-1 font-normal @max-[320px]:px-0"
+              className="dark:text-muted-foreground dark:hover:text-foreground h-11 px-1 font-normal @max-xs:px-0"
               onClick={onLocate}
             >
               <span>
-                定位<span className="@max-[400px]:hidden">到当前题目</span>出处
+                定位<span className="@max-sm:hidden">到当前题目</span>出处
               </span>
             </Button>
           ) : null}

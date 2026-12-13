@@ -12,7 +12,7 @@ type PanelProps = {
   readerVisible: boolean;
   onRead: ReadSource;
   onEdit: (request: NoteRequest) => void;
-  onCloseNotes?: () => void;
+  onCloseNotes: (() => void) | undefined;
 };
 
 export function StudyPanels({

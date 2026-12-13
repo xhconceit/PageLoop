@@ -1,9 +1,3 @@
-/* 短屏限制论述题高度，手机横屏时将提交操作移至输入框旁。 */
-@custom-variant essay-short (@media (width < --theme(--breakpoint-desktop)) and (height < 760px));
-@custom-variant essay-wide (
-  @media (480px <= width < --theme(--breakpoint-desktop)) and (height <= 400px)
-);
-
 /* 单选项仅在相邻两项均未选中时绘制分隔线。 */
 @custom-variant between-unchecked (label:not(:has(:checked)) + &:not(:has(:checked)));
 
@@ -12,7 +6,7 @@
   /* 为多选题反馈预留滚动空间，避免上方只剩半个选项。 */
   --feedback-space: min(100cqh, 26rem);
 
-  @variant essay-wide {
+  @variant compact-wide {
     --essay-height: 23dvh;
   }
 }

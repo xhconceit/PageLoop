@@ -45,7 +45,7 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent
         size="sm"
-        className="short:gap-2 short:py-3 gap-3.5 shadow-xl"
+        className="max-h-xs:gap-2 max-h-xs:py-3 gap-3.5 shadow-xl"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           input.current?.focus();
@@ -57,10 +57,12 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
           // 保存首条笔记后，空状态入口已被列表替换。优先把焦点留在当前笔记面板。
           const target = trigger?.isConnected
             ? trigger
-            : (document.querySelector<HTMLElement>(
-                '#notes:not([hidden]) [aria-haspopup="dialog"]',
-              ) ?? document.getElementById("open-notes"));
+            : document.querySelector<HTMLElement>('#notes:not([hidden]) [aria-haspopup="dialog"]');
           target?.focus({ preventScroll: true });
+          // 编辑期间侧栏可能已收起，原按钮无法聚焦时回到底部入口。
+          if (document.activeElement !== target) {
+            document.getElementById("open-notes")?.focus({ preventScroll: true });
+          }
         }}
       >
         <DialogHeader className="shrink-0">
@@ -105,7 +107,7 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
             id={quoteId}
             hidden={!expanded}
             aria-label="原文摘录"
-            className={`${studyScroll} border-brand-accent bg-practice-surface text-muted-foreground short:max-h-12 short:py-1 short:leading-6 max-h-24 shrink-0 overflow-y-auto overscroll-contain rounded-r-md border-l-3 px-3.5 py-2.5 text-sm leading-loose whitespace-pre-wrap`}
+            className={`${studyScroll} border-brand-accent bg-practice-surface text-muted-foreground max-h-xs:max-h-12 max-h-xs:py-1 max-h-xs:leading-6 max-h-24 shrink-0 overflow-y-auto overscroll-contain rounded-r-md border-l-3 px-3.5 py-2.5 text-sm leading-loose whitespace-pre-wrap`}
           >
             {quote}
           </blockquote>
@@ -130,12 +132,12 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
             placeholder="写下你的理解、易错点或补充推导…"
             minRows={3}
             maxRows={6}
-            className="short:py-1 short:leading-6 text-md min-h-16 rounded-lg px-3.5 py-3 leading-loose"
+            className="max-h-xs:py-1 max-h-xs:leading-6 text-md min-h-16 rounded-lg px-3.5 py-3 leading-loose"
             value={content}
             onChange={(event) => setContent(event.currentTarget.value)}
           />
           <DialogFooter className="shrink-0">
-            <span className="text-muted-foreground text-xxs mr-auto max-[24rem]:w-full">
+            <span className="text-muted-foreground text-xxs max-3xs:w-full mr-auto">
               刷新页面后笔记会清空
             </span>
             <DialogClose asChild>

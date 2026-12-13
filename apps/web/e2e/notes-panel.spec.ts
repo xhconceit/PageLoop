@@ -288,6 +288,18 @@ test("从全宽笔记跳到同句的第二处，使用段末按钮修改摘录�
   await expect(notes).toContainText("只在无更具体匹配时使用");
 });
 
+test("双栏添加笔记时缩窄窗口，保存后可从底部笔记按钮继续操作", async ({ page }) => {
+  const { notes } = await openEmptyNotes(page, 960);
+  await notes.getByRole("button", { name: "记本节笔记" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "添加笔记" });
+  await dialog.getByRole("textbox", { name: "笔记内容" }).fill(original);
+  await page.setViewportSize({ width: 959, height: 667 });
+  await dialog.getByRole("button", { name: "保存笔记" }).press("Enter");
+  await expect(page.getByRole("button", { name: "笔记", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(notes.getByRole("listitem")).toContainText(original);
+});
+
 test("编辑笔记时从抽屉切到双栏，输入的草稿可以继续保存到原摘录", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 730 });
   const { notesButton, notes, text } = await openStudyWithExcerpt(page);

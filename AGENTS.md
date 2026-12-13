@@ -1,5 +1,9 @@
 # PageLoop
 
+## 编写界面样式
+
+- 新增或修改页面、公共组件的样式或主题时，先读 [Tailwind CSS 规范](docs/tailwindcss.md)。复用已有组件和主题，使用构建时可扫描的完整类名。
+
 ## 开发公共组件
 
 - 新增或修改公共组件时，先读 `docs/ui-components.md`。从一个实际的页面调用推导 props，组件放在 `packages/ui/src/components/`。

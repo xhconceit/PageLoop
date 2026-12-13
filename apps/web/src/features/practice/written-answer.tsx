@@ -11,10 +11,10 @@ import type { Advance, AnswerProps } from "./practice-question";
 import type { PracticeAnswer } from "./practice-session";
 
 const essayLayout = {
-  form: "essay-wide:grid essay-wide:grid-cols-1 essay-wide:gap-x-3",
-  draft: "essay-wide:mt-0.5",
+  form: "compact-wide:grid compact-wide:grid-cols-1 compact-wide:gap-x-3",
+  draft: "compact-wide:mt-0.5",
   actions:
-    "essay-wide:col-start-2 essay-wide:row-span-2 essay-wide:row-start-1 essay-wide:mt-0 essay-wide:flex-col essay-wide:self-start essay-wide:gap-1",
+    "compact-wide:col-start-2 compact-wide:row-span-2 compact-wide:row-start-1 compact-wide:mt-0 compact-wide:flex-col compact-wide:self-start compact-wide:gap-1",
 };
 
 export function WrittenAnswer({
@@ -90,7 +90,7 @@ export function WrittenAnswer({
         {...(essay ? { rows: 7 } : { minRows: 5, maxRows: 10 })}
         className={
           essay
-            ? "essay-short:h-(--essay-height) essay-short:leading-normal essay-short:min-h-18 text-md min-h-44 leading-loose"
+            ? "compact:h-(--essay-height) compact:leading-normal compact:min-h-18 text-md min-h-44 leading-loose"
             : "text-md leading-relaxed"
         }
         value={draft}

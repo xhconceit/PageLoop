@@ -335,6 +335,30 @@ test("959px 时通过抽屉切换练习和笔记，关闭后恢复焦点与教�
   await expect(text).toHaveJSProperty("scrollTop", 320);
 });
 
+test("全宽练习缩窄后可标注教材，键盘开关练习抽屉后拉宽恢复双栏", async ({ page }) => {
+  const body = "默认路由用于转发没有更具体匹配的数据包。";
+  const { reader, text, practice, practiceButton } = await openStudy(page, 960, body);
+  await page.getByRole("button", { name: "向左收起" }).press("Enter");
+  await expect(reader).toBeHidden();
+
+  await page.setViewportSize({ width: 375, height: 720 });
+  await expect(reader).toBeVisible();
+  await text.getByText(body, { exact: true }).selectText();
+  await reader.getByRole("button", { name: "高亮", exact: true }).click();
+  await expect(text).toBeFocused();
+
+  await practiceButton.press("Enter");
+  const drawer = page.getByRole("dialog", { name: "学习工具" });
+  await expect(drawer).toContainText(firstPrompt);
+  await page.keyboard.press("Escape");
+  await expect(practiceButton).toBeFocused();
+
+  await page.setViewportSize({ width: 960, height: 720 });
+  await expect(reader).toBeVisible();
+  await practice.getByRole("button", { name: "下一题" }).press("Enter");
+  await expect(practice).toContainText(secondPrompt);
+});
+
 test("深色窄屏展开抽屉后拉宽窗口，双栏仍显示原题并可继续操作", async ({ page }) => {
   const { practice, practiceButton, reader } = await openStudy(page, 375);
   await page.getByRole("button", { name: "深色模式" }).click();

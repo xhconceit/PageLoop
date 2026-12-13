@@ -27,8 +27,8 @@ export function PracticePanel({ material, hidden, onRead, review }: PanelProps) 
   return (
     <section id="practice" aria-label="配套练习" hidden={hidden} className={studyPanel}>
       {/* 抽屉的顶部已有练习切换按钮，错题入口与它同排。 */}
-      <div className="desktop:static desktop:h-12.5 absolute top-0 right-14 flex h-14 shrink-0 items-center gap-2">
-        <h2 className="desktop:flex text-md hidden flex-1 items-center gap-2 font-semibold">
+      <div className="md-plus:static md-plus:h-12.5 absolute top-0 right-14 flex h-14 shrink-0 items-center gap-2">
+        <h2 className="md-plus:flex text-md hidden flex-1 items-center gap-2 font-semibold">
           <Icon name="square-check" className="text-brand-accent" />
           配套练习
         </h2>
@@ -162,7 +162,7 @@ function PracticeQuestions({ material, quiz, summary, onRead }: QuestionsProps) 
           aria-label="练习内容"
           // biome-ignore lint/a11y/noNoninteractiveTabindex: 长题干和作答需要允许键盘独立滚动。
           tabIndex={0}
-          className={`${studyScroll} max-desktop:@container-size -mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pt-0.5 pb-5`}
+          className={`${studyScroll} max-md-plus:@container-size -mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pt-0.5 pb-5`}
         >
           <PracticeQuestion
             location={sourceLabel(book, index)}
@@ -260,7 +260,7 @@ type FooterProps = {
 function PracticeFooter({ previous, next, mastered, total, unit }: FooterProps) {
   const selectSection = useReaderStore((state) => state.selectSection);
   return (
-    <footer className="text-muted-foreground desktop:min-h-12 flex min-h-10 shrink-0 items-center justify-between gap-2 text-xs font-normal">
+    <footer className="text-muted-foreground md-plus:min-h-12 flex min-h-10 shrink-0 items-center justify-between gap-2 text-xs font-normal">
       <span role="status" className="tabular-nums">
         全书已掌握 {mastered} / {total} 题
       </span>

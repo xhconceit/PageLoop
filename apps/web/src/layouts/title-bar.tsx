@@ -134,10 +134,10 @@ function UsageGuide({ reading }: { reading: boolean }) {
               <p>
                 点击「目录」切换小节或页码。选中文字可高亮、加下划线或写摘录笔记，页脚的「记笔记」可记录整节或整页的想法。
               </p>
-              <p className="desktop:block hidden">
+              <p className="md-plus:block hidden">
                 点击右侧的「练习」或「笔记」切换面板，使用分隔线上的箭头收起一栏或恢复双栏。
               </p>
-              <p className="desktop:hidden">
+              <p className="md-plus:hidden">
                 点击底部的「练习」或「笔记」打开面板，关闭面板后可继续阅读。
               </p>
               <p>

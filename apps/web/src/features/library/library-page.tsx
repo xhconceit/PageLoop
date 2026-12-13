@@ -43,7 +43,7 @@ export function LibraryPage() {
       {materials.length ? (
         <Suspense
           fallback={
-            <p role="status" className="desktop:px-10 mx-auto w-full max-w-285 px-4 py-5 text-sm">
+            <p role="status" className="md-plus:px-10 mx-auto w-full max-w-285 px-4 py-5 text-sm">
               正在加载资料库…
             </p>
           }
@@ -52,7 +52,7 @@ export function LibraryPage() {
         </Suspense>
       ) : (
         <>
-          <div className="desktop:px-10 mx-auto w-full max-w-285 px-4">
+          <div className="md-plus:px-10 mx-auto w-full max-w-285 px-4">
             <h1 className="border-control-border font-display border-b pt-5.5 pb-4 text-3xl">
               资料库
             </h1>

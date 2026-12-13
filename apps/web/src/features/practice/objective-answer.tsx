@@ -77,7 +77,7 @@ export function ObjectiveAnswer({
           <Choices question={question} values={values} onChange={edit} />
         )}
       </fieldset>
-      <div className="max-desktop:has-data-choice-summary:min-h-(--feedback-space)">
+      <div className="max-md-plus:has-data-choice-summary:min-h-(--feedback-space)">
         {reviewing ? (
           <div ref={feedback} tabIndex={-1} className="mt-3 outline-none">
             <AnswerFeedback

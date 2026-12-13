@@ -100,7 +100,7 @@ function nextRow(key: string, index: number, count: number) {
 
 function CatalogHeader({ compact }: { compact: CatalogEntry | undefined }) {
   return (
-    <div className="desktop:px-10 mx-auto flex w-full max-w-285 shrink-0 items-center justify-between gap-3 border-b border-transparent px-4 pt-5.5 pb-4">
+    <div className="md-plus:px-10 mx-auto flex w-full max-w-285 shrink-0 items-center justify-between gap-3 border-b border-transparent px-4 pt-5.5 pb-4">
       <h1 className={compact ? "sr-only" : "font-display text-3xl"}>资料库</h1>
       {compact ? (
         <QuickActions
@@ -227,7 +227,7 @@ export default function MaterialCatalog({ materials }: { materials: LibraryMater
     <>
       <CatalogHeader compact={compact ? selected : undefined} />
       <div ref={scroll} className="min-h-0 flex-1 overflow-auto">
-        <div className="desktop:px-10 mx-auto w-full max-w-285 space-y-6.25 px-4 pb-8">
+        <div className="md-plus:px-10 mx-auto w-full max-w-285 space-y-6.25 px-4 pb-8">
           {selected ? (
             <CurrentMaterial
               ref={watchCard}
@@ -265,7 +265,7 @@ export default function MaterialCatalog({ materials }: { materials: LibraryMater
                 </Button>
                 <span
                   id="catalog-tip"
-                  className="text-muted-foreground text-xxs desktop:inline hidden font-normal"
+                  className="text-muted-foreground text-xxs md-plus:inline hidden font-normal"
                 >
                   单击选择，双击打开
                 </span>
