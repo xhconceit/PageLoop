@@ -1,6 +1,5 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PdfLayout } from "@pageloop/reader/pdf";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import "./pdf-page.css";
 
 export type PageView = PdfLayout | "pending" | "failed";
 
@@ -143,7 +142,7 @@ export function PdfPage({ layout, zoom, children, margin, onError }: PageProps) 
   );
 
   return (
-    <div className={margin ? "me-(--pdf-note-space)" : "w-full"} ref={stage}>
+    <div ref={stage} data-pdf-margin={margin ? "" : undefined}>
       <figure
         className="relative mx-auto"
         aria-label={`PDF 原版第 ${page.pageNumber} 页`}

@@ -28,7 +28,7 @@ export function PracticePanel({ material, hidden, onRead, review }: PanelProps) 
     <section id="practice" aria-label="配套练习" hidden={hidden} className={studyPanel}>
       {/* 抽屉的顶部已有练习切换按钮，错题入口与它同排。 */}
       <div className="desktop:static desktop:h-12.5 absolute top-0 right-14 flex h-14 shrink-0 items-center gap-2">
-        <h2 className="desktop:flex hidden flex-1 items-center gap-2 text-base font-semibold">
+        <h2 className="desktop:flex text-md hidden flex-1 items-center gap-2 font-semibold">
           <Icon name="square-check" className="text-brand-accent" />
           配套练习
         </h2>
@@ -146,7 +146,7 @@ function PracticeQuestions({ material, quiz, summary, onRead }: QuestionsProps) 
             page={page}
             total={questions.length}
             onPageChange={selectQuestion}
-            className={`${pagerStyles} shrink-0 [&>span]:-order-1 [&>span]:text-(length:--text-12)`}
+            className={`${pagerStyles} [&>span]:text-xxs shrink-0 [&>span]:-order-1 [&>span]:font-normal`}
             labels={{
               previous: "上一题",
               next: "下一题",

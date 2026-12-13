@@ -105,7 +105,7 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
             id={quoteId}
             hidden={!expanded}
             aria-label="原文摘录"
-            className={`${studyScroll} border-brand-accent bg-practice-surface text-muted-foreground short:py-1 short:leading-6 max-h-(--note-excerpt-limit) shrink-0 overflow-y-auto overscroll-contain rounded-r-md border-l-3 px-3.5 py-2.5 text-sm leading-loose whitespace-pre-wrap`}
+            className={`${studyScroll} border-brand-accent bg-practice-surface text-muted-foreground short:max-h-12 short:py-1 short:leading-6 max-h-24 shrink-0 overflow-y-auto overscroll-contain rounded-r-md border-l-3 px-3.5 py-2.5 text-sm leading-loose whitespace-pre-wrap`}
           >
             {quote}
           </blockquote>
@@ -130,7 +130,7 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
             placeholder="写下你的理解、易错点或补充推导…"
             minRows={3}
             maxRows={6}
-            className="short:py-1 short:leading-6 min-h-16 rounded-lg px-3.5 py-3 text-base leading-loose"
+            className="short:py-1 short:leading-6 text-md min-h-16 rounded-lg px-3.5 py-3 leading-loose"
             value={content}
             onChange={(event) => setContent(event.currentTarget.value)}
           />

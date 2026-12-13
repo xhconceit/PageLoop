@@ -1,6 +1,5 @@
 /* 同一本书在两种主题中保留相同的布面和印刷配色。 */
 .book-cover {
-  border-radius: 2px 4px 3px 2px;
   background: repeating-linear-gradient(0deg, #ffffff04 0 1px, transparent 1px 3px), var(--cloth);
   box-shadow:
     1px 1px #efede5,
@@ -9,11 +8,7 @@
     5px 7px 8px -5px #20202055;
 }
 
-.book-cover:not(.book-cover-mini)::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 10px;
+.book-cover::before {
   background: linear-gradient(
     90deg,
     #0005,
@@ -25,24 +20,12 @@
   );
 }
 
-.book-cover::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0 9px;
-  height: 42%;
-}
-
-.book-cover-mini {
-  border: 1px solid #1e1e1e24;
+.book-cover[data-miniature] {
+  border-color: #1e1e1e24;
   box-shadow:
     inset 3px 0 #0002,
     inset 4px 0 #fff2,
     1px 1px 1px #2e2e2e1a;
-}
-
-.book-cover-mini::after {
-  left: 6px;
-  height: 44%;
 }
 
 .book-cover[data-cloth="ink"] {

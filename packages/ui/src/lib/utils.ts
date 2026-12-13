@@ -1,14 +1,11 @@
 import { createCn } from "cn/config";
 
-// 与 theme.css 中自定义的 --text-*、--ease-*、--transition-duration-* 名称保持一致。
+// 与 theme.css 中自定义的 --text-* 和 --ease-* 名称保持一致。
 export const cn = createCn({
   extend: {
     theme: {
-      text: ["xxs"],
+      text: ["xxs", "md"],
       ease: ["standard", "layout", "spring"],
-    },
-    classGroups: {
-      duration: [{ duration: ["fast", "normal", "spring"] }],
     },
   },
 });

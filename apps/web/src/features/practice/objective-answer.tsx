@@ -136,7 +136,7 @@ function Choices({ question, values, onChange }: FieldProps<ChoiceQuestion>) {
             key={key}
             htmlFor={id}
             className={cn(
-              "group duration-fast has-enabled:not-has-checked:hover:bg-control-border/50 has-checked:bg-control relative flex min-h-10.5 items-baseline gap-3 rounded-sm py-2.25 pr-2 pl-3 text-sm leading-normal transition-colors has-checked:shadow-(--choice-shadow) has-enabled:cursor-pointer motion-reduce:transition-none sm:text-(length:--text-16) pointer-coarse:min-h-11",
+              "group has-enabled:not-has-checked:hover:bg-control-border/50 has-checked:bg-control sm:text-md has-checked:inset-ring-brand-accent has-checked:shadow-brand-accent/7 relative flex min-h-10.5 items-baseline gap-3 rounded-sm py-2.25 pr-2 pl-3 text-sm leading-normal transition-colors duration-170 has-checked:shadow-sm has-checked:inset-ring-2 has-enabled:cursor-pointer motion-reduce:transition-none pointer-coarse:min-h-11",
               single &&
                 "between-unchecked:before:absolute between-unchecked:before:inset-x-2 between-unchecked:before:-top-px between-unchecked:before:h-px between-unchecked:before:bg-control-border",
             )}
@@ -197,7 +197,7 @@ function Blanks({ question, values, onChange, marks, reviewing, lockCorrect }: B
               aria-invalid={invalid}
               aria-describedby={invalid ? "answer-message" : undefined}
               disabled={locked}
-              className="disabled:border-control-border disabled:bg-background disabled:text-foreground disabled:aria-invalid:border-error h-9 px-2.25 leading-snug text-(length:--text-16) disabled:cursor-default dark:h-9"
+              className="disabled:border-control-border disabled:bg-background disabled:text-foreground disabled:aria-invalid:border-error text-md h-9 px-2.25 leading-snug disabled:cursor-default dark:h-9"
               onChange={(event) => {
                 const value = event.currentTarget.value;
                 onChange(

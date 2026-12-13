@@ -127,9 +127,9 @@ export default function ComponentExamplesPage() {
           </Button>
         </header>
 
-        <div className="grid grid-cols-1 gap-y-3 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-x-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-x-8">
+        <div className="flex flex-col gap-3 md:flex-row md:gap-6 lg:gap-8">
           <ComponentExamplesNavigation entries={orderedComponentExamples} />
-          <div className="min-w-0 max-md:[&_:is(h2,:focus-visible)]:scroll-mt-14 [&>section:last-child]:min-h-dvh">
+          <div className="min-w-0 md:flex-1 max-md:[&_:is(h2,:focus-visible)]:scroll-mt-14 [&>section:last-child]:min-h-dvh">
             {orderedComponentExamples.map(({ id, Example }) => (
               <Example key={id} />
             ))}

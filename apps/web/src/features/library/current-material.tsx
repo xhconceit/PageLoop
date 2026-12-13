@@ -62,7 +62,7 @@ function RecentProgress({
 }: Pick<CurrentProps, "material" | "summary" | "multiple">) {
   const { id, quiz, notes } = material;
   return (
-    <p className="text-muted-foreground col-span-2 flex min-h-11.5 flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal tabular-nums sm:mt-2 sm:min-h-6">
+    <p className="text-muted-foreground col-span-full flex min-h-11.5 flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal tabular-nums sm:mt-2 sm:min-h-6">
       <span className="max-sm:w-full">
         {readingPosition(material)}
         {quiz ? (
@@ -170,10 +170,10 @@ export function CurrentMaterial({ material, label, summary, recent, multiple, re
       <section
         ref={ref}
         aria-label={context}
-        className="bg-practice-surface border-control-border grid grid-cols-(--recent-columns) items-center gap-2.5 rounded-lg border px-4 py-4 sm:min-h-45 sm:gap-x-5.5 sm:gap-y-4 sm:px-(--recent-inset) sm:py-5"
+        className="bg-practice-surface border-control-border xs:grid-cols-4 grid grid-cols-3 items-center gap-2.5 rounded-lg border p-4 sm:min-h-45 sm:gap-x-5.5 sm:gap-y-4 sm:px-6 sm:py-5 md:px-7 lg:px-9 xl:px-11"
       >
-        <div className="contents min-w-0 sm:block">
-          <div className="min-w-0">
+        <div className="contents min-w-0 sm:col-span-3 sm:block">
+          <div className="xs:col-span-3 col-span-2 min-w-0">
             <p className="text-muted-foreground text-xxs flex items-center gap-2 font-semibold">
               <span className="shrink-0">{context}</span>
               <span aria-hidden="true">·</span>
@@ -184,7 +184,7 @@ export function CurrentMaterial({ material, label, summary, recent, multiple, re
             {/* 切换资料时为小节标题预留两行，避免列表和双击目标移位。 */}
             <h2
               data-multiple={multiple || undefined}
-              className="font-display mt-1.5 line-clamp-2 text-4xl text-balance wrap-anywhere sm:data-multiple:min-h-(--two-lines) sm:data-multiple:content-center"
+              className="font-display mt-1.5 line-clamp-2 text-4xl text-balance wrap-anywhere sm:data-multiple:min-h-18.5 sm:data-multiple:content-center lg:data-multiple:min-h-22.5 xl:data-multiple:min-h-24"
               title={sectionTitle}
             >
               {sectionTitle}
@@ -192,7 +192,7 @@ export function CurrentMaterial({ material, label, summary, recent, multiple, re
           </div>
           <RecentProgress material={material} summary={summary} multiple={multiple} />
         </div>
-        <div className="col-span-2 min-w-0 sm:col-span-1">
+        <div className="col-span-full min-w-0 sm:col-span-3">
           <div className="flex flex-wrap items-center gap-x-1 gap-y-1 md:gap-x-3">
             <Button asChild className="px-3">
               <MaterialLink materialId={id}>{readingAction(recent, quiz)}</MaterialLink>
@@ -237,7 +237,7 @@ export function CurrentMaterial({ material, label, summary, recent, multiple, re
             </div>
           </div>
         </div>
-        <div className="col-start-2 row-start-1 grid place-items-center sm:row-end-3">
+        <div className="-col-start-2 row-start-1 grid place-items-center sm:row-end-3">
           <BookCover id={id} title={book.title} />
         </div>
       </section>

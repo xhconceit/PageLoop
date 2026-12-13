@@ -29,7 +29,7 @@ export function locateSource(
     // 翻到另一页后，等 PDF 的文字层或回退正文就绪，再按摘录的真实位置定位。
     let clear: (() => void) | undefined;
     const ready = new MutationObserver(() => {
-      if (scroll.querySelector(".study-text")) {
+      if (scroll.querySelector("[data-passage]")) {
         ready.disconnect();
         clear = locateSource(scroll, position, excerpt);
       }
@@ -40,7 +40,7 @@ export function locateSource(
       clear?.();
     };
   }
-  const passage = scroll.querySelector(".study-text");
+  const passage = scroll.querySelector("[data-passage]");
   const range = excerpt && passage ? findTextRange(passage, excerpt) : null;
   if (!range) {
     position.top = 0;

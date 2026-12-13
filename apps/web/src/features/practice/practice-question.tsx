@@ -20,7 +20,7 @@ export function QuestionPrompt({ id, ref, children }: PromptProps) {
       id={id}
       ref={ref}
       tabIndex={-1}
-      className="mt-1 mb-3.75 text-base leading-relaxed font-semibold text-pretty wrap-anywhere whitespace-pre-wrap outline-none sm:text-lg sm:leading-relaxed"
+      className="text-md mt-1 mb-3.75 leading-relaxed font-semibold text-pretty wrap-anywhere whitespace-pre-wrap outline-none sm:text-lg sm:leading-relaxed"
     >
       {children}
     </h3>

@@ -44,14 +44,14 @@ function Expander({ collapsed, onCollapsedChange, controls, className, ...props 
       className={cn(
         "border-control-border inline-flex w-fit shrink-0 rounded-full border p-1",
         "bg-practice-surface shadow-xs",
-        "duration-spring ease-spring transition-[height] motion-reduce:transition-none",
+        "ease-spring transition-[height] duration-420 motion-reduce:transition-none",
         centered ? "h-17.5" : "h-19",
         className,
       )}
     >
       <div
         className={cn(
-          "duration-spring ease-spring relative h-full transition-[width] motion-reduce:transition-none",
+          "ease-spring relative h-full transition-[width] duration-420 motion-reduce:transition-none",
           centered ? "w-4.5" : "w-7",
         )}
       >
@@ -75,7 +75,7 @@ function Expander({ collapsed, onCollapsedChange, controls, className, ...props 
               size="xs"
               className={cn(
                 "absolute inset-x-0 h-auto w-full border-0 px-0 after:absolute after:-inset-x-1 after:inset-y-0",
-                "duration-spring ease-spring transition-[top,bottom,opacity,color,background-color,border-color]",
+                "ease-spring transition-[top,bottom,opacity,color,background-color,border-color] duration-420",
                 "motion-reduce:transition-none motion-safe:starting:opacity-0",
                 "button-enabled:hover:bg-accent-soft button-enabled:hover:text-brand-accent dark:button-enabled:hover:bg-brand-accent/15",
                 slotPosition,
@@ -89,7 +89,7 @@ function Expander({ collapsed, onCollapsedChange, controls, className, ...props 
               <Icon
                 name={icon}
                 size={centered ? "sm" : "md"}
-                className="duration-spring ease-spring transition-[width,height] motion-reduce:transition-none"
+                className="ease-spring transition-[width,height] duration-420 motion-reduce:transition-none"
               />
             </Button>
           );

@@ -54,7 +54,7 @@ export function WrittenAnswer({
         ref={comparison}
         tabIndex={-1}
         aria-label="自评对照"
-        className="bg-background border-control-border focus-visible:outline-brand-accent rounded-md border px-3.5 py-3 text-base leading-relaxed wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2 sm:text-(length:--text-16)"
+        className="bg-background border-control-border focus-visible:outline-brand-accent text-md rounded-md border px-3.5 py-3 leading-relaxed wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2"
       >
         <dt className="text-muted-foreground mb-1 text-xs leading-normal font-semibold">
           我的作答
@@ -90,8 +90,8 @@ export function WrittenAnswer({
         {...(essay ? { rows: 7 } : { minRows: 5, maxRows: 10 })}
         className={
           essay
-            ? "essay-short:h-(--essay-height) essay-short:leading-normal min-h-(--essay-min-height) leading-loose text-(length:--text-16)"
-            : "leading-relaxed text-(length:--text-16)"
+            ? "essay-short:h-(--essay-height) essay-short:leading-normal essay-short:min-h-18 text-md min-h-44 leading-loose"
+            : "text-md leading-relaxed"
         }
         value={draft}
         placeholder={

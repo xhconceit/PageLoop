@@ -21,18 +21,15 @@ import {
   useReaderStore,
 } from "./reader-store";
 import { isMarked, type MarkKind, markedRuns, type TextMarks, type TextRange } from "./text-marks";
-import "./reading-text.css";
 
 function markedPart(text: string, offset: number, run: ReturnType<typeof markedRuns>[number]) {
   const part = run.underline ? (
-    <u className="decoration-brand-accent underline decoration-2 underline-offset-(--underline-offset)">
-      {text}
-    </u>
+    <u className="decoration-brand-accent underline decoration-2 underline-offset-4">{text}</u>
   ) : (
     text
   );
   return run.highlight ? (
-    <mark key={offset} className="bg-(--mark-background) text-inherit">
+    <mark key={offset} className="bg-(--amber-200)/65 text-inherit">
       {part}
     </mark>
   ) : (
@@ -84,7 +81,7 @@ function paragraphs(body: string, marks: TextMarks, buttons: Map<number, ReactNo
       blocks.push(
         <p
           key={end}
-          className="data-note-source:bg-accent-soft whitespace-pre-wrap not-first:mt-(--paragraph-gap)"
+          className="data-note-source:bg-accent-soft whitespace-pre-wrap not-first:mt-2.5"
         >
           {line}
           {buttons.get(end)}
@@ -399,7 +396,8 @@ export function ReadingText({
         >
           <div
             ref={passage}
-            className="study-text pdf-text selection:bg-brand-accent/30 absolute inset-0 leading-none text-transparent selection:text-transparent"
+            data-passage="pdf"
+            className="note-source:bg-brand-accent/30 note-source:text-transparent selection:bg-brand-accent/30 absolute inset-0 leading-none text-transparent selection:text-transparent [&_mark]:bg-(--amber-200)/55 [&_u]:underline-offset-2"
           >
             {content}
           </div>
@@ -413,7 +411,8 @@ export function ReadingText({
           ) : null}
           <div
             ref={passage}
-            className="study-text selection:bg-brand-accent/18 font-serif text-base leading-loose font-normal tracking-(--reading-tracking) selection:text-inherit data-[size=大]:text-(length:--text-16) data-[size=小]:text-sm data-[size=特大]:text-lg [&_mark]:rounded-xs dark:[&_mark]:bg-(--amber-dark-highlight)"
+            data-passage="text"
+            className="note-source:bg-brand-accent/25 note-source:text-foreground selection:bg-brand-accent/18 text-md font-serif leading-loose font-normal tracking-wide selection:text-inherit data-[size=大]:text-lg data-[size=小]:text-sm data-[size=特大]:text-xl [&_mark]:rounded-xs dark:[&_mark]:bg-(--amber-dark-highlight)"
             data-size={size}
           >
             {content}
@@ -424,7 +423,7 @@ export function ReadingText({
         <fieldset
           ref={toolbar}
           aria-label="阅读标注"
-          className="bg-background border-control-border absolute z-(--z-popover) w-max rounded-lg border p-1 shadow-md select-none"
+          className="bg-background border-control-border absolute z-40 w-max rounded-lg border p-1 shadow-md select-none"
           onMouseDown={(event) => event.preventDefault()}
           onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget)) {

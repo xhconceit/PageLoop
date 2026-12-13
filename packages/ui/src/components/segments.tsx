@@ -37,7 +37,7 @@ const indicatorVariants = cva(
   [
     "pointer-events-none absolute top-0 left-0 z-0",
     "motion-safe:transition-[transform,width] motion-safe:data-[orientation=vertical]:transition-[transform,height]",
-    "motion-safe:duration-normal motion-safe:ease-in-out motion-reduce:transition-none",
+    "motion-safe:duration-210 motion-safe:ease-in-out motion-reduce:transition-none",
   ],
   {
     variants: {

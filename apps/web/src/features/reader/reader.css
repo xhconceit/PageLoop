@@ -1,0 +1,50 @@
+@reference "../../index.css";
+
+.study-panes {
+  @variant desktop {
+    --gap: clamp(20px, 2vw, 32px);
+    --reading-width: calc((100% - var(--gap)) * 0.52);
+    --panel-width: calc(100% - var(--reading-width) - var(--gap));
+  }
+}
+
+/* 全宽时保留完整点击区域，仅在悬停或键盘聚焦时展开手柄外观。 */
+.study-panes[data-collapsed] .study-divider {
+  & button::after {
+    @apply -inset-1.25;
+  }
+
+  @media (hover: hover) {
+    &:not(:hover, :has(:focus-visible)) {
+      @apply border-transparent bg-transparent shadow-none;
+
+      & button {
+        @apply bg-transparent;
+      }
+
+      &::before {
+        content: "";
+        @apply absolute inset-2.75 rounded-full border border-control-border bg-control shadow-xs;
+      }
+    }
+  }
+}
+
+/* 目录与字号浮层跟随触发按钮，不支持锚点定位时居中显示。 */
+.study-popover {
+  position-anchor: auto;
+  top: anchor(bottom);
+  right: anchor(right);
+  max-height: min(420px, 65dvh);
+}
+
+@supports not (top: anchor(bottom)) {
+  .study-popover {
+    @apply inset-0 m-auto;
+  }
+}
+
+/* PDF 文字层按原页坐标定位，避免浏览器单独放大文字。 */
+[data-passage="pdf"] {
+  text-size-adjust: none;
+}

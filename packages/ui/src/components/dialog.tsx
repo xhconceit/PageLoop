@@ -28,8 +28,8 @@ function DialogContent({ size = "md", className, ...props }: DialogContentProps)
       <Primitive.Overlay
         data-slot="dialog-overlay"
         className={cn(
-          "bg-overlay fixed inset-0 z-(--z-modal) flex items-center justify-center p-4",
-          "motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out fade-in fade-out duration-normal ease-layout",
+          "bg-overlay fixed inset-0 z-100 flex items-center justify-center p-4",
+          "motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out fade-in fade-out ease-layout duration-210",
         )}
       >
         <Primitive.Content
@@ -39,7 +39,7 @@ function DialogContent({ size = "md", className, ...props }: DialogContentProps)
           className={cn(
             "flex max-h-full w-full min-w-0 flex-col gap-5 overflow-y-auto overscroll-contain p-5 sm:p-6",
             "border-control-border bg-background text-foreground rounded-xl border font-sans text-sm wrap-anywhere antialiased shadow-lg",
-            "motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out zoom-in-95 zoom-out-95 duration-normal ease-layout",
+            "motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out zoom-in-95 zoom-out-95 ease-layout duration-210",
             size === "sm" ? "max-w-md" : "max-w-lg",
             className,
           )}

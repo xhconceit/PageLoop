@@ -40,7 +40,7 @@ export function NotesPanel({
   return (
     <section id="notes" aria-label="笔记" hidden={hidden} className={studyPanel}>
       <header className="flex h-12.5 shrink-0 items-center justify-between">
-        <h2 className="flex items-center gap-2 text-base font-semibold">
+        <h2 className="text-md flex items-center gap-2 font-semibold">
           <Icon name="pencil-line" className="text-brand-accent" />
           读书笔记
         </h2>
@@ -109,11 +109,11 @@ export function NotesPanel({
                     </div>
                   </div>
                   {range ? (
-                    <blockquote className="border-brand-accent bg-background text-muted-foreground rounded-r-sm border-l-3 px-3 py-2 text-base leading-relaxed whitespace-pre-wrap">
+                    <blockquote className="border-brand-accent bg-background text-muted-foreground text-md rounded-r-sm border-l-3 px-3 py-2 leading-relaxed whitespace-pre-wrap">
                       {section.body.slice(range.start, range.end)}
                     </blockquote>
                   ) : null}
-                  <p className="text-base leading-loose whitespace-pre-wrap">{content}</p>
+                  <p className="text-md leading-loose whitespace-pre-wrap">{content}</p>
                 </li>
               );
             })}

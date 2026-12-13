@@ -24,6 +24,8 @@ export function TitleBar({ importing }: { importing: boolean }) {
   const isMacOS =
     "isTauri" in window && window.isTauri === true && navigator.userAgent.includes("Macintosh");
 
+  // 左右操作区等宽，让长标题截断后仍在窗口正中。
+  const actionsWidth = "w-16 shrink-0 group-data-macos:w-26 sm:w-28 sm:group-data-macos:w-38";
   const libraryTitle = importing ? "PageLoop · 导入学习资料" : "PageLoop · 资料库";
   const title = isReader ? materialName : libraryTitle;
 
@@ -33,10 +35,10 @@ export function TitleBar({ importing }: { importing: boolean }) {
     <header
       data-macos={isMacOS || undefined}
       data-tauri-drag-region={isMacOS ? "deep" : undefined}
-      className="bg-background border-control-border title-bar from-background to-practice-surface grid h-(--title-bar-height) shrink-0 grid-cols-(--title-columns) items-center gap-2 border-b bg-linear-to-b px-2 select-none sm:gap-3 sm:px-3"
+      className="bg-background border-control-border from-background to-practice-surface group flex h-11 shrink-0 items-center justify-between gap-2 border-b bg-linear-to-b px-2 select-none sm:gap-3 sm:px-3"
     >
       {/* 左侧导航，给 macOS 原生按钮预留空间 */}
-      <div className={isMacOS ? "pl-18" : undefined}>
+      <div className={`${actionsWidth} group-data-macos:pl-18`}>
         {isReader ? (
           <Button
             variant="tool"
@@ -59,14 +61,14 @@ export function TitleBar({ importing }: { importing: boolean }) {
 
       {/* 中间窗口标题 */}
       <div
-        className="text-muted-foreground col-start-2 max-w-(--title-max-width) justify-self-center truncate text-xs font-semibold"
+        className="text-muted-foreground max-w-135 truncate text-xs font-semibold max-2xl:group-data-macos:max-w-9/25"
         title={title}
       >
         {title}
       </div>
 
       {/* 右侧主题和帮助 */}
-      <div className="flex items-center gap-2 justify-self-end">
+      <div className={`${actionsWidth} flex items-center justify-end gap-2`}>
         <Button
           type="button"
           variant="secondary"
@@ -88,7 +90,7 @@ export function TitleBar({ importing }: { importing: boolean }) {
       {/* 弹窗打开时隔离外部点击并保留输入焦点，mousedown 仍需冒泡给 Tauri。 */}
       <div
         aria-hidden="true"
-        className="modal-title-drag pointer-events-auto fixed inset-x-0 top-0 z-(--z-modal) hidden h-(--title-bar-height)"
+        className="modal-title-drag pointer-events-auto fixed inset-x-0 top-0 z-100 hidden h-11"
         data-tauri-drag-region="true"
         onMouseDown={(event) => event.preventDefault()}
         onPointerDown={(event) => event.stopPropagation()}

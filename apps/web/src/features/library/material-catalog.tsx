@@ -16,7 +16,7 @@ import { practiceTarget } from "./practice-target";
 import { recent as recentSort, type Sort, useCatalogView } from "./use-catalog-view";
 
 const catalogColumns =
-  "grid grid-cols-(--catalog-columns) items-center gap-x-1.25 px-1.5 sm:gap-x-2.5 sm:px-3";
+  "grid grid-cols-4 items-center gap-x-1.25 px-1.5 xs:grid-cols-5 sm:gap-x-2.5 sm:px-3 [&>:first-child]:col-span-2 xs:[&>:first-child]:col-span-3";
 
 const names = new Intl.Collator("zh-CN", { numeric: true });
 
@@ -100,7 +100,7 @@ function nextRow(key: string, index: number, count: number) {
 
 function CatalogHeader({ compact }: { compact: CatalogEntry | undefined }) {
   return (
-    <div className="mx-auto flex w-(--library-width) max-w-265 shrink-0 items-center justify-between gap-3 border-b border-transparent pt-5.5 pb-4">
+    <div className="desktop:px-10 mx-auto flex w-full max-w-285 shrink-0 items-center justify-between gap-3 border-b border-transparent px-4 pt-5.5 pb-4">
       <h1 className={compact ? "sr-only" : "font-display text-3xl"}>资料库</h1>
       {compact ? (
         <QuickActions
@@ -227,7 +227,7 @@ export default function MaterialCatalog({ materials }: { materials: LibraryMater
     <>
       <CatalogHeader compact={compact ? selected : undefined} />
       <div ref={scroll} className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto w-(--library-width) max-w-265 space-y-6.25 pb-8">
+        <div className="desktop:px-10 mx-auto w-full max-w-285 space-y-6.25 px-4 pb-8">
           {selected ? (
             <CurrentMaterial
               ref={watchCard}

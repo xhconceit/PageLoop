@@ -10,11 +10,12 @@ it("主题字号可以互相覆盖，同时保留按钮的文字颜色和显式�
   expect(cn("text-primary-foreground font-semibold text-sm", "text-xxs")).toBe(
     "text-primary-foreground font-semibold text-xxs",
   );
+  expect(cn("text-xs text-foreground", "text-md")).toBe("text-foreground text-md");
   expect(cn("text-xxs text-control", "text-xs")).toBe("text-control text-xs");
 });
 
-it("主题过渡时长和缓动曲线可以互相覆盖", () => {
-  expect(cn("duration-fast ease-standard", "duration-spring ease-spring")).toBe(
-    "duration-spring ease-spring",
+it("调用方可以覆盖过渡时长和主题缓动曲线", () => {
+  expect(cn("duration-170 ease-standard", "duration-420 ease-spring")).toBe(
+    "duration-420 ease-spring",
   );
 });

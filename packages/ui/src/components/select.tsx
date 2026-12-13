@@ -209,7 +209,7 @@ function Dropdown({
             align="start"
             sideOffset={4}
             collisionPadding={8}
-            className="border-control-border bg-control text-foreground z-(--z-popover) max-h-(--radix-select-content-available-height) w-(--radix-select-trigger-width) overflow-hidden rounded-md border font-sans shadow-md"
+            className="border-control-border bg-control text-foreground z-40 max-h-(--radix-select-content-available-height) w-(--radix-select-trigger-width) overflow-hidden rounded-md border font-sans shadow-md"
           >
             <Menu.Viewport className="p-1">
               {selection.items.length ? (

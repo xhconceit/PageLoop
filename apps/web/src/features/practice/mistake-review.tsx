@@ -86,7 +86,7 @@ export function MistakeReview({ questions, answers, review, onRead }: ReviewProp
                         <span className="text-muted-foreground block truncate text-xs font-normal">
                           第 {item.number} 题 · {questionTypeLabel(item)} · {item.section}
                         </span>
-                        <span className="mt-1.5 line-clamp-3 text-base wrap-anywhere">
+                        <span className="text-md mt-1.5 line-clamp-3 wrap-anywhere">
                           {item.prompt}
                         </span>
                       </span>
@@ -125,7 +125,7 @@ function AnswerRecord({ question, answer }: { question: QuizQuestion; answer: Pr
   }
   return (
     <>
-      <dl className="bg-background border-control-border space-y-1 rounded-md border px-3.5 py-3 text-base leading-relaxed wrap-anywhere">
+      <dl className="bg-background border-control-border text-md space-y-1 rounded-md border px-3.5 py-3 leading-relaxed wrap-anywhere">
         <dt className="text-muted-foreground text-xs font-semibold">我的作答</dt>
         <dd className="whitespace-pre-wrap">{submittedText(question, submitted)}</dd>
         <dt className="text-muted-foreground border-control-border mt-3 border-t pt-3 text-xs font-semibold">

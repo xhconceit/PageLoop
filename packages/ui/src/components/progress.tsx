@@ -48,7 +48,7 @@ function Progress({
           data-slot="progress-indicator"
           className={cn(
             "bg-brand-accent h-full w-(--progress-width) rounded-full forced-colors:bg-[Highlight]",
-            "duration-normal ease-layout transition-[width] motion-reduce:transition-none motion-safe:starting:w-0",
+            "ease-layout transition-[width] duration-210 motion-reduce:transition-none motion-safe:starting:w-0",
           )}
           style={{ "--progress-width": `${percent}%` } as CSSProperties}
         />

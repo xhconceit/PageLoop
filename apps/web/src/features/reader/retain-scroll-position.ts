@@ -30,7 +30,7 @@ export function retainScrollPosition(element: HTMLElement | null, position = { t
   }
   position.top = element.scrollTop;
   let applied = position.top;
-  const passage = element.querySelector(".study-text[data-size]");
+  const passage = element.querySelector('[data-passage="text"]');
   let anchor: ReturnType<typeof readingAnchor>;
   const remember = () => {
     // 动画的每一帧都可能触发上一次恢复位置产生的滚动事件。

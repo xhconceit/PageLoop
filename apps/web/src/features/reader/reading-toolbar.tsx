@@ -3,8 +3,7 @@ import { Icon } from "@pageloop/ui/components/icon";
 import { Segment, Segments } from "@pageloop/ui/components/segments";
 import { type KeyboardEvent, type ToggleEvent, useRef } from "react";
 import { type LibraryMaterial, sourceLabel, useReaderStore } from "./reader-store";
-import { studyScroll } from "./study-styles";
-import "./reading-toolbar.css";
+import { readingGutter, studyScroll } from "./study-styles";
 
 const sizes = ["小", "标准", "大", "特大"];
 const sizeKey = "pageloop-reading-size";
@@ -67,7 +66,7 @@ type ToolbarProps = {
 };
 
 const popoverStyle =
-  "study-popover fixed m-0 mt-1 overflow-auto overscroll-contain rounded-xl border border-control-border bg-background p-2 text-foreground shadow-md";
+  "study-popover fixed inset-auto m-0 mt-1 max-w-9/10 overflow-auto overscroll-contain rounded-xl border border-control-border bg-background p-2 text-foreground shadow-md";
 
 const toolStyle =
   "h-11 min-w-11 border-0 bg-transparent px-2.5 hover:bg-practice-surface has-[+:popover-open]:bg-accent-soft has-[+:popover-open]:text-brand-accent";
@@ -99,10 +98,12 @@ export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }:
   }
 
   return (
-    <header className="border-control-border flex h-12.5 shrink-0 items-center gap-1 border-b px-(--reading-gutter)">
+    <header
+      className={`${readingGutter} border-control-border flex h-12.5 shrink-0 items-center gap-1 border-b`}
+    >
       <Icon name="book" className="text-muted-foreground mr-1 max-[400px]:hidden" />
       <span
-        className="desktop:text-base desktop:font-semibold min-w-0 flex-1 truncate text-sm font-semibold"
+        className="desktop:text-md desktop:font-semibold min-w-0 flex-1 truncate text-sm font-semibold"
         title={title}
       >
         {title}

@@ -239,7 +239,7 @@ test("同一长段内添加高亮后调整字号和窗口宽度，读到的词�
   await expect.poll(distance).toBeLessThan(80);
   await page.getByRole("button", { name: "正文字号" }).click();
   await page.getByRole("button", { name: "特大", exact: true }).click();
-  await expect(word).toHaveCSS("font-size", "18px");
+  await expect(word).toHaveCSS("font-size", "20px");
   await expect.poll(distance).toBeLessThan(80);
   await page.setViewportSize({ width: 375, height: 720 });
   await expect.poll(() => text.evaluate((el) => el.clientWidth)).toBeLessThanOrEqual(375);

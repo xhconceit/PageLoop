@@ -66,12 +66,12 @@ test("调整四档字号实际改变正文，选择后关闭浮层并回焦", as
   const body = page.getByRole("article").getByText("当目的地址没有匹配到更具体的路由时");
   const toggle = page.getByRole("button", { name: "正文字号" });
   const group = page.getByRole("group", { name: "正文字号" });
-  await expect(body).toHaveCSS("font-size", "15px");
+  await expect(body).toHaveCSS("font-size", "16px");
   for (const [size, pixels] of [
     ["小", "14px"],
-    ["大", "16px"],
-    ["特大", "18px"],
-    ["标准", "15px"],
+    ["大", "18px"],
+    ["特大", "20px"],
+    ["标准", "16px"],
   ] as const) {
     await toggle.press("Enter");
     await group.getByRole("button", { name: size, exact: true }).press("Enter");
@@ -101,7 +101,7 @@ test("从页脚编辑小节笔记，翻节和从资料库继续阅读后仍与�
   await reader.getByRole("button", { name: "上一节" }).click();
   await expect(reader.getByText("当目的地址没有匹配到更具体的路由时")).toHaveCSS(
     "font-size",
-    "18px",
+    "20px",
   );
   await reader.getByRole("button", { name: "编辑笔记" }).click();
   await expect(input).toHaveValue("先看是否有更具体的匹配");

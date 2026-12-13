@@ -10,7 +10,7 @@ const buttonBase = [
   // 基础外观：使用手形指针、1px 边框和半粗体无衬线字体。
   "cursor-pointer border font-sans font-semibold",
   // 动效：颜色变化使用快速过渡，用户开启减少动态效果时关闭过渡。
-  "transition-colors duration-fast ease-standard motion-reduce:transition-none",
+  "transition-colors duration-170 ease-standard motion-reduce:transition-none",
   // 焦点：需要显示焦点时，在按钮外侧 2px 处绘制 2px 宽的主题强调色轮廓。
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent",
   // 禁用态：显示禁止操作的指针，并将按钮的不透明度降至 45%。

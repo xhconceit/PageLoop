@@ -91,7 +91,7 @@ export function ComponentExamplesNavigation({
   return (
     <nav
       aria-label="组件目录"
-      className="border-control-border bg-background sticky top-0 z-(--z-sticky) self-start border-b py-1.5 md:top-4 md:flex md:max-h-[calc(100dvh-2rem)] md:flex-col md:border-r md:border-b-0 md:py-0 md:pr-3"
+      className="border-control-border bg-background sticky top-0 z-10 w-full self-start border-b py-1.5 md:top-4 md:flex md:max-h-[calc(100dvh-2rem)] md:w-56 md:shrink-0 md:flex-col md:border-r md:border-b-0 md:py-0 md:pr-3 lg:w-68"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
           setOpen(false);

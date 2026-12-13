@@ -13,7 +13,7 @@ import {
 import { type ReadingHandle, ReadingPane } from "./reading-pane";
 import { StudyPanels } from "./study-panels";
 import { StudyDrawer, StudyRail, type StudyTool } from "./study-tools";
-import "./study-layout.css";
+import "./reader.css";
 
 const desktopQuery = window.matchMedia("(min-width: 960px)");
 
@@ -172,7 +172,7 @@ function StudyWorkspace({ material, section }: StudyProps) {
   return (
     <main className="desktop:flex-row flex h-full min-h-0 flex-col overflow-hidden">
       <div
-        className="study-panes group/panes relative min-h-0 min-w-0 flex-1"
+        className="study-panes group/panes desktop:ms-4 desktop:me-14.5 relative min-h-0 min-w-0 flex-1 xl:ms-5 2xl:ms-6"
         data-collapsed={collapsed}
       >
         {/* 收起时用 inert 隐藏对应栏，保留布局与滚动位置。 */}
@@ -190,13 +190,15 @@ function StudyWorkspace({ material, section }: StudyProps) {
         />
         {desktop ? (
           <>
-            <Expander
-              className="study-divider absolute top-1/2 left-(--divider-left) z-(--z-content) -translate-1/2"
-              collapsed={collapsed}
-              controls={{ left: "reading-pane", right: "study-panel" }}
-              onCollapsedChange={(next) => showPanel({ ...view, collapsed: next })}
-              onKeyDown={handleEscape}
-            />
+            <div className="motion-safe:ease-layout absolute top-1/2 right-(--panel-width) z-1 flex translate-x-1/2 -translate-y-1/2 group-data-[collapsed=left]/panes:right-full group-data-[collapsed=left]/panes:-mr-5 group-data-[collapsed=right]/panes:right-5 motion-safe:transition-[right,margin-right] motion-safe:duration-210">
+              <Expander
+                className="study-divider"
+                collapsed={collapsed}
+                controls={{ left: "reading-pane", right: "study-panel" }}
+                onCollapsedChange={(next) => showPanel({ ...view, collapsed: next })}
+                onKeyDown={handleEscape}
+              />
+            </div>
             <StudyRail
               ref={rail}
               active={collapsed === "right" ? null : view.tool}
@@ -206,7 +208,7 @@ function StudyWorkspace({ material, section }: StudyProps) {
             <aside
               id="study-panel"
               aria-label="学习面板"
-              className="bg-practice-surface motion-safe:duration-normal motion-safe:ease-layout absolute inset-y-3 right-0 w-(--panel-width) overflow-hidden rounded-xl group-data-[collapsed=left]/panes:w-full inert:invisible motion-safe:transition-[width]"
+              className="bg-practice-surface motion-safe:ease-layout absolute inset-y-3 right-0 w-(--panel-width) overflow-hidden rounded-xl group-data-[collapsed=left]/panes:w-full inert:invisible motion-safe:transition-[width] motion-safe:duration-210"
               inert={collapsed === "right"}
               onKeyDown={handleEscape}
             >
