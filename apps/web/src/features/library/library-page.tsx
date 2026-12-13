@@ -1,10 +1,8 @@
-import { Button } from "@pageloop/ui/components/button";
-import { Icon } from "@pageloop/ui/components/icon";
-import { useEffect } from "react";
-import { ImportDialog } from "../import/import-dialog";
+import { lazy, Suspense, useEffect } from "react";
 import { useReaderStore } from "../reader/reader-store";
 import { LibraryEmpty } from "./library-empty";
-import { MaterialCatalog } from "./material-catalog";
+
+const MaterialCatalog = lazy(() => import("./material-catalog"));
 
 function onLibraryShortcut(event: KeyboardEvent) {
   if (
@@ -39,32 +37,26 @@ export function LibraryPage() {
     return () => window.removeEventListener("keydown", onLibraryShortcut);
   }, []);
   const materials = useReaderStore((state) => state.materials);
-  const current = materials[0];
 
   return (
     <main className="flex h-full flex-col">
-      <div
-        className={`library-container flex shrink-0 items-center justify-between gap-3 border-b pt-5.5 pb-4 ${current ? "border-transparent" : "border-control-border"}`}
-      >
-        <h1 className="font-display text-xxl">资料库</h1>
-        {current ? (
-          <ImportDialog>
-            <Button type="button" variant="secondary" className="h-9 px-3">
-              <Icon name="plus" />
-              导入学习资料
-            </Button>
-          </ImportDialog>
-        ) : null}
-      </div>
-
-      {current ? (
-        <div className="min-h-0 flex-1 overflow-auto">
-          <div className="library-container space-y-6.25 pb-8">
-            <MaterialCatalog materials={materials} />
-          </div>
-        </div>
+      {materials.length ? (
+        <Suspense
+          fallback={
+            <p role="status" className="library-container py-5 text-sm">
+              正在加载资料库…
+            </p>
+          }
+        >
+          <MaterialCatalog materials={materials} />
+        </Suspense>
       ) : (
-        <LibraryEmpty />
+        <>
+          <h1 className="library-container border-control-border font-display text-xxl border-b pt-5.5 pb-4">
+            资料库
+          </h1>
+          <LibraryEmpty />
+        </>
       )}
     </main>
   );

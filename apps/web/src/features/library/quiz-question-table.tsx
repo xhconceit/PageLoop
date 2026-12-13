@@ -5,7 +5,7 @@ export function QuizQuestionTable({ quiz, isPdf }: { quiz: ImportedQuiz; isPdf: 
   const location = isPdf ? "教材页码" : "教材小节";
   return (
     <table aria-label={`题目与${location}`} className="mt-3 w-full text-left text-sm">
-      <thead className="text-muted-foreground text-xs">
+      <thead className="bg-background text-muted-foreground border-control-border sticky top-0 border-b text-xs">
         <tr>
           <th scope="col" className="pr-3 pb-2 whitespace-nowrap">
             题号

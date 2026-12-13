@@ -102,7 +102,11 @@ function StudyWorkspace({ material, section }: StudyProps) {
     retry(number) {
       jumpToQuestion(number);
       retryAnswer(number);
-      setView({ tool: "practice", collapsed: null, beforeNotes: null });
+      setView({
+        tool: "practice",
+        collapsed: collapsed === "left" ? "left" : null,
+        beforeNotes: null,
+      });
       setDrawerOpen(!desktop);
       review.show(null);
     },
@@ -137,9 +141,13 @@ function StudyWorkspace({ material, section }: StudyProps) {
     closePanel();
   }
 
-  function returnToText(note?: ReadingNote) {
+  function returnToText(note?: ReadingNote | "current") {
     if (collapsed === "left") {
       setView({ ...view, collapsed: null });
+    }
+    if (note === "current") {
+      requestAnimationFrame(() => reader.current?.focus());
+      return;
     }
     if (note) {
       visitNote(note);
@@ -202,6 +210,7 @@ function StudyWorkspace({ material, section }: StudyProps) {
                 review={review}
                 material={material}
                 tool={view.tool}
+                readerVisible={collapsed !== "left"}
                 onRead={returnToText}
                 onEdit={setNoteDraft}
                 onCloseNotes={closePanel}
@@ -223,6 +232,7 @@ function StudyWorkspace({ material, section }: StudyProps) {
               review={review}
               material={material}
               tool={view.tool}
+              readerVisible={false}
               onRead={read}
               onEdit={setNoteDraft}
             />

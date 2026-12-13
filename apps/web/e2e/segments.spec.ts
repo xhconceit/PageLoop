@@ -1,6 +1,42 @@
 import { expect, test } from "@playwright/test";
 import { expectIndicatorAligned } from "./expect-indicator-aligned";
 
+test("窄屏分段对照表先展示完整示例，键盘可浏览配置、尺寸和禁用列", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 750 });
+  await page.goto("/components#segments-title");
+  const section = page.getByRole("region", { name: "Segments 分段控件" });
+  const table = section.getByRole("table", { name: "Segments 分段控件" });
+  const sample = table.getByRole("group", { name: "solid 横排 pill sm" });
+  await expect(sample).toBeInViewport({ ratio: 1 });
+  await expect(section.getByText("左右滑动查看全部列")).toBeInViewport({ ratio: 1 });
+  await sample.getByRole("button", { name: "周" }).click();
+  const left = section.getByRole("button", { name: "向左浏览" });
+  const right = section.getByRole("button", { name: "向右浏览" });
+  await left.press("Enter");
+  await expect(table.getByRole("columnheader", { name: "variant" })).toBeInViewport({ ratio: 1 });
+  await expect(left).toBeDisabled();
+  await expect(left).toBeFocused();
+  await right.press("Enter");
+  await expect(sample.getByRole("button", { name: "周" })).toHaveAttribute("aria-pressed", "true");
+  await expect(sample).toBeInViewport({ ratio: 1 });
+  await right.press("Enter");
+  await expect(table.getByRole("group", { name: "solid 横排 pill md" })).toBeInViewport({
+    ratio: 1,
+  });
+  await right.press("Enter");
+  await expect(table.getByRole("group", { name: "solid 禁用" })).toBeInViewport({ ratio: 1 });
+  await expect(right).toBeDisabled();
+  await expect(right).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const month = table
+    .getByRole("group", { name: "solid 横排 pill md" })
+    .getByRole("button", { name: "月" });
+  await month.focus();
+  await page.setViewportSize({ width: 320, height: 750 });
+  await expect(month).toBeFocused();
+  await expect(month).toBeInViewport({ ratio: 1 });
+});
+
 test("分段选择和表格中 27 组外观、方向、形状、尺寸与禁用组合都可以直接切换", async ({ page }) => {
   await page.goto("/components#segments-title");
   const section = page.getByRole("region", { name: "Segments 分段控件" });

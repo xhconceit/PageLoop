@@ -2,7 +2,7 @@ import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Segment, Segments } from "@pageloop/ui/components/segments";
 import { type KeyboardEvent, type ToggleEvent, useRef } from "react";
-import { type LibraryMaterial, useReaderStore } from "./reader-store";
+import { type LibraryMaterial, sourceLabel, useReaderStore } from "./reader-store";
 
 const sizes = ["小", "标准", "大", "特大"];
 const sizeKey = "pageloop-reading-size";
@@ -71,8 +71,9 @@ export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }:
   const { book, selectedSectionIndex: index } = material;
   const pdf = book.format === "PDF";
   const sizeLabel = pdf ? "PDF 缩放" : "正文字号";
-  const chapter = book.sections[index]?.title.match(/^(\d+)\./)?.[1];
-  const title = chapter ? `第 ${chapter} 章 · ${material.materialName}` : material.materialName;
+  const section = book.sections[index]?.title;
+  const page = pdf ? sourceLabel(book, index) : null;
+  const title = page && section && page !== section ? `${page} · ${section}` : section;
   const selectSection = useReaderStore((state) => state.selectSection);
   const directory = useRef<HTMLElement>(null);
   const fontMenu = useRef<HTMLDivElement>(null);
@@ -92,7 +93,7 @@ export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }:
 
   return (
     <header className="study-inset border-control-border flex h-12.5 shrink-0 items-center gap-1 border-b">
-      <Icon name="book" className="text-muted-foreground mr-1" />
+      <Icon name="book" className="text-muted-foreground mr-1 max-[400px]:hidden" />
       <span
         className="desktop:text-base desktop:font-semibold min-w-0 flex-1 truncate text-sm font-semibold"
         title={title}

@@ -1,6 +1,26 @@
 import { expect, test } from "@playwright/test";
 import { expectIndicatorAligned } from "./expect-indicator-aligned";
 
+test("窄屏标签对照表可横向浏览，方向键仍切换标签，放宽后回到完整表头", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 750 });
+  await page.goto("/components#tabs-title");
+  const section = page.getByRole("region", { name: "Tabs 标签页", exact: true });
+  const first = section.getByRole("tablist", { name: "solid 横排 pill sm" });
+  await expect(first).toBeInViewport({ ratio: 1 });
+  await first.getByRole("tab", { name: "常规" }).press("ArrowRight");
+  await expect(first.getByRole("tab", { name: "通知" })).toBeFocused();
+  const next = section.getByRole("button", { name: "向右浏览" });
+  await next.click();
+  await expect(section.getByRole("tablist", { name: "solid 横排 pill md" })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(next).toBeDisabled();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(next).toBeHidden();
+  await expect(section.getByRole("columnheader", { name: "variant" })).toBeInViewport({ ratio: 1 });
+  await expect(first.getByRole("tab", { name: "通知" })).toHaveAttribute("aria-selected", "true");
+});
+
 test("标签页表中 24 组按外观、方向、形状与尺寸对照，并可直接切换", async ({ page }) => {
   await page.goto("/components");
   const section = page.getByRole("region", { name: "Tabs 标签页", exact: true });

@@ -127,7 +127,7 @@ function changeAnswer(number: number, action: AnswerAction) {
   };
 }
 
-function sameQuiz(current: ImportedQuiz | null, next: ImportedQuiz) {
+export function sameQuiz(current: ImportedQuiz | null, next: ImportedQuiz) {
   // 比较解析后的完整题目，包含各题型的选项、答案、填空标签和解析。
   return (
     current?.fileName === next.fileName &&

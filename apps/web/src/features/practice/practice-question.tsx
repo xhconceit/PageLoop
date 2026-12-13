@@ -8,6 +8,25 @@ import { WrittenAnswer } from "./written-answer";
 
 export type Advance = { resume: boolean; go: () => void };
 
+type PromptProps = {
+  id: string;
+  ref?: Ref<HTMLHeadingElement>;
+  children: string;
+};
+
+export function QuestionPrompt({ id, ref, children }: PromptProps) {
+  return (
+    <h3
+      id={id}
+      ref={ref}
+      tabIndex={-1}
+      className="mt-1 mb-3.75 text-base leading-relaxed font-semibold text-pretty wrap-anywhere whitespace-pre-wrap outline-none sm:text-lg sm:leading-relaxed"
+    >
+      {children}
+    </h3>
+  );
+}
+
 export type AnswerProps<T extends QuizQuestion> = {
   question: T;
   answer: PracticeAnswer | undefined;
@@ -43,7 +62,13 @@ export function PracticeQuestion({
   const answer = answers[number];
   const comparing = !("answer" in question) && answer?.submitted != null && !answer.retrying;
   const read = (
-    <Button type="button" variant="link" size="sm" className="font-normal" onClick={onRead}>
+    <Button
+      type="button"
+      variant="link"
+      size="sm"
+      className="dark:text-muted-foreground dark:hover:text-foreground font-normal"
+      onClick={onRead}
+    >
       {answer?.result === "incorrect" ? "回看原文" : "回到教材原文"}
     </Button>
   );
@@ -83,14 +108,9 @@ export function PracticeQuestion({
           )}
         </div>
       </div>
-      <h3
-        id="practice-prompt"
-        ref={heading}
-        tabIndex={-1}
-        className="mt-1 mb-3.75 text-base leading-relaxed font-semibold text-pretty wrap-anywhere whitespace-pre-wrap outline-none sm:text-lg sm:leading-relaxed"
-      >
+      <QuestionPrompt id="practice-prompt" ref={heading}>
         {prompt}
-      </h3>
+      </QuestionPrompt>
       {"answer" in question ? (
         <ObjectiveAnswer question={question} {...controls} />
       ) : (

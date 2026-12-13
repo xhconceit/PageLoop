@@ -72,6 +72,30 @@ test("回看多次答错的选择题，跨节定位唯一摘录并返回原题�
   await expect(draft).toBeChecked();
 });
 
+test("全宽回看错题后重答仍只显示练习，主动回看原文时恢复双栏", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 650 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { mistakes, review, content, reader } = await start(page, ".txt", "-混合题库.json");
+  const choice = content.getByRole("radio", { name: /A 有更具体/ });
+  await choice.press("Space");
+  await content.getByRole("button", { name: "提交答案" }).press("Enter");
+  await mistakes.press("Enter");
+  await review.getByRole("button", { name: /第 1 题/ }).press("Enter");
+  await page.getByRole("button", { name: "向左收起" }).press("Enter");
+  await expect(reader).toBeHidden();
+
+  await review.getByRole("button", { name: "重新作答" }).press("Enter");
+  await expect(content.getByRole("heading")).toBeFocused();
+  await expect(choice).toBeChecked();
+  await expect(reader).toBeHidden();
+  await expect(page.getByRole("button", { name: "向右恢复双栏" })).toBeVisible();
+
+  await content.getByRole("button", { name: "回看原文" }).press("Enter");
+  await expect(reader).toBeFocused();
+  await expect(reader).toContainText("1.1 默认路由");
+  await expect(content.getByRole("button", { name: "取消重答" })).toBeVisible();
+});
+
 test("窄屏回看简答错题，没有摘录时定位小节，返回重答可取消并保留原自评", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 650 });
   const { practice, review, content, reader, home } = await start(page, ".txt", ".json");

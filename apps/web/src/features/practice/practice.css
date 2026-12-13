@@ -32,6 +32,56 @@
   font-size: 1rem;
 }
 
+.practice-essay {
+  min-height: 11rem;
+}
+
+/* 留出将多选对照区滚至顶端的空间，避免上方只剩半个选项。 */
+@media (width < 960px) {
+  .practice-content {
+    container-type: size;
+  }
+
+  .practice-result:has(.practice-choice-summary) {
+    min-height: min(100cqh, 26rem);
+  }
+}
+
+/* 短屏为题干和提交操作留出空间，较长的草稿在输入框内滚动。 */
+@media (width < 960px) and (height < 760px) {
+  .practice-essay {
+    min-height: 4.5rem;
+    height: 28dvh;
+    line-height: 1.5;
+  }
+}
+
+/* 手机横屏将操作放在输入框旁，保留可同时读到题干和作答的空间。 */
+@media (480px <= width < 960px) and (height <= 400px) {
+  .practice-essay-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+
+  .practice-essay {
+    height: 23dvh;
+  }
+
+  .practice-essay-form .practice-draft {
+    margin-top: 2px;
+  }
+
+  .practice-essay-form .practice-written-actions {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: start;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 0;
+  }
+}
+
 @media (width >= 640px) {
   .practice-choice,
   .practice-comparison {

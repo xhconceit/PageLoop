@@ -102,6 +102,25 @@ test("组件目录按用途分组，每个中英文链接跳转到对应示例",
     .toBeLessThanOrEqual(1);
 });
 
+test("窄屏下用 Shift+Tab 回到上一组标签时，焦点露在固定目录下方", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 620 });
+  await page.goto("/components#tabs-title");
+  const directory = page.getByRole("navigation", { name: "组件目录" });
+  const previous = page
+    .getByRole("tablist", { name: "elevated 竖排 pill md" })
+    .getByRole("tab", { name: "常规" });
+  await page
+    .getByRole("tablist", { name: "elevated 竖排 rect sm" })
+    .getByRole("tab", { name: "常规" })
+    .focus();
+  // 模拟向下滚动表格，将上一行的标签放在固定目录后面。
+  await previous.evaluate((tab) => window.scrollBy(0, tab.getBoundingClientRect().top - 8));
+  await page.keyboard.press("Shift+Tab");
+  await expect(previous).toBeFocused();
+  const bottom = await directory.evaluate((nav) => nav.getBoundingClientRect().bottom);
+  expect(await previous.evaluate((tab) => tab.getBoundingClientRect().top)).toBeGreaterThan(bottom);
+});
+
 test("窄屏目录支持键盘展开、Escape 收起回焦与跳转后收起", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/components");

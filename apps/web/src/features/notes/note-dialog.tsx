@@ -10,7 +10,7 @@ import {
 } from "@pageloop/ui/components/dialog";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Textarea } from "@pageloop/ui/components/textarea";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { type LibraryMaterial, type ReadingNote, useReaderStore } from "../reader/reader-store";
 import type { TextRange } from "../reader/text-marks";
 
@@ -33,6 +33,8 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
   const source = material.book.sections[note?.sectionIndex ?? material.selectedSectionIndex];
   const title = source?.title;
   const quote = range && source?.body.slice(range.start, range.end);
+  const quoteId = useId();
+  const [expanded, setExpanded] = useState(true);
   const [open, setOpen] = useState(true);
   const [content, setContent] = useState(note?.content ?? "");
   const input = useRef<HTMLTextAreaElement>(null);
@@ -42,7 +44,7 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent
         size="sm"
-        className="gap-3.5 shadow-xl"
+        className="note-dialog gap-3.5 shadow-xl"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           input.current?.focus();
@@ -51,14 +53,37 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
           event.preventDefault();
           onClose();
           const { trigger } = request;
-          // 在编辑中跨过分栏断点时，原按钮可能已经随抽屉或侧栏卸载。
-          const target = trigger?.isConnected ? trigger : document.getElementById("open-notes");
+          // 保存首条笔记后，空状态入口已被列表替换。优先把焦点留在当前笔记面板。
+          const target = trigger?.isConnected
+            ? trigger
+            : (document.querySelector<HTMLElement>(
+                '#notes:not([hidden]) [aria-haspopup="dialog"]',
+              ) ?? document.getElementById("open-notes"));
           target?.focus({ preventScroll: true });
         }}
       >
-        <DialogHeader>
-          <div className="flex items-center justify-between">
-            <DialogTitle className="text-section">{note ? "编辑笔记" : "添加笔记"}</DialogTitle>
+        <DialogHeader className="shrink-0">
+          <div className="flex items-center gap-2">
+            <DialogTitle className="text-section mr-auto">
+              {note ? "编辑笔记" : "添加笔记"}
+            </DialogTitle>
+            {quote ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="link"
+                aria-expanded={expanded}
+                aria-controls={quoteId}
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded ? "收起摘录" : "展开摘录"}
+                <Icon
+                  name="chevron-down"
+                  size="sm"
+                  className={expanded ? "rotate-180" : undefined}
+                />
+              </Button>
+            ) : null}
             <DialogClose asChild>
               <Button
                 type="button"
@@ -78,6 +103,8 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
         </DialogHeader>
         {quote ? (
           <blockquote
+            id={quoteId}
+            hidden={!expanded}
             aria-label="原文摘录"
             className="study-scroll note-excerpt border-brand-accent bg-practice-surface text-muted-foreground shrink-0 overflow-y-auto overscroll-contain rounded-r-md border-l-3 px-3.5 py-2.5 text-sm leading-loose whitespace-pre-wrap"
           >
@@ -85,7 +112,7 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
           </blockquote>
         ) : null}
         <form
-          className="grid gap-4"
+          className="flex min-h-0 flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             if (open && value) {
@@ -104,12 +131,12 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
             placeholder="写下你的理解、易错点或补充推导…"
             minRows={3}
             maxRows={6}
-            className="min-h-32 rounded-lg px-3.5 py-3 text-base leading-loose"
+            className="min-h-16 rounded-lg px-3.5 py-3 text-base leading-loose"
             value={content}
             onChange={(event) => setContent(event.currentTarget.value)}
           />
-          <DialogFooter>
-            <span className="text-muted-foreground text-xxs mr-auto w-full sm:w-auto">
+          <DialogFooter className="shrink-0">
+            <span className="text-muted-foreground text-xxs mr-auto max-[24rem]:w-full">
               刷新页面后笔记会清空
             </span>
             <DialogClose asChild>

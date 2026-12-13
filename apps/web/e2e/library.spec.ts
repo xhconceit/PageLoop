@@ -51,7 +51,7 @@ test("导入多本教材后按题库文件名搜索，键盘打开原教材恢�
   await expect(firstBook).toBeVisible();
   await expect(secondBook).toBeVisible();
   await expect(library.getByRole("option").first()).toContainText("交换基础");
-  await expect(firstBook.getByRole("progressbar")).toHaveText("100%");
+  await expect(firstBook).toContainText("第 2 / 2 节");
 
   await search.fill("线性代数");
   await expect(library.getByRole("option")).toHaveCount(0);
@@ -72,7 +72,7 @@ test("导入多本教材后按题库文件名搜索，键盘打开原教材恢�
   await expect(firstBook).toHaveAttribute("aria-selected", "true");
 });
 
-test("窄屏显示教材位置，键盘预览配套文件后返回题库卡片", async ({ page }) => {
+test("窄屏单本资料只在卡片汇总进度，键盘预览配套文件后返回题库卡片", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 840 });
   await page.goto("/");
   await page.getByRole("button", { name: "导入学习资料" }).click();
@@ -83,10 +83,14 @@ test("窄屏显示教材位置，键盘预览配套文件后返回题库卡片",
   await page.getByRole("link", { name: "首页" }).click();
 
   const files = page.getByRole("region", { name: "当前教材配套文件" });
-  const library = page.getByRole("region", { name: "全部资料" });
-  await expect(files.getByRole("link")).toContainText("50%");
-  await expect(library.getByRole("progressbar")).toHaveText("50%");
-  await expect(library.getByRole("option")).toBeInViewport({ ratio: 1 });
+  const recent = page.getByRole("region", { name: "最近学习" });
+  await expect(files.getByRole("link")).toContainText("第 1 / 2 节");
+  await expect(recent).toContainText("第 1 / 2 节");
+  await expect(recent).toContainText("已作答 0 / 2 题");
+  await expect(recent).toContainText("已掌握 0 / 2 题");
+  await expect(recent).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
+  await expect(page.getByRole("listbox")).toHaveCount(0);
   const preview = files.getByRole("button", { name: /路由选择入门\.json/ });
   await preview.press("Enter");
   await expect(dialog.getByRole("table")).toContainText("1.2 最长前缀匹配");

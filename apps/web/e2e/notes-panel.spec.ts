@@ -14,6 +14,51 @@ async function saveNewNote(page: Page, content: string) {
   await expect(dialog).toBeHidden();
 }
 
+async function openEmptyNotes(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 667 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "导入学习资料" }).click();
+  const picker = page.getByRole("dialog", { name: "导入学习资料" });
+  await picker.getByLabel("教材文件", { exact: true }).setInputFiles({
+    name: "路由.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(`${source}\n${"先确定匹配规则。\n".repeat(50)}`),
+  });
+  await picker.getByRole("button", { name: "开始学习" }).click();
+  const text = page.getByRole("region", { name: "教材正文" });
+  await text.evaluate((el) => el.scrollTo(0, 300));
+  await page.getByRole("button", { name: "笔记", exact: true }).click();
+  return { text, notes: page.getByRole("region", { name: "笔记", exact: true }) };
+}
+
+test("空笔记抽屉可回到原阅读位置，也可直接记本节笔记", async ({ page }) => {
+  const { text, notes } = await openEmptyNotes(page, 375);
+  const back = notes.getByRole("button", { name: "回到教材" });
+  await expect(back).toBeInViewport({ ratio: 1 });
+  await back.press("Enter");
+  await expect(text).toBeFocused();
+  await expect(text).toHaveJSProperty("scrollTop", 300);
+  await page.getByRole("button", { name: "笔记", exact: true }).click();
+  await notes.getByRole("button", { name: "记本节笔记" }).click();
+  await saveNewNote(page, "先对照路由表");
+  await expect(notes.getByRole("listitem")).toContainText("先对照路由表");
+  await expect(notes.getByRole("listitem")).toContainText(source);
+  await expect(notes.getByRole("button", { name: "编辑" })).toBeFocused();
+});
+
+test("全宽空笔记能回到教材并恢复双栏，双栏不重复提示返回", async ({ page }) => {
+  const { text, notes } = await openEmptyNotes(page, 1280);
+  await page.getByRole("button", { name: "向左收起" }).click();
+  await expect(text).toBeHidden();
+  const back = notes.getByRole("button", { name: "回到教材" });
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(text).toBeFocused();
+  await expect(text).toHaveJSProperty("scrollTop", 300);
+  await expect(notes).toBeVisible();
+  await expect(back).toBeHidden();
+});
+
 async function openStudyWithExcerpt(page: Page) {
   const paragraphs = "路由器先查找匹配的路由。\n".repeat(50);
   // 前文包含同一句话，按摘录内容搜索首个匹配会跳错位置。
@@ -60,6 +105,33 @@ async function openStudyWithExcerpt(page: Page) {
     practiceButton: page.getByRole("button", { name: "练习", exact: true }),
   };
 }
+
+test("全宽切换练习和笔记时标题与右侧操作对齐，正文保持居中", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { practice, notesButton, notes } = await openStudyWithExcerpt(page);
+  await page.getByRole("button", { name: "向左收起" }).click();
+  const left = (el: HTMLElement | SVGElement) => el.getBoundingClientRect().left;
+  const right = (el: HTMLElement | SVGElement) => el.getBoundingClientRect().right;
+  const title = await practice.getByRole("heading", { name: "配套练习" }).evaluate(left);
+  const action = await practice.getByRole("button", { name: /错题回看/ }).evaluate(right);
+  await notesButton.click();
+  expect(await notes.getByRole("heading", { name: "读书笔记" }).evaluate(left)).toBeCloseTo(
+    title,
+    0,
+  );
+  expect(await notes.getByRole("button", { name: "关闭笔记" }).evaluate(right)).toBeCloseTo(
+    action,
+    0,
+  );
+  const panel = await notes.boundingBox();
+  const body = await notes.getByRole("listitem").boundingBox();
+  if (!panel || !body) {
+    throw new Error("应显示全宽笔记和笔记内容");
+  }
+  expect(body.width).toBeLessThanOrEqual(720);
+  expect(body.x + body.width / 2).toBeCloseTo(panel.x + panel.width / 2, 0);
+});
 
 test("跨节编辑摘录不切换教材，取消保留原笔记，保存后原位更新并回焦", async ({ page }) => {
   const { reader, text, notesButton, notes, practice } = await openStudyWithExcerpt(page);
@@ -165,12 +237,30 @@ test("窄屏短窗口添加长摘录时，摘录独立滚动且保存按钮完�
   const dialog = page.getByRole("dialog", { name: "添加笔记" });
   const excerptBox = dialog.getByRole("blockquote");
   await expect(excerptBox).toHaveText(quote);
-  await dialog.getByRole("textbox").fill("比较前缀长度");
-  await expect(dialog.getByRole("button", { name: "保存笔记" })).toBeInViewport({ ratio: 1 });
+  const input = dialog.getByRole("textbox");
+  const content = "比较前缀长度\n找到所有匹配\n选择最长前缀\n优先 /24\n其次 /16\n最后是默认路由";
+  await input.fill(content);
+  const save = dialog.getByRole("button", { name: "保存笔记" });
+  const cancel = dialog.getByRole("button", { name: "取消" });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await expect(cancel).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("Shift+Tab");
   await expect(excerptBox).toBeFocused();
   await page.keyboard.press("End");
   await expect.poll(() => excerptBox.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await expect(cancel).toBeInViewport({ ratio: 1 });
+  await input.press("Control+End");
+  await expect.poll(() => input.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await expect(dialog).toHaveJSProperty("scrollTop", 0);
+  await dialog.getByRole("button", { name: "收起摘录" }).press("Enter");
+  await expect(excerptBox).toBeHidden();
+  await dialog.getByRole("button", { name: "展开摘录" }).click();
+  await expect(excerptBox).toHaveText(quote);
+  await expect(input).toHaveValue(content);
+  await save.click();
+  await expect(dialog).toBeHidden();
 });
 
 test("从全宽笔记跳到同句的第二处，使用段末按钮修改摘录笔记", async ({ page }) => {

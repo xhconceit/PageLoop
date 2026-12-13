@@ -25,10 +25,12 @@ test("用键盘导入教材和题库，自定义资料名称并保留教材原�
   await expect(dialog.getByText("已识别 2 个小节 · 已生成小节目录")).toBeVisible();
   await start.press("Enter");
 
-  await expect(page.getByRole("banner")).toContainText("路由选择入门");
+  await expect(page.getByRole("banner")).toContainText("网络层复习");
   await expect(page.getByRole("region", { name: "已导入的题库" })).toHaveCount(0);
   await page.getByRole("link", { name: /首页|资料库/ }).press("Enter");
-  await expect(page.getByRole("main")).toContainText("网络层复习");
+  const recent = page.getByRole("region", { name: "最近学习" });
+  await expect(recent).toContainText("网络层复习");
+  await expect(recent.getByText("路由选择入门", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /路由选择入门\.json/ })).toBeVisible();
 });
 

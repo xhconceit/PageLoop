@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { pdfNoteMargin } from "./pdf-note-margin";
 import { type PageView, PdfPage } from "./pdf-page";
 import {
   currentNote,
@@ -98,16 +99,11 @@ function paragraphs(body: string, marks: TextMarks, buttons: Map<number, ReactNo
 
 // PDF 中同一行可能拆成多个字体、方向不同的片段。按原文字偏移切分标记，
 // 把 PDF.js 单独返回的换行补回 DOM，跨行摘录才能与导入时的正文完全对齐。
-function pdfText(
-  body: string,
-  layout: PdfLayout,
-  marks: TextMarks,
-  buttons: Map<number, ReactNode[]>,
-) {
+function pdfText(body: string, layout: PdfLayout, marks: TextMarks) {
   const parts = markedRuns(body, marks);
   const nodes: ReactNode[] = [];
   let previous = 0;
-  for (const { start, end, dir, style, right } of layout.runs) {
+  for (const { start, end, dir, style } of layout.runs) {
     nodes.push(body.slice(previous, start));
     nodes.push(
       <span key={start} dir={dir} style={style}>
@@ -118,20 +114,6 @@ function pdfText(
         })}
       </span>,
     );
-    const notes = buttons.get(end);
-    if (notes) {
-      // 按钮不跟随文字横向拉伸，靠近纸张边缘时往左让出整组按钮的位置。
-      const left = Math.max(0, Math.min(right, layout.width - notes.length * 30));
-      nodes.push(
-        <span
-          key={`notes-${end}`}
-          className="inline-flex"
-          style={{ left, top: Math.max(0, style.top - 14) }}
-        >
-          {notes}
-        </span>,
-      );
-    }
     previous = end;
   }
   nodes.push(body.slice(previous));
@@ -200,8 +182,16 @@ function SelectionActions({ material, marks, range, onApply }: SelectionProps) {
 
 function positionTools(menu: HTMLElement, scroll: HTMLElement, range: Range) {
   const bounds = scroll.getBoundingClientRect();
+  const right = bounds.left + scroll.clientWidth;
+  const bottom = bounds.top + scroll.clientHeight;
   const lines = Array.from(range.getClientRects()).filter(
-    (line) => line.width > 0 && line.bottom > bounds.top && line.top < bounds.bottom,
+    (line) =>
+      line.width > 0 &&
+      line.height > 0 &&
+      line.right > bounds.left &&
+      line.left < right &&
+      line.bottom > bounds.top &&
+      line.top < bottom,
   );
   const first = lines[0];
   const last = lines.at(-1);
@@ -213,7 +203,9 @@ function positionTools(menu: HTMLElement, scroll: HTMLElement, range: Range) {
   const above = first.top - bounds.top - menu.offsetHeight - 8;
   const below = last.bottom - bounds.top + 8;
   const anchor = above >= 4 ? first : last;
-  const left = anchor.left - bounds.left + (anchor.width - menu.offsetWidth) / 2;
+  // 放大 PDF 后可能只露出一段选区，按仍可见的部分居中。
+  const center = (Math.max(anchor.left, bounds.left) + Math.min(anchor.right, right)) / 2;
+  const left = center - bounds.left - menu.offsetWidth / 2;
   const top = above >= 4 ? above : Math.min(below, scroll.clientHeight - menu.offsetHeight - 4);
   menu.style.left = `${scroll.scrollLeft + Math.max(4, Math.min(left, scroll.clientWidth - menu.offsetWidth - 4))}px`;
   menu.style.top = `${scroll.scrollTop + Math.max(0, top)}px`;
@@ -238,10 +230,17 @@ export function ReadingText({
   const fallback = useCallback(() => setRenderFailed(true), []);
   const layout = !renderFailed && typeof pdf === "object" ? pdf : undefined;
   const toggle = useReaderStore((state) => state.toggleTextMark);
-  const content = useMemo(() => {
-    const buttons = noteButtons(body, notes, sectionIndex, onEditNote);
-    return layout ? pdfText(body, layout, marks, buttons) : paragraphs(body, marks, buttons);
-  }, [body, layout, marks, notes, sectionIndex, onEditNote]);
+  const content = useMemo(
+    () =>
+      layout
+        ? pdfText(body, layout, marks)
+        : paragraphs(body, marks, noteButtons(body, notes, sectionIndex, onEditNote)),
+    [body, layout, marks, notes, sectionIndex, onEditNote],
+  );
+  const margin = useMemo(
+    () => (layout ? pdfNoteMargin(layout, body, notes, sectionIndex, onEditNote) : null),
+    [body, layout, notes, sectionIndex, onEditNote],
+  );
 
   useEffect(() => {
     if (!enabled) {
@@ -356,7 +355,12 @@ export function ReadingText({
   return (
     <>
       {layout ? (
-        <PdfPage layout={layout} zoom={Number.parseInt(size, 10) / 100} onError={fallback}>
+        <PdfPage
+          layout={layout}
+          zoom={Number.parseInt(size, 10) / 100}
+          margin={margin}
+          onError={fallback}
+        >
           <div ref={passage} className="study-text pdf-text">
             {content}
           </div>

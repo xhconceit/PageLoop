@@ -69,6 +69,7 @@ export function WrittenAnswer({
     </>
   ) : (
     <form
+      className={essay ? "practice-essay-form" : undefined}
       onSubmit={(event) => {
         event.preventDefault();
         submit(number);
@@ -79,7 +80,7 @@ export function WrittenAnswer({
         ref={input}
         {...(essay ? { rows: 7 } : { minRows: 5, maxRows: 10 })}
         className={
-          essay ? "practice-input min-h-44 leading-loose" : "practice-input leading-relaxed"
+          essay ? "practice-input practice-essay leading-loose" : "practice-input leading-relaxed"
         }
         value={draft}
         placeholder={
@@ -89,11 +90,11 @@ export function WrittenAnswer({
         }
         onChange={(event) => updateDraft(number, event.currentTarget.value)}
       />
-      <div className="text-muted-foreground text-xxs mt-1.5 flex items-center justify-between gap-1 font-normal">
+      <div className="practice-draft text-muted-foreground text-xxs mt-1.5 flex items-center justify-between gap-1 font-normal">
         <span>{draft.trim() ? "草稿已保留在本次会话" : ""}</span>
         <span className="tabular-nums">{Array.from(draft.trim()).length} 字</span>
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="practice-written-actions mt-4 flex flex-wrap items-center gap-2">
         <Button type="submit" shape="pill" disabled={!draft.trim()}>
           提交并对照参考答案
         </Button>

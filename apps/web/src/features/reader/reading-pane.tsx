@@ -21,6 +21,7 @@ import { retainScrollPosition } from "./retain-scroll-position";
 import type { TextRange } from "./text-marks";
 
 export type ReadingHandle = {
+  focus: () => void;
   locate: (range?: TextRange | null) => void;
   locateQuestion: (question: QuizQuestion) => void;
 };
@@ -88,6 +89,7 @@ export function ReadingPane({
   useImperativeHandle(
     ref,
     () => ({
+      focus: () => textRef.current?.focus({ preventScroll: true }),
       locate,
       locateQuestion(target) {
         const source = questionSource(section.body, target.quote);
@@ -216,7 +218,7 @@ export function ReadingPane({
             variant="link"
             size="sm"
             aria-label="定位到当前题目出处"
-            className="h-11 justify-self-end px-1 font-normal"
+            className="dark:text-muted-foreground dark:hover:text-foreground h-11 justify-self-end px-1 font-normal"
             onClick={onLocate}
           >
             <span>

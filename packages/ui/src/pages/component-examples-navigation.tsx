@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../components/button";
 import { Icon } from "../components/icon";
 
@@ -19,6 +19,7 @@ export function ComponentExamplesNavigation({
   const [open, setOpen] = useState(false);
   const [currentId, setCurrentId] = useState(entries[0]?.id);
   const toggle = useRef<HTMLButtonElement>(null);
+  const links = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const headings = entries
@@ -30,10 +31,23 @@ export function ComponentExamplesNavigation({
     }
     const firstHeading = first;
     let frame = 0;
+    let margin = 0;
+    let aligned: HTMLElement | undefined;
     function updateCurrent() {
       frame = 0;
-      const top = parseFloat(getComputedStyle(firstHeading).scrollMarginTop) + 1;
-      const current = headings.findLast((heading) => heading.getBoundingClientRect().top <= top);
+      const nextMargin = parseFloat(getComputedStyle(firstHeading).scrollMarginTop);
+      // 仅在窄屏目录出现或收起时重新对齐原锚点，保留手动浏览示例中段的位置。
+      if (margin !== nextMargin && aligned) {
+        aligned.scrollIntoView();
+      }
+      margin = nextMargin;
+      const current = headings.findLast(
+        (heading) => heading.getBoundingClientRect().top <= margin + 1,
+      );
+      aligned =
+        current && Math.abs(current.getBoundingClientRect().top - margin) <= 1
+          ? current
+          : undefined;
       setCurrentId((current ?? firstHeading).id);
     }
     function scheduleUpdate() {
@@ -51,10 +65,33 @@ export function ComponentExamplesNavigation({
     };
   }, [entries]);
 
+  useLayoutEffect(() => {
+    const list = links.current;
+    const link = list?.querySelector(`a[href="#${currentId}"]`);
+    if (!list || !link) {
+      return;
+    }
+    const reveal = () => {
+      if (!list.clientHeight) {
+        return;
+      }
+      // 只滚动目录本身，避免把已定位的正文一起滚走。
+      const bounds = list.getBoundingClientRect();
+      const item = link.getBoundingClientRect();
+      if (item.top < bounds.top || item.bottom > bounds.bottom) {
+        list.scrollTop += item.top - bounds.top - (bounds.height - item.height) / 2;
+      }
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [currentId]);
+
   return (
     <nav
       aria-label="组件目录"
-      className="border-control-border bg-background sticky top-0 z-(--z-sticky) self-start border-b py-1.5 md:top-4 md:max-h-[calc(100dvh-2rem)] md:overflow-y-auto md:border-r md:border-b-0 md:py-0 md:pr-3"
+      className="border-control-border bg-background sticky top-0 z-(--z-sticky) self-start border-b py-1.5 md:top-4 md:flex md:max-h-[calc(100dvh-2rem)] md:flex-col md:border-r md:border-b-0 md:py-0 md:pr-3"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
           setOpen(false);
@@ -83,8 +120,9 @@ export function ComponentExamplesNavigation({
         组件目录 <Icon name="chevron-down" className={open ? "rotate-180" : undefined} />
       </Button>
       <div
+        ref={links}
         id="component-examples-links"
-        className={`${open ? "block" : "hidden"} border-control-border bg-background absolute inset-x-0 top-full max-h-[60dvh] space-y-3 overflow-y-auto rounded-md border p-2 shadow-md md:static md:block md:max-h-none md:overflow-visible md:rounded-none md:border-0 md:p-0 md:shadow-none`}
+        className={`${open ? "block" : "hidden"} border-control-border bg-background absolute inset-x-0 top-full max-h-[60dvh] space-y-3 overflow-y-auto rounded-md border p-2 shadow-md md:static md:block md:max-h-none md:rounded-none md:border-0 md:p-0 md:pb-3 md:shadow-none`}
       >
         {componentCategories.map((category) => (
           <div key={category}>

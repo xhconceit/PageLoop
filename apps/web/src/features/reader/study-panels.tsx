@@ -9,12 +9,21 @@ type PanelProps = {
   tool: StudyTool;
   review: ReviewControls;
   material: LibraryMaterial;
+  readerVisible: boolean;
   onRead: ReadSource;
   onEdit: (request: NoteRequest) => void;
   onCloseNotes?: () => void;
 };
 
-export function StudyPanels({ tool, material, review, onRead, onEdit, onCloseNotes }: PanelProps) {
+export function StudyPanels({
+  tool,
+  material,
+  review,
+  readerVisible,
+  onRead,
+  onEdit,
+  onCloseNotes,
+}: PanelProps) {
   return (
     <>
       <PracticePanel
@@ -28,6 +37,7 @@ export function StudyPanels({ tool, material, review, onRead, onEdit, onCloseNot
         hidden={tool !== "notes"}
         onRead={onRead}
         onEdit={onEdit}
+        onReturn={readerVisible ? undefined : () => onRead("current")}
         onClose={onCloseNotes}
       />
     </>

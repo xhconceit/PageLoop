@@ -261,6 +261,7 @@ export function SegmentsExamples() {
         ))}
       </Segments>
       <ExampleTable
+        samplesFirst
         label="Segments 分段控件"
         columns={[
           "variant",

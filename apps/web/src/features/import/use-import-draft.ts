@@ -11,6 +11,7 @@ import {
 
 type Files = { book: FileChoice<Textbook> | null; quiz: FileChoice<string> | null };
 type BookTask = { file: File; controller: AbortController; result: Promise<Textbook> };
+type ImportIssue = { field: ImportKind | "selection"; message: string };
 
 function classify(files: File[]) {
   const selection: Partial<Files> = {};
@@ -40,7 +41,7 @@ export function useImportDraft() {
   const [book, setBook] = useState<Textbook | null>(null);
   const [quiz, setQuiz] = useState<ImportedQuiz | null>(null);
   const [customName, setName] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [issue, setIssue] = useState<ImportIssue | null>(null);
   const [pending, setPending] = useState(false);
   const latest = useRef(0);
   const reading = useRef<BookTask | null>(null);
@@ -62,29 +63,11 @@ export function useImportDraft() {
     return result;
   }
 
-  async function validate(
-    bookFile: FileChoice<Textbook>,
-    quizFile: Files["quiz"],
-    request: number,
-  ) {
-    const textbook = await loadBook(bookFile);
-    if (request !== latest.current) {
-      return;
-    }
-    setBook(textbook);
-    if (quizFile) {
-      const imported = await readQuiz(quizFile, textbook);
-      if (request === latest.current) {
-        setQuiz(imported);
-      }
-    }
-  }
-
   async function select(patch: Partial<Files>) {
     const request = ++latest.current;
     const next = { ...files, ...patch };
     setFiles(next);
-    setError("");
+    setIssue(null);
     setQuiz(null);
     if (next.book !== files.book) {
       setBook(null);
@@ -96,12 +79,32 @@ export function useImportDraft() {
       return;
     }
 
+    await validate(next.book, next.quiz, request);
+  }
+
+  async function validate(
+    bookFile: FileChoice<Textbook>,
+    quizFile: Files["quiz"],
+    request: number,
+  ) {
     setPending(true);
+    let field: ImportKind = "book";
     try {
-      await validate(next.book, next.quiz, request);
+      const textbook = await loadBook(bookFile);
+      if (request !== latest.current) {
+        return;
+      }
+      setBook(textbook);
+      if (quizFile) {
+        field = "quiz";
+        const imported = await readQuiz(quizFile, textbook);
+        if (request === latest.current) {
+          setQuiz(imported);
+        }
+      }
     } catch (cause) {
       if (request === latest.current) {
-        setError(importErrorMessage(cause));
+        setIssue({ field, message: importErrorMessage(cause) });
       }
     } finally {
       if (request === latest.current) {
@@ -116,7 +119,7 @@ export function useImportDraft() {
     reading.current?.controller.abort();
     reading.current = null;
     setPending(false);
-    setError(message);
+    setIssue({ field: "selection", message });
   }
 
   function selectMultiple(list: ArrayLike<File>) {
@@ -131,14 +134,15 @@ export function useImportDraft() {
   }
 
   const name = customName ?? book?.title ?? "";
-  const ready = Boolean(book && (!files.quiz || quiz) && !pending && !error);
+  const ready = Boolean(book && (!files.quiz || quiz) && !pending && !issue);
   return {
     files,
     book,
     quiz,
     name,
     setName,
-    error,
+    error: issue?.message ?? "",
+    errorField: issue?.field,
     pending,
     ready,
     select,

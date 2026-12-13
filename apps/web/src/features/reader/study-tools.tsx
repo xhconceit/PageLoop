@@ -11,7 +11,7 @@ const tools = [
 ] as const;
 
 export type StudyTool = (typeof tools)[number]["id"];
-export type ReadSource = (note?: ReadingNote) => void;
+export type ReadSource = (source?: ReadingNote | "current") => void;
 
 type RailProps = {
   ref: Ref<HTMLElement>;
@@ -135,7 +135,7 @@ export function StudyDrawer({ open, onOpenChange, tool, onSelect, children, onRe
             onValueChange={(next) => onSelect(next === "notes" ? "notes" : "practice")}
           >
             {tools.map(({ id, label, icon }) => (
-              <Segment key={id} value={id} className="h-8 gap-1.5 px-4">
+              <Segment key={id} value={id} className="h-8 gap-1.5 px-2 sm:px-4">
                 <Icon name={icon} />
                 {label}
               </Segment>

@@ -8,6 +8,7 @@ import {
   File,
   Info,
   MessageSquare,
+  Moon,
   PencilLine,
   Plus,
   Search,
@@ -34,6 +35,7 @@ const icons = {
   upload: Upload,
   file: File,
   info: Info,
+  moon: Moon,
   "square-menu": SquareMenu,
 } as const;
 

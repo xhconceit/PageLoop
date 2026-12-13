@@ -2,6 +2,7 @@ import { type QuizQuestion, questionTypeLabel } from "@pageloop/quiz";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { referenceText } from "./answer-feedback";
+import { QuestionPrompt } from "./practice-question";
 import type { PracticeAnswer } from "./practice-session";
 
 export type ReviewPage = "list" | QuizQuestion | null;
@@ -50,13 +51,7 @@ export function MistakeReview({ questions, answers, review, onRead }: ReviewProp
                 {question.section}
               </span>
             </div>
-            <h3
-              id="review-heading"
-              tabIndex={-1}
-              className="mt-1.5 mb-4 text-lg leading-relaxed wrap-anywhere whitespace-pre-wrap outline-none"
-            >
-              {question.prompt}
-            </h3>
+            <QuestionPrompt id="review-heading">{question.prompt}</QuestionPrompt>
             <AnswerRecord question={question} answer={answer} />
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Button type="button" shape="pill" onClick={() => retry(question.number)}>

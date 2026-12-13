@@ -30,7 +30,7 @@ test("继续阅读时打开长目录，当前小节自动出现在可视范围�
   await expect(current).not.toBeInViewport();
   await current.click();
   await page.getByRole("banner").getByRole("link", { name: "首页" }).click();
-  await page.getByRole("link", { name: "继续阅读与做题" }).click();
+  await page.getByRole("link", { name: "继续阅读" }).click();
   await expect(page.getByRole("article").getByRole("heading")).toHaveText(title);
   await toggle.press("Enter");
   await expect(current).toHaveAttribute("aria-current", "location");
@@ -97,7 +97,7 @@ test("从页脚编辑小节笔记，翻节和从资料库继续阅读后仍与�
   await page.getByRole("button", { name: "特大", exact: true }).click();
 
   await page.getByRole("link", { name: "首页" }).click();
-  await page.getByRole("link", { name: "继续阅读与做题" }).click();
+  await page.getByRole("link", { name: "继续阅读" }).click();
   await reader.getByRole("button", { name: "上一节" }).click();
   await expect(reader.getByText("当目的地址没有匹配到更具体的路由时")).toHaveCSS(
     "font-size",

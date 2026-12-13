@@ -27,6 +27,19 @@
   max-height: clamp(3rem, 15dvh, 8rem);
 }
 
+@media (max-height: 24rem) {
+  .note-dialog {
+    gap: 8px;
+    padding-block: 12px;
+  }
+
+  .note-dialog textarea,
+  .note-excerpt {
+    padding-block: 4px;
+    line-height: 24px;
+  }
+}
+
 .study-text {
   font-size: var(--text-base);
   letter-spacing: 0.015em;
@@ -242,7 +255,12 @@
     left: calc(100% - 20px);
   }
 
-  /* 全宽时只减小手柄的视觉占位，保留原来的点击区域与键盘焦点。 */
+  /* 让恢复按钮的热区覆盖胶囊的 4px 内边距和 1px 边框。 */
+  .study-panes[data-collapsed] .study-divider button::after {
+    inset: -5px;
+  }
+
+  /* 全宽时只减小手柄的视觉占位，保留点击区域与键盘焦点。 */
   @media (hover: hover) {
     .study-panes[data-collapsed] .study-divider:not(:hover, :has(:focus-visible)) {
       border-color: transparent;
@@ -254,7 +272,7 @@
       }
     }
 
-    .study-panes[data-collapsed="left"] .study-divider:not(:hover, :has(:focus-visible))::before {
+    .study-panes[data-collapsed] .study-divider:not(:hover, :has(:focus-visible))::before {
       content: "";
       position: absolute;
       inset: 11px;

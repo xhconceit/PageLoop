@@ -16,39 +16,31 @@ import { useTheme } from "../hooks/use-theme";
 
 export function TitleBar({ importing }: { importing: boolean }) {
   const { dark, toggleTheme } = useTheme();
-  const bookTitle = useReaderStore((state) => state.materials[0]?.book.title);
-  const isReader = useMatch("/reader") !== null && bookTitle !== undefined;
-  const title = isReader ? bookTitle : importing ? "PageLoop · 导入学习资料" : "PageLoop · 资料库";
+  const materialName = useReaderStore((state) => state.materials[0]?.materialName);
+  const isReader = useMatch("/reader") !== null && materialName !== undefined;
+  const title = isReader
+    ? materialName
+    : importing
+      ? "PageLoop · 导入学习资料"
+      : "PageLoop · 资料库";
 
   return (
-    <header className="bg-background border-control-border title-bar-columns from-background to-practice-surface grid h-11 shrink-0 items-center gap-2 border-b bg-linear-to-b px-3 select-none">
-      <div className="justify-self-start">
-        {isReader ? (
-          <Button
-            variant="tool"
-            size="xs"
-            className="border-transparent bg-transparent px-1.5 font-normal"
-            asChild
-          >
-            <Link
-              to="/"
-              state={{ fromReader: true }}
-              aria-label="返回资料库首页"
-              title="返回资料库"
-            >
-              <Icon name="chevron-left" />
-              <span className="hidden sm:inline">资料库</span>
-            </Link>
-          </Button>
-        ) : (
-          <span className="text-muted-foreground text-xxs hidden items-center gap-1.5 font-normal sm:flex">
-            <Icon name="book" size="sm" />
-            资料库
-          </span>
-        )}
-      </div>
+    <header className="bg-background border-control-border title-bar-columns from-background to-practice-surface grid h-11 shrink-0 items-center gap-2 border-b bg-linear-to-b px-2 select-none sm:px-3">
+      {isReader ? (
+        <Button
+          variant="tool"
+          size="xs"
+          className="justify-self-start border-transparent bg-transparent px-1.5 font-normal"
+          asChild
+        >
+          <Link to="/" aria-label="返回资料库首页" title="返回资料库">
+            <Icon name="chevron-left" />
+            <span className="hidden sm:inline">资料库</span>
+          </Link>
+        </Button>
+      ) : null}
       <div
-        className="text-foreground title-bar-width justify-self-center truncate text-xs font-semibold"
+        className="text-foreground title-bar-width col-start-2 justify-self-center truncate text-xs font-semibold"
         title={title}
       >
         {title}
@@ -59,11 +51,14 @@ export function TitleBar({ importing }: { importing: boolean }) {
           variant="secondary"
           size="xs"
           shape="pill"
+          aria-label="深色模式"
+          title="深色模式"
           aria-pressed={dark}
           onClick={toggleTheme}
-          className="aria-pressed:bg-accent-soft aria-pressed:text-brand-accent"
+          className="aria-pressed:bg-accent-soft aria-pressed:text-brand-accent max-sm:size-7 max-sm:px-0"
         >
-          深色模式
+          <Icon name="moon" className="sm:hidden" />
+          <span className="hidden sm:inline">深色模式</span>
         </Button>
         <UsageGuide reading={isReader} />
       </div>
@@ -79,14 +74,28 @@ function UsageGuide({ reading }: { reading: boolean }) {
           ?
         </Button>
       </DialogTrigger>
-      <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle>使用帮助</DialogTitle>
+      <DialogContent size="sm" className="gap-3.5 overflow-hidden p-4 sm:p-6">
+        <DialogHeader className="shrink-0">
+          <div className="flex items-center justify-between">
+            <DialogTitle>使用帮助</DialogTitle>
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="tool"
+                shape="circle"
+                size="sm"
+                aria-label="关闭"
+                className="hover:bg-practice-surface border-0 bg-transparent"
+              >
+                <Icon name="x" />
+              </Button>
+            </DialogClose>
+          </div>
           <DialogDescription>
             {reading ? "阅读、练习与笔记" : "导入与打开学习资料"}
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-3 text-sm leading-relaxed font-normal">
+        <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain text-sm leading-relaxed font-normal">
           {reading ? (
             <>
               <p>
@@ -109,17 +118,22 @@ function UsageGuide({ reading }: { reading: boolean }) {
                 题库，也可以稍后添加。
               </p>
               <p>
-                单击一行可预览资料，双击打开。用 Ctrl+F 或 ⌘F 搜索，按上下方向键选书，按 Enter
-                打开。
+                导入第二份资料后会显示「全部资料」。单击一行可预览，双击打开。向下滚动后，可用顶部按钮打开选中的教材、练习或笔记。用
+                Ctrl+F 或 ⌘F 搜索，按上下方向键选书，按 Enter 打开。
               </p>
-              <p>从资料卡可以继续练习、订正错题或查看笔记。更换题库会清空该教材的练习记录。</p>
+              <p>
+                阅读位置显示当前小节或页码。掌握进度按答对的题数占比排序，全部答对且没有重答草稿时归入「全部掌握」。
+              </p>
+              <p>
+                从资料卡可以继续练习、订正错题或查看笔记。已有作答或草稿时，确认更换题库后才会清空该教材的练习记录。
+              </p>
             </>
           )}
           <p className="text-muted-foreground border-control-border border-t pt-3 text-xs">
             刷新页面会清空本次导入的资料、学习记录和笔记。
           </p>
         </div>
-        <DialogFooter>
+        <DialogFooter className="shrink-0">
           <DialogClose asChild>
             <Button type="button">{reading ? "回到学习" : "回到资料库"}</Button>
           </DialogClose>

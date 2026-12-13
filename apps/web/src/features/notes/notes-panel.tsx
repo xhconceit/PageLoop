@@ -9,6 +9,7 @@ type NotesPanelProps = {
   hidden: boolean;
   onEdit: (request: NoteRequest) => void;
   onRead: (note: ReadingNote) => void;
+  onReturn: (() => void) | undefined;
   onClose: (() => void) | undefined;
 };
 
@@ -25,12 +26,19 @@ function noteScope({ materialName, book, notes }: LibraryMaterial) {
   return materialName;
 }
 
-export function NotesPanel({ material, hidden, onRead, onEdit, onClose }: NotesPanelProps) {
+export function NotesPanel({
+  material,
+  hidden,
+  onRead,
+  onEdit,
+  onReturn,
+  onClose,
+}: NotesPanelProps) {
   const { book, notes } = material;
   const unit = book.format === "PDF" ? "页" : "节";
   return (
     <section id="notes" aria-label="笔记" hidden={hidden} className="study-panel">
-      <header className="study-panel-content flex h-12.5 shrink-0 items-center justify-between">
+      <header className="flex h-12.5 shrink-0 items-center justify-between">
         <h2 className="flex items-center gap-2 text-base font-semibold">
           <Icon name="pencil-line" className="text-brand-accent" />
           读书笔记
@@ -115,8 +123,23 @@ export function NotesPanel({ material, hidden, onRead, onEdit, onClose }: NotesP
           <Icon name="pencil-line" size="xl" />
           <p>还没有读书笔记</p>
           <p className="text-xs font-normal">
-            选中教材文字记下摘录，或点击页脚的「记笔记」记录整{unit}心得。
+            {onReturn ? "回到教材后，选中原文即可添加批注。" : "选中教材文字即可添加批注。"}
           </p>
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+            <Button
+              type="button"
+              shape="pill"
+              aria-haspopup="dialog"
+              onClick={(event) => onEdit({ range: null, trigger: event.currentTarget })}
+            >
+              记本{unit}笔记
+            </Button>
+            {onReturn ? (
+              <Button type="button" variant="link" onClick={onReturn}>
+                回到教材
+              </Button>
+            ) : null}
+          </div>
         </div>
       )}
     </section>

@@ -76,33 +76,41 @@ export function ObjectiveAnswer({
           <Choices question={question} values={values} onChange={edit} />
         )}
       </fieldset>
-      {reviewing ? (
-        <div ref={feedback} tabIndex={-1} className="mt-3 outline-none">
-          <AnswerFeedback question={question} correct={correct} marks={marks} finished={finished} />
-        </div>
-      ) : null}
-      <div className="mt-4.75 flex flex-wrap items-center gap-2.5">
+      <div className="practice-result">
         {reviewing ? (
-          correct ? (
-            <AnswerActions advance={advance} onRetry={() => retry(number)} />
-          ) : (
-            <Button type="button" shape="pill" onClick={() => retry(number)}>
-              重新作答
-            </Button>
-          )
-        ) : (
-          <>
-            <Button type="submit" shape="pill" disabled={!submitEnabled}>
-              提交答案
-            </Button>
-            {answer?.retrying ? (
-              <Button type="button" variant="link" size="sm" onClick={() => cancel(number)}>
-                取消重答
+          <div ref={feedback} tabIndex={-1} className="mt-3 outline-none">
+            <AnswerFeedback
+              question={question}
+              submitted={submitted}
+              correct={correct}
+              marks={marks}
+              finished={finished}
+            />
+          </div>
+        ) : null}
+        <div className="mt-4.75 flex flex-wrap items-center gap-2.5">
+          {reviewing ? (
+            correct ? (
+              <AnswerActions advance={advance} onRetry={() => retry(number)} />
+            ) : (
+              <Button type="button" shape="pill" onClick={() => retry(number)}>
+                重新作答
               </Button>
-            ) : null}
-          </>
-        )}
-        {read}
+            )
+          ) : (
+            <>
+              <Button type="submit" shape="pill" disabled={!submitEnabled}>
+                提交答案
+              </Button>
+              {answer?.retrying ? (
+                <Button type="button" variant="link" size="sm" onClick={() => cancel(number)}>
+                  取消重答
+                </Button>
+              ) : null}
+            </>
+          )}
+          {read}
+        </div>
       </div>
     </form>
   );

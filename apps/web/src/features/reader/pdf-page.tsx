@@ -80,9 +80,10 @@ type PageProps = {
   zoom: number;
   onError: () => void;
   children: ReactNode;
+  margin: ((scale: number) => ReactNode) | null;
 };
 
-export function PdfPage({ layout, zoom, children, onError }: PageProps) {
+export function PdfPage({ layout, zoom, children, margin, onError }: PageProps) {
   const stage = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -142,23 +143,26 @@ export function PdfPage({ layout, zoom, children, onError }: PageProps) {
   );
 
   return (
-    <div className="w-full" ref={stage}>
+    <div className={margin ? "pdf-with-margin" : "w-full"} ref={stage}>
       <figure
-        className="mx-auto overflow-hidden bg-white shadow-sm"
+        className="relative mx-auto"
         aria-label={`PDF 原版第 ${page.pageNumber} 页`}
         style={{ width: layout.width * scale, height: layout.height * scale }}
       >
-        <div
-          className="relative origin-top-left"
-          style={{ width: layout.width, height: layout.height, transform: `scale(${scale})` }}
-        >
+        <div className="size-full overflow-hidden bg-white shadow-sm">
           <div
-            ref={surface}
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 select-none [&_canvas]:size-full"
-          />
-          {children}
+            className="relative origin-top-left"
+            style={{ width: layout.width, height: layout.height, transform: `scale(${scale})` }}
+          >
+            <div
+              ref={surface}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 select-none [&_canvas]:size-full"
+            />
+            {children}
+          </div>
         </div>
+        {margin?.(scale)}
       </figure>
     </div>
   );

@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 
 const firstPrompt = "什么时候使用默认路由？";
@@ -39,6 +40,81 @@ async function openStudy(
     notesButton: page.getByRole("button", { name: "笔记", exact: true }),
   };
 }
+
+test("320px 长资料名居中且不挤占两侧操作，工具栏随当前小节更新", async ({ page }) => {
+  const name = "计算机网络课程期末考试重点复习资料（第二版）";
+  await page.setViewportSize({ width: 320, height: 660 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "导入学习资料" }).click();
+  const dialog = page.getByRole("dialog", { name: "导入学习资料" });
+  await dialog.getByLabel("教材文件", { exact: true }).setInputFiles({
+    name: "路由.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      `${name}\n\n1.1 默认路由\n\n默认路由。\n\n1.2 最长前缀匹配\n\n选择最长前缀。`,
+    ),
+  });
+  await dialog.getByRole("button", { name: "开始学习" }).click();
+  const banner = page.getByRole("banner");
+  const title = await banner.getByText(name, { exact: true }).boundingBox();
+  const back = await banner.getByRole("link", { name: "首页" }).boundingBox();
+  const theme = await banner.getByRole("button", { name: "深色模式" }).boundingBox();
+  if (!title || !back || !theme) {
+    throw new Error("标题、返回和主题按钮应同时可见");
+  }
+  expect(title.x - (back.x + back.width)).toBeGreaterThanOrEqual(8);
+  expect(theme.x - (title.x + title.width)).toBeGreaterThanOrEqual(8);
+  expect(title.x + title.width / 2).toBeCloseTo(160, 0);
+  const reader = page.getByRole("region", { name: "教材阅读" });
+  await expect(reader.getByTitle("1.1 默认路由")).toBeVisible();
+  await page.getByRole("button", { name: "目录", exact: true }).click();
+  await page.getByRole("button", { name: "1.2 最长前缀匹配" }).click();
+  await expect(reader.getByTitle("1.2 最长前缀匹配")).toBeVisible();
+});
+
+test("窄屏 PDF 用自定义资料名和当前页码区分顶栏与阅读工具栏", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 660 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "导入学习资料" }).click();
+  const dialog = page.getByRole("dialog", { name: "导入学习资料" });
+  await dialog
+    .getByLabel("教材文件", { exact: true })
+    .setInputFiles(fileURLToPath(new URL("../../../examples/路由选择入门.pdf", import.meta.url)));
+  const name = dialog.getByRole("textbox", { name: "资料名称" });
+  await expect(name).toHaveValue("路由选择入门");
+  await name.fill("本周复习");
+  await dialog.getByRole("button", { name: "开始学习" }).click();
+  await expect(page.getByRole("banner")).toContainText("本周复习");
+  await page.getByRole("button", { name: "下一页", exact: true }).click();
+  const reader = page.getByRole("region", { name: "教材阅读" });
+  await expect(reader.getByTitle("第 2 页 · 1.2 最长前缀匹配")).toBeVisible();
+  await expect(reader).not.toContainText("本周复习");
+});
+
+test("全宽阅读和练习使用同样的恢复轮廓，可点胶囊边缘回到双栏", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { reader, practice } = await openStudy(page, 1280);
+  const controls = page.getByRole("group", { name: "分栏显隐控件" });
+  const outline = () =>
+    controls.evaluate((el) => {
+      const style = getComputedStyle(el, "::before");
+      return [style.border, style.backgroundColor, style.width, style.height];
+    });
+  await controls.getByRole("button", { name: "向左收起" }).click();
+  await expect(reader).toBeHidden();
+  await page.mouse.move(0, 0);
+  const left = await outline();
+  expect(left[0]).toContain("1px solid");
+  await controls.getByRole("button", { name: "向右恢复双栏" }).click();
+  await controls.getByRole("button", { name: "向右收起" }).click();
+  await expect(practice).toBeHidden();
+  await page.mouse.move(0, 0);
+  expect(await outline()).toEqual(left);
+  await expect(controls).toHaveCSS("width", "38px");
+  await expect(controls).toHaveCSS("height", "76px");
+  await controls.click({ position: { x: 18, y: 1 } });
+  await expect(practice).toBeVisible();
+});
 
 test("960px 时教材和练习按 52% 与 48% 分栏，独立滚动，切换笔记后保留题目", async ({ page }) => {
   const { reader, text, practice, practiceButton, notesButton } = await openStudy(page, 960);
@@ -123,6 +199,51 @@ test("减少动态效果时可用键盘收起并恢复任一栏，保留阅读�
   await page.keyboard.press("Enter");
   await expect(practice).toContainText(secondPrompt);
   await expect(text).toHaveJSProperty("scrollTop", 240);
+});
+
+test("双栏和全宽切换时保留正在阅读的段落，恢复后回到原位置", async ({ page }) => {
+  const body = Array.from(
+    { length: 70 },
+    (_, index) => `段落 ${index + 1}：${"按目的地址最长前缀匹配路由。".repeat(6)}`,
+  ).join("\n");
+  const { text } = await openStudy(page, 960, body);
+  const paragraph = text.getByText("段落 35：");
+  await paragraph.evaluate((p) => p.scrollIntoView({ block: "center" }));
+  await expect(paragraph).toBeInViewport({ ratio: 1 });
+  const top = await text.evaluate((el) => el.scrollTop);
+
+  await page.getByRole("button", { name: "向右收起" }).click();
+  await expect.poll(() => text.evaluate((el) => el.clientWidth)).toBeGreaterThan(800);
+  await expect(paragraph).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "向左恢复双栏" }).click();
+  await expect(text).toHaveJSProperty("scrollTop", top);
+  await expect(paragraph).toBeInViewport({ ratio: 1 });
+});
+
+test("同一长段内添加高亮后调整字号和窗口宽度，读到的词仍在视口中部", async ({ page }) => {
+  const part = "按目的地址最长前缀匹配路由。".repeat(200);
+  const { text } = await openStudy(page, 960, `${part}路由表${part}`);
+  await text.getByText("路由表").evaluate((p) => {
+    p.scrollIntoView({ block: "center" });
+    const node = p.firstChild;
+    if (!(node instanceof Text)) {
+      throw new Error("未找到长段正文");
+    }
+    const start = node.data.indexOf("路由表");
+    document.getSelection()?.setBaseAndExtent(node, start, node, start + 3);
+  });
+  await page.getByRole("button", { name: "高亮", exact: true }).click();
+  const word = text.getByText("路由表", { exact: true });
+  const distance = () =>
+    word.evaluate((el) => Math.abs(el.getBoundingClientRect().top - window.innerHeight / 2));
+  await expect.poll(distance).toBeLessThan(80);
+  await page.getByRole("button", { name: "正文字号" }).click();
+  await page.getByRole("button", { name: "特大", exact: true }).click();
+  await expect(word).toHaveCSS("font-size", "18px");
+  await expect.poll(distance).toBeLessThan(80);
+  await page.setViewportSize({ width: 375, height: 720 });
+  await expect.poll(() => text.evaluate((el) => el.clientWidth)).toBeLessThanOrEqual(375);
+  await expect.poll(distance).toBeLessThan(80);
 });
 
 test("正文加宽后能一屏读完时，恢复双栏仍回到之前的阅读位置", async ({ page }) => {

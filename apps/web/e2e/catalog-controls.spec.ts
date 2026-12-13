@@ -11,14 +11,19 @@ const hostRoute = {
   referenceAnswer: "32",
 };
 
-async function importBook(page: Page, title: string, questions: (typeof defaultRoute)[]) {
+async function importBook(
+  page: Page,
+  title: string,
+  questions: (typeof defaultRoute)[],
+  section = defaultRoute.section,
+) {
   await page.getByRole("button", { name: "导入学习资料" }).click();
   const dialog = page.getByRole("dialog", { name: "导入学习资料" });
   const files = [
     {
       name: `${title}.txt`,
       mimeType: "text/plain",
-      buffer: Buffer.from(`${title}\n1.1 路由表\n默认路由的前缀长度为 0。`),
+      buffer: Buffer.from(`${title}\n${section}\n默认路由的前缀长度为 0。`),
     },
   ];
   if (questions.length) {
@@ -53,11 +58,11 @@ test("按资料名和掌握比例切换顺序，区分全部作答、全部答�
   const library = page.getByRole("region", { name: "全部资料" });
   const rows = library.getByRole("option");
   const title = library.getByRole("button", { name: /资料名称排序/ });
-  const progress = library.getByRole("button", { name: /练习进度排序/ });
-  const filter = library.getByRole("combobox", { name: "筛选练习进度" });
+  const progress = library.getByRole("button", { name: /掌握进度排序/ });
+  const filter = library.getByRole("combobox", { name: "筛选掌握进度" });
   await expect(rows).toContainText(["网络第2册", "网络第10册"]);
-  await expect(rows.first()).toContainText("2 / 2 题");
-  await expect(rows.first()).toContainText("已掌握 1");
+  await expect(rows.first()).toContainText("已作答 2 题");
+  await expect(rows.first()).toContainText("已掌握 1 / 2 题");
   await title.press("Enter");
   await expect(title).toHaveAccessibleName(/当前升序/);
   await expect(rows).toContainText(["网络第2册", "网络第10册"]);
@@ -73,18 +78,18 @@ test("按资料名和掌握比例切换顺序，区分全部作答、全部答�
   await expect(rows).toContainText(["网络第2册", "网络第10册"]);
 
   await filter.click();
-  await page.getByRole("option", { name: "已完成" }).click();
+  await page.getByRole("option", { name: "全部掌握" }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("网络第10册");
   await rows.dblclick();
   await page.getByRole("button", { name: "再练一次" }).click();
   await home.click();
-  await filter.click();
-  await page.getByRole("option", { name: "已完成" }).click();
-  await expect(library).toContainText("还没有已完成的资料");
+  await expect(filter).toHaveText("全部掌握");
+  await expect(library.getByRole("searchbox")).toBeFocused();
+  await expect(library).toContainText("还没有全部掌握的资料");
 });
 
-test("窄屏下用快捷键联合搜索题库和教材，无题库归入未完成，清除空筛选后可键盘打开", async ({
+test("窄屏下用快捷键联合搜索题库和教材，无题库归入仍需练习，清除空筛选后可键盘打开", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 840 });
@@ -96,11 +101,11 @@ test("窄屏下用快捷键联合搜索题库和教材，无题库归入未完�
   await home.click();
   const library = page.getByRole("region", { name: "全部资料" });
   const rows = library.getByRole("option");
-  const filter = library.getByRole("combobox", { name: "筛选练习进度" });
+  const filter = library.getByRole("combobox", { name: "筛选掌握进度" });
   const search = library.getByRole("searchbox", { name: "搜索书名或题库" });
   await expect(filter).toBeInViewport({ ratio: 1 });
   await filter.press("Enter");
-  await page.getByRole("option", { name: "未完成" }).click();
+  await page.getByRole("option", { name: "仍需练习" }).click();
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("未添加");
   await expect(filter).toBeFocused();
@@ -183,6 +188,32 @@ test("窄屏从无题库资料双击另一行，能直接继续该书的草稿",
   await expect(answer).toHaveValue("未提交的草稿");
 });
 
+test("题库校验报错后双击其他资料，列表保持原位并打开目标教材", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const home = page.getByRole("link", { name: "首页" });
+  await importBook(page, "路由基础", [defaultRoute]);
+  await home.click();
+  await importBook(page, "交换入门", []);
+  await home.click();
+  await importBook(page, "网络复习", [hostRoute]);
+  await home.click();
+  const target = page.getByRole("option", { name: /路由基础/ });
+  const targetTop = () => target.evaluate((row) => row.getBoundingClientRect().top);
+  const before = await targetTop();
+  await page.getByLabel("选择 JSON 题库").setInputFiles({
+    name: "小节错误.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ questions: [{ ...hostRoute, section: "2.1 协议" }] })),
+  });
+  await expect(page.getByRole("alert")).toContainText("2.1 协议");
+  expect(await targetTop()).toBe(before);
+  await target.dblclick();
+  await expect(page.getByRole("banner")).toContainText("路由基础");
+  await expect(page.getByRole("article")).toContainText("1.1 路由表");
+  await expect(page.getByRole("heading", { name: defaultRoute.prompt })).toBeVisible();
+});
+
 test("从筛选结果给非最近学习的资料添加题库，原书的作答保持不变", async ({ page }) => {
   await page.goto("/");
   const home = page.getByRole("link", { name: "首页" });
@@ -229,4 +260,153 @@ test("导入快捷键、窗口标题与帮助弹窗跟随资料库状态", async
   await expect(help).toBeFocused();
   await page.keyboard.press("Meta+o");
   await expect(dialog).toBeVisible();
+});
+
+test("长列表选书后就地打开，返回保持搜索、排序、筛选和滚动位置", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 560 });
+  await page.goto("/");
+  const home = page.getByRole("link", { name: "首页" });
+  for (let i = 1; i <= 7; i++) {
+    await importBook(page, `网络第${i}册`, [defaultRoute]);
+    await home.click();
+  }
+  const catalog = page.getByRole("region", { name: "全部资料" });
+  const search = catalog.getByRole("searchbox");
+  await search.fill("网络");
+  const sort = catalog.getByRole("button", { name: /资料名称排序/ });
+  await sort.click();
+  const filter = catalog.getByRole("combobox");
+  await filter.click();
+  await page.getByRole("option", { name: "仍需练习" }).click();
+  const row = catalog.getByRole("option", { name: /网络第6册/ });
+  await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await row.click();
+  await expect(row).toBeInViewport({ ratio: 1 });
+  const actions = page.getByRole("group", { name: "所选资料操作" });
+  const open = actions.getByRole("link", { name: "打开", exact: true });
+  await expect(open).toBeInViewport({ ratio: 1 });
+  await expect(actions).toContainText("网络第6册");
+  await expect(actions.getByRole("link", { name: "练习" })).toBeInViewport({ ratio: 1 });
+  await expect(actions.getByRole("link", { name: "笔记" })).toBeInViewport({ ratio: 1 });
+  const top = () => row.evaluate((element) => element.getBoundingClientRect().top);
+  const before = await top();
+  await open.click();
+  await expect(page.getByRole("banner")).toContainText("网络第6册");
+  await home.click();
+  await expect(search).toHaveValue("网络");
+  await expect(filter).toHaveText("仍需练习");
+  await expect(sort).toHaveAccessibleName(/当前升序/);
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport({ ratio: 1 });
+  await expect.poll(top).toBeCloseTo(before, 0);
+});
+
+test("从搜索结果进入教材后返回窄屏资料库，焦点和搜索结果可见", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/");
+  const home = page.getByRole("link", { name: "首页" });
+  await importBook(page, "考试 · 路由入门", [defaultRoute]);
+  await home.click();
+  await importBook(page, "其他资料", []);
+  await home.click();
+  const search = page.getByRole("searchbox");
+  await search.fill("考试");
+  await search.press("Enter");
+  await expect(page.getByRole("banner")).toContainText("考试 · 路由入门");
+  await home.click();
+  await expect(search).toHaveValue("考试");
+  const row = page.getByRole("option");
+  await expect(row).toHaveCount(1);
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport({ ratio: 1 });
+});
+
+test("没有匹配结果时隐藏其他资料的操作，清空搜索后恢复", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.goto("/");
+  await importBook(page, "数学", []);
+  await page.getByRole("link", { name: "首页" }).click();
+  await importBook(page, "网络", [defaultRoute]);
+  await page.getByRole("link", { name: "首页" }).click();
+  const search = page.getByRole("searchbox");
+  await search.fill("未找到");
+  await expect(page.getByRole("region", { name: "当前教材配套文件" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "更换题库" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "查看笔记" })).toHaveCount(0);
+  const clear = page.getByRole("button", { name: "清空搜索" });
+  await expect(clear).toBeInViewport({ ratio: 1 });
+  await clear.press("Enter");
+  await expect(search).toBeFocused();
+  await expect(search).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("region", { name: "最近学习" })).toContainText("网络");
+  await expect(page.getByRole("option").first()).toBeInViewport({ ratio: 1 });
+  const filter = page.getByRole("combobox");
+  await filter.click();
+  await page.getByRole("option", { name: "全部掌握" }).click();
+  await expect(page.getByRole("link", { name: "查看笔记" })).toHaveCount(0);
+  await filter.click();
+  await page.getByRole("option", { name: "全部进度" }).click();
+  await expect(filter).toBeFocused();
+  await expect(filter).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("option").first()).toBeInViewport({ ratio: 1 });
+});
+
+test("只有教材时以继续阅读为主，单节教材显示当前位置", async ({ page }) => {
+  await page.goto("/");
+  await importBook(page, "网络", []);
+  await page.getByRole("link", { name: "首页" }).click();
+  const recent = page.getByRole("region", { name: "最近学习" });
+  await expect(recent.getByRole("link", { name: "继续阅读", exact: true })).toBeVisible();
+  await expect(recent.getByRole("button", { name: "添加题库" })).toBeVisible();
+  await expect(recent).toContainText("第 1 / 1 节");
+  await expect(page.getByRole("region", { name: "全部资料" })).toHaveCount(0);
+  await expect(page.getByRole("main")).not.toContainText("100%");
+});
+
+test("中等窗口的长小节标题可完整显示两行，切换教材时列表不移位", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 800 });
+  await page.goto("/");
+  const home = page.getByRole("link", { name: "首页" });
+  const section = "2.3.4 网络层中的互联网协议、路由选择算法和网络地址转换技术";
+  await importBook(page, "网络原理", [], section);
+  await home.click();
+  await importBook(page, "路由基础", []);
+  await home.click();
+  const row = page.getByRole("option", { name: /网络原理/ });
+  const top = () => row.evaluate((el) => el.getBoundingClientRect().top);
+  const before = await top();
+  await row.click();
+  const heading = page.getByRole("heading", { name: section });
+  await expect(heading).toBeVisible();
+  const title = await heading.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return {
+      lines: range.getClientRects().length,
+      fits: el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
+    };
+  });
+  expect(title).toEqual({ lines: 2, fits: true });
+  await expect.poll(top).toBeCloseTo(before, 0);
+});
+
+test("同名资料、预览和复用菜单以相同的固定编号区分", async ({ page }) => {
+  await page.goto("/");
+  const home = page.getByRole("link", { name: "首页" });
+  await importBook(page, "计算机网络", [defaultRoute]);
+  await home.click();
+  await importBook(page, "计算机网络", [hostRoute]);
+  await home.click();
+  const rows = page.getByRole("listbox", { name: "学习资料列表" }).getByRole("option");
+  await expect(rows).toContainText(["#2 · 计算机网络", "#1 · 计算机网络"]);
+  await rows.last().press("Enter");
+  await expect(page.getByRole("heading", { name: defaultRoute.prompt })).toBeVisible();
+  await home.click();
+  await expect(rows).toContainText(["#1 · 计算机网络", "#2 · 计算机网络"]);
+  await expect(page.getByRole("region", { name: "最近学习" })).toContainText("#1 · 计算机网络");
+  await page.getByRole("button", { name: "导入学习资料" }).click();
+  await page.getByRole("combobox", { name: "选择已有教材" }).click();
+  await expect(
+    page.getByRole("option", { name: /#1 · 计算机网络 · 计算机网络.txt/ }),
+  ).toBeVisible();
 });

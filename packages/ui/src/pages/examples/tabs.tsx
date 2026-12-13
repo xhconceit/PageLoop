@@ -271,6 +271,7 @@ export function TabsExamples() {
         ))}
       </Tabs>
       <ExampleTable
+        samplesFirst
         label="Tabs 标签页类型对照"
         columns={["variant", "orientation", "shape", { label: "size", values: segmentedSizes }]}
         className="[&_td]:whitespace-nowrap [&_th]:whitespace-nowrap"

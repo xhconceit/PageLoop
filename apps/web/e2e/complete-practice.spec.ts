@@ -100,7 +100,9 @@ test("PDF 末题按教材顺序判断，跳到上一页未自评和答错的原�
   await expect(complete).toBeHidden();
   await resume.click();
   await expect(page.getByRole("figure", { name: "PDF 原版第 1 页" })).toBeVisible();
-  await expect(practice.getByRole("navigation", { name: "本页题目" })).toContainText("2 / 2");
+  await expect(
+    practice.getByRole("navigation", { name: "本页题目" }).getByRole("status"),
+  ).toHaveText("本页 2 / 2");
   await expect(content.getByRole("heading", { name: "论述默认路由的作用。" })).toBeFocused();
   await content.getByRole("button", { name: "我答错了" }).click();
   await practice.getByRole("button", { name: "下一页练习" }).click();

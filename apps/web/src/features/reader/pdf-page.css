@@ -1,3 +1,8 @@
+/* 页边按钮固定 32px，两侧各留 4px。优先利用正文已有的留白。 */
+.pdf-with-margin {
+  margin-inline-end: max(0px, calc(40px - var(--reading-gutter)));
+}
+
 /* 原页画布负责显示，透明文字层保留选区、下划线和摘录的位置。 */
 .study-text.pdf-text {
   position: absolute;

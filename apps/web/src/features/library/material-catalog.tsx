@@ -1,35 +1,36 @@
 import { Button } from "@pageloop/ui/components/button";
+import { Icon } from "@pageloop/ui/components/icon";
 import { Input } from "@pageloop/ui/components/input";
 import { Progress } from "@pageloop/ui/components/progress";
 import { Select } from "@pageloop/ui/components/select";
-import { type KeyboardEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { type KeyboardEvent, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
+import { ImportDialog } from "../import/import-dialog";
 import { bookDescription } from "../import/prepare-import";
 import { practiceSummary } from "../practice/practice-session";
 import { type LibraryMaterial, useReaderStore } from "../reader/reader-store";
 import { BookCover } from "./book-cover";
-import { CurrentMaterial } from "./current-material";
+import { CurrentMaterial, QuickActions, readingPosition } from "./current-material";
+import { materialLabels } from "./material-label";
 import { practiceTarget } from "./practice-target";
+import { recent as recentSort, type Sort, useCatalogView } from "./use-catalog-view";
 
-type Sort = { key: "recent" | "title" | "progress"; direction: 1 | -1 };
-const recent: Sort = { key: "recent", direction: 1 };
 const names = new Intl.Collator("zh-CN", { numeric: true });
 
 function normalize(text: string) {
   return text.normalize("NFKC").toLocaleLowerCase();
 }
 
-function catalogEntry(material: LibraryMaterial) {
-  const { materialName, book, bookFileName, quiz } = material;
+function catalogEntry(material: LibraryMaterial, label: string) {
+  const { book, bookFileName, quiz } = material;
   const total = quiz?.questions.length ?? 0;
   const progress = practiceSummary(material.practice, total);
   return {
     material,
+    label,
     progress,
     ratio: total ? progress.mastered / total : 0,
-    text: normalize(
-      [materialName, book.title, book.author, bookFileName, quiz?.fileName].join("\n"),
-    ),
+    text: normalize([label, book.title, book.author, bookFileName, quiz?.fileName].join("\n")),
   };
 }
 
@@ -60,7 +61,7 @@ type SortButtonProps = {
 };
 
 function SortButton({ field, sort, onSort }: SortButtonProps) {
-  const label = field === "title" ? "资料名称" : "练习进度";
+  const label = field === "title" ? "资料名称" : "掌握进度";
   const active = sort.key === field;
   const ascending = active ? sort.direction === -1 : field === "title";
   const direction = sort.direction === 1 ? "升序" : "降序";
@@ -94,35 +95,83 @@ function nextRow(key: string, index: number, count: number) {
   }
 }
 
-function useCatalogFocus() {
-  const input = useRef<HTMLInputElement>(null);
-  const results = useRef<HTMLDivElement>(null);
-  const returning = useLocation().state?.fromReader;
-  useLayoutEffect(() => {
-    if (returning) {
-      results.current
-        ?.querySelector<HTMLButtonElement>('[aria-selected="true"]')
-        ?.focus({ preventScroll: true });
-    }
-  }, [returning]);
-
-  return { input, results };
+function CatalogHeader({ compact }: { compact: CatalogEntry | undefined }) {
+  return (
+    <div className="library-container flex shrink-0 items-center justify-between gap-3 border-b border-transparent pt-5.5 pb-4">
+      <h1 className={compact ? "sr-only" : "font-display text-xxl"}>资料库</h1>
+      {compact ? (
+        <QuickActions
+          material={compact.material}
+          label={compact.label}
+          summary={compact.progress}
+        />
+      ) : null}
+      <ImportDialog>
+        <Button
+          type="button"
+          variant="secondary"
+          className={compact ? "h-9 px-2 sm:px-3" : "h-9 px-3"}
+        >
+          <Icon name="plus" />
+          <span className={compact ? "max-sm:sr-only" : undefined}>导入学习资料</span>
+        </Button>
+      </ImportDialog>
+    </div>
+  );
 }
 
-export function MaterialCatalog({ materials }: { materials: LibraryMaterial[] }) {
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all");
-  const [sort, setSort] = useState(recent);
+function NoResults({
+  search,
+  filter,
+  clear,
+}: {
+  search: string;
+  filter: string;
+  clear: () => void;
+}) {
+  return (
+    <div className="text-muted-foreground py-8 text-center text-sm wrap-anywhere">
+      <p>
+        {search
+          ? "没有找到匹配的教材或题库"
+          : filter === "complete"
+            ? "还没有全部掌握的资料"
+            : "没有仍需练习的资料"}
+      </p>
+      {search ? <p>搜索词「{search}」</p> : null}
+      <Button type="button" variant="link" onClick={clear}>
+        {filter === "all" ? "清空搜索" : "清除筛选"}
+      </Button>
+    </div>
+  );
+}
+
+export default function MaterialCatalog({ materials }: { materials: LibraryMaterial[] }) {
+  const {
+    scroll,
+    input,
+    results,
+    watchCard,
+    compact,
+    search,
+    setSearch,
+    filter,
+    setFilter,
+    sort,
+    setSort,
+  } = useCatalogView(materials.length);
   const [choice, setChoice] = useState<number | null>(null);
-  const { input, results } = useCatalogFocus();
   const navigate = useNavigate();
-  const entries = useMemo(() => materials.map(catalogEntry), [materials]);
+  const entries = useMemo(() => {
+    const labelFor = materialLabels(materials);
+    return materials.map((material) => catalogEntry(material, labelFor(material)));
+  }, [materials]);
   const visible = visibleEntries(entries, search, filter, sort);
+  const multiple = entries.length > 1;
   const selected =
     visible.find(({ material }) => material.id === choice) ??
     visible.find(({ material }) => material === materials[0]) ??
     visible[0];
-  const featured = selected ?? entries[0];
 
   function resume({ material, progress }: CatalogEntry) {
     const { openMaterial, jumpToQuestion } = useReaderStore.getState();
@@ -173,116 +222,116 @@ export function MaterialCatalog({ materials }: { materials: LibraryMaterial[] })
 
   return (
     <>
-      {featured ? (
-        <CurrentMaterial
-          key={featured.material.id}
-          material={featured.material}
-          summary={featured.progress}
-          recent={featured === entries[0]}
-        />
-      ) : null}
-      <section aria-labelledby="catalog-title">
-        <div className="text-muted-foreground text-xxs mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-2 font-normal">
-          <h2 id="catalog-title" className="font-display text-section text-foreground">
-            全部资料
-          </h2>
-          <span role="status">
-            {visible.length === entries.length
-              ? entries.length
-              : `${visible.length} / ${entries.length}`}{" "}
-            本教材
-          </span>
-          <Button
-            type="button"
-            variant="link"
-            size="xs"
-            shape="pill"
-            className="text-muted-foreground aria-pressed:text-brand-accent aria-pressed:bg-accent-soft px-2 font-medium"
-            aria-pressed={sort.key === "recent"}
-            title="按最近打开的顺序排列"
-            onClick={() => setSort(recent)}
-          >
-            最近学习优先
-          </Button>
-          <span
-            id="catalog-tip"
-            className="text-muted-foreground text-xxs desktop:inline hidden font-normal"
-          >
-            单击选择，双击打开
-          </span>
-          <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-80 md:w-96">
-            <Input
-              id="catalog-search"
-              ref={input}
-              className="flex-1"
-              type="search"
-              aria-label="搜索书名或题库"
-              aria-keyshortcuts="Control+F Meta+F"
-              title="查找资料（Ctrl+F / ⌘F）"
-              placeholder="搜索书名或题库…"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              onKeyDown={onSearchKey}
+      <CatalogHeader compact={compact ? selected : undefined} />
+      <div ref={scroll} className="min-h-0 flex-1 overflow-auto">
+        <div className="library-container space-y-6.25 pb-8">
+          {selected ? (
+            <CurrentMaterial
+              ref={watchCard}
+              label={selected.label}
+              key={selected.material.id}
+              material={selected.material}
+              summary={selected.progress}
+              recent={selected === entries[0]}
+              multiple={multiple}
             />
-            <Select
-              aria-label="筛选练习进度"
-              className="w-26"
-              value={filter}
-              onChange={(event) => setFilter(event.currentTarget.value)}
-            >
-              <option value="all">全部进度</option>
-              <option value="incomplete">未完成</option>
-              <option value="complete">已完成</option>
-            </Select>
-          </div>
+          ) : null}
+          {multiple ? (
+            <section aria-labelledby="catalog-title">
+              <div className="text-muted-foreground text-xxs mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-2 font-normal">
+                <h2 id="catalog-title" className="font-display text-section text-foreground">
+                  全部资料
+                </h2>
+                <span role="status">
+                  {visible.length === entries.length
+                    ? entries.length
+                    : `${visible.length} / ${entries.length}`}{" "}
+                  本教材
+                </span>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="xs"
+                  shape="pill"
+                  className="text-muted-foreground aria-pressed:text-brand-accent aria-pressed:bg-accent-soft px-2 font-medium"
+                  aria-pressed={sort.key === "recent"}
+                  title="按最近打开的顺序排列"
+                  onClick={() => setSort(recentSort)}
+                >
+                  最近学习优先
+                </Button>
+                <span
+                  id="catalog-tip"
+                  className="text-muted-foreground text-xxs desktop:inline hidden font-normal"
+                >
+                  单击选择，双击打开
+                </span>
+                <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-80 md:w-96">
+                  <Input
+                    id="catalog-search"
+                    ref={input}
+                    className="flex-1"
+                    type="search"
+                    aria-label="搜索书名或题库"
+                    aria-keyshortcuts="Control+F Meta+F"
+                    title="查找资料（Ctrl+F / ⌘F）"
+                    placeholder="搜索书名或题库…"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    onKeyDown={onSearchKey}
+                  />
+                  <Select
+                    aria-label="筛选掌握进度"
+                    title="全部答对且没有重答草稿时计为全部掌握"
+                    className="w-26"
+                    value={filter}
+                    onChange={(event) => setFilter(event.currentTarget.value)}
+                  >
+                    <option value="all">全部进度</option>
+                    <option value="incomplete">仍需练习</option>
+                    <option value="complete">全部掌握</option>
+                  </Select>
+                </div>
+              </div>
+              <div className="catalog-columns border-control-border text-muted-foreground text-xxs min-h-8 border-b">
+                <SortButton field="title" sort={sort} onSort={setSort} />
+                <SortButton field="progress" sort={sort} onSort={setSort} />
+                <span>阅读位置</span>
+              </div>
+              {visible.length ? (
+                <div
+                  ref={results}
+                  role="listbox"
+                  aria-label="学习资料列表"
+                  aria-describedby="catalog-tip"
+                >
+                  {visible.map((entry, index) => (
+                    <MaterialRow
+                      key={entry.material.id}
+                      entry={entry}
+                      recent={entry === entries[0]}
+                      selected={entry === selected}
+                      onSelect={() => setChoice(entry.material.id)}
+                      onOpen={() => resume(entry)}
+                      onKeyDown={(event) => onRowKey(event, entry, index)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <NoResults
+                  search={search.trim()}
+                  filter={filter}
+                  clear={() => {
+                    setSearch("");
+                    setFilter("all");
+                    input.current?.focus();
+                  }}
+                />
+              )}
+            </section>
+          ) : null}
         </div>
-        <div className="catalog-columns border-control-border text-muted-foreground text-xxs min-h-8 border-b">
-          <SortButton field="title" sort={sort} onSort={setSort} />
-          <SortButton field="progress" sort={sort} onSort={setSort} />
-          <span>阅读进度</span>
-        </div>
-        {visible.length ? (
-          <div
-            ref={results}
-            role="listbox"
-            aria-label="学习资料列表"
-            aria-describedby="catalog-tip"
-          >
-            {visible.map((entry, index) => (
-              <MaterialRow
-                key={entry.material.id}
-                entry={entry}
-                selected={entry === selected}
-                onSelect={() => setChoice(entry.material.id)}
-                onOpen={() => resume(entry)}
-                onKeyDown={(event) => onRowKey(event, entry, index)}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="text-muted-foreground py-8 text-center text-sm wrap-anywhere">
-            <p>
-              {search.trim()
-                ? "没有找到匹配的教材或题库"
-                : filter === "complete"
-                  ? "还没有已完成的资料"
-                  : "没有未完成的资料"}
-            </p>
-            {search.trim() ? <p>搜索词「{search.trim()}」</p> : null}
-            <Button
-              type="button"
-              variant="link"
-              onClick={() => {
-                setSearch("");
-                setFilter("all");
-                input.current?.focus();
-              }}
-            >
-              {filter === "all" ? "清空搜索" : "清除筛选"}
-            </Button>
-          </div>
-        )}
-      </section>
+      </div>
     </>
   );
 }
@@ -290,14 +339,15 @@ export function MaterialCatalog({ materials }: { materials: LibraryMaterial[] })
 type RowProps = {
   entry: CatalogEntry;
   selected: boolean;
+  recent: boolean;
   onSelect: () => void;
   onOpen: () => void;
   onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
 };
 
-function MaterialRow({ entry, selected, onSelect, onOpen, onKeyDown }: RowProps) {
-  const { material, progress } = entry;
-  const { id, materialName, book, quiz, selectedSectionIndex } = material;
+function MaterialRow({ entry, recent, selected, onSelect, onOpen, onKeyDown }: RowProps) {
+  const { material, label, progress } = entry;
+  const { id, book, quiz, selectedSectionIndex } = material;
   const info = quiz
     ? `${book.format ?? "TXT"} + ${quiz.questions.length} 题配套题库`
     : bookDescription(book);
@@ -308,19 +358,20 @@ function MaterialRow({ entry, selected, onSelect, onOpen, onKeyDown }: RowProps)
       type="button"
       role="option"
       aria-selected={selected}
+      data-recent={recent || undefined}
       tabIndex={selected ? 0 : -1}
       onClick={onSelect}
       onFocus={onSelect}
       onDoubleClick={onOpen}
       onKeyDown={onKeyDown}
-      title={`${materialName} · 双击或按 Enter 打开`}
+      title={`${label} · 双击或按 Enter 打开`}
       className="catalog-columns border-control-border/70 hover:bg-practice-surface aria-selected:bg-accent-soft dark:aria-selected:bg-brand-accent/15 focus-visible:outline-brand-accent aria-selected:before:bg-brand-accent relative min-h-14 w-full cursor-pointer rounded-xs border-b py-2 text-left select-none focus-visible:outline-2 focus-visible:-outline-offset-2 aria-selected:border-transparent aria-selected:before:absolute aria-selected:before:inset-y-3 aria-selected:before:left-0 aria-selected:before:w-0.75 aria-selected:before:rounded-xs"
     >
       <span className="flex min-w-0 items-center gap-1.5 sm:gap-3">
-        <BookCover id={id} title={materialName} miniature />
+        <BookCover id={id} title={material.materialName} miniature />
         <span className="grid min-w-0 gap-px">
-          <strong className="truncate text-sm leading-snug font-semibold" title={materialName}>
-            {materialName}
+          <strong className="truncate text-sm leading-snug font-semibold" title={label}>
+            {label}
           </strong>
           <span className="text-muted-foreground text-xxs truncate font-normal" title={description}>
             {description}
@@ -330,20 +381,26 @@ function MaterialRow({ entry, selected, onSelect, onOpen, onKeyDown }: RowProps)
       <span className="text-muted-foreground text-xs font-normal tabular-nums">
         {quiz ? (
           <>
-            <span className="sr-only sm:not-sr-only">已作答 </span>
-            {progress.completed} / {quiz.questions.length} 题
-            <span className="text-xxs block font-normal">已掌握 {progress.mastered}</span>
+            <span className="sr-only sm:not-sr-only">已掌握 </span>
+            {progress.mastered} / {quiz.questions.length} 题
+            <span className="text-xxs block font-normal">已作答 {progress.completed} 题</span>
           </>
         ) : (
           "未添加"
         )}
       </span>
-      <Progress
-        size="sm"
-        aria-label={`${materialName}阅读进度`}
-        value={selectedSectionIndex + 1}
-        max={book.sections.length}
-      />
+      <span className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal tabular-nums">
+        <Progress
+          size="sm"
+          aria-label={`${label}阅读位置`}
+          aria-valuetext={readingPosition(material)}
+          value={selectedSectionIndex + 1}
+          max={book.sections.length}
+          showPercentage={false}
+          className="max-sm:hidden"
+        />
+        {readingPosition(material)}
+      </span>
     </button>
   );
 }

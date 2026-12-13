@@ -6,11 +6,16 @@
 @source "../../../packages/ui/src";
 
 @utility title-bar-columns {
-  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  --actions-width: 4rem;
+  grid-template-columns: var(--actions-width) minmax(0, 1fr) var(--actions-width);
+
+  @media (width >= 640px) {
+    --actions-width: 7rem;
+  }
 }
 
 @utility title-bar-width {
-  max-width: min(52vw, 540px);
+  max-width: min(100%, 540px);
 }
 
 @utility library-container {
@@ -53,6 +58,12 @@
   @media (width >= 640px) {
     grid-template-columns: minmax(0, 1fr) clamp(138px, 23%, 240px);
     padding-inline: clamp(22px, 3.4vw, 44px);
+
+    /* 选书时标题在一行与两行之间切换，列表和双击目标保持原位。 */
+    &[data-multiple] h2 {
+      min-block-size: 2lh;
+      align-content: center;
+    }
   }
 }
 

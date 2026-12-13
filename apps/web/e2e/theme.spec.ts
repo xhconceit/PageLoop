@@ -1,5 +1,22 @@
 import { expect, test } from "@playwright/test";
 
+test("资料库只在顶栏中央标注页面，窄屏仍可通过主题图标切换", async ({ page }) => {
+  await page.goto("/");
+  const banner = page.getByRole("banner");
+  await expect(banner.getByText("PageLoop · 资料库", { exact: true })).toBeVisible();
+  await expect(banner.getByText("资料库", { exact: true })).toBeHidden();
+  await page.setViewportSize({ width: 320, height: 660 });
+  const toggle = banner.getByRole("button", { name: "深色模式" });
+  await expect(toggle.locator("svg")).toBeVisible();
+  await toggle.press("Space");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(banner.getByRole("button", { name: "使用帮助" })).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "导入学习资料" }).click();
+  const importing = page.getByText("PageLoop · 导入学习资料", { exact: true });
+  await expect(importing).toBeVisible();
+  expect(await importing.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+});
+
 test("用键盘切换主题，刷新后保留深色和浅色选择", async ({ page }) => {
   await page.goto("/");
   const toggle = page.getByRole("button", { name: "深色模式" });

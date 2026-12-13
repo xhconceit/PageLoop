@@ -58,10 +58,10 @@ test("按节提交并自评，切换后保留每题作答，区分掌握题数�
   await expect(practice.getByText("答错", { exact: true })).toBeVisible();
 
   await page.getByRole("banner").getByRole("link", { name: "首页" }).click();
-  const library = page.getByRole("region", { name: "全部资料" });
-  const material = library.getByRole("option", { name: /路由选择入门/ });
-  await expect(material).toContainText("2 / 2 题");
-  await material.dblclick();
+  const material = page.getByRole("region", { name: "最近学习" });
+  await expect(material).toContainText("已掌握 1 / 2 题");
+  await expect(material).toContainText("已作答 2 / 2 题");
+  await material.getByRole("link", { name: "继续阅读与做题" }).click();
   await expect(practice).toContainText("已掌握 1 / 2 题");
   await expect(practice).toContainText(second);
 });

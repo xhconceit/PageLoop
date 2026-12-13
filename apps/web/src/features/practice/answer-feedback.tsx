@@ -16,21 +16,40 @@ export function referenceText(question: ObjectiveQuestion) {
   return keys.map((key) => `${key}　${question.options[key]}`).join("\n");
 }
 
-function incorrectText(marks: boolean[]) {
+function incorrectText(marks: boolean[], explanation?: string) {
   const missed = marks.flatMap((correct, index) => (correct ? [] : [index + 1]));
-  return missed.length ? `第 ${missed.join("、")} 空回答有误` : "回答有误";
+  const message = missed.length ? `第 ${missed.join("、")} 空回答有误` : "回答有误";
+  return explanation ? `${message}。${explanation}` : message;
+}
+
+function compareChoices(selected: string[], expected: string[]) {
+  const missing = expected.filter((key) => !selected.includes(key));
+  const extra = selected.filter((key) => !expected.includes(key));
+  const details = [`已选 ${selected.join("、")}`];
+  if (missing.length) {
+    details.push(`漏选 ${missing.join("、")}`);
+  }
+  if (extra.length) {
+    details.push(`多选 ${extra.join("、")}`);
+  }
+  return details.join("，");
 }
 
 type FeedbackProps = {
   question: ObjectiveQuestion;
+  submitted: string[];
   correct: boolean;
   marks: boolean[];
   finished: boolean;
 };
 
-export function AnswerFeedback({ question, correct, marks, finished }: FeedbackProps) {
+export function AnswerFeedback({ question, submitted, correct, marks, finished }: FeedbackProps) {
   const { explanation, referenceAnswer } = question;
   const showExplanation = correct && Boolean(explanation);
+  const comparison =
+    !correct && question.type === "multiple_choice"
+      ? compareChoices(submitted, question.answer)
+      : null;
   return (
     <>
       <Banner
@@ -38,9 +57,11 @@ export function AnswerFeedback({ question, correct, marks, finished }: FeedbackP
         variant={correct ? "success" : "error"}
         className="items-start gap-1.5 rounded-sm px-2.75 text-sm leading-normal whitespace-pre-wrap [&>svg]:mt-0.5"
       >
-        {correct ? "回答正确！" : incorrectText(marks)}
+        {correct ? "回答正确！" : incorrectText(marks, comparison ? undefined : explanation)}
         {showExplanation ? referenceAnswer : null}
-        {correct ? null : explanation ? `：${explanation}` : "。"}
+        {comparison ? (
+          <span className="practice-choice-summary block font-semibold">{comparison}</span>
+        ) : null}
         {finished ? <span className="mt-1 block font-semibold">本组练习已完成</span> : null}
       </Banner>
       <div className="bg-background border-control-border mt-2.5 flex items-start gap-2 rounded-md border px-3 py-2.5 text-sm leading-normal">
@@ -52,6 +73,14 @@ export function AnswerFeedback({ question, correct, marks, finished }: FeedbackP
           <p className="text-muted-foreground mt-0.75 wrap-anywhere whitespace-pre-wrap">
             {showExplanation ? explanation : referenceText(question)}
           </p>
+          {comparison && explanation ? (
+            <>
+              <h4 className="mt-2 font-semibold">解析</h4>
+              <p className="text-muted-foreground mt-0.75 wrap-anywhere whitespace-pre-wrap">
+                {explanation}
+              </p>
+            </>
+          ) : null}
         </div>
       </div>
     </>
@@ -78,7 +107,9 @@ export function AnswerActions({ advance, onRetry, ref }: ActionProps) {
         shape="pill"
         variant={advance ? "link" : "primary"}
         size={advance ? "sm" : "md"}
-        className={advance ? "font-normal" : undefined}
+        className={
+          advance ? "dark:text-muted-foreground dark:hover:text-foreground font-normal" : undefined
+        }
         onClick={onRetry}
       >
         再练一次
