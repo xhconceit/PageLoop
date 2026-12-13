@@ -112,7 +112,7 @@ export function StudyDrawer({ open, onOpenChange, tool, onSelect, children, onRe
       </nav>
       <DialogContent
         aria-describedby={undefined}
-        className="bg-practice-surface slide-in-from-right slide-out-to-right zoom-in-100 zoom-out-100 fixed inset-y-0 right-0 h-dvh max-h-dvh gap-0 overflow-hidden rounded-none border-0 p-0 sm:p-0"
+        className="bg-practice-surface slide-in-from-right slide-out-to-right zoom-in-100 zoom-out-100 absolute inset-y-0 right-0 h-full gap-0 overflow-hidden rounded-none border-0 p-0 sm:p-0"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           if (afterClose.current) {

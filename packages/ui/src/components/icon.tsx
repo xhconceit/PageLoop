@@ -5,15 +5,18 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleQuestionMark,
   File,
   Info,
   MessageSquare,
   Moon,
+  PanelLeft,
   PencilLine,
   Plus,
   Search,
   SquareCheckBig,
   SquareMenu,
+  Sun,
   Upload,
   X,
 } from "lucide-react";
@@ -37,6 +40,9 @@ const icons = {
   info: Info,
   moon: Moon,
   "square-menu": SquareMenu,
+  sun: Sun,
+  "panel-left": PanelLeft,
+  "circle-question": CircleQuestionMark,
 } as const;
 
 type IconName = keyof typeof icons;
