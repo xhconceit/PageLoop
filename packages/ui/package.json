@@ -1,6 +1,7 @@
 {
   "name": "@pageloop/ui",
   "version": "0.0.0",
+  "description": "提供 PageLoop 共用的 React 组件、主题样式和组件示例。",
   "private": true,
   "type": "module",
   "exports": {

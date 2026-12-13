@@ -1,6 +1,7 @@
 {
   "name": "@pageloop/quiz",
   "version": "0.0.0",
+  "description": "解析并校验 JSON 题库，将题目匹配到教材小节。",
   "private": true,
   "type": "module",
   "exports": {

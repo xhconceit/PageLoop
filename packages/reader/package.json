@@ -1,6 +1,7 @@
 {
   "name": "@pageloop/reader",
   "version": "0.0.0",
+  "description": "解析 PDF、DOCX、EPUB 和 TXT 教材，提取正文和章节定位信息。",
   "private": true,
   "type": "module",
   "exports": {
