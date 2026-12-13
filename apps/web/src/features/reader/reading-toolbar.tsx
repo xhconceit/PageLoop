@@ -3,6 +3,8 @@ import { Icon } from "@pageloop/ui/components/icon";
 import { Segment, Segments } from "@pageloop/ui/components/segments";
 import { type KeyboardEvent, type ToggleEvent, useRef } from "react";
 import { type LibraryMaterial, sourceLabel, useReaderStore } from "./reader-store";
+import { studyScroll } from "./study-styles";
+import "./reading-toolbar.css";
 
 const sizes = ["小", "标准", "大", "特大"];
 const sizeKey = "pageloop-reading-size";
@@ -64,8 +66,13 @@ type ToolbarProps = {
   onSectionStart: () => void;
 };
 
+const popoverStyle =
+  "study-popover fixed m-0 mt-1 overflow-auto overscroll-contain rounded-xl border border-control-border bg-background p-2 text-foreground shadow-md";
+
 const toolStyle =
-  "reader-action h-11 min-w-11 border-0 bg-transparent px-2.5 hover:bg-practice-surface";
+  "h-11 min-w-11 border-0 bg-transparent px-2.5 hover:bg-practice-surface has-[+:popover-open]:bg-accent-soft has-[+:popover-open]:text-brand-accent";
+
+const directoryIndent = ["ps-0", "ps-3", "ps-6", "ps-9", "ps-12"];
 
 export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }: ToolbarProps) {
   const { book, selectedSectionIndex: index } = material;
@@ -92,7 +99,7 @@ export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }:
   }
 
   return (
-    <header className="study-inset border-control-border flex h-12.5 shrink-0 items-center gap-1 border-b">
+    <header className="border-control-border flex h-12.5 shrink-0 items-center gap-1 border-b px-(--reading-gutter)">
       <Icon name="book" className="text-muted-foreground mr-1 max-[400px]:hidden" />
       <span
         className="desktop:text-base desktop:font-semibold min-w-0 flex-1 truncate text-sm font-semibold"
@@ -117,7 +124,7 @@ export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }:
       <div
         ref={fontMenu}
         id="reader-size"
-        className="study-popover"
+        className={`${popoverStyle} w-57 pt-4`}
         popover="auto"
         onToggle={focusCurrent}
       >
@@ -161,7 +168,7 @@ export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }:
         id="reader-directory"
         aria-label={pdf ? "页码目录" : "小节目录"}
         popover="auto"
-        className="study-popover study-scroll"
+        className={`${popoverStyle} ${studyScroll} w-72.5 scroll-pt-11.5 pt-0`}
         onToggle={focusCurrent}
         onKeyDown={browseDirectory}
       >
@@ -190,7 +197,11 @@ export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }:
                     directoryButton.current?.focus();
                   }}
                 >
-                  <span style={{ paddingInlineStart: 12 * Math.min(4, Math.max(0, depth - 2)) }}>
+                  <span
+                    className={
+                      directoryIndent[Math.min(directoryIndent.length - 1, Math.max(0, depth - 2))]
+                    }
+                  >
                     {item.title}
                   </span>
                   <span aria-hidden="true" className="text-muted-foreground shrink-0 tabular-nums">

@@ -1,5 +1,4 @@
 import type { TextRange } from "./text-marks";
-import "./reading-source.css";
 
 // 正文中的换行也占一个 UTF-16 偏移。只计文本节点，跨过标记和笔记图标。
 function findTextRange(passage: Element, { start, end }: TextRange) {

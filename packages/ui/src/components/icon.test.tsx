@@ -3,13 +3,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 describe("Icon component", () => {
-  it("默认使用 md（16px）、icon-line 且对读屏隐藏", () => {
+  it("默认使用 md（16px）和圆头线性描边，且对读屏隐藏", () => {
     const markup = renderToStaticMarkup(<Icon name="search" />);
     expect(markup).toContain('data-slot="icon"');
     expect(markup).toContain('data-name="search"');
     expect(markup).toContain('data-size="md"');
     expect(markup).toContain("size-4");
-    expect(markup).toContain("icon-line");
+    expect(markup).toContain('fill="none"');
+    expect(markup).toContain('stroke="currentColor"');
+    expect(markup).toContain('stroke-width="1.5"');
+    expect(markup).toContain('stroke-linecap="round"');
+    expect(markup).toContain('stroke-linejoin="round"');
     expect(markup).toContain('aria-hidden="true"');
     expect(markup).not.toContain('role="img"');
   });
@@ -39,10 +43,9 @@ describe("Icon component", () => {
     expect(byLabelledBy).not.toContain('aria-hidden="true"');
   });
 
-  it("显式传入 strokeWidth 时不叠加 icon-line，避免覆盖描边宽度", () => {
+  it("支持自定义描边宽度", () => {
     const markup = renderToStaticMarkup(<Icon name="plus" strokeWidth={1.75} />);
     expect(markup).toContain('stroke-width="1.75"');
-    expect(markup).not.toContain("icon-line");
   });
 
   it("所有内置 iconNames 都能正常渲染", () => {

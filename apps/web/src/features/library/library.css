@@ -1,0 +1,25 @@
+@custom-variant welcome-stacked (@media (width <= 530px));
+
+/* 资料库独有的自适应尺寸和网格列定义。 */
+.library-page {
+  --library-width: calc(100% - --spacing(8));
+  --welcome-columns: auto auto;
+  --welcome-column: minmax(0, max-content);
+  --welcome-gap: clamp(30px, 4.5vw, 66px);
+  --welcome-bottom: clamp(40px, 8vh, 76px);
+  --welcome-inset: min(4vh, 24px);
+  --illustration-width: clamp(186px, 20vw, 264px);
+  --recent-columns: minmax(0, 1fr) 76px;
+  --catalog-columns: minmax(0, 1fr) 64px 70px;
+  --two-lines: 2lh;
+
+  @variant sm {
+    --recent-columns: minmax(0, 1fr) clamp(138px, 23%, 240px);
+    --recent-inset: clamp(22px, 3.4vw, 44px);
+    --catalog-columns: minmax(0, 1fr) minmax(76px, 18%) minmax(84px, 19%);
+  }
+
+  @variant desktop {
+    --library-width: calc(100% - --spacing(20));
+  }
+}

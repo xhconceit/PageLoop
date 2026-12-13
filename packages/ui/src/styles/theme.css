@@ -215,7 +215,6 @@
   /* 带轻微过冲与指数收尾的弹簧过渡 */
   --transition-duration-spring: 420ms;
 
-  /* 放进已有的 @theme */
   --ease-standard: ease;
   /* 常规控件反馈 */
   --ease-layout: cubic-bezier(0.22, 0.75, 0.25, 1);
@@ -247,13 +246,4 @@
 
   --breakpoint-xs: 441px;
   --breakpoint-desktop: 960px;
-}
-
-/* 线性 SVG 图标：默认使用规范下限 1.5，线端和转角取圆 */
-@utility icon-line {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }

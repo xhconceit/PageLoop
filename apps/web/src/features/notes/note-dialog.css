@@ -1,0 +1,5 @@
+@custom-variant short (@media (height <= 24rem));
+
+:root {
+  --note-excerpt-limit: clamp(3rem, 15dvh, 8rem);
+}

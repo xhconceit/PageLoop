@@ -39,11 +39,11 @@ export function LibraryPage() {
   const materials = useReaderStore((state) => state.materials);
 
   return (
-    <main className="flex h-full flex-col">
+    <main className="library-page flex h-full flex-col">
       {materials.length ? (
         <Suspense
           fallback={
-            <p role="status" className="library-container py-5 text-sm">
+            <p role="status" className="mx-auto w-(--library-width) max-w-265 py-5 text-sm">
               正在加载资料库…
             </p>
           }
@@ -52,7 +52,7 @@ export function LibraryPage() {
         </Suspense>
       ) : (
         <>
-          <h1 className="library-container border-control-border font-display border-b pt-5.5 pb-4 text-3xl">
+          <h1 className="border-control-border font-display mx-auto w-(--library-width) max-w-265 border-b pt-5.5 pb-4 text-3xl">
             资料库
           </h1>
           <LibraryEmpty />

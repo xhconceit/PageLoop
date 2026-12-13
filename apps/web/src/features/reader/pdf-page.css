@@ -1,43 +1,11 @@
-/* 页边按钮固定 32px，两侧各留 4px。优先利用正文已有的留白。 */
-.pdf-with-margin {
-  margin-inline-end: max(0px, calc(40px - var(--reading-gutter)));
-}
-
-/* 原页画布负责显示，透明文字层保留选区、下划线和摘录的位置。 */
-.study-text.pdf-text {
-  position: absolute;
-  inset: 0;
-  line-height: 1;
-  letter-spacing: normal;
-  color: transparent;
+/* 原页画布负责显示，透明文字层按 PDF 坐标定位，禁止浏览器自动放大文字。 */
+.pdf-text {
+  --underline-offset: 0.12em;
+  --mark-background: color-mix(in srgb, var(--amber-200) 55%, transparent);
   text-size-adjust: none;
 }
 
-.pdf-text > span {
-  position: absolute;
-  transform-origin: top left;
-  white-space: pre;
-  cursor: text;
-}
-
-/* 将高亮叠印在纸面上，保持原字迹的对比度。 */
-.pdf-text > span[dir] {
-  mix-blend-mode: multiply;
-}
-
-.study-text.pdf-text ::selection,
-.study-text.pdf-text ::highlight(note-source) {
+.pdf-text ::highlight(note-source) {
   color: transparent;
   background: color-mix(in srgb, var(--brand-accent) 30%, transparent);
-}
-
-.study-text.pdf-text mark,
-.dark .study-text.pdf-text mark {
-  color: transparent;
-  background: color-mix(in srgb, var(--amber-200) 55%, transparent);
-  border-radius: 0;
-}
-
-.study-text.pdf-text u {
-  text-underline-offset: 0.12em;
 }

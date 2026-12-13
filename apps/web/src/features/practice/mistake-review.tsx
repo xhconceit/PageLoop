@@ -1,6 +1,7 @@
 import { type QuizQuestion, questionTypeLabel } from "@pageloop/quiz";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
+import { studyEmpty, studyScroll } from "../reader/study-styles";
 import { referenceText } from "./answer-feedback";
 import { QuestionPrompt } from "./practice-question";
 import type { PracticeAnswer } from "./practice-session";
@@ -28,9 +29,9 @@ export function MistakeReview({ questions, answers, review, onRead }: ReviewProp
     <section
       key={question?.number ?? "list"}
       aria-label="错题回看"
-      className="study-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pt-2 pb-5"
+      className={`${studyScroll} min-h-0 flex-1 overflow-y-auto overscroll-contain pt-2 pb-5`}
     >
-      <div className="study-panel-content">
+      <div className="mx-auto w-full max-w-180">
         {question && answer ? (
           <>
             <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs font-normal">
@@ -95,7 +96,7 @@ export function MistakeReview({ questions, answers, review, onRead }: ReviewProp
                 ))}
               </ul>
             ) : (
-              <div className="study-empty">
+              <div className={studyEmpty}>
                 <Icon name="square-check" size="xl" />
                 <p>暂无错题</p>
               </div>

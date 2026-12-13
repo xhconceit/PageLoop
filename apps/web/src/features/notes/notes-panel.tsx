@@ -2,6 +2,7 @@ import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { type LibraryMaterial, type ReadingNote, sourceLabel } from "../reader/reader-store";
 import { retainScrollPosition } from "../reader/retain-scroll-position";
+import { studyEmpty, studyPanel, studyScroll } from "../reader/study-styles";
 import type { NoteRequest } from "./note-dialog";
 
 type NotesPanelProps = {
@@ -37,7 +38,7 @@ export function NotesPanel({
   const { book, notes } = material;
   const unit = book.format === "PDF" ? "页" : "节";
   return (
-    <section id="notes" aria-label="笔记" hidden={hidden} className="study-panel">
+    <section id="notes" aria-label="笔记" hidden={hidden} className={studyPanel}>
       <header className="flex h-12.5 shrink-0 items-center justify-between">
         <h2 className="flex items-center gap-2 text-base font-semibold">
           <Icon name="pencil-line" className="text-brand-accent" />
@@ -57,15 +58,15 @@ export function NotesPanel({
           </Button>
         ) : null}
       </header>
-      <p className="study-panel-content text-muted-foreground border-control-border shrink-0 truncate border-b pt-0.5 pb-2.5 text-xs font-normal">
+      <p className="text-muted-foreground border-control-border mx-auto w-full max-w-180 shrink-0 truncate border-b pt-0.5 pb-2.5 text-xs font-normal">
         共 {notes.length} 条笔记 · {noteScope(material)}
       </p>
       {notes.length ? (
         <div
-          className="study-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pb-5"
+          className={`${studyScroll} min-h-0 flex-1 overflow-y-auto overscroll-contain pb-5`}
           ref={retainScrollPosition}
         >
-          <ol className="study-panel-content divide-control-border divide-y">
+          <ol className="divide-control-border mx-auto w-full max-w-180 divide-y">
             {notes.map((note) => {
               const { sectionIndex, range, content } = note;
               const section = book.sections[sectionIndex];
@@ -119,7 +120,7 @@ export function NotesPanel({
           </ol>
         </div>
       ) : (
-        <div className="study-empty text-center">
+        <div className={`${studyEmpty} text-center`}>
           <Icon name="pencil-line" size="xl" />
           <p>还没有读书笔记</p>
           <p className="text-xs font-normal">

@@ -1,0 +1,34 @@
+:root {
+  --title-bar-height: --spacing(11);
+}
+
+.title-bar {
+  --actions-width: 4rem;
+  --title-max-width: min(100%, 540px);
+
+  --title-columns: var(--actions-width) minmax(0, 1fr) var(--actions-width);
+
+  @variant sm {
+    --actions-width: 7rem;
+  }
+
+  &[data-macos] {
+    --actions-width: 104px;
+    --title-max-width: min(100%, 36vw, 540px);
+
+    @variant sm {
+      --actions-width: 152px;
+    }
+  }
+}
+
+/* 遮罩通过 Portal 挂在页面外层，弹窗和抽屉共用标题栏下方的空间。 */
+body:has(header[data-macos]):has([data-slot="dialog-overlay"]) {
+  & [data-slot="dialog-overlay"] {
+    @apply top-(--title-bar-height) overflow-clip;
+  }
+
+  & .modal-title-drag {
+    display: block;
+  }
+}

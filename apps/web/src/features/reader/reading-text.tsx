@@ -21,11 +21,20 @@ import {
   useReaderStore,
 } from "./reader-store";
 import { isMarked, type MarkKind, markedRuns, type TextMarks, type TextRange } from "./text-marks";
+import "./reading-text.css";
 
 function markedPart(text: string, offset: number, run: ReturnType<typeof markedRuns>[number]) {
-  const part = run.underline ? <u>{text}</u> : text;
+  const part = run.underline ? (
+    <u className="decoration-brand-accent underline decoration-2 underline-offset-(--underline-offset)">
+      {text}
+    </u>
+  ) : (
+    text
+  );
   return run.highlight ? (
-    <mark key={offset}>{part}</mark>
+    <mark key={offset} className="bg-(--mark-background) text-inherit">
+      {part}
+    </mark>
   ) : (
     <Fragment key={offset}>{part}</Fragment>
   );
@@ -73,7 +82,10 @@ function paragraphs(body: string, marks: TextMarks, buttons: Map<number, ReactNo
   function finishLine(end: number) {
     if (line.length) {
       blocks.push(
-        <p key={end}>
+        <p
+          key={end}
+          className="data-note-source:bg-accent-soft whitespace-pre-wrap not-first:mt-(--paragraph-gap)"
+        >
           {line}
           {buttons.get(end)}
         </p>,
@@ -106,7 +118,12 @@ function pdfText(body: string, layout: PdfLayout, marks: TextMarks) {
   for (const { start, end, dir, style } of layout.runs) {
     nodes.push(body.slice(previous, start));
     nodes.push(
-      <span key={start} dir={dir} style={style}>
+      <span
+        key={start}
+        dir={dir}
+        style={style}
+        className="absolute origin-top-left cursor-text whitespace-pre mix-blend-multiply"
+      >
         {parts.map((part) => {
           const from = Math.max(start, part.start);
           const to = Math.min(end, part.start + part.text.length);
@@ -164,16 +181,35 @@ type SelectionProps = {
   onApply: (action: MarkKind | "note") => void;
 };
 
+const selectionButton =
+  "border-0 bg-transparent px-2 font-normal button-enabled:hover:bg-accent-soft button-enabled:hover:text-brand-accent";
+
 function SelectionActions({ material, marks, range, onApply }: SelectionProps) {
   return (
     <>
-      <Button type="button" variant="tool" onClick={() => onApply("highlight")}>
+      <Button
+        type="button"
+        variant="tool"
+        className={selectionButton}
+        onClick={() => onApply("highlight")}
+      >
         {isMarked(marks, "highlight", range) ? "取消高亮" : "高亮"}
       </Button>
-      <Button type="button" variant="tool" onClick={() => onApply("underline")}>
+      <Button
+        type="button"
+        variant="tool"
+        className={selectionButton}
+        onClick={() => onApply("underline")}
+      >
         {isMarked(marks, "underline", range) ? "取消下划线" : "下划线"}
       </Button>
-      <Button type="button" variant="tool" aria-haspopup="dialog" onClick={() => onApply("note")}>
+      <Button
+        type="button"
+        variant="tool"
+        className={selectionButton}
+        aria-haspopup="dialog"
+        onClick={() => onApply("note")}
+      >
         {currentNote(material, range) ? "编辑笔记" : "记笔记"}
       </Button>
     </>
@@ -361,7 +397,10 @@ export function ReadingText({
           margin={margin}
           onError={fallback}
         >
-          <div ref={passage} className="study-text pdf-text">
+          <div
+            ref={passage}
+            className="study-text pdf-text selection:bg-brand-accent/30 absolute inset-0 leading-none text-transparent selection:text-transparent"
+          >
             {content}
           </div>
         </PdfPage>
@@ -372,7 +411,11 @@ export function ReadingText({
               无法绘制 PDF 原页。{body.trim() ? "已显示提取的正文。" : "本页没有可提取的文字。"}
             </p>
           ) : null}
-          <div ref={passage} className="study-text font-serif leading-loose" data-size={size}>
+          <div
+            ref={passage}
+            className="study-text selection:bg-brand-accent/18 font-serif text-base leading-loose font-normal tracking-(--reading-tracking) selection:text-inherit data-[size=大]:text-(length:--text-16) data-[size=小]:text-sm data-[size=特大]:text-lg [&_mark]:rounded-xs dark:[&_mark]:bg-(--amber-dark-highlight)"
+            data-size={size}
+          >
             {content}
           </div>
         </>
@@ -381,7 +424,7 @@ export function ReadingText({
         <fieldset
           ref={toolbar}
           aria-label="阅读标注"
-          className="study-selection bg-background border-control-border absolute z-(--z-popover) rounded-lg border p-1 shadow-md select-none"
+          className="bg-background border-control-border absolute z-(--z-popover) w-max rounded-lg border p-1 shadow-md select-none"
           onMouseDown={(event) => event.preventDefault()}
           onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget)) {

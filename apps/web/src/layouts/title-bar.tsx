@@ -33,7 +33,7 @@ export function TitleBar({ importing }: { importing: boolean }) {
     <header
       data-macos={isMacOS || undefined}
       data-tauri-drag-region={isMacOS ? "deep" : undefined}
-      className="bg-background border-control-border title-bar-columns from-background to-practice-surface grid h-(--title-bar-height) shrink-0 items-center gap-2 border-b bg-linear-to-b px-2 select-none sm:gap-3 sm:px-3"
+      className="bg-background border-control-border title-bar from-background to-practice-surface grid h-(--title-bar-height) shrink-0 grid-cols-(--title-columns) items-center gap-2 border-b bg-linear-to-b px-2 select-none sm:gap-3 sm:px-3"
     >
       {/* 左侧导航，给 macOS 原生按钮预留空间 */}
       <div className={isMacOS ? "pl-18" : undefined}>
@@ -59,7 +59,7 @@ export function TitleBar({ importing }: { importing: boolean }) {
 
       {/* 中间窗口标题 */}
       <div
-        className="text-muted-foreground title-bar-width col-start-2 justify-self-center truncate text-xs font-semibold"
+        className="text-muted-foreground col-start-2 max-w-(--title-max-width) justify-self-center truncate text-xs font-semibold"
         title={title}
       >
         {title}
@@ -88,7 +88,7 @@ export function TitleBar({ importing }: { importing: boolean }) {
       {/* 弹窗打开时隔离外部点击并保留输入焦点，mousedown 仍需冒泡给 Tauri。 */}
       <div
         aria-hidden="true"
-        className="modal-title-drag"
+        className="modal-title-drag pointer-events-auto fixed inset-x-0 top-0 z-(--z-modal) hidden h-(--title-bar-height)"
         data-tauri-drag-region="true"
         onMouseDown={(event) => event.preventDefault()}
         onPointerDown={(event) => event.stopPropagation()}

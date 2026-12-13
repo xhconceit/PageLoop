@@ -1,107 +1,29 @@
-.practice-pager {
-  gap: 2px;
-  color: var(--muted-foreground);
-}
+/* 短屏限制论述题高度，手机横屏时将提交操作移至输入框旁。 */
+@custom-variant essay-short (@media (width < --theme(--breakpoint-desktop)) and (height < 760px));
+@custom-variant essay-wide (
+  @media (480px <= width < --theme(--breakpoint-desktop)) and (height <= 400px)
+);
 
-.practice-pager > span {
-  order: -1;
-  font-size: 12px;
-}
+/* 单选项仅在相邻两项均未选中时绘制分隔线。 */
+@custom-variant between-unchecked (label:not(:has(:checked)) + &:not(:has(:checked)));
 
-.practice-pager button {
-  width: 30px;
-  height: 34px;
-  border: none;
-  background: transparent;
-}
-
-@media (pointer: coarse) {
-  .practice-pager button {
-    width: 40px;
-    height: 40px;
-  }
-}
-
-.practice-pager button:enabled:hover {
-  color: var(--foreground);
-  background: var(--control-border);
-}
-
-/* 作答框保留 16px 字号，避免移动浏览器聚焦输入框时自动放大。 */
-.practice-input {
-  font-size: 1rem;
-}
-
-.practice-essay {
-  min-height: 11rem;
-}
-
-/* 留出将多选对照区滚至顶端的空间，避免上方只剩半个选项。 */
-@media (width < 960px) {
-  .practice-content {
-    container-type: size;
-  }
-
-  .practice-result:has(.practice-choice-summary) {
-    min-height: min(100cqh, 26rem);
-  }
-}
-
-/* 短屏为题干和提交操作留出空间，较长的草稿在输入框内滚动。 */
-@media (width < 960px) and (height < 760px) {
-  .practice-essay {
-    min-height: 4.5rem;
-    height: 28dvh;
-    line-height: 1.5;
-  }
-}
-
-/* 手机横屏将操作放在输入框旁，保留可同时读到题干和作答的空间。 */
-@media (480px <= width < 960px) and (height <= 400px) {
-  .practice-essay-form {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 12px;
-  }
-
-  .practice-essay {
-    height: 23dvh;
-  }
-
-  .practice-essay-form .practice-draft {
-    margin-top: 2px;
-  }
-
-  .practice-essay-form .practice-written-actions {
-    grid-column: 2;
-    grid-row: 1 / 3;
-    align-self: start;
-    flex-direction: column;
-    gap: 4px;
-    margin-top: 0;
-  }
-}
-
-@media (width >= 640px) {
-  .practice-choice,
-  .practice-comparison {
-    font-size: 1rem;
-  }
-}
-
-.practice-choice:has(:checked) {
-  box-shadow:
+#practice {
+  --text-12: 12px;
+  /* 作答框保持 1rem，避免移动浏览器聚焦时自动放大。 */
+  --text-16: 1rem;
+  --choice-shadow:
     inset 0 0 0 1.5px var(--brand-accent),
     0 2px 6px color-mix(in srgb, var(--brand-accent) 7%, transparent);
-}
+  /* 为多选题反馈预留滚动空间，避免上方只剩半个选项。 */
+  --feedback-space: min(100cqh, 26rem);
+  --essay-min-height: 11rem;
 
-/* 单选项之间只画一条分隔线，选中项上下改用自身的完整边框。 */
-.practice-single
-  .practice-choice:not(:has(:checked))
-  + .practice-choice:not(:has(:checked))::before {
-  content: "";
-  position: absolute;
-  inset: -1px 8px auto;
-  height: 1px;
-  background: var(--control-border);
+  @variant essay-short {
+    --essay-min-height: 4.5rem;
+    --essay-height: 28dvh;
+  }
+
+  @variant essay-wide {
+    --essay-height: 23dvh;
+  }
 }

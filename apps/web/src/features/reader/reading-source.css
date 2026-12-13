@@ -1,8 +1,0 @@
-.study-text ::highlight(note-source) {
-  color: var(--foreground);
-  background-color: color-mix(in srgb, var(--brand-accent) 25%, var(--background));
-}
-
-.study-text p[data-note-source] {
-  background-color: var(--accent-soft);
-}

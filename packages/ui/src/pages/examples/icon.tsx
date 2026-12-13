@@ -28,6 +28,13 @@ const iconProps: readonly PropRow[] = [
     ),
   },
   {
+    name: "strokeWidth",
+    type: "number | string",
+    required: "否",
+    defaultValue: <code>1.5</code>,
+    description: "设置 SVG 图标的描边宽度",
+  },
+  {
     name: "aria-label",
     type: "string",
     required: "否",
@@ -101,8 +108,8 @@ export function IconExamples() {
         rows={iconProps}
         note={
           <>
-            其余原生 <code>&lt;svg&gt;</code> 属性（如 <code>strokeWidth</code>、<code>role</code>
-            ）透传至底层 <code>&lt;svg&gt;</code> 元素。
+            其余原生 <code>&lt;svg&gt;</code> 属性（如 <code>role</code>）透传至底层{" "}
+            <code>&lt;svg&gt;</code> 元素。
           </>
         }
       />

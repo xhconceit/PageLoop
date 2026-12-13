@@ -6,10 +6,13 @@ import { memo, useMemo, useRef } from "react";
 import { Link } from "react-router";
 import { type LibraryMaterial, sourceLabel, useReaderStore } from "../reader/reader-store";
 import { retainScrollPosition } from "../reader/retain-scroll-position";
+import { studyEmpty, studyPanel, studyScroll } from "../reader/study-styles";
 import { MistakeReview, type ReviewControls } from "./mistake-review";
 import { PracticeQuestion } from "./practice-question";
 import { isFinished, practiceSummary } from "./practice-session";
-import "./practice.css";
+
+const pagerStyles =
+  "text-muted-foreground gap-0.5 [&>button]:h-8.5 [&>button]:w-7.5 [&>button]:border-0 [&>button]:bg-transparent [&>button]:pointer-coarse:size-10 [&>button:enabled:hover]:bg-control-border [&>button:enabled:hover]:text-foreground";
 
 type PanelProps = {
   material: LibraryMaterial;
@@ -22,7 +25,7 @@ export function PracticePanel({ material, hidden, onRead, review }: PanelProps) 
   const { quiz, practice } = material;
   const summary = practiceSummary(practice, quiz?.questions.length ?? 0);
   return (
-    <section id="practice" aria-label="配套练习" hidden={hidden} className="study-panel">
+    <section id="practice" aria-label="配套练习" hidden={hidden} className={studyPanel}>
       {/* 抽屉的顶部已有练习切换按钮，错题入口与它同排。 */}
       <div className="desktop:static desktop:h-12.5 absolute top-0 right-14 flex h-14 shrink-0 items-center gap-2">
         <h2 className="desktop:flex hidden flex-1 items-center gap-2 text-base font-semibold">
@@ -46,7 +49,7 @@ export function PracticePanel({ material, hidden, onRead, review }: PanelProps) 
         ) : null}
       </div>
       {!quiz ? (
-        <div className="study-empty">
+        <div className={studyEmpty}>
           <Icon name="square-check" size="xl" />
           <p>尚未添加配套题库</p>
           <Button asChild variant="link" size="sm">
@@ -129,7 +132,7 @@ function PracticeQuestions({ material, quiz, summary, onRead }: QuestionsProps) 
 
   return (
     <>
-      <div className="study-panel-content text-muted-foreground flex min-h-8.5 shrink-0 items-center justify-between gap-3 text-xs font-normal">
+      <div className="text-muted-foreground mx-auto flex min-h-8.5 w-full max-w-180 shrink-0 items-center justify-between gap-3 text-xs font-normal">
         <SectionPicker
           pdf={pdf}
           title={section.title}
@@ -143,7 +146,7 @@ function PracticeQuestions({ material, quiz, summary, onRead }: QuestionsProps) 
             page={page}
             total={questions.length}
             onPageChange={selectQuestion}
-            className="practice-pager shrink-0"
+            className={`${pagerStyles} shrink-0 [&>span]:-order-1 [&>span]:text-(length:--text-12)`}
             labels={{
               previous: "上一题",
               next: "下一题",
@@ -159,7 +162,7 @@ function PracticeQuestions({ material, quiz, summary, onRead }: QuestionsProps) 
           aria-label="练习内容"
           // biome-ignore lint/a11y/noNoninteractiveTabindex: 长题干和作答需要允许键盘独立滚动。
           tabIndex={0}
-          className="practice-content study-scroll -mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pt-0.5 pb-5"
+          className={`${studyScroll} max-desktop:@container-size -mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pt-0.5 pb-5`}
         >
           <PracticeQuestion
             location={sourceLabel(book, index)}
@@ -234,7 +237,7 @@ function NoQuestions({ unit, previous, next }: Pick<FooterProps, "unit" | "previ
   const selectSection = useReaderStore((state) => state.selectSection);
   const nearest = next ?? previous;
   return (
-    <div className="study-empty flex-1">
+    <div className={`${studyEmpty} flex-1`}>
       <Icon name="square-check" size="xl" />
       <p>本{unit}暂无练习</p>
       {nearest ? (
@@ -263,7 +266,7 @@ function PracticeFooter({ previous, next, mastered, total, unit }: FooterProps) 
       </span>
       <nav
         aria-label={unit === "页" ? "练习页码" : "练习章节"}
-        className="practice-pager flex items-center"
+        className={`${pagerStyles} flex items-center`}
       >
         <Button
           type="button"

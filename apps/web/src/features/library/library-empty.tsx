@@ -7,14 +7,14 @@ export function LibraryEmpty() {
   return (
     <section
       aria-labelledby="library-empty-title"
-      className="library-welcome min-h-0 flex-1 overflow-auto"
+      className="welcome-stacked:grid-cols-(--welcome-column) welcome-stacked:gap-y-5 welcome-stacked:px-6 welcome-stacked:py-(--welcome-inset) grid min-h-0 flex-1 grid-cols-(--welcome-columns) place-content-center-safe items-center gap-x-(--welcome-gap) overflow-auto px-7 pt-6.5 pb-(--welcome-bottom)"
     >
       <img
         src={openBook}
         alt=""
         width={220}
         height={132}
-        className="book-illustration h-auto max-w-full"
+        className="welcome-stacked:-ms-2.5 welcome-stacked:w-40 h-auto w-(--illustration-width) max-w-full"
       />
       <div className="min-w-0">
         <h2 id="library-empty-title" className="font-display text-5xl">

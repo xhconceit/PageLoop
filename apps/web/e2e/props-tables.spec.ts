@@ -99,7 +99,15 @@ const expectedComponentProps = [
   {
     region: "Icon 图标",
     table: "Icon Props",
-    props: ["name", "size", "aria-label", "aria-labelledby", "aria-hidden", "className"],
+    props: [
+      "name",
+      "size",
+      "strokeWidth",
+      "aria-label",
+      "aria-labelledby",
+      "aria-hidden",
+      "className",
+    ],
   },
   {
     region: "Checkbox 多选框",

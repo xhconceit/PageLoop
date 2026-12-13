@@ -15,6 +15,9 @@ import { materialLabels } from "./material-label";
 import { practiceTarget } from "./practice-target";
 import { recent as recentSort, type Sort, useCatalogView } from "./use-catalog-view";
 
+const catalogColumns =
+  "grid grid-cols-(--catalog-columns) items-center gap-x-1.25 px-1.5 sm:gap-x-2.5 sm:px-3";
+
 const names = new Intl.Collator("zh-CN", { numeric: true });
 
 function normalize(text: string) {
@@ -97,7 +100,7 @@ function nextRow(key: string, index: number, count: number) {
 
 function CatalogHeader({ compact }: { compact: CatalogEntry | undefined }) {
   return (
-    <div className="library-container flex shrink-0 items-center justify-between gap-3 border-b border-transparent pt-5.5 pb-4">
+    <div className="mx-auto flex w-(--library-width) max-w-265 shrink-0 items-center justify-between gap-3 border-b border-transparent pt-5.5 pb-4">
       <h1 className={compact ? "sr-only" : "font-display text-3xl"}>资料库</h1>
       {compact ? (
         <QuickActions
@@ -224,7 +227,7 @@ export default function MaterialCatalog({ materials }: { materials: LibraryMater
     <>
       <CatalogHeader compact={compact ? selected : undefined} />
       <div ref={scroll} className="min-h-0 flex-1 overflow-auto">
-        <div className="library-container space-y-6.25 pb-8">
+        <div className="mx-auto w-(--library-width) max-w-265 space-y-6.25 pb-8">
           {selected ? (
             <CurrentMaterial
               ref={watchCard}
@@ -293,7 +296,9 @@ export default function MaterialCatalog({ materials }: { materials: LibraryMater
                   </Select>
                 </div>
               </div>
-              <div className="catalog-columns border-control-border text-muted-foreground text-xxs min-h-8 border-b">
+              <div
+                className={`${catalogColumns} border-control-border text-muted-foreground text-xxs min-h-8 border-b`}
+              >
                 <SortButton field="title" sort={sort} onSort={setSort} />
                 <SortButton field="progress" sort={sort} onSort={setSort} />
                 <span>阅读位置</span>
@@ -365,7 +370,7 @@ function MaterialRow({ entry, recent, selected, onSelect, onOpen, onKeyDown }: R
       onDoubleClick={onOpen}
       onKeyDown={onKeyDown}
       title={`${label} · 双击或按 Enter 打开`}
-      className="catalog-columns border-control-border/70 hover:bg-practice-surface aria-selected:bg-accent-soft dark:aria-selected:bg-brand-accent/15 focus-visible:outline-brand-accent aria-selected:before:bg-brand-accent relative min-h-14 w-full cursor-pointer rounded-xs border-b py-2 text-left select-none focus-visible:outline-2 focus-visible:-outline-offset-2 aria-selected:border-transparent aria-selected:before:absolute aria-selected:before:inset-y-3 aria-selected:before:left-0 aria-selected:before:w-0.75 aria-selected:before:rounded-xs"
+      className={`${catalogColumns} border-control-border/70 hover:bg-practice-surface aria-selected:bg-accent-soft dark:aria-selected:bg-brand-accent/15 focus-visible:outline-brand-accent aria-selected:before:bg-brand-accent relative min-h-14 w-full cursor-pointer rounded-xs border-b py-2 text-left select-none focus-visible:outline-2 focus-visible:-outline-offset-2 aria-selected:border-transparent aria-selected:before:absolute aria-selected:before:inset-y-3 aria-selected:before:left-0 aria-selected:before:w-0.75 aria-selected:before:rounded-xs`}
     >
       <span className="flex min-w-0 items-center gap-1.5 sm:gap-3">
         <BookCover id={id} title={material.materialName} miniature />

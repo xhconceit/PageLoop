@@ -311,7 +311,7 @@ Tab 和 Shift+Tab 在弹窗内循环。Esc 或点击遮罩默认关闭弹窗，�
 
 ### 图标
 
-所有界面图标统一通过 `@pageloop/ui/components/icon` 的 `Icon` 组件使用，外部业务模块不直接引入第三方图标库。默认套用 1.5px 圆头圆角线性描边（`icon-line`）并继承父级文字颜色；未传 `aria-label` 或 `aria-labelledby` 时自动设 `aria-hidden="true"`，传入后自动切为 `role="img"`。
+所有界面图标统一通过 `@pageloop/ui/components/icon` 的 `Icon` 组件使用，外部业务模块不直接引入第三方图标库。默认使用圆头圆角线性描边，继承父级文字颜色，`strokeWidth` 默认为 1.5。未传 `aria-label` 或 `aria-labelledby` 时自动设 `aria-hidden="true"`，传入后自动切为 `role="img"`。
 
 - 尺寸档位：`sm` 14px（搜索框、分页与收起箭头）、`md` 16px（默认，工具栏与按钮内图标）、`lg` 20px 与 `xl` 24px（空状态与上传区域）。
 - 线性图标的描边宽度默认 1.5px（可在 1.5–1.75px 间微调），线端和转角均使用圆角。

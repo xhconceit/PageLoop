@@ -170,8 +170,7 @@ export function CurrentMaterial({ material, label, summary, recent, multiple, re
       <section
         ref={ref}
         aria-label={context}
-        data-multiple={multiple || undefined}
-        className="recent-study bg-practice-surface border-control-border grid items-center gap-2.5 rounded-lg border py-4 sm:min-h-45 sm:gap-x-5.5 sm:gap-y-4 sm:py-5"
+        className="bg-practice-surface border-control-border grid grid-cols-(--recent-columns) items-center gap-2.5 rounded-lg border px-4 py-4 sm:min-h-45 sm:gap-x-5.5 sm:gap-y-4 sm:px-(--recent-inset) sm:py-5"
       >
         <div className="contents min-w-0 sm:block">
           <div className="min-w-0">
@@ -182,8 +181,10 @@ export function CurrentMaterial({ material, label, summary, recent, multiple, re
                 {label}
               </span>
             </p>
+            {/* 切换资料时为小节标题预留两行，避免列表和双击目标移位。 */}
             <h2
-              className="font-display mt-1.5 line-clamp-2 text-4xl text-balance wrap-anywhere"
+              data-multiple={multiple || undefined}
+              className="font-display mt-1.5 line-clamp-2 text-4xl text-balance wrap-anywhere sm:data-multiple:min-h-(--two-lines) sm:data-multiple:content-center"
               title={sectionTitle}
             >
               {sectionTitle}

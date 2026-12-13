@@ -18,6 +18,7 @@ import { locateSource } from "./reading-source";
 import { ReadingText } from "./reading-text";
 import { initialSize, ReadingToolbar } from "./reading-toolbar";
 import { retainScrollPosition } from "./retain-scroll-position";
+import { studyScroll } from "./study-styles";
 import type { TextRange } from "./text-marks";
 
 export type ReadingHandle = {
@@ -119,7 +120,7 @@ export function ReadingPane({
     <section
       id="reading-pane"
       aria-label="教材阅读"
-      className="study-reader bg-background flex min-h-0 min-w-0 flex-col"
+      className="bg-background desktop:w-(--reading-width) desktop:group-data-[collapsed=right]/panes:w-full desktop:inert:invisible desktop:motion-safe:transition-[width] desktop:motion-safe:duration-normal desktop:motion-safe:ease-layout absolute inset-y-0 left-0 flex min-h-0 w-full min-w-0 flex-col"
       inert={concealed}
     >
       <ReadingToolbar
@@ -134,7 +135,7 @@ export function ReadingPane({
         aria-label="教材正文"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: 教材独立滚动，需要允许键盘聚焦后翻阅。
         tabIndex={0}
-        className="study-inset study-scroll relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        className={`${studyScroll} relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-(--reading-gutter)`}
       >
         <article
           aria-labelledby="section-title"
@@ -172,25 +173,28 @@ export function ReadingPane({
       notice &&
       question?.number === returnNumber &&
       section.startLine === question.sectionStartLine ? (
-        <p role="status" className="study-inset text-muted-foreground pb-2 text-xs font-normal">
+        <p
+          role="status"
+          className="text-muted-foreground px-(--reading-gutter) pb-2 text-xs font-normal"
+        >
           {notice}已定位到本{unit}开头。
         </p>
       ) : null}
-      <footer className="study-footer study-inset border-control-border grid min-h-12 shrink-0 items-center gap-1 border-t">
+      <footer className="border-control-border @container grid min-h-12 shrink-0 grid-cols-(--footer-columns) items-center gap-1 border-t px-(--reading-gutter)">
         <Button
           ref={noteButton}
           type="button"
           variant="tool"
           aria-haspopup="dialog"
-          className="hover:bg-accent-soft hover:text-brand-accent h-11 justify-self-start border-0 bg-transparent px-1.5 font-normal"
+          className="hover:bg-accent-soft hover:text-brand-accent h-11 justify-self-start border-0 bg-transparent px-1.5 font-normal @max-[320px]:px-0"
           onClick={() => openNote(null)}
         >
-          <Icon name="pencil-line" size="sm" />
+          <Icon name="pencil-line" size="sm" className="@max-[320px]:hidden" />
           {currentNote(material, null) ? "编辑笔记" : "记笔记"}
         </Button>
         <Pager
           aria-label={pdf ? "教材页码" : "教材小节"}
-          className="text-base"
+          className="[&>button]:bg-practice-surface text-base @max-[400px]:gap-1 @max-[400px]:text-xs @max-[400px]:leading-loose @max-[400px]:font-normal [&>button]:size-8.5 @max-[400px]:[&>button]:size-7"
           page={index + 1}
           total={book.sections.length}
           onPageChange={(page) => selectSection(page - 1)}
@@ -205,11 +209,11 @@ export function ReadingPane({
             type="button"
             variant="link"
             size="sm"
-            className="h-11 justify-self-end px-1"
+            className="h-11 justify-self-end px-1 @max-[320px]:px-0"
             onClick={() => onReturn(returnNumber)}
           >
             <span>
-              回第 {returnNumber} 题<span className="study-locate-detail">重答</span>
+              回第 {returnNumber} 题<span className="@max-[400px]:hidden">重答</span>
             </span>
           </Button>
         ) : question ? (
@@ -218,11 +222,11 @@ export function ReadingPane({
             variant="link"
             size="sm"
             aria-label="定位到当前题目出处"
-            className="dark:text-muted-foreground dark:hover:text-foreground h-11 justify-self-end px-1 font-normal"
+            className="dark:text-muted-foreground dark:hover:text-foreground h-11 justify-self-end px-1 font-normal @max-[320px]:px-0"
             onClick={onLocate}
           >
             <span>
-              定位<span className="study-locate-detail">到当前题目</span>出处
+              定位<span className="@max-[400px]:hidden">到当前题目</span>出处
             </span>
           </Button>
         ) : null}

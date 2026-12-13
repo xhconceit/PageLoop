@@ -1,9 +1,5 @@
 /* 同一本书在两种主题中保留相同的布面和印刷配色。 */
 .book-cover {
-  display: block;
-  position: relative;
-  flex: none;
-  overflow: hidden;
   border-radius: 2px 4px 3px 2px;
   background: repeating-linear-gradient(0deg, #ffffff04 0 1px, transparent 1px 3px), var(--cloth);
   box-shadow:

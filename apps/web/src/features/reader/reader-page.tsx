@@ -171,7 +171,11 @@ function StudyWorkspace({ material, section }: StudyProps) {
 
   return (
     <main className="desktop:flex-row flex h-full min-h-0 flex-col overflow-hidden">
-      <div className="study-panes relative min-h-0 min-w-0 flex-1" data-collapsed={collapsed}>
+      <div
+        className="study-panes group/panes relative min-h-0 min-w-0 flex-1"
+        data-collapsed={collapsed}
+      >
+        {/* 收起时用 inert 隐藏对应栏，保留布局与滚动位置。 */}
         <ReadingPane
           material={material}
           section={section}
@@ -187,7 +191,7 @@ function StudyWorkspace({ material, section }: StudyProps) {
         {desktop ? (
           <>
             <Expander
-              className="study-divider"
+              className="study-divider absolute top-1/2 left-(--divider-left) z-(--z-content) -translate-1/2"
               collapsed={collapsed}
               controls={{ left: "reading-pane", right: "study-panel" }}
               onCollapsedChange={(next) => showPanel({ ...view, collapsed: next })}
@@ -202,7 +206,7 @@ function StudyWorkspace({ material, section }: StudyProps) {
             <aside
               id="study-panel"
               aria-label="学习面板"
-              className="study-side bg-practice-surface rounded-xl"
+              className="bg-practice-surface motion-safe:duration-normal motion-safe:ease-layout absolute inset-y-3 right-0 w-(--panel-width) overflow-hidden rounded-xl group-data-[collapsed=left]/panes:w-full inert:invisible motion-safe:transition-[width]"
               inert={collapsed === "right"}
               onKeyDown={handleEscape}
             >

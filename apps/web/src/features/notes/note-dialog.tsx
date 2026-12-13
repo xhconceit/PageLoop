@@ -12,6 +12,7 @@ import { Icon } from "@pageloop/ui/components/icon";
 import { Textarea } from "@pageloop/ui/components/textarea";
 import { useId, useRef, useState } from "react";
 import { type LibraryMaterial, type ReadingNote, useReaderStore } from "../reader/reader-store";
+import { studyScroll } from "../reader/study-styles";
 import type { TextRange } from "../reader/text-marks";
 
 export type NoteRequest = { trigger: HTMLElement | null } & (
@@ -44,7 +45,7 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent
         size="sm"
-        className="note-dialog gap-3.5 shadow-xl"
+        className="short:gap-2 short:py-3 gap-3.5 shadow-xl"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           input.current?.focus();
@@ -104,7 +105,7 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
             id={quoteId}
             hidden={!expanded}
             aria-label="原文摘录"
-            className="study-scroll note-excerpt border-brand-accent bg-practice-surface text-muted-foreground shrink-0 overflow-y-auto overscroll-contain rounded-r-md border-l-3 px-3.5 py-2.5 text-sm leading-loose whitespace-pre-wrap"
+            className={`${studyScroll} border-brand-accent bg-practice-surface text-muted-foreground short:py-1 short:leading-6 max-h-(--note-excerpt-limit) shrink-0 overflow-y-auto overscroll-contain rounded-r-md border-l-3 px-3.5 py-2.5 text-sm leading-loose whitespace-pre-wrap`}
           >
             {quote}
           </blockquote>
@@ -129,7 +130,7 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
             placeholder="写下你的理解、易错点或补充推导…"
             minRows={3}
             maxRows={6}
-            className="min-h-16 rounded-lg px-3.5 py-3 text-base leading-loose"
+            className="short:py-1 short:leading-6 min-h-16 rounded-lg px-3.5 py-3 text-base leading-loose"
             value={content}
             onChange={(event) => setContent(event.currentTarget.value)}
           />

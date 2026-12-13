@@ -3,6 +3,7 @@ import { Button } from "@pageloop/ui/components/button";
 import { Checkbox } from "@pageloop/ui/components/checkbox";
 import { Input } from "@pageloop/ui/components/input";
 import { Radio } from "@pageloop/ui/components/radio";
+import { cn } from "@pageloop/ui/lib/utils";
 import { useLayoutEffect, useRef } from "react";
 import { useReaderStore } from "../reader/reader-store";
 import { AnswerActions, AnswerFeedback } from "./answer-feedback";
@@ -76,7 +77,7 @@ export function ObjectiveAnswer({
           <Choices question={question} values={values} onChange={edit} />
         )}
       </fieldset>
-      <div className="practice-result">
+      <div className="max-desktop:has-data-choice-summary:min-h-(--feedback-space)">
         {reviewing ? (
           <div ref={feedback} tabIndex={-1} className="mt-3 outline-none">
             <AnswerFeedback
@@ -126,7 +127,7 @@ function Choices({ question, values, onChange }: FieldProps<ChoiceQuestion>) {
   const single = question.type === "single_choice";
   const Control = single ? Radio : Checkbox;
   return (
-    <div className={single ? "practice-single" : "grid gap-1.5"}>
+    <div className={single ? undefined : "grid gap-1.5"}>
       {Object.entries(question.options).map(([key, label], index) => {
         const checked = values.includes(key);
         const id = `choice-${question.number}-${index}`;
@@ -134,7 +135,11 @@ function Choices({ question, values, onChange }: FieldProps<ChoiceQuestion>) {
           <label
             key={key}
             htmlFor={id}
-            className="practice-choice group duration-fast has-enabled:not-has-checked:hover:bg-control-border/50 has-checked:bg-control relative flex min-h-10.5 items-baseline gap-3 rounded-sm py-2.25 pr-2 pl-3 text-sm leading-normal transition-colors has-enabled:cursor-pointer motion-reduce:transition-none pointer-coarse:min-h-11"
+            className={cn(
+              "group duration-fast has-enabled:not-has-checked:hover:bg-control-border/50 has-checked:bg-control relative flex min-h-10.5 items-baseline gap-3 rounded-sm py-2.25 pr-2 pl-3 text-sm leading-normal transition-colors has-checked:shadow-(--choice-shadow) has-enabled:cursor-pointer motion-reduce:transition-none sm:text-(length:--text-16) pointer-coarse:min-h-11",
+              single &&
+                "between-unchecked:before:absolute between-unchecked:before:inset-x-2 between-unchecked:before:-top-px between-unchecked:before:h-px between-unchecked:before:bg-control-border",
+            )}
           >
             <span className="text-muted-foreground group-has-checked:text-brand-accent max-w-1/4 min-w-4 font-medium wrap-anywhere group-has-checked:font-semibold">
               {key}
@@ -192,7 +197,7 @@ function Blanks({ question, values, onChange, marks, reviewing, lockCorrect }: B
               aria-invalid={invalid}
               aria-describedby={invalid ? "answer-message" : undefined}
               disabled={locked}
-              className="practice-input disabled:border-control-border disabled:bg-background disabled:text-foreground disabled:aria-invalid:border-error h-9 px-2.25 disabled:cursor-default dark:h-9"
+              className="disabled:border-control-border disabled:bg-background disabled:text-foreground disabled:aria-invalid:border-error h-9 px-2.25 leading-snug text-(length:--text-16) disabled:cursor-default dark:h-9"
               onChange={(event) => {
                 const value = event.currentTarget.value;
                 onChange(

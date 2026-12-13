@@ -3,11 +3,19 @@ import { Badge } from "@pageloop/ui/components/badge";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Textarea } from "@pageloop/ui/components/textarea";
+import { cn } from "@pageloop/ui/lib/utils";
 import { useLayoutEffect, useRef } from "react";
 import { useReaderStore } from "../reader/reader-store";
 import { AnswerActions } from "./answer-feedback";
 import type { Advance, AnswerProps } from "./practice-question";
 import type { PracticeAnswer } from "./practice-session";
+
+const essayLayout = {
+  form: "essay-wide:grid essay-wide:grid-cols-1 essay-wide:gap-x-3",
+  draft: "essay-wide:mt-0.5",
+  actions:
+    "essay-wide:col-start-2 essay-wide:row-span-2 essay-wide:row-start-1 essay-wide:mt-0 essay-wide:flex-col essay-wide:self-start essay-wide:gap-1",
+};
 
 export function WrittenAnswer({
   question,
@@ -18,6 +26,7 @@ export function WrittenAnswer({
 }: AnswerProps<WrittenQuestion>) {
   const { number, referenceAnswer } = question;
   const essay = question.type === "essay";
+  const layout = essay ? essayLayout : undefined;
   const comparing = answer?.submitted != null && !answer.retrying;
   const wasComparing = useRef(comparing);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -45,7 +54,7 @@ export function WrittenAnswer({
         ref={comparison}
         tabIndex={-1}
         aria-label="自评对照"
-        className="practice-comparison bg-background border-control-border focus-visible:outline-brand-accent rounded-md border px-3.5 py-3 text-base leading-relaxed wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2"
+        className="bg-background border-control-border focus-visible:outline-brand-accent rounded-md border px-3.5 py-3 text-base leading-relaxed wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2 sm:text-(length:--text-16)"
       >
         <dt className="text-muted-foreground mb-1 text-xs leading-normal font-semibold">
           我的作答
@@ -69,7 +78,7 @@ export function WrittenAnswer({
     </>
   ) : (
     <form
-      className={essay ? "practice-essay-form" : undefined}
+      className={layout?.form}
       onSubmit={(event) => {
         event.preventDefault();
         submit(number);
@@ -80,7 +89,9 @@ export function WrittenAnswer({
         ref={input}
         {...(essay ? { rows: 7 } : { minRows: 5, maxRows: 10 })}
         className={
-          essay ? "practice-input practice-essay leading-loose" : "practice-input leading-relaxed"
+          essay
+            ? "essay-short:h-(--essay-height) essay-short:leading-normal min-h-(--essay-min-height) leading-loose text-(length:--text-16)"
+            : "leading-relaxed text-(length:--text-16)"
         }
         value={draft}
         placeholder={
@@ -90,11 +101,16 @@ export function WrittenAnswer({
         }
         onChange={(event) => updateDraft(number, event.currentTarget.value)}
       />
-      <div className="practice-draft text-muted-foreground text-xxs mt-1.5 flex items-center justify-between gap-1 font-normal">
+      <div
+        className={cn(
+          "text-muted-foreground text-xxs mt-1.5 flex items-center justify-between gap-1 font-normal",
+          layout?.draft,
+        )}
+      >
         <span>{draft.trim() ? "草稿已保留在本次会话" : ""}</span>
         <span className="tabular-nums">{Array.from(draft.trim()).length} 字</span>
       </div>
-      <div className="practice-written-actions mt-4 flex flex-wrap items-center gap-2">
+      <div className={cn("mt-4 flex flex-wrap items-center gap-2", layout?.actions)}>
         <Button type="submit" shape="pill" disabled={!draft.trim()}>
           提交并对照参考答案
         </Button>

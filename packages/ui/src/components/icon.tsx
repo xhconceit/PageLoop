@@ -75,6 +75,10 @@ function Icon({ name, size = "md", strokeWidth, className, ...props }: IconProps
 
   return (
     <Graphic
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       {...props}
       strokeWidth={strokeWidth ?? 1.5}
       data-slot="icon"
@@ -82,7 +86,7 @@ function Icon({ name, size = "md", strokeWidth, className, ...props }: IconProps
       data-size={size}
       aria-hidden={ariaHidden}
       role={role}
-      className={cn(iconVariants({ size }), strokeWidth === undefined && "icon-line", className)}
+      className={cn(iconVariants({ size }), className)}
     />
   );
 }

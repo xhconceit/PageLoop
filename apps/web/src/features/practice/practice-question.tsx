@@ -75,7 +75,7 @@ export function PracticeQuestion({
   const controls = { answer, advance, finished, read };
 
   return (
-    <div className="study-panel-content">
+    <div className="mx-auto w-full max-w-180">
       <div className="text-muted-foreground flex min-h-6 flex-wrap items-center gap-1 text-xs font-normal sm:gap-x-2">
         <span>
           {questionTypeLabel(question)}

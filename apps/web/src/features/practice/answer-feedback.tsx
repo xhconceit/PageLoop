@@ -60,7 +60,9 @@ export function AnswerFeedback({ question, submitted, correct, marks, finished }
         {correct ? "回答正确！" : incorrectText(marks, comparison ? undefined : explanation)}
         {showExplanation ? referenceAnswer : null}
         {comparison ? (
-          <span className="practice-choice-summary block font-semibold">{comparison}</span>
+          <span data-choice-summary className="block font-semibold">
+            {comparison}
+          </span>
         ) : null}
         {finished ? <span className="mt-1 block font-semibold">本组练习已完成</span> : null}
       </Banner>

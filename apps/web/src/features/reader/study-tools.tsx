@@ -26,7 +26,7 @@ export function StudyRail({ ref, active, onSelect, onKeyDown }: RailProps) {
       ref={ref}
       aria-label="学习工具"
       onKeyDown={onKeyDown}
-      className="study-rail border-control-border bg-practice-surface/65 flex justify-center border-l py-3"
+      className="border-control-border bg-practice-surface/65 absolute inset-y-0 left-full ml-3 flex w-(--rail) justify-center border-l py-3"
     >
       <Segments
         variant="elevated"
