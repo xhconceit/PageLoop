@@ -4,8 +4,8 @@ import { parseTextbook, type Textbook } from "@pageloop/reader";
 export type ImportedQuiz = { fileName: string; questions: QuizQuestion[] };
 
 export const formats = {
-  book: { name: "教材", extension: ".txt", mime: "text/plain", label: "导入教材 TXT" },
-  quiz: { name: "题库", extension: ".json", mime: "application/json", label: "导入题库 JSON" },
+  book: { name: "教材", extension: ".txt", mime: "text/plain" },
+  quiz: { name: "题库", extension: ".json", mime: "application/json" },
 };
 
 export type ImportKind = keyof typeof formats;

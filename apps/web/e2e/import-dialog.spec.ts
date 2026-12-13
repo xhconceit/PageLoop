@@ -24,11 +24,10 @@ test("用键盘导入教材和题库，自定义资料名称并保留教材原�
   await start.press("Enter");
 
   await expect(page.getByRole("heading", { name: "路由选择入门", level: 1 })).toBeVisible();
-  await expect(page.getByRole("region", { name: "已导入的题库" })).toContainText(
-    "路由选择入门.json",
-  );
+  await expect(page.getByRole("region", { name: "已导入的题库" })).toHaveCount(0);
   await page.getByRole("link", { name: /首页|资料库/ }).press("Enter");
   await expect(page.getByRole("main")).toContainText("网络层复习");
+  await expect(page.getByRole("button", { name: /路由选择入门\.json/ })).toBeVisible();
 });
 
 test("窄屏拖入一套资料后，取消校验失败的新导入仍能继续原小节和题库", async ({ page }) => {
@@ -58,11 +57,38 @@ test("窄屏拖入一套资料后，取消校验失败的新导入仍能继续�
   await expect(start).toBeDisabled();
   await dialog.getByRole("button", { name: "取消" }).click();
   await expect(trigger).toBeFocused();
+  await expect(page.getByRole("button", { name: /路由选择入门\.json/ })).toBeVisible();
 
   await page.getByRole("link", { name: "继续阅读与做题" }).click();
   await expect(page.getByRole("heading", { name: "路由选择入门", level: 1 })).toBeVisible();
   await expect(page.getByRole("article")).toContainText("1.2 最长前缀匹配");
-  await expect(page.getByRole("region", { name: "已导入的题库" })).toContainText(
-    "路由选择入门.json",
-  );
+});
+
+test("空教材无法开始学习，重新选择有效教材后清除错误并打开第一节", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "导入学习资料" }).click();
+  const dialog = page.getByRole("dialog", { name: "导入学习资料" });
+  const file = dialog.getByLabel("教材文件", { exact: true });
+  const start = dialog.getByRole("button", { name: "开始学习" });
+  await file.setInputFiles({ name: "空教材.txt", mimeType: "text/plain", buffer: Buffer.alloc(0) });
+  const error = dialog.getByRole("alert");
+  await expect(error).toContainText("教材文件为空");
+  await expect(start).toBeDisabled();
+
+  await file.setInputFiles({
+    name: "交换基础.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      "交换基础\n\n1.1 地址学习\n\n交换机学习源地址。\n\n1.2 帧转发\n\n交换机查询目的地址。",
+    ),
+  });
+  await expect(start).toBeEnabled();
+  await expect(error).toBeHidden();
+  await start.click();
+  await expect(page.getByRole("heading", { level: 1, name: "交换基础" })).toBeVisible();
+  const directory = page.getByRole("navigation", { name: "小节目录" });
+  await expect(directory.getByRole("button")).toHaveText(["1.1 地址学习", "1.2 帧转发"]);
+  const article = page.getByRole("article");
+  await expect(article.getByRole("heading", { name: "1.1 地址学习" })).toBeVisible();
+  await expect(article).toContainText("交换机学习源地址。");
 });

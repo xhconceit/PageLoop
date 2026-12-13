@@ -14,17 +14,10 @@ test("空资料库的书本插画能加载并随窗口缩放", async ({ page }) 
   await expect(book).toBeInViewport({ ratio: 1 });
 });
 
-test("直接打开阅读页仍能选择教材，导入教材前禁用题库按钮", async ({ page }) => {
+test("未导入教材时直达阅读页会回到资料库", async ({ page }) => {
   await page.goto("/reader");
-  await expect(page).toHaveTitle("PageLoop");
-  await expect(page.getByRole("heading", { level: 1, name: "教材阅读" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "导入教材 TXT", exact: true })).toBeVisible();
-  const quizImport = page.getByRole("button", { name: "导入题库 JSON", exact: true });
-  await expect(quizImport).toBeVisible();
-  await expect(quizImport).toBeDisabled();
-  await expect(
-    page.getByRole("main").getByText("先导入 TXT 教材，再导入配套的 JSON 题库。"),
-  ).toBeVisible();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("button", { name: "导入学习资料" })).toBeVisible();
 });
 
 test("访问未知路径时回退到资料库首页", async ({ page }) => {

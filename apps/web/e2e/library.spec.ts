@@ -33,6 +33,8 @@ test("导入多本教材后按题库文件名搜索，键盘打开原教材恢�
   await expect(page.getByRole("article")).toContainText("交换机学习源地址。");
   await home.click();
 
+  const files = page.getByRole("region", { name: "当前教材配套文件" });
+  await expect(files.getByRole("button", { name: /添加配套题库/ })).toBeVisible();
   const library = page.getByRole("region", { name: "全部资料" });
   const search = library.getByRole("searchbox", { name: "搜索书名或题库" });
   const firstBook = library.getByRole("link", { name: /路由选择入门/ });
@@ -55,8 +57,8 @@ test("导入多本教材后按题库文件名搜索，键盘打开原教材恢�
   await firstBook.press("Enter");
   await expect(page).toHaveURL(/\/reader$/);
   await expect(page.getByRole("article")).toContainText("1.2 最长前缀匹配");
-  await expect(page.getByRole("region", { name: "已导入的题库" })).toContainText("前缀练习.json");
   await home.click();
+  await expect(files).toContainText("前缀练习.json");
   await expect(library.getByRole("link").first()).toContainText("路由选择入门");
   await expect(firstBook).toHaveAttribute("aria-current", "true");
 });
@@ -82,38 +84,4 @@ test("窄屏显示教材位置，键盘预览配套文件后返回题库卡片",
   await expect(dialog).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("Escape");
   await expect(preview).toBeFocused();
-});
-
-test("从最近学习添加题库，更换为不匹配的题库时仍保留原配套文件", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "导入学习资料" }).click();
-  const dialog = page.getByRole("dialog", { name: "导入学习资料" });
-  await dialog.getByLabel("教材文件", { exact: true }).setInputFiles(bookFile);
-  await dialog.getByRole("button", { name: "开始学习" }).click();
-  await page.getByRole("link", { name: /首页|资料库/ }).click();
-
-  const recent = page.getByRole("region", { name: "最近学习" });
-  const add = page.waitForEvent("filechooser");
-  await recent.getByRole("button", { name: "添加题库" }).press("Enter");
-  await (await add).setFiles(quizFile);
-  const quizName = page.getByText("路由选择入门.json", { exact: true });
-  await expect(quizName).toBeVisible();
-
-  const replace = page.waitForEvent("filechooser");
-  await recent.getByRole("button", { name: "更换题库" }).press("Enter");
-  await (await replace).setFiles({
-    name: "错误题库.json",
-    mimeType: "application/json",
-    buffer: Buffer.from(
-      JSON.stringify({
-        questions: [{ section: "1.3 不存在的小节", prompt: "问题", referenceAnswer: "答案" }],
-      }),
-    ),
-  });
-  await expect(page.getByRole("alert")).toContainText("1.3 不存在的小节");
-  await expect(quizName).toBeVisible();
-  await recent.getByRole("link", { name: "继续阅读与做题" }).click();
-  await expect(page.getByRole("region", { name: "已导入的题库" })).toContainText(
-    "路由选择入门.json",
-  );
 });

@@ -6,10 +6,9 @@ import { useTheme } from "../hooks/use-theme";
 
 export function TitleBar() {
   const { dark, toggleTheme } = useTheme();
-  const isReader = useMatch("/reader") !== null;
   const bookTitle = useReaderStore((state) => state.materials[0]?.book.title);
-
-  const title = isReader ? (bookTitle ?? "教材阅读") : "PageLoop · 资料库";
+  const isReader = useMatch("/reader") !== null && bookTitle !== undefined;
+  const title = isReader ? bookTitle : "PageLoop · 资料库";
 
   return (
     <header className="bg-background border-control-border title-bar-columns grid h-11 shrink-0 items-center gap-3 border-b px-3 select-none">

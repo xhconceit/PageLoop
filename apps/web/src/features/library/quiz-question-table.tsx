@@ -1,24 +1,5 @@
 import type { ImportedQuiz } from "../import/prepare-import";
 
-export function QuizImportSummary({ quiz }: { quiz: ImportedQuiz }) {
-  return (
-    <section
-      aria-label="已导入的题库"
-      className="border-control-border mt-5 rounded-md border px-4 py-3"
-    >
-      <p role="status" className="text-sm wrap-anywhere">
-        {quiz.fileName} · {quiz.questions.length} 道题均已匹配教材小节
-      </p>
-      <details className="mt-1">
-        <summary className="text-brand-accent focus-visible:outline-brand-accent w-fit cursor-pointer text-xs focus-visible:outline-2">
-          查看题目与小节
-        </summary>
-        <QuizQuestionTable quiz={quiz} />
-      </details>
-    </section>
-  );
-}
-
 export function QuizQuestionTable({ quiz }: { quiz: ImportedQuiz }) {
   return (
     <table aria-label="题目与教材小节" className="mt-3 w-full text-left text-sm">

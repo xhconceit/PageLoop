@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("用键盘切换主题，刷新后保留深色和浅色选择", async ({ page }) => {
-  await page.goto("/reader");
+  await page.goto("/");
   const toggle = page.getByRole("button", { name: "深色模式" });
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
 

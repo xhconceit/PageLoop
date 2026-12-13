@@ -4,7 +4,7 @@ import { formats, type ImportKind } from "./prepare-import";
 type ImportFileInputProps = {
   ref: Ref<HTMLInputElement>;
   kind: ImportKind;
-  label?: string;
+  label: string;
   disabled?: boolean;
   onPick: (file: File) => void;
 };
@@ -17,7 +17,7 @@ export function ImportFileInput({ ref, kind, label, disabled, onPick }: ImportFi
       ref={ref}
       type="file"
       accept={`${format.extension},${format.mime}`}
-      aria-label={label ?? format.label}
+      aria-label={label}
       disabled={disabled}
       hidden
       onChange={(event) => {

@@ -15,16 +15,16 @@ import { useRef } from "react";
 import { Link } from "react-router";
 import { ImportFileInput } from "../import/import-file-input";
 import type { ImportedQuiz } from "../import/prepare-import";
-import { useMaterialImport } from "../import/use-material-import";
-import { QuizQuestionTable } from "../reader/quiz-import-summary";
+import { useQuizImport } from "../import/use-quiz-import";
 import type { LibraryMaterial } from "../reader/reader-store";
 import { BookCover } from "./book-cover";
+import { QuizQuestionTable } from "./quiz-question-table";
 
 export function CurrentMaterial({ material }: { material: LibraryMaterial }) {
   const { id, book, bookFileName, materialName, selectedSectionIndex, quiz } = material;
   const sectionTitle = book.sections[selectedSectionIndex]?.title;
   const percentage = Math.round(((selectedSectionIndex + 1) / book.sections.length) * 100);
-  const { importFile, loading, error } = useMaterialImport();
+  const { importQuiz, loading, error } = useQuizImport(material);
   const picker = useRef<HTMLInputElement>(null);
   const chooseQuiz = () => picker.current?.click();
 
@@ -69,15 +69,15 @@ export function CurrentMaterial({ material }: { material: LibraryMaterial }) {
               ref={picker}
               label="选择 JSON 题库"
               kind="quiz"
-              disabled={Boolean(loading)}
-              onPick={(file) => void importFile(file, "quiz")}
+              disabled={loading}
+              onPick={(file) => void importQuiz(file)}
             />
             <Button
               type="button"
               variant="link"
               className="text-muted-foreground px-1.5 font-normal"
               onClick={chooseQuiz}
-              disabled={Boolean(loading)}
+              disabled={loading}
             >
               {loading ? "正在核对…" : quiz ? "更换题库" : "添加题库"}
             </Button>
@@ -103,12 +103,7 @@ export function CurrentMaterial({ material }: { material: LibraryMaterial }) {
           {quiz ? (
             <QuizPreview quiz={quiz} />
           ) : (
-            <button
-              type="button"
-              className={fileCard}
-              disabled={Boolean(loading)}
-              onClick={chooseQuiz}
-            >
+            <button type="button" className={fileCard} disabled={loading} onClick={chooseQuiz}>
               <Icon name="square-menu" size="xl" className="mx-1" />
               <FileInfo name="添加配套题库" description="选择与教材小节匹配的 JSON 文件" />
               <Icon name="plus" />
