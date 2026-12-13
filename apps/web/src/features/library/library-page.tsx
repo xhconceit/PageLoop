@@ -1,12 +1,43 @@
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
+import { useEffect } from "react";
 import { ImportDialog } from "../import/import-dialog";
 import { useReaderStore } from "../reader/reader-store";
-import { CurrentMaterial } from "./current-material";
 import { LibraryEmpty } from "./library-empty";
 import { MaterialCatalog } from "./material-catalog";
 
+function onLibraryShortcut(event: KeyboardEvent) {
+  if (
+    !(event.ctrlKey || event.metaKey) ||
+    event.altKey ||
+    event.shiftKey ||
+    event.defaultPrevented ||
+    event.isComposing ||
+    document.querySelector('[role="dialog"], [role="combobox"][aria-expanded="true"]')
+  ) {
+    return;
+  }
+  const key = event.key.toLowerCase();
+  if (key === "o") {
+    event.preventDefault();
+    if (!event.repeat) {
+      document.getElementById("library-import")?.click();
+    }
+  } else if (key === "f") {
+    const field = document.getElementById("catalog-search");
+    if (field instanceof HTMLInputElement) {
+      event.preventDefault();
+      field.focus();
+      field.select();
+    }
+  }
+}
+
 export function LibraryPage() {
+  useEffect(() => {
+    window.addEventListener("keydown", onLibraryShortcut);
+    return () => window.removeEventListener("keydown", onLibraryShortcut);
+  }, []);
   const materials = useReaderStore((state) => state.materials);
   const current = materials[0];
 
@@ -29,7 +60,6 @@ export function LibraryPage() {
       {current ? (
         <div className="min-h-0 flex-1 overflow-auto">
           <div className="library-container space-y-6.25 pb-8">
-            <CurrentMaterial key={current.id} material={current} />
             <MaterialCatalog materials={materials} />
           </div>
         </div>

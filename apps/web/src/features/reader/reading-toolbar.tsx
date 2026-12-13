@@ -1,0 +1,206 @@
+import { Button } from "@pageloop/ui/components/button";
+import { Icon } from "@pageloop/ui/components/icon";
+import { Segment, Segments } from "@pageloop/ui/components/segments";
+import { type KeyboardEvent, type ToggleEvent, useRef } from "react";
+import { type LibraryMaterial, useReaderStore } from "./reader-store";
+
+const sizes = ["小", "标准", "大", "特大"];
+const sizeKey = "pageloop-reading-size";
+const zooms = ["75%", "100%", "150%", "200%"];
+const zoomKey = "pageloop-pdf-zoom";
+
+export function initialSize(pdf: boolean) {
+  try {
+    const stored = localStorage.getItem(pdf ? zoomKey : sizeKey);
+    if (stored && (pdf ? zooms : sizes).includes(stored)) {
+      return stored;
+    }
+  } catch {
+    // 不允许使用本地存储时沿用默认字号。
+  }
+  return pdf ? "100%" : "标准";
+}
+
+function focusCurrent(event: ToggleEvent<HTMLElement>) {
+  if (event.newState !== "open") {
+    return;
+  }
+  const active = event.currentTarget.querySelector<HTMLButtonElement>(
+    '[aria-current="location"], [aria-pressed="true"]',
+  );
+  active?.focus({ preventScroll: true });
+  active?.scrollIntoView({ block: "center", inline: "nearest" });
+}
+
+function browseDirectory(event: KeyboardEvent<HTMLElement>) {
+  if (
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    !(event.target instanceof HTMLButtonElement)
+  ) {
+    return;
+  }
+  const row = event.target.closest("li");
+  const destinations: Record<string, Element | null | undefined> = {
+    ArrowUp: row?.previousElementSibling,
+    ArrowDown: row?.nextElementSibling,
+    Home: row?.parentElement?.firstElementChild,
+    End: row?.parentElement?.lastElementChild,
+  };
+  if (!Object.hasOwn(destinations, event.key)) {
+    return;
+  }
+  event.preventDefault();
+  const target = destinations[event.key]?.querySelector("button");
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: "nearest" });
+}
+
+type ToolbarProps = {
+  material: LibraryMaterial;
+  size: string;
+  onSizeChange: (value: string) => void;
+  onSectionStart: () => void;
+};
+
+const toolStyle =
+  "reader-action h-11 min-w-11 border-0 bg-transparent px-2.5 hover:bg-practice-surface";
+
+export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }: ToolbarProps) {
+  const { book, selectedSectionIndex: index } = material;
+  const pdf = book.format === "PDF";
+  const sizeLabel = pdf ? "PDF 缩放" : "正文字号";
+  const chapter = book.sections[index]?.title.match(/^(\d+)\./)?.[1];
+  const title = chapter ? `第 ${chapter} 章 · ${material.materialName}` : material.materialName;
+  const selectSection = useReaderStore((state) => state.selectSection);
+  const directory = useRef<HTMLElement>(null);
+  const fontMenu = useRef<HTMLDivElement>(null);
+  const fontButton = useRef<HTMLButtonElement>(null);
+  const directoryButton = useRef<HTMLButtonElement>(null);
+
+  function chooseSize(label: string) {
+    onSizeChange(label);
+    fontMenu.current?.hidePopover();
+    fontButton.current?.focus();
+    try {
+      localStorage.setItem(pdf ? zoomKey : sizeKey, label);
+    } catch {
+      // 存储不可用不影响本次阅读。
+    }
+  }
+
+  return (
+    <header className="study-inset border-control-border flex h-12.5 shrink-0 items-center gap-1 border-b">
+      <Icon name="book" className="text-muted-foreground mr-1" />
+      <span
+        className="desktop:text-base desktop:font-semibold min-w-0 flex-1 truncate text-sm font-semibold"
+        title={title}
+      >
+        {title}
+      </span>
+      <Button
+        ref={fontButton}
+        type="button"
+        variant="tool"
+        shape="pill"
+        className={toolStyle}
+        popoverTarget="reader-size"
+        aria-label={sizeLabel}
+        title={sizeLabel}
+      >
+        <span className={pdf ? "text-sm" : "text-lg font-normal tracking-tight"}>
+          {pdf ? size : "Aa"}
+        </span>
+      </Button>
+      <div
+        ref={fontMenu}
+        id="reader-size"
+        className="study-popover"
+        popover="auto"
+        onToggle={focusCurrent}
+      >
+        <p className="text-muted-foreground mb-2 px-2 text-xs font-semibold">{sizeLabel}</p>
+        <Segments
+          variant="elevated"
+          shape="rect"
+          value={size}
+          role="group"
+          aria-label={sizeLabel}
+          className="flex justify-between border-0 bg-transparent p-0 shadow-none dark:bg-transparent"
+        >
+          {(pdf ? zooms : sizes).map((value) => {
+            const label = value === "100%" ? "适宽" : value;
+            return (
+              <Segment
+                key={value}
+                value={value}
+                className="text-foreground h-11 flex-1 px-1 text-sm font-normal"
+                title={value === "100%" ? "适宽（100%）" : undefined}
+                onClick={() => chooseSize(value)}
+              >
+                {label}
+              </Segment>
+            );
+          })}
+        </Segments>
+      </div>
+      <Button
+        ref={directoryButton}
+        type="button"
+        variant="tool"
+        shape="pill"
+        className={toolStyle}
+        popoverTarget="reader-directory"
+      >
+        目录
+      </Button>
+      <nav
+        ref={directory}
+        id="reader-directory"
+        aria-label={pdf ? "页码目录" : "小节目录"}
+        popover="auto"
+        className="study-popover study-scroll"
+        onToggle={focusCurrent}
+        onKeyDown={browseDirectory}
+      >
+        <h2 className="bg-background text-muted-foreground sticky top-0 flex justify-between px-2 pt-4 pb-2.5 text-xs font-semibold">
+          目录导航
+          <span className="font-normal">
+            共 {book.sections.length} {pdf ? "页" : "节"}
+          </span>
+        </h2>
+        <ol>
+          {book.sections.map((item, i) => {
+            const depth = item.title.split(/\s/, 1)[0]?.split(".").length ?? 0;
+            return (
+              <li key={item.startLine}>
+                <button
+                  type="button"
+                  aria-current={i === index ? "location" : undefined}
+                  className="hover:bg-practice-surface aria-[current=location]:bg-accent-soft aria-[current=location]:text-brand-accent focus-visible:outline-brand-accent flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left text-sm wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2 aria-[current=location]:font-medium"
+                  onClick={() => {
+                    if (i === index) {
+                      onSectionStart();
+                    } else {
+                      selectSection(i);
+                    }
+                    directory.current?.hidePopover();
+                    directoryButton.current?.focus();
+                  }}
+                >
+                  <span style={{ paddingInlineStart: 12 * Math.min(4, Math.max(0, depth - 2)) }}>
+                    {item.title}
+                  </span>
+                  <span aria-hidden="true" className="text-muted-foreground shrink-0 tabular-nums">
+                    {i + 1}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+    </header>
+  );
+}

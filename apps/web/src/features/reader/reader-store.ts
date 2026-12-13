@@ -1,11 +1,24 @@
 import type { Textbook } from "@pageloop/reader";
 import { create } from "zustand";
 import type { ImportedQuiz } from "../import/prepare-import";
+import {
+  type AnswerAction,
+  createPracticeSession,
+  type PracticeSession,
+  updateAnswer,
+} from "../practice/practice-session";
+import { type MarkKind, type TextMarks, type TextRange, toggleMark } from "./text-marks";
 
 type BookImport = {
   fileName: string;
   name?: string;
   quiz?: ImportedQuiz | null;
+};
+
+export type ReadingNote = {
+  sectionIndex: number;
+  range: TextRange | null;
+  content: string;
 };
 
 export type LibraryMaterial = {
@@ -15,22 +28,120 @@ export type LibraryMaterial = {
   book: Textbook;
   quiz: ImportedQuiz | null;
   selectedSectionIndex: number;
+  practice: PracticeSession;
+  marks: Record<number, TextMarks>;
+  notes: ReadingNote[];
 };
+
+export const emptyMarks: TextMarks = { highlight: [], underline: [] };
+
+export function activeQuestion({ book, quiz, selectedSectionIndex, practice }: LibraryMaterial) {
+  const line = book.sections[selectedSectionIndex]?.startLine;
+  if (!quiz || line === undefined) {
+    return;
+  }
+  return quiz.questions.filter((question) => question.sectionStartLine === line)[
+    (practice.pages[line] ?? 1) - 1
+  ];
+}
+
+export function sourceLabel(book: Textbook, index: number) {
+  if (book.format === "PDF") {
+    return `第 ${index + 1} 页`;
+  }
+  if (book.format === "DOCX" || book.format === "EPUB") {
+    return `第 ${index + 1} 节`;
+  }
+  return `第 ${book.sections[index]?.startLine} 行`;
+}
+
+export function currentNote(material: LibraryMaterial, range: TextRange | null) {
+  return material.notes.find(
+    (note) =>
+      note.sectionIndex === material.selectedSectionIndex &&
+      note.range?.start === range?.start &&
+      note.range?.end === range?.end,
+  );
+}
 
 type ReaderState = {
   // 按最近打开顺序排列，首项即当前阅读的资料。
   materials: LibraryMaterial[];
+  // 从笔记跳回原文时，暂存本次练习所在的小节。
+  practiceReturnIndex: number | null;
   replaceBook: (book: Textbook, options?: BookImport) => void;
   openMaterial: (id: number) => void;
-  replaceQuiz: (quiz: ImportedQuiz) => void;
+  replaceQuiz: (quiz: ImportedQuiz, materialId?: number) => void;
   selectSection: (index: number) => void;
+  selectQuestion: (page: number) => void;
+  jumpToQuestion: (number: number) => void;
+  updateDraft: (number: number, draft: string | string[]) => void;
+  submitAnswer: (number: number) => void;
+  assessAnswer: (number: number, result: "correct" | "incorrect") => void;
+  retryAnswer: (number: number) => void;
+  cancelRetry: (number: number) => void;
+  toggleTextMark: (kind: MarkKind, range: TextRange) => void;
+  saveNote: (range: TextRange | null, content: string) => void;
+  editNote: (note: ReadingNote, content: string) => void;
+  visitNote: (note: ReadingNote) => void;
+  resumePractice: () => void;
 };
+
+function changeSection(
+  state: ReaderState,
+  index: number,
+  practiceReturnIndex: number | null = null,
+) {
+  const [current, ...others] = state.materials;
+  if (!current?.book.sections[index]) {
+    return state;
+  }
+  if (index === current.selectedSectionIndex) {
+    return practiceReturnIndex === state.practiceReturnIndex ? state : { practiceReturnIndex };
+  }
+  return {
+    materials: [{ ...current, selectedSectionIndex: index }, ...others],
+    practiceReturnIndex,
+  };
+}
+
+function changeAnswer(number: number, action: AnswerAction) {
+  return (state: ReaderState) => {
+    const [current, ...others] = state.materials;
+    const section = current?.book.sections[current.selectedSectionIndex];
+    const question = current?.quiz?.questions.find((item) => item.number === number);
+    if (!current || !section || question?.sectionStartLine !== section.startLine) {
+      return state;
+    }
+    const { practice } = current;
+    const previous = practice.answers[number];
+    const next = updateAnswer(question, previous, action);
+    if (!next || next === previous) {
+      return state;
+    }
+    const answers = { ...practice.answers, [number]: next };
+    return {
+      materials: [{ ...current, practice: { ...practice, answers } }, ...others],
+      practiceReturnIndex: null,
+    };
+  };
+}
+
+function sameQuiz(current: ImportedQuiz | null, next: ImportedQuiz) {
+  // 比较解析后的完整题目，包含各题型的选项、答案、填空标签和解析。
+  return (
+    current?.fileName === next.fileName &&
+    JSON.stringify(current.questions) === JSON.stringify(next.questions)
+  );
+}
 
 export const useReaderStore = create<ReaderState>()((set) => ({
   materials: [],
+  practiceReturnIndex: null,
 
   replaceBook: (book, options) =>
     set(({ materials }) => ({
+      practiceReturnIndex: null,
       materials: [
         {
           id: materials.length + 1,
@@ -39,6 +150,9 @@ export const useReaderStore = create<ReaderState>()((set) => ({
           bookFileName: options?.fileName ?? "",
           quiz: options?.quiz ?? null,
           selectedSectionIndex: 0,
+          practice: createPracticeSession(),
+          marks: {},
+          notes: [],
         },
         ...materials,
       ],
@@ -51,19 +165,132 @@ export const useReaderStore = create<ReaderState>()((set) => ({
       if (!selected || index === 0) {
         return state;
       }
-      return { materials: [selected, ...materials.slice(0, index), ...materials.slice(index + 1)] };
+      return {
+        materials: [selected, ...materials.slice(0, index), ...materials.slice(index + 1)],
+        practiceReturnIndex: null,
+      };
     }),
-  replaceQuiz: (quiz) =>
+  replaceQuiz: (quiz, materialId) =>
     set((state) => {
-      const [current, ...others] = state.materials;
-      return current ? { materials: [{ ...current, quiz }, ...others] } : state;
-    }),
-  selectSection: (index) =>
-    set((state) => {
-      const [current, ...others] = state.materials;
-      if (!current?.book.sections[index] || index === current.selectedSectionIndex) {
+      // 预览其他资料时只更新所选教材，保留最近学习的顺序和进度。
+      const index =
+        materialId === undefined ? 0 : state.materials.findIndex((item) => item.id === materialId);
+      const selected = state.materials[index];
+      if (!selected || sameQuiz(selected.quiz, quiz)) {
         return state;
       }
-      return { materials: [{ ...current, selectedSectionIndex: index }, ...others] };
+      return {
+        materials: state.materials.with(index, {
+          ...selected,
+          quiz,
+          practice: createPracticeSession(),
+        }),
+        practiceReturnIndex: index === 0 ? null : state.practiceReturnIndex,
+      };
     }),
+  selectSection: (index) => set((state) => changeSection(state, index)),
+  jumpToQuestion: (number) =>
+    set((state) => {
+      const [current, ...others] = state.materials;
+      const questions = current?.quiz?.questions;
+      const target = questions?.find((item) => item.number === number);
+      if (!current || !questions || !target) {
+        return state;
+      }
+      const line = target.sectionStartLine;
+      const index = current.book.sections.findIndex((section) => section.startLine === line);
+      if (index < 0) {
+        return state;
+      }
+      const page = questions.filter((item) => item.sectionStartLine === line).indexOf(target) + 1;
+      const pages = { ...current.practice.pages, [line]: page };
+      return {
+        materials: [
+          { ...current, selectedSectionIndex: index, practice: { ...current.practice, pages } },
+          ...others,
+        ],
+        practiceReturnIndex: null,
+      };
+    }),
+  selectQuestion: (page) =>
+    set((state) => {
+      const [current, ...others] = state.materials;
+      const section = current?.book.sections[current.selectedSectionIndex];
+      if (!current?.quiz || !section) {
+        return state;
+      }
+      const { practice } = current;
+      const questions = current.quiz.questions.filter(
+        (q) => q.sectionStartLine === section.startLine,
+      );
+      if (
+        !questions[page - 1] ||
+        (practice.pages[section.startLine] === page && state.practiceReturnIndex === null)
+      ) {
+        return state;
+      }
+      const pages = { ...practice.pages, [section.startLine]: page };
+      return {
+        materials: [{ ...current, practice: { ...practice, pages } }, ...others],
+        practiceReturnIndex: null,
+      };
+    }),
+  updateDraft: (number, draft) => set(changeAnswer(number, { type: "edit", draft })),
+  submitAnswer: (number) => set(changeAnswer(number, { type: "submit" })),
+  assessAnswer: (number, result) => set(changeAnswer(number, { type: "assess", result })),
+  retryAnswer: (number) => set(changeAnswer(number, { type: "retry" })),
+  cancelRetry: (number) => set(changeAnswer(number, { type: "cancel" })),
+  toggleTextMark: (kind, range) =>
+    set((state) => {
+      const [current, ...others] = state.materials;
+      if (!current) {
+        return state;
+      }
+      const index = current.selectedSectionIndex;
+      const next = toggleMark(current.marks[index] ?? emptyMarks, kind, range);
+      const marks = { ...current.marks, [index]: next };
+      return { materials: [{ ...current, marks }, ...others] };
+    }),
+  saveNote: (range, content) =>
+    set((state) => {
+      const [current, ...others] = state.materials;
+      if (!current || !content.trim()) {
+        return state;
+      }
+      const previous = currentNote(current, range);
+      const note = { sectionIndex: current.selectedSectionIndex, range, content: content.trim() };
+      const notes = [note, ...current.notes.filter((item) => item !== previous)];
+      return { materials: [{ ...current, notes }, ...others] };
+    }),
+  editNote: (note, content) =>
+    set((state) => {
+      const [current, ...others] = state.materials;
+      const value = content.trim();
+      // 只接受当前列表中的原笔记，避免过期弹窗误写另一份教材的相同位置。
+      if (!current?.notes.includes(note) || !value || value === note.content) {
+        return state;
+      }
+      const notes = current.notes.map((item) =>
+        item === note ? { ...note, content: value } : item,
+      );
+      return { materials: [{ ...current, notes }, ...others] };
+    }),
+  visitNote: (note) =>
+    set((state) => {
+      const current = state.materials[0];
+      if (!current?.notes.includes(note) || current.selectedSectionIndex === note.sectionIndex) {
+        return state;
+      }
+      const index = current.selectedSectionIndex;
+      const section = current.book.sections[index];
+      const hasQuestions = current.quiz?.questions.some(
+        (q) => q.sectionStartLine === section?.startLine,
+      );
+      const origin = state.practiceReturnIndex ?? (hasQuestions ? index : null);
+      return changeSection(state, note.sectionIndex, origin);
+    }),
+  resumePractice: () =>
+    set((state) =>
+      state.practiceReturnIndex === null ? state : changeSection(state, state.practiceReturnIndex),
+    ),
 }));

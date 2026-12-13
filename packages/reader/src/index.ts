@@ -1,7 +1,55 @@
+export const bookExtensions = [".pdf", ".docx", ".epub", ".txt"] as const;
+
 export type Textbook = {
   title: string;
-  sections: { title: string; body: string; startLine: number }[];
+  author?: string;
+  format?: "PDF" | "DOCX" | "EPUB" | "TXT";
+  originalPdf?: Blob;
+  // PDF 按原始页码定位，其他格式按提取的正文行号定位。
+  sections: { title: string; body: string; startLine: number; aliases?: string[] }[];
 };
+
+// 格式解析器按需加载，打开资料库和阅读纯文本都不需要加载 PDF 或压缩包代码。
+export async function parseBookFile(file: File, signal?: AbortSignal): Promise<Textbook> {
+  const extension = bookExtensions.find((suffix) => file.name.toLowerCase().endsWith(suffix));
+  if (!extension) {
+    throw new Error("请选择文字版 PDF、DOCX、EPUB 或 TXT 教材。");
+  }
+  if (!file.size) {
+    throw new Error("教材文件为空，请选择包含正文的文件。");
+  }
+  const title = file.name.slice(0, -extension.length).trim() || "未命名教材";
+  const bytes = await file.arrayBuffer().catch(() => {
+    throw new Error("无法读取教材，请重新选择文件。");
+  });
+  signal?.throwIfAborted();
+  switch (extension) {
+    case ".pdf": {
+      const { parsePdf } = await import("./pdf");
+      // 原文件可能被移动。解析器接管字节前保留本次会话的原版内容。
+      const originalPdf = new Blob([bytes], { type: "application/pdf" });
+      const book = await parsePdf(bytes, title, signal);
+      return { ...book, format: "PDF", originalPdf };
+    }
+    case ".docx": {
+      const { parseDocx } = await import("./docx");
+      return { ...(await parseDocx(bytes, title)), format: "DOCX" };
+    }
+    case ".epub": {
+      const { parseEpub } = await import("./epub");
+      return { ...(await parseEpub(bytes, title)), format: "EPUB" };
+    }
+    case ".txt": {
+      let text: string;
+      try {
+        text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch {
+        throw new Error("无法读取教材，请确认文件为 UTF-8 编码的文本后重试。");
+      }
+      return { ...parseTextbook(text, title), format: "TXT" };
+    }
+  }
+}
 
 function hasText(line: string): boolean {
   return line.trim() !== "";

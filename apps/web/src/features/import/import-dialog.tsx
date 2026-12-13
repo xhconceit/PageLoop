@@ -10,21 +10,30 @@ import {
   DialogTrigger,
 } from "@pageloop/ui/components/dialog";
 import { Input } from "@pageloop/ui/components/input";
-import { type ReactElement, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { type ReactElement, useEffect, useRef, useState } from "react";
+import { useNavigate, useOutletContext } from "react-router";
 import quizExample from "../../../../../examples/路由选择入门.json?raw";
+import quizTemplate from "../../../../../examples/路由选择入门-混合题库.json?url";
 import { useReaderStore } from "../reader/reader-store";
 import { FilePicker } from "./file-picker";
+import { bookLength, fileAccept, quizTypeNames } from "./prepare-import";
 import { useImportDraft } from "./use-import-draft";
 
 export function ImportDialog({ children }: { children: ReactElement }) {
+  const setImporting = useOutletContext<(open: boolean) => void>();
+  useEffect(() => () => setImporting(false), [setImporting]);
+
   return (
-    <Dialog>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+    <Dialog onOpenChange={setImporting}>
+      <DialogTrigger
+        asChild
+        id="library-import"
+        aria-keyshortcuts="Control+O Meta+O"
+        title="导入学习资料（Ctrl+O / ⌘O）"
+      >
+        {children}
+      </DialogTrigger>
       <DialogContent aria-describedby={undefined} className="gap-0 p-0 sm:p-0">
-        <DialogHeader className="border-control-border border-b px-5.5 pt-4 pb-3">
-          <DialogTitle>导入学习资料</DialogTitle>
-        </DialogHeader>
         <ImportForm />
       </DialogContent>
     </Dialog>
@@ -34,10 +43,31 @@ export function ImportDialog({ children }: { children: ReactElement }) {
 function ImportForm() {
   const navigate = useNavigate();
   const replaceBook = useReaderStore((state) => state.replaceBook);
+  const materials = useReaderStore((state) => state.materials);
+  const savedBooks = materials.map(({ id, materialName, bookFileName, book: source }) => ({
+    id,
+    materialName,
+    name: bookFileName || source.title,
+    source,
+  }));
+  const savedQuizzes = materials.flatMap(({ id, materialName, quiz: saved }) =>
+    saved?.source ? [{ id, materialName, name: saved.fileName, source: saved.source }] : [],
+  );
   const picker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const { files, book, quiz, name, setName, error, pending, ready, select, selectMultiple } =
-    useImportDraft();
+  const {
+    files,
+    book,
+    quiz,
+    name,
+    setName,
+    error,
+    pending,
+    ready,
+    select,
+    selectMultiple,
+    rejectFiles,
+  } = useImportDraft();
 
   function status() {
     if (error) {
@@ -49,14 +79,39 @@ function ImportForm() {
     if (!book) {
       return "等待选择教材";
     }
-    if (!name.trim()) {
-      return "请填写资料名称";
-    }
     return "准备就绪";
   }
 
   return (
     <form
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes("Files")) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "copy";
+          setDragging(true);
+        }
+      }}
+      onDragLeave={(event) => {
+        const target = event.relatedTarget;
+        if (!(target instanceof Node) || !event.currentTarget.contains(target)) {
+          setDragging(false);
+        }
+      }}
+      onDrop={(event) => {
+        const transfer = event.dataTransfer;
+        if (!transfer.types.includes("Files")) {
+          return;
+        }
+        event.preventDefault();
+        setDragging(false);
+        if (Array.from(transfer.items).some((item) => item.webkitGetAsEntry?.()?.isDirectory)) {
+          rejectFiles("请拖入文件，文件夹无法导入。");
+        } else if (!transfer.files.length) {
+          rejectFiles("未收到可读取的文件，请用「选择文件」重新选择。");
+        } else {
+          void selectMultiple(transfer.files);
+        }
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready || !book || !files.book) {
@@ -66,17 +121,20 @@ function ImportForm() {
         void navigate("/reader");
       }}
     >
-      <div className="px-5.5 pt-3.5">
+      <DialogHeader className="border-control-border border-b px-4 pt-3.5 pb-3 min-[441px]:px-5.5 min-[441px]:pt-4">
+        <DialogTitle>导入学习资料</DialogTitle>
+      </DialogHeader>
+      <div className="px-4 pt-3 min-[441px]:px-5.5 min-[441px]:pt-3.5">
         <input
           type="file"
-          accept=".txt,.json"
+          accept={`${fileAccept.book},${fileAccept.quiz}`}
           aria-label="同时选择教材和题库"
           multiple
           hidden
           ref={picker}
           onChange={(event) => {
             if (event.currentTarget.files) {
-              selectMultiple(event.currentTarget.files);
+              void selectMultiple(event.currentTarget.files);
             }
             event.currentTarget.value = "";
           }}
@@ -87,47 +145,71 @@ function ImportForm() {
           className="bg-practice-surface text-muted-foreground hover:bg-accent-soft data-[dragging=true]:border-brand-accent data-[dragging=true]:bg-accent-soft h-auto w-full border-dashed p-3 text-sm font-normal whitespace-normal"
           data-dragging={dragging}
           onClick={() => picker.current?.click()}
-          onDragOver={(event) => {
-            event.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(event) => {
-            event.preventDefault();
-            setDragging(false);
-            selectMultiple(event.dataTransfer.files);
-          }}
         >
-          将 TXT 教材或 JSON 题库拖放到此处
+          {dragging ? (
+            "松开以选用文件"
+          ) : (
+            <span>
+              点击选择或拖放教材<span className="max-sm:hidden">（PDF/DOCX/EPUB/TXT）</span>和 JSON
+              题库
+            </span>
+          )}
         </Button>
       </div>
-      <div className="grid grid-cols-1 gap-4 px-5.5 py-5">
-        <FilePicker kind="book" file={files.book} onSelect={(file) => void select({ book: file })}>
-          {book ? `已识别 ${book.sections.length} 个小节` : "支持 UTF-8 编码的 TXT 文件"}
-        </FilePicker>
+      <div className="grid grid-cols-1 gap-4 p-4 min-[441px]:gap-4.25 min-[441px]:px-5.5 min-[441px]:py-5">
+        <FilePicker
+          kind="book"
+          file={files.book}
+          saved={savedBooks}
+          onSelect={(file) => void select({ book: file })}
+          hint={
+            book
+              ? `已识别 ${bookLength(book)} · 已生成${book.format === "PDF" ? "页码" : "小节"}目录`
+              : "文字版 PDF、DOCX、EPUB 或 TXT"
+          }
+        />
         <FilePicker
           kind="quiz"
           file={files.quiz}
+          saved={savedQuizzes}
           onSelect={(file) => void select({ quiz: file })}
-          onClear={() => void select({ quiz: null })}
+          hint={
+            quiz ? (
+              <>
+                已校验 {quiz.questions.length} 道题目
+                <span className="inline-block">（{quizTypeNames(quiz.questions)}）</span>
+              </>
+            ) : (
+              "选填，支持 JSON 文件"
+            )
+          }
         >
-          <span>{quiz ? `已校验 ${quiz.questions.length} 道题目` : "选填，支持 JSON 文件"}</span>
+          <a
+            href={quizTemplate}
+            download="PageLoop-题库模板.json"
+            title="《路由选择入门》的单选、多选、填空、简答和论述题示例"
+            className="hover:text-brand-accent focus-visible:outline-brand-accent inline-block underline underline-offset-2"
+          >
+            下载题库模板
+          </a>
           <details className="inline">
-            <summary className="hover:text-brand-accent focus-visible:outline-brand-accent ml-2 inline cursor-pointer underline underline-offset-2">
+            <summary className="hover:text-brand-accent focus-visible:outline-brand-accent ml-2.5 inline-block cursor-pointer underline underline-offset-2">
               查看题库格式示例
             </summary>
+            {book?.format === "PDF" ? (
+              <p className="mt-2">PDF 题目的 section 可填页码（如「第 1 页」）或完整小节标题。</p>
+            ) : null}
             <pre className="bg-practice-surface mt-2 rounded-sm p-3 font-mono wrap-anywhere whitespace-pre-wrap">
               {quizExample.trim()}
             </pre>
           </details>
         </FilePicker>
-        <label className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-          <span className="shrink-0 text-sm font-medium sm:w-17">资料名称</span>
+        <label className="flex flex-col gap-1.25 min-[441px]:flex-row min-[441px]:items-center min-[441px]:gap-3">
+          <span className="shrink-0 text-sm font-medium min-[441px]:w-17">资料名称</span>
           <Input
             value={name}
             onChange={(event) => setName(event.target.value)}
-            required
-            placeholder="默认使用教材标题"
+            placeholder="选填，默认使用教材标题"
           />
         </label>
         {error ? (
@@ -136,7 +218,7 @@ function ImportForm() {
           </Banner>
         ) : null}
       </div>
-      <DialogFooter className="border-control-border bg-practice-surface border-t px-5.5 py-3">
+      <DialogFooter className="border-control-border bg-practice-surface border-t px-4 py-3 min-[441px]:px-5.5">
         <span className="text-muted-foreground text-xxs mr-auto font-normal" role="status">
           {status()}
         </span>

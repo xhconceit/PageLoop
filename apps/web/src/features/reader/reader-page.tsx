@@ -1,58 +1,237 @@
-import { useRef } from "react";
-import { Navigate } from "react-router";
-import { useReaderStore } from "./reader-store";
+import { Expander, type ExpanderSide } from "@pageloop/ui/components/expander";
+import { type KeyboardEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Navigate, useLocation } from "react-router";
+import { NoteDialog, type NoteRequest } from "../notes/note-dialog";
+import type { ReviewControls, ReviewPage } from "../practice/mistake-review";
+import type { PracticeAnswer } from "../practice/practice-session";
+import {
+  activeQuestion,
+  type LibraryMaterial,
+  type ReadingNote,
+  useReaderStore,
+} from "./reader-store";
+import { type ReadingHandle, ReadingPane } from "./reading-pane";
+import { StudyPanels } from "./study-panels";
+import { StudyDrawer, StudyRail, type StudyTool } from "./study-tools";
+import "./study-layout.css";
 
-export function ReaderPage() {
+const desktopQuery = window.matchMedia("(min-width: 960px)");
+
+function subscribeDesktop(update: () => void) {
+  desktopQuery.addEventListener("change", update);
+  return () => desktopQuery.removeEventListener("change", update);
+}
+
+type Layout = {
+  tool: StudyTool;
+  collapsed: ExpanderSide | null;
+  beforeNotes: ExpanderSide | null;
+};
+
+function toggleTool(view: Layout, tool: StudyTool): Layout {
+  const { collapsed } = view;
+  const width = collapsed === "left" ? "left" : null;
+  if (collapsed !== "right" && tool === view.tool) {
+    // 笔记临时覆盖练习，关闭后还原打开笔记前的视图。
+    return {
+      tool: "practice",
+      collapsed: tool === "notes" ? view.beforeNotes : "right",
+      beforeNotes: null,
+    };
+  }
+  return { tool, collapsed: width, beforeNotes: tool === "notes" ? collapsed : null };
+}
+
+export default function ReaderPage() {
   const current = useReaderStore((state) => state.materials[0]);
-  const selectSection = useReaderStore((state) => state.selectSection);
-  const sectionHeading = useRef<HTMLHeadingElement>(null);
   const section = current?.book.sections[current.selectedSectionIndex];
-
   if (!current || !section) {
     return <Navigate to="/" replace />;
   }
 
-  const { book, selectedSectionIndex: selected } = current;
+  return <StudyWorkspace key={current.id} material={current} section={section} />;
+}
+
+type StudyProps = {
+  material: LibraryMaterial;
+  section: LibraryMaterial["book"]["sections"][number];
+};
+
+function StudyWorkspace({ material, section }: StudyProps) {
+  const desktop = useSyncExternalStore(subscribeDesktop, () => desktopQuery.matches);
+  const { state: entry } = useLocation();
+  const fromNotes = entry?.notesFor === material.id;
+  const fromMistakes = entry?.mistakesFor === material.id;
+  const fromPractice = entry?.practiceFor === material.id;
+  const [reviewPage, setReviewPage] = useState<ReviewPage>(fromMistakes ? "list" : null);
+  const [source, setSource] = useState<{ number: number; answer: PracticeAnswer } | null>(null);
+  const [view, setView] = useState<Layout>({
+    tool: fromNotes ? "notes" : "practice",
+    collapsed: null,
+    beforeNotes: null,
+  });
+  const [drawerOpen, setDrawerOpen] = useState(
+    !desktop && (fromNotes || fromMistakes || fromPractice),
+  );
+  // 从资料库直达面板只在进入时打开抽屉，之后收窄窗口仍先显示教材。
+  useEffect(() => {
+    if (desktop) {
+      setDrawerOpen(false);
+    }
+  }, [desktop]);
+  const [noteDraft, setNoteDraft] = useState<NoteRequest | null>(null);
+  const reader = useRef<ReadingHandle>(null);
+  const rail = useRef<HTMLElement>(null);
+  const visitNote = useReaderStore((state) => state.visitNote);
+  const resumePractice = useReaderStore((state) => state.resumePractice);
+  const jumpToQuestion = useReaderStore((state) => state.jumpToQuestion);
+  const retryAnswer = useReaderStore((state) => state.retryAnswer);
+  const collapsed = desktop ? view.collapsed : null;
+  const question = activeQuestion(material);
+  const reviewing = reviewPage === "list" ? null : reviewPage;
+  const review: ReviewControls = {
+    page: reviewPage,
+    show(page) {
+      setReviewPage(page);
+      setSource(null);
+      requestAnimationFrame(() => {
+        const heading = document.getElementById(page ? "review-heading" : "practice-prompt");
+        heading?.focus({ preventScroll: true });
+      });
+    },
+    retry(number) {
+      jumpToQuestion(number);
+      retryAnswer(number);
+      setView({ tool: "practice", collapsed: null, beforeNotes: null });
+      setDrawerOpen(!desktop);
+      review.show(null);
+    },
+  };
+
+  function showPanel(next: Layout) {
+    if (next.tool === "practice" && next.collapsed !== "right") {
+      resumePractice();
+    }
+    setView(next);
+  }
+
+  function closePanel() {
+    rail.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
+    showPanel(toggleTool(view, view.tool));
+  }
+
+  function handleEscape(event: KeyboardEvent) {
+    if (
+      event.key !== "Escape" ||
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      collapsed === "right"
+    ) {
+      return;
+    }
+    event.preventDefault();
+    if (collapsed === "left") {
+      setView({ ...view, collapsed: null });
+      return;
+    }
+    closePanel();
+  }
+
+  function returnToText(note?: ReadingNote) {
+    if (collapsed === "left") {
+      setView({ ...view, collapsed: null });
+    }
+    if (note) {
+      visitNote(note);
+      requestAnimationFrame(() => reader.current?.locate(note.range));
+      return;
+    }
+    const target = reviewing ?? question;
+    if (target) {
+      if (reviewing) {
+        jumpToQuestion(target.number);
+      }
+      const answer = material.practice.answers[target.number];
+      setSource(answer?.result === "incorrect" ? { number: target.number, answer } : null);
+      requestAnimationFrame(() => reader.current?.locateQuestion(target));
+    }
+  }
+
+  // 翻阅其他小节时保留返回入口。原题开始重答或改评后，上次回看的入口随之失效。
+  const pendingReturn =
+    source && material.practice.answers[source.number] === source.answer ? source.number : null;
+
   return (
-    <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
-      <h1 className="text-3xl font-bold wrap-anywhere">{book.title}</h1>
-      <div className="border-control-border mt-7 flex flex-col gap-8 border-t pt-6 md:flex-row md:gap-10">
-        <nav
-          aria-label="小节目录"
-          className="max-h-64 overflow-y-auto md:sticky md:top-4 md:max-h-[calc(100dvh-2rem)] md:w-56 md:shrink-0 md:self-start"
-        >
-          <h2 className="text-muted-foreground mb-3 px-2 text-xs font-semibold">小节目录</h2>
-          <ol className="space-y-1">
-            {book.sections.map((item, index) => (
-              <li key={item.startLine}>
-                <button
-                  type="button"
-                  aria-current={index === selected ? "location" : undefined}
-                  className="text-muted-foreground hover:bg-practice-surface aria-[current=location]:bg-accent-soft aria-[current=location]:text-brand-accent focus-visible:outline-brand-accent block w-full cursor-pointer rounded-sm px-2 py-2 text-left text-sm wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2 aria-[current=location]:font-semibold"
-                  onClick={() => {
-                    selectSection(index);
-                    sectionHeading.current?.scrollIntoView({ block: "nearest" });
-                  }}
-                >
-                  {item.title}
-                </button>
-              </li>
-            ))}
-          </ol>
-        </nav>
-        <article aria-labelledby="section-title" className="max-w-reader min-w-0 flex-1">
-          <h2
-            ref={sectionHeading}
-            id="section-title"
-            className="mb-5 font-serif text-xl wrap-anywhere"
-          >
-            {section.title}
-          </h2>
-          <div className="font-serif text-base leading-loose wrap-anywhere whitespace-pre-wrap">
-            {section.body}
-          </div>
-        </article>
+    <main className="desktop:flex-row flex h-full min-h-0 flex-col overflow-hidden">
+      <div className="study-panes relative min-h-0 min-w-0 flex-1" data-collapsed={collapsed}>
+        <ReadingPane
+          material={material}
+          section={section}
+          concealed={collapsed === "left"}
+          ref={reader}
+          question={reviewing ?? question}
+          onLocate={() => returnToText()}
+          returnNumber={pendingReturn}
+          onReturn={review.retry}
+          editingNote={Boolean(noteDraft)}
+          onOpenNote={setNoteDraft}
+        />
+        {desktop ? (
+          <>
+            <Expander
+              className="study-divider"
+              collapsed={collapsed}
+              controls={{ left: "reading-pane", right: "study-panel" }}
+              onCollapsedChange={(next) => showPanel({ ...view, collapsed: next })}
+              onKeyDown={handleEscape}
+            />
+            <StudyRail
+              ref={rail}
+              active={collapsed === "right" ? null : view.tool}
+              onSelect={(tool) => showPanel(toggleTool(view, tool))}
+              onKeyDown={handleEscape}
+            />
+            <aside
+              id="study-panel"
+              aria-label="学习面板"
+              className="study-side bg-practice-surface rounded-xl"
+              inert={collapsed === "right"}
+              onKeyDown={handleEscape}
+            >
+              <StudyPanels
+                review={review}
+                material={material}
+                tool={view.tool}
+                onRead={returnToText}
+                onEdit={setNoteDraft}
+                onCloseNotes={closePanel}
+              />
+            </aside>
+          </>
+        ) : null}
       </div>
+      {!desktop ? (
+        <StudyDrawer
+          open={drawerOpen}
+          onOpenChange={setDrawerOpen}
+          tool={view.tool}
+          onSelect={(tool) => showPanel({ tool, collapsed: null, beforeNotes: null })}
+          onRead={returnToText}
+        >
+          {(read) => (
+            <StudyPanels
+              review={review}
+              material={material}
+              tool={view.tool}
+              onRead={read}
+              onEdit={setNoteDraft}
+            />
+          )}
+        </StudyDrawer>
+      ) : null}
+      {noteDraft ? (
+        <NoteDialog material={material} request={noteDraft} onClose={() => setNoteDraft(null)} />
+      ) : null}
     </main>
   );
 }

@@ -1,0 +1,290 @@
+import { Button } from "@pageloop/ui/components/button";
+import { Icon } from "@pageloop/ui/components/icon";
+import { Pager } from "@pageloop/ui/components/pager";
+import { Select } from "@pageloop/ui/components/select";
+import { memo, useMemo, useRef } from "react";
+import { Link } from "react-router";
+import { type LibraryMaterial, sourceLabel, useReaderStore } from "../reader/reader-store";
+import { retainScrollPosition } from "../reader/retain-scroll-position";
+import { MistakeReview, type ReviewControls } from "./mistake-review";
+import { PracticeQuestion } from "./practice-question";
+import { isFinished, practiceSummary } from "./practice-session";
+import "./practice.css";
+
+type PanelProps = {
+  material: LibraryMaterial;
+  hidden: boolean;
+  onRead: () => void;
+  review: ReviewControls;
+};
+
+export function PracticePanel({ material, hidden, onRead, review }: PanelProps) {
+  const { quiz, practice } = material;
+  const summary = practiceSummary(practice, quiz?.questions.length ?? 0);
+  return (
+    <section id="practice" aria-label="配套练习" hidden={hidden} className="study-panel">
+      <div className="flex h-12.5 shrink-0 items-center gap-2">
+        <h2 className="flex flex-1 items-center gap-2 text-base font-semibold">
+          <Icon name="square-check" className="text-brand-accent" />
+          配套练习
+        </h2>
+        {quiz ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="link"
+            className="font-normal"
+            onClick={() => review.show(review.page ? null : "list")}
+          >
+            {review.page ? "返回练习" : `错题回看（${summary.mistakes}）`}
+          </Button>
+        ) : null}
+      </div>
+      {!quiz ? (
+        <div className="study-empty">
+          <Icon name="square-check" size="xl" />
+          <p>尚未添加配套题库</p>
+          <Button asChild variant="link" size="sm">
+            <Link to="/">前往资料库添加题库</Link>
+          </Button>
+        </div>
+      ) : review.page ? (
+        <MistakeReview
+          questions={quiz.questions}
+          answers={practice.answers}
+          review={review}
+          onRead={onRead}
+        />
+      ) : (
+        <PracticeQuestions material={material} quiz={quiz} summary={summary} onRead={onRead} />
+      )}
+    </section>
+  );
+}
+
+type QuestionsProps = {
+  material: LibraryMaterial;
+  quiz: NonNullable<LibraryMaterial["quiz"]>;
+  summary: ReturnType<typeof practiceSummary>;
+  onRead: () => void;
+};
+
+function PracticeQuestions({ material, quiz, summary, onRead }: QuestionsProps) {
+  const { book, practice, selectedSectionIndex: index } = material;
+  const pdf = book.format === "PDF";
+  const unit = pdf ? "页" : "节";
+  const selectSection = useReaderStore((state) => state.selectSection);
+  const selectQuestion = useReaderStore((state) => state.selectQuestion);
+  const jumpToQuestion = useReaderStore((state) => state.jumpToQuestion);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // 按教材顺序浏览有题的小节，节内题序沿用题库。仍允许从教材进入无题小节。
+  const sections = useMemo(() => {
+    const lines = new Set(quiz.questions.map((item) => item.sectionStartLine));
+    return book.sections.flatMap(({ title, startLine }, i) =>
+      lines.has(startLine) ? [{ title, index: i }] : [],
+    );
+  }, [book, quiz]);
+  const section = book.sections[index];
+  const questions = useMemo(
+    () => quiz.questions.filter((item) => item.sectionStartLine === section?.startLine),
+    [quiz, section],
+  );
+  if (!section) {
+    return null;
+  }
+  const page = practice.pages[section.startLine] ?? 1;
+  const question = questions[page - 1];
+  const previous = sections.findLast((item) => item.index < index);
+  const next = sections.find((item) => item.index > index);
+
+  const { mastered, finished } = summary;
+  // 末题可能在别的小节之前出现在文件中。按教材顺序判断末题，按题库原题号补做。
+  const pending = quiz.questions.find(
+    (item) => item.number !== question?.number && !isFinished(practice.answers[item.number]),
+  );
+  const last = page === questions.length && !next;
+
+  function jump(target: number) {
+    selectQuestion(target);
+    requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+  }
+
+  function advance() {
+    if (page < questions.length) {
+      jump(page + 1);
+    } else if (next) {
+      selectSection(next.index);
+      jump(1);
+    } else if (pending) {
+      jumpToQuestion(pending.number);
+      requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+    }
+  }
+
+  return (
+    <>
+      <div className="study-panel-content text-muted-foreground flex min-h-8.5 shrink-0 items-center justify-between gap-3 text-xs font-normal">
+        <SectionPicker
+          pdf={pdf}
+          title={section.title}
+          index={index}
+          sections={sections}
+          hasQuestions={Boolean(question)}
+        />
+        {question ? (
+          <Pager
+            aria-label={`本${unit}题目`}
+            page={page}
+            total={questions.length}
+            onPageChange={selectQuestion}
+            className="practice-pager shrink-0"
+            labels={{
+              previous: "上一题",
+              next: "下一题",
+              status: (current, total) => `${current} / ${total}`,
+            }}
+          />
+        ) : null}
+      </div>
+      {question ? (
+        <section
+          key={question.number}
+          ref={retainScrollPosition}
+          aria-label="练习内容"
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: 长题干和作答需要允许键盘独立滚动。
+          tabIndex={0}
+          className="study-scroll -mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pt-0.5 pb-5"
+        >
+          <PracticeQuestion
+            location={sourceLabel(book, index)}
+            heading={heading}
+            question={question}
+            questions={questions}
+            answers={practice.answers}
+            onJump={jump}
+            advance={pending || (finished && !last) ? { resume: last, go: advance } : undefined}
+            finished={finished}
+            onRead={onRead}
+          />
+        </section>
+      ) : (
+        <NoQuestions unit={unit} next={next} previous={previous} />
+      )}
+      <PracticeFooter
+        unit={unit}
+        previous={previous}
+        next={next}
+        mastered={mastered}
+        total={quiz.questions.length}
+      />
+    </>
+  );
+}
+
+type SectionLink = { title: string; index: number };
+
+type PickerProps = SectionLink & {
+  pdf: boolean;
+  sections: SectionLink[];
+  hasQuestions: boolean;
+};
+
+const SectionPicker = memo(function SectionMenu({
+  pdf,
+  title,
+  index,
+  sections,
+  hasQuestions,
+}: PickerProps) {
+  const selectSection = useReaderStore((state) => state.selectSection);
+  if (hasQuestions && sections.length === 1) {
+    return (
+      <span className="truncate" title={title}>
+        {title}
+      </span>
+    );
+  }
+  return (
+    <div className="min-w-0 flex-1">
+      <Select
+        aria-label={pdf ? "选择页码" : "选择章节"}
+        title={title}
+        value={String(index)}
+        onChange={(event) => selectSection(Number(event.currentTarget.value))}
+        className="text-muted-foreground hover:text-foreground h-8 justify-start gap-1 border-0 bg-transparent px-0 focus:ring-0 focus-visible:ring-2"
+      >
+        {!hasQuestions ? <option value={index}>{title}</option> : null}
+        {sections.map((item) => (
+          <option key={item.index} value={item.index}>
+            {item.title}
+          </option>
+        ))}
+      </Select>
+    </div>
+  );
+});
+
+function NoQuestions({ unit, previous, next }: Pick<FooterProps, "unit" | "previous" | "next">) {
+  const selectSection = useReaderStore((state) => state.selectSection);
+  const nearest = next ?? previous;
+  return (
+    <div className="study-empty flex-1">
+      <Icon name="square-check" size="xl" />
+      <p>本{unit}暂无练习</p>
+      {nearest ? (
+        <Button type="button" variant="link" onClick={() => selectSection(nearest.index)}>
+          前往{next ? "下一" : "上一"}个有练习的{unit === "页" ? "页面" : "小节"}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+type FooterProps = {
+  unit: string;
+  previous: SectionLink | undefined;
+  next: SectionLink | undefined;
+  mastered: number;
+  total: number;
+};
+
+function PracticeFooter({ previous, next, mastered, total, unit }: FooterProps) {
+  const selectSection = useReaderStore((state) => state.selectSection);
+  return (
+    <footer className="text-muted-foreground flex min-h-12 shrink-0 items-center justify-between gap-2 text-xs font-normal">
+      <span role="status" className="tabular-nums">
+        已掌握 {mastered} / {total} 题
+      </span>
+      <nav
+        aria-label={unit === "页" ? "练习页码" : "练习章节"}
+        className="practice-pager flex items-center"
+      >
+        <Button
+          type="button"
+          aria-label={`上一${unit}练习`}
+          title={previous?.title ?? `上一${unit}练习`}
+          variant="tool"
+          shape="circle"
+          size="sm"
+          disabled={!previous}
+          onClick={() => previous && selectSection(previous.index)}
+        >
+          <Icon name="chevron-left" size="sm" />
+        </Button>
+        <Button
+          type="button"
+          aria-label={`下一${unit}练习`}
+          title={next?.title ?? `下一${unit}练习`}
+          variant="tool"
+          shape="circle"
+          size="sm"
+          disabled={!next}
+          onClick={() => next && selectSection(next.index)}
+        >
+          <Icon name="chevron-right" size="sm" />
+        </Button>
+      </nav>
+    </footer>
+  );
+}

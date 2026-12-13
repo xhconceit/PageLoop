@@ -1,12 +1,17 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import {
+  Book,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   File,
+  Info,
+  MessageSquare,
+  PencilLine,
   Plus,
   Search,
+  SquareCheckBig,
   SquareMenu,
   Upload,
   X,
@@ -15,6 +20,10 @@ import type { ComponentProps } from "react";
 import { cn } from "../lib/utils";
 
 const icons = {
+  book: Book,
+  "square-check": SquareCheckBig,
+  "pencil-line": PencilLine,
+  "message-square": MessageSquare,
   search: Search,
   check: Check,
   x: X,
@@ -24,6 +33,7 @@ const icons = {
   plus: Plus,
   upload: Upload,
   file: File,
+  info: Info,
   "square-menu": SquareMenu,
 } as const;
 

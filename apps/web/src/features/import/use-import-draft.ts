@@ -1,7 +1,7 @@
-import type { Textbook } from "@pageloop/reader";
-import { useRef, useState } from "react";
+import { bookExtensions, type Textbook } from "@pageloop/reader";
+import { useEffect, useRef, useState } from "react";
 import {
-  formats,
+  type FileChoice,
   type ImportedQuiz,
   type ImportKind,
   importErrorMessage,
@@ -9,19 +9,27 @@ import {
   readQuiz,
 } from "./prepare-import";
 
-type Files = Record<ImportKind, File | null>;
+type Files = { book: FileChoice<Textbook> | null; quiz: FileChoice<string> | null };
+type BookTask = { file: File; controller: AbortController; result: Promise<Textbook> };
 
 function classify(files: File[]) {
   const selection: Partial<Files> = {};
   for (const file of files) {
     const name = file.name.toLowerCase();
-    if (name.endsWith(formats.book.extension) && !selection.book) {
-      selection.book = file;
-    } else if (name.endsWith(formats.quiz.extension) && !selection.quiz) {
-      selection.quiz = file;
+    let kind: ImportKind;
+    if (bookExtensions.some((extension) => name.endsWith(extension))) {
+      kind = "book";
+    } else if (name.endsWith(".json")) {
+      kind = "quiz";
     } else {
-      throw new Error("请一次最多选择一份 TXT 教材和一份 JSON 题库。");
+      throw new Error(
+        `无法使用「${file.name}」。教材支持文字版 PDF、DOCX、EPUB、TXT，题库支持 JSON。`,
+      );
     }
+    if (selection[kind]) {
+      throw new Error(`一次只能放入一份${kind === "book" ? "教材" : "题库"}，请重新选择。`);
+    }
+    selection[kind] = file;
   }
   return selection;
 }
@@ -35,14 +43,35 @@ export function useImportDraft() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const latest = useRef(0);
+  const reading = useRef<BookTask | null>(null);
+  useEffect(() => () => reading.current?.controller.abort(), []);
 
-  async function validate(bookFile: File, quizFile: File | null, request: number) {
-    const textbook = book && bookFile === files.book ? book : await readBook(bookFile);
+  function loadBook(file: FileChoice<Textbook>) {
+    if ("source" in file) {
+      reading.current?.controller.abort();
+      reading.current = null;
+      return file.source;
+    }
+    if (reading.current?.file === file) {
+      return reading.current.result;
+    }
+    reading.current?.controller.abort();
+    const controller = new AbortController();
+    const result = readBook(file, controller.signal);
+    reading.current = { file, controller, result };
+    return result;
+  }
+
+  async function validate(
+    bookFile: FileChoice<Textbook>,
+    quizFile: Files["quiz"],
+    request: number,
+  ) {
+    const textbook = await loadBook(bookFile);
     if (request !== latest.current) {
       return;
     }
     setBook(textbook);
-    // 更换教材时，已经选择的题库也要按新教材重新核对。
     if (quizFile) {
       const imported = await readQuiz(quizFile, textbook);
       if (request === latest.current) {
@@ -61,6 +90,8 @@ export function useImportDraft() {
       setBook(null);
     }
     if (!next.book) {
+      reading.current?.controller.abort();
+      reading.current = null;
       setPending(false);
       return;
     }
@@ -79,18 +110,39 @@ export function useImportDraft() {
     }
   }
 
-  function selectMultiple(list: FileList) {
+  function rejectFiles(message: string) {
+    // 新文件未通过批量检查时，旧文件的解析结果也不应覆盖这次提示。
+    latest.current++;
+    reading.current?.controller.abort();
+    reading.current = null;
+    setPending(false);
+    setError(message);
+  }
+
+  function selectMultiple(list: ArrayLike<File>) {
     if (!list.length) {
       return;
     }
     try {
-      void select(classify(Array.from(list)));
+      return select(classify(Array.from(list)));
     } catch (cause) {
-      setError(importErrorMessage(cause));
+      rejectFiles(importErrorMessage(cause));
     }
   }
 
   const name = customName ?? book?.title ?? "";
-  const ready = Boolean(book && (!files.quiz || quiz) && !pending && !error && name.trim());
-  return { files, book, quiz, name, setName, error, pending, ready, select, selectMultiple };
+  const ready = Boolean(book && (!files.quiz || quiz) && !pending && !error);
+  return {
+    files,
+    book,
+    quiz,
+    name,
+    setName,
+    error,
+    pending,
+    ready,
+    select,
+    selectMultiple,
+    rejectFiles,
+  };
 }

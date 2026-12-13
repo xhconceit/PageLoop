@@ -212,7 +212,8 @@ export function SelectExamples() {
           <>
             其余原生 <code>&lt;select&gt;</code> 属性透传至底层 <code>&lt;select&gt;</code> 元素；
             <code>hidden</code>、<code>style</code>、<code>title</code>、<code>tabIndex</code>、
-            <code>autoFocus</code> 会同步至下拉触发按钮。
+            <code>autoFocus</code> 会同步至下拉触发按钮。放在 <code>Dialog</code>{" "}
+            中时，菜单随弹窗显示在遮罩上方。
           </>
         }
       />

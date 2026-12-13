@@ -10,7 +10,7 @@
 }
 
 @utility title-bar-width {
-  max-width: min(36vw, 540px);
+  max-width: min(52vw, 540px);
 }
 
 @utility library-container {
@@ -24,10 +24,26 @@
 
 @utility book-illustration {
   width: clamp(186px, 20vw, 264px);
+
+  @media (width <= 530px) {
+    width: 160px;
+    margin-inline-start: -10px;
+  }
 }
 
-@utility welcome-gap {
+@utility library-welcome {
+  display: grid;
+  grid-template-columns: auto auto;
+  place-content: safe center;
+  align-items: center;
   column-gap: clamp(30px, 4.5vw, 66px);
+  padding: 26px 28px clamp(40px, 8vh, 76px);
+
+  @media (width <= 530px) {
+    grid-template-columns: minmax(0, max-content);
+    row-gap: 20px;
+    padding: min(4vh, 24px) 24px;
+  }
 }
 
 @utility recent-study {

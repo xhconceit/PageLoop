@@ -1,0 +1,393 @@
+import type { PdfLayout } from "@pageloop/reader/pdf";
+import { Button } from "@pageloop/ui/components/button";
+import { Icon } from "@pageloop/ui/components/icon";
+import {
+  Fragment,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { type PageView, PdfPage } from "./pdf-page";
+import {
+  currentNote,
+  type LibraryMaterial,
+  type ReadingNote,
+  useReaderStore,
+} from "./reader-store";
+import { isMarked, type MarkKind, markedRuns, type TextMarks, type TextRange } from "./text-marks";
+
+function markedPart(text: string, offset: number, run: ReturnType<typeof markedRuns>[number]) {
+  const part = run.underline ? <u>{text}</u> : text;
+  return run.highlight ? (
+    <mark key={offset}>{part}</mark>
+  ) : (
+    <Fragment key={offset}>{part}</Fragment>
+  );
+}
+
+type EditNote = (note: ReadingNote, trigger: HTMLButtonElement) => void;
+
+// 气泡跟随摘录的最后一段，按钮只含图标，文字偏移不随笔记增减而改变。
+function noteButtons(body: string, notes: ReadingNote[], index: number, edit: EditNote) {
+  const buttons = new Map<number, ReactNode[]>();
+  for (const note of notes) {
+    if (note.sectionIndex !== index || !note.range) {
+      continue;
+    }
+    const { start, end } = note.range;
+    const next = body.indexOf("\n", end);
+    const paragraphEnd = next < 0 ? body.length : next;
+    const group = buttons.get(paragraphEnd) ?? [];
+    const preview = body.slice(start, Math.min(end, start + 20));
+    group.push(
+      <Button
+        key={`${start}-${end}`}
+        type="button"
+        variant="tool"
+        shape="circle"
+        size="xs"
+        className="bg-accent-soft text-brand-accent mx-0.75 size-6 border-0 align-middle select-none"
+        aria-haspopup="dialog"
+        aria-label={`编辑摘录笔记 · ${preview}`}
+        title="查看笔记"
+        onClick={(event) => edit(note, event.currentTarget)}
+      >
+        <Icon name="message-square" size="sm" />
+      </Button>,
+    );
+    buttons.set(paragraphEnd, group);
+  }
+  return buttons;
+}
+
+// 将换行保留为段落之间的文本节点，让 DOM 选区的偏移和原文一致。
+function paragraphs(body: string, marks: TextMarks, buttons: Map<number, ReactNode[]>) {
+  const blocks: ReactNode[] = [];
+  let line: ReactNode[] = [];
+  function finishLine(end: number) {
+    if (line.length) {
+      blocks.push(
+        <p key={end}>
+          {line}
+          {buttons.get(end)}
+        </p>,
+      );
+      line = [];
+    }
+  }
+  for (const run of markedRuns(body, marks)) {
+    for (const match of run.text.matchAll(/[^\n]+|\n/g)) {
+      const offset = run.start + match.index;
+      const text = match[0];
+      if (text === "\n") {
+        finishLine(offset);
+        blocks.push(text);
+      } else {
+        line.push(markedPart(text, offset, run));
+      }
+    }
+  }
+  finishLine(body.length);
+  return blocks;
+}
+
+// PDF 中同一行可能拆成多个字体、方向不同的片段。按原文字偏移切分标记，
+// 把 PDF.js 单独返回的换行补回 DOM，跨行摘录才能与导入时的正文完全对齐。
+function pdfText(
+  body: string,
+  layout: PdfLayout,
+  marks: TextMarks,
+  buttons: Map<number, ReactNode[]>,
+) {
+  const parts = markedRuns(body, marks);
+  const nodes: ReactNode[] = [];
+  let previous = 0;
+  for (const { start, end, dir, style, right } of layout.runs) {
+    nodes.push(body.slice(previous, start));
+    nodes.push(
+      <span key={start} dir={dir} style={style}>
+        {parts.map((part) => {
+          const from = Math.max(start, part.start);
+          const to = Math.min(end, part.start + part.text.length);
+          return from < to ? markedPart(body.slice(from, to), from, part) : null;
+        })}
+      </span>,
+    );
+    const notes = buttons.get(end);
+    if (notes) {
+      // 按钮不跟随文字横向拉伸，靠近纸张边缘时往左让出整组按钮的位置。
+      const left = Math.max(0, Math.min(right, layout.width - notes.length * 30));
+      nodes.push(
+        <span
+          key={`notes-${end}`}
+          className="inline-flex"
+          style={{ left, top: Math.max(0, style.top - 14) }}
+        >
+          {notes}
+        </span>,
+      );
+    }
+    previous = end;
+  }
+  nodes.push(body.slice(previous));
+  return nodes;
+}
+
+function selectedText(element: HTMLElement) {
+  const selection = document.getSelection();
+  if (!selection?.rangeCount || selection.isCollapsed) {
+    return null;
+  }
+  const range = selection.getRangeAt(0);
+  if (!element.contains(range.commonAncestorContainer)) {
+    return null;
+  }
+  const text = range.toString();
+  if (!text.trim()) {
+    return null;
+  }
+
+  const before = document.createRange();
+  before.selectNodeContents(element);
+  before.setEnd(range.startContainer, range.startOffset);
+  const offset = before.toString().length;
+  return {
+    range,
+    start: offset + text.length - text.trimStart().length,
+    end: offset + text.trimEnd().length,
+  };
+}
+
+type ReadingProps = {
+  body: string;
+  marks: TextMarks;
+  material: LibraryMaterial;
+  onEditNote: EditNote;
+  size: string;
+  pdf: PageView | undefined;
+  scrollRef: RefObject<HTMLElement | null>;
+  onNote: (range: TextRange) => void;
+  enabled: boolean;
+};
+
+type SelectionProps = {
+  material: LibraryMaterial;
+  marks: TextMarks;
+  range: TextRange;
+  onApply: (action: MarkKind | "note") => void;
+};
+
+function SelectionActions({ material, marks, range, onApply }: SelectionProps) {
+  return (
+    <>
+      <Button type="button" variant="tool" onClick={() => onApply("highlight")}>
+        {isMarked(marks, "highlight", range) ? "取消高亮" : "高亮"}
+      </Button>
+      <Button type="button" variant="tool" onClick={() => onApply("underline")}>
+        {isMarked(marks, "underline", range) ? "取消下划线" : "下划线"}
+      </Button>
+      <Button type="button" variant="tool" aria-haspopup="dialog" onClick={() => onApply("note")}>
+        {currentNote(material, range) ? "编辑笔记" : "记笔记"}
+      </Button>
+    </>
+  );
+}
+
+function positionTools(menu: HTMLElement, scroll: HTMLElement, range: Range) {
+  const bounds = scroll.getBoundingClientRect();
+  const lines = Array.from(range.getClientRects()).filter(
+    (line) => line.width > 0 && line.bottom > bounds.top && line.top < bounds.bottom,
+  );
+  const first = lines[0];
+  const last = lines.at(-1);
+  menu.hidden = !first;
+  if (!first || !last) {
+    return;
+  }
+  // 上方放不下时，避开整段选区，贴着最后一行显示。
+  const above = first.top - bounds.top - menu.offsetHeight - 8;
+  const below = last.bottom - bounds.top + 8;
+  const anchor = above >= 4 ? first : last;
+  const left = anchor.left - bounds.left + (anchor.width - menu.offsetWidth) / 2;
+  const top = above >= 4 ? above : Math.min(below, scroll.clientHeight - menu.offsetHeight - 4);
+  menu.style.left = `${scroll.scrollLeft + Math.max(4, Math.min(left, scroll.clientWidth - menu.offsetWidth - 4))}px`;
+  menu.style.top = `${scroll.scrollTop + Math.max(0, top)}px`;
+}
+
+export function ReadingText({
+  body,
+  marks,
+  material,
+  onEditNote,
+  size,
+  pdf,
+  scrollRef,
+  onNote,
+  enabled,
+}: ReadingProps) {
+  const { notes, selectedSectionIndex: sectionIndex } = material;
+  const passage = useRef<HTMLDivElement>(null);
+  const toolbar = useRef<HTMLFieldSetElement>(null);
+  const [selected, setSelected] = useState<ReturnType<typeof selectedText>>(null);
+  const [renderFailed, setRenderFailed] = useState(false);
+  const fallback = useCallback(() => setRenderFailed(true), []);
+  const layout = !renderFailed && typeof pdf === "object" ? pdf : undefined;
+  const toggle = useReaderStore((state) => state.toggleTextMark);
+  const content = useMemo(() => {
+    const buttons = noteButtons(body, notes, sectionIndex, onEditNote);
+    return layout ? pdfText(body, layout, marks, buttons) : paragraphs(body, marks, buttons);
+  }, [body, layout, marks, notes, sectionIndex, onEditNote]);
+
+  useEffect(() => {
+    if (!enabled) {
+      setSelected(null);
+      return;
+    }
+    let dragging = false;
+    function update() {
+      if (!dragging && passage.current) {
+        setSelected(selectedText(passage.current));
+      }
+    }
+    function start(event: PointerEvent) {
+      if (toolbar.current?.contains(event.target as Node)) {
+        return;
+      }
+      dragging = event.pointerType === "mouse" && event.button === 0;
+      setSelected(null);
+    }
+    function finish() {
+      dragging = false;
+      update();
+    }
+    document.addEventListener("selectionchange", update);
+    document.addEventListener("pointerdown", start);
+    document.addEventListener("pointerup", finish);
+    document.addEventListener("pointercancel", finish);
+    return () => {
+      document.removeEventListener("selectionchange", update);
+      document.removeEventListener("pointerdown", start);
+      document.removeEventListener("pointerup", finish);
+      document.removeEventListener("pointercancel", finish);
+    };
+  }, [enabled]);
+
+  useLayoutEffect(() => {
+    const menu = toolbar.current;
+    const scroll = scrollRef.current;
+    if (!menu || !scroll || !selected) {
+      return;
+    }
+    const { range } = selected;
+
+    function dismissOutside(event: Event) {
+      if (event.target instanceof Node && !scroll?.contains(event.target)) {
+        document.getSelection()?.removeAllRanges();
+        setSelected(null);
+      }
+    }
+
+    const place = () => positionTools(menu, scroll, range);
+    function keyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing) {
+        return;
+      }
+      if (
+        event.key === "Tab" &&
+        !event.shiftKey &&
+        !menu?.hidden &&
+        (document.activeElement === document.body || document.activeElement === scroll)
+      ) {
+        event.preventDefault();
+        menu?.querySelector("button")?.focus({ preventScroll: true });
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        document.getSelection()?.removeAllRanges();
+        scroll?.focus({ preventScroll: true });
+        setSelected(null);
+      }
+    }
+    place();
+    const resize = new ResizeObserver(place);
+    resize.observe(scroll);
+    scroll.addEventListener("scroll", place);
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
+    // 划词时焦点可能还在作答反馈中。先处理 Escape，避免同时收起练习栏。
+    document.addEventListener("keydown", keyDown, true);
+    return () => {
+      resize.disconnect();
+      scroll.removeEventListener("scroll", place);
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("focusin", dismissOutside);
+      document.removeEventListener("keydown", keyDown, true);
+    };
+  }, [scrollRef, selected]);
+
+  function apply(action: MarkKind | "note") {
+    if (!selected) {
+      return;
+    }
+    const { start, end } = selected;
+    setSelected(null);
+    document.getSelection()?.removeAllRanges();
+    if (action === "note") {
+      onNote({ start, end });
+    } else {
+      toggle(action, { start, end });
+      scrollRef.current?.focus({ preventScroll: true });
+    }
+  }
+
+  if (pdf === "pending") {
+    return (
+      <p role="status" data-pdf-loading className="text-muted-foreground text-sm">
+        正在打开 PDF 原页…
+      </p>
+    );
+  }
+
+  return (
+    <>
+      {layout ? (
+        <PdfPage layout={layout} zoom={Number.parseInt(size, 10) / 100} onError={fallback}>
+          <div ref={passage} className="study-text pdf-text">
+            {content}
+          </div>
+        </PdfPage>
+      ) : (
+        <>
+          {pdf ? (
+            <p role="status" className="text-muted-foreground mb-3 text-sm">
+              无法绘制 PDF 原页。{body.trim() ? "已显示提取的正文。" : "本页没有可提取的文字。"}
+            </p>
+          ) : null}
+          <div ref={passage} className="study-text font-serif leading-loose" data-size={size}>
+            {content}
+          </div>
+        </>
+      )}
+      {enabled && selected ? (
+        <fieldset
+          ref={toolbar}
+          aria-label="阅读标注"
+          className="study-selection bg-background border-control-border absolute z-(--z-popover) rounded-lg border p-1 shadow-md select-none"
+          onMouseDown={(event) => event.preventDefault()}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+              setSelected(null);
+            }
+          }}
+        >
+          <SelectionActions material={material} marks={marks} range={selected} onApply={apply} />
+        </fieldset>
+      ) : null}
+    </>
+  );
+}

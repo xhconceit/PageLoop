@@ -36,7 +36,10 @@ test("默认弹窗支持遮罩关闭，关闭后回焦到触发按钮", async ({
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "使用提示" });
   await expect(dialog).toHaveCSS("width", "492px");
+  await expect(dialog.getByRole("button", { name: "知道了" })).toBeFocused();
+  await expect(dialog).toHaveCSS("opacity", "1");
   await page.mouse.click(8, 8);
+  await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
 });
 

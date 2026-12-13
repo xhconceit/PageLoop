@@ -1,9 +1,9 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { LibraryPage } from "./features/library/library-page";
-import { ReaderPage } from "./features/reader/reader-page";
 import { AppShell } from "./layouts/app-shell";
 
+const ReaderPage = lazy(() => import("./features/reader/reader-page"));
 const ComponentExamplesPage = lazy(() => import("@pageloop/ui/pages/component-examples"));
 
 export default function App() {
@@ -11,7 +11,14 @@ export default function App() {
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<LibraryPage />} />
-        <Route path="reader" element={<ReaderPage />} />
+        <Route
+          path="reader"
+          element={
+            <Suspense fallback={null}>
+              <ReaderPage />
+            </Suspense>
+          }
+        />
       </Route>
       <Route
         path="/components"

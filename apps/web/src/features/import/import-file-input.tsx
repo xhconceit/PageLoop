@@ -1,5 +1,5 @@
 import type { Ref } from "react";
-import { formats, type ImportKind } from "./prepare-import";
+import { fileAccept, type ImportKind } from "./prepare-import";
 
 type ImportFileInputProps = {
   ref: Ref<HTMLInputElement>;
@@ -10,13 +10,11 @@ type ImportFileInputProps = {
 };
 
 export function ImportFileInput({ ref, kind, label, disabled, onPick }: ImportFileInputProps) {
-  const format = formats[kind];
-
   return (
     <input
       ref={ref}
       type="file"
-      accept={`${format.extension},${format.mime}`}
+      accept={fileAccept[kind]}
       aria-label={label}
       disabled={disabled}
       hidden

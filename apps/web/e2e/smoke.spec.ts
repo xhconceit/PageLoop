@@ -10,7 +10,7 @@ test("空资料库的书本插画能加载并随窗口缩放", async ({ page }) 
     .toBeGreaterThan(0);
   await expect(book).toHaveCSS("width", "264px");
   await page.setViewportSize({ width: 375, height: 812 });
-  await expect(book).toHaveCSS("width", "186px");
+  await expect(book).toHaveCSS("width", "160px");
   await expect(book).toBeInViewport({ ratio: 1 });
 });
 

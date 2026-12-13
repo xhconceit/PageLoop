@@ -20,11 +20,8 @@ export function useQuizImport(material: LibraryMaterial) {
     setError("");
     try {
       const nextQuiz = await readQuiz(file, material.book);
-      if (
-        request === latestImport.current &&
-        useReaderStore.getState().materials[0]?.id === material.id
-      ) {
-        replaceQuiz(nextQuiz);
+      if (request === latestImport.current) {
+        replaceQuiz(nextQuiz, material.id);
       }
     } catch (cause) {
       if (request === latestImport.current) {

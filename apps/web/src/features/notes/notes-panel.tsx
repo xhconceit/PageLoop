@@ -1,0 +1,124 @@
+import { Button } from "@pageloop/ui/components/button";
+import { Icon } from "@pageloop/ui/components/icon";
+import { type LibraryMaterial, type ReadingNote, sourceLabel } from "../reader/reader-store";
+import { retainScrollPosition } from "../reader/retain-scroll-position";
+import type { NoteRequest } from "./note-dialog";
+
+type NotesPanelProps = {
+  material: LibraryMaterial;
+  hidden: boolean;
+  onEdit: (request: NoteRequest) => void;
+  onRead: (note: ReadingNote) => void;
+  onClose: (() => void) | undefined;
+};
+
+function noteScope({ materialName, book, notes }: LibraryMaterial) {
+  // 笔记始终来自整本教材。只有全部笔记同属一章时才显示章号。
+  const first = notes[0];
+  const chapter = first && book.sections[first.sectionIndex]?.title.match(/^(\d+)\./)?.[1];
+  if (
+    chapter &&
+    notes.every(({ sectionIndex }) => book.sections[sectionIndex]?.title.startsWith(`${chapter}.`))
+  ) {
+    return `第 ${chapter} 章`;
+  }
+  return materialName;
+}
+
+export function NotesPanel({ material, hidden, onRead, onEdit, onClose }: NotesPanelProps) {
+  const { book, notes } = material;
+  const unit = book.format === "PDF" ? "页" : "节";
+  return (
+    <section id="notes" aria-label="笔记" hidden={hidden} className="study-panel">
+      <header className="study-panel-content flex h-12.5 shrink-0 items-center justify-between">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
+          <Icon name="pencil-line" className="text-brand-accent" />
+          读书笔记
+        </h2>
+        {onClose ? (
+          <Button
+            type="button"
+            variant="tool"
+            shape="circle"
+            size="sm"
+            aria-label="关闭笔记"
+            className="text-muted-foreground hover:bg-background border-0 bg-transparent"
+            onClick={onClose}
+          >
+            <Icon name="x" />
+          </Button>
+        ) : null}
+      </header>
+      <p className="study-panel-content text-muted-foreground border-control-border shrink-0 truncate border-b pt-0.5 pb-2.5 text-xs font-normal">
+        共 {notes.length} 条笔记 · {noteScope(material)}
+      </p>
+      {notes.length ? (
+        <div
+          className="study-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pb-5"
+          ref={retainScrollPosition}
+        >
+          <ol className="study-panel-content divide-control-border divide-y">
+            {notes.map((note) => {
+              const { sectionIndex, range, content } = note;
+              const section = book.sections[sectionIndex];
+              if (!section) {
+                return null;
+              }
+              const location = sourceLabel(book, sectionIndex);
+              return (
+                <li
+                  key={`${sectionIndex}-${range?.start}-${range?.end}`}
+                  className="space-y-2 py-3.5 wrap-anywhere"
+                >
+                  <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-x-2 text-xs font-normal">
+                    <span className="font-medium sm:hidden">
+                      {range ? "原文批注" : `整${unit}笔记`}
+                    </span>
+                    <span className="order-last w-full sm:order-none sm:w-auto sm:min-w-0 sm:flex-1">
+                      {location === section.title ? location : `${location} · ${section.title}`}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        className="hover:bg-accent-soft h-11 min-w-11 font-normal sm:h-8.5"
+                        onClick={() => onRead(note)}
+                      >
+                        跳到原文
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        className="hover:bg-accent-soft h-11 min-w-11 font-normal sm:h-8.5"
+                        aria-haspopup="dialog"
+                        onClick={(event) => onEdit({ note, trigger: event.currentTarget })}
+                      >
+                        编辑
+                      </Button>
+                    </div>
+                  </div>
+                  {range ? (
+                    <blockquote className="border-brand-accent bg-background text-muted-foreground rounded-r-sm border-l-3 px-3 py-2 text-base leading-relaxed whitespace-pre-wrap">
+                      {section.body.slice(range.start, range.end)}
+                    </blockquote>
+                  ) : null}
+                  <p className="text-base leading-loose whitespace-pre-wrap">{content}</p>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ) : (
+        <div className="study-empty text-center">
+          <Icon name="pencil-line" size="xl" />
+          <p>还没有读书笔记</p>
+          <p className="text-xs font-normal">
+            选中教材文字记下摘录，或点击页脚的「记笔记」记录整{unit}心得。
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}

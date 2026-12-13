@@ -73,10 +73,12 @@ function Dropdown({
     label: string;
     index: number;
     items: ReactElement[];
+    portal: HTMLElement | null;
   }>({
     index: -1,
     label: "",
     items: [],
+    portal: null,
   });
   const assignFieldRef = useCallback(
     (node: HTMLSelectElement | null) => {
@@ -98,7 +100,9 @@ function Dropdown({
     }
     const index = select.selectedIndex;
     const label = select.options[index]?.label ?? "";
-    setSelection({ index, label, items: menuItems(select) });
+    // 弹窗内的菜单随当前遮罩分层，避开弹窗内容区的滚动裁剪。
+    const portal = select.closest<HTMLElement>('[data-slot="dialog-overlay"]');
+    setSelection({ index, label, items: menuItems(select), portal });
   }, []);
 
   useLayoutEffect(() => {
@@ -199,7 +203,7 @@ function Dropdown({
             <Icon name="chevron-down" className="text-muted-foreground" />
           </Menu.Icon>
         </Menu.Trigger>
-        <Menu.Portal>
+        <Menu.Portal container={selection.portal}>
           <Menu.Content
             position="popper"
             align="start"
