@@ -41,8 +41,8 @@ const buttonVariants = cva([buttonBase, "gap-1.5 py-0"], {
     },
     shape: {
       rect: "rounded-sm",
-      circle: "rounded-circle aspect-square px-0",
-      pill: "rounded-pill",
+      circle: "aspect-square rounded-full px-0",
+      pill: "rounded-full",
     },
   },
   // 小号文字链接的内边距、字号，以及小圆按钮的直径。

@@ -152,11 +152,11 @@ function ImportForm() {
         void navigate("/reader");
       }}
     >
-      <DialogHeader className="border-control-border shrink-0 border-b px-4 pt-3.5 pb-3 min-[441px]:px-5.5 min-[441px]:pt-4">
+      <DialogHeader className="border-control-border xs:px-5.5 xs:pt-4 shrink-0 border-b px-4 pt-3.5 pb-3">
         <DialogTitle>导入学习资料</DialogTitle>
       </DialogHeader>
       <div className="min-h-0 overflow-y-auto overscroll-contain">
-        <div className="px-4 pt-3 min-[441px]:px-5.5 min-[441px]:pt-3.5">
+        <div className="xs:px-5.5 xs:pt-3.5 px-4 pt-3">
           <input
             type="file"
             accept={`${fileAccept.book},${fileAccept.quiz}`}
@@ -189,7 +189,7 @@ function ImportForm() {
           </Button>
           {errorField === "selection" ? alert : null}
         </div>
-        <div className="grid grid-cols-1 gap-4 p-4 min-[441px]:gap-4.25 min-[441px]:px-5.5 min-[441px]:py-5">
+        <div className="xs:gap-4.25 xs:px-5.5 xs:py-5 grid grid-cols-1 gap-4 p-4">
           <FilePicker
             kind="book"
             error={errorField === "book" ? alert : null}
@@ -239,8 +239,8 @@ function ImportForm() {
               </pre>
             </details>
           </FilePicker>
-          <label className="flex flex-col gap-1.25 min-[441px]:flex-row min-[441px]:items-center min-[441px]:gap-3">
-            <span className="shrink-0 text-sm font-medium min-[441px]:w-17">资料名称</span>
+          <label className="xs:flex-row xs:items-center xs:gap-3 flex flex-col gap-1.25">
+            <span className="xs:w-17 shrink-0 text-sm font-medium">资料名称</span>
             <Input
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -249,7 +249,7 @@ function ImportForm() {
           </label>
         </div>
       </div>
-      <DialogFooter className="border-control-border bg-practice-surface shrink-0 border-t px-4 py-3 min-[441px]:px-5.5">
+      <DialogFooter className="border-control-border bg-practice-surface xs:px-5.5 shrink-0 border-t px-4 py-3">
         <span className="text-muted-foreground text-xxs mr-auto font-normal" role="status">
           {status()}
         </span>

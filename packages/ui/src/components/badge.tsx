@@ -20,7 +20,7 @@ function Badge({ children, variant = "neutral", className, ...props }: BadgeProp
       data-slot="badge"
       data-variant={variant}
       className={cn(
-        "rounded-pill inline-flex w-fit items-center gap-1 px-2.25 py-0.75 whitespace-nowrap",
+        "inline-flex w-fit items-center gap-1 rounded-full px-2.25 py-0.75 whitespace-nowrap",
         "text-xxs font-sans tabular-nums",
         badgeStyles[variant],
         className,

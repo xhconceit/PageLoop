@@ -82,7 +82,7 @@ Prop 名称和取值应描述组件自身的内容、状态和操作。调用方
 | 共用交互状态   | 任何外观获得键盘焦点或被禁用时，都给出相同反馈 | `focus-visible:outline-2`、`button-disabled:opacity-45`                |
 | 外观 `variant` | 换一种操作用途，底色、文字色或悬停反馈随之改变 | `primary` 使用 `bg-primary` 和 `button-enabled:hover:bg-primary-hover` |
 | 尺寸 `size`    | 改变大小时，高度、内边距和字号一起调整         | `md` 使用 `h-8.5 px-3.5 text-xs`                                       |
-| 形状 `shape`   | 改变轮廓时，圆角或宽高比随之改变               | `circle` 使用 `aspect-square rounded-circle px-0`                      |
+| 形状 `shape`   | 改变轮廓时，圆角或宽高比随之改变               | `circle` 使用 `aspect-square rounded-full px-0`                        |
 | 特定组合       | 一条规则只在多个条件同时满足时成立             | 仅 `sm` 的圆形按钮需要 `size-8`，写进 `compoundVariants`               |
 
 同样是左右内边距，`px-3.5` 给中号按钮留出文字空间，归到 `size.md`。`px-0` 去掉圆形按钮多余的留白，归到 `shape.circle`。其他组件也按自己的变化条件分组。页面专用的样式通过 `className` 传入，组件用 `cn(buttonVariants({ variant, size, shape }), className)` 合并，把调用方的样式放在最后。[Button 实现](../packages/ui/src/components/button.tsx)

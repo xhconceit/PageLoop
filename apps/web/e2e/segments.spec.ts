@@ -134,7 +134,10 @@ test("分段选择和表格中 27 组外观、方向、形状、尺寸与禁用�
     throw new Error("缺少 sm 或 md 分段控件尺寸");
   }
   expect(smBox.height).toBeLessThan(mdBox.height);
-  await expect(mdGroup).toHaveCSS("border-top-left-radius", "999px");
+  const radius = await mdGroup.evaluate((el) =>
+    Number.parseFloat(getComputedStyle(el).borderTopLeftRadius),
+  );
+  expect(radius).toBeGreaterThanOrEqual(mdBox.height / 2);
   await expect(rectGroup).toHaveCSS("border-top-left-radius", "10px");
   await expect(rectGroup.locator('[data-slot="indicator"]')).toHaveCSS(
     "border-top-left-radius",

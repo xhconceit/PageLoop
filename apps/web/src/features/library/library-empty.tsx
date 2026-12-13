@@ -17,11 +17,11 @@ export function LibraryEmpty() {
         className="book-illustration h-auto max-w-full"
       />
       <div className="min-w-0">
-        <h2 id="library-empty-title" className="font-display text-display">
+        <h2 id="library-empty-title" className="font-display text-5xl">
           从一本教材开始
         </h2>
 
-        <p className="text-muted-foreground leading-welcome mt-3 text-base">
+        <p className="text-muted-foreground mt-3 text-base leading-relaxed">
           选择教材，可同时添加 JSON 题库。
         </p>
 
@@ -32,7 +32,7 @@ export function LibraryEmpty() {
           </Button>
         </ImportDialog>
 
-        <p className="text-muted-foreground text-xxs leading-welcome mt-3 font-normal">
+        <p className="text-muted-foreground text-xxs mt-3 leading-relaxed font-normal">
           教材支持文字版 PDF、DOCX、EPUB 和 TXT
         </p>
       </div>

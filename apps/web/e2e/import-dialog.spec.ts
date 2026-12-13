@@ -106,3 +106,23 @@ test("空教材无法开始学习，重新选择有效教材后清除错误并�
   await expect(sections.first()).toHaveAccessibleName("1.1 地址学习");
   await expect(sections.last()).toHaveAccessibleName("1.2 帧转发");
 });
+
+test("导入表单在 441px 切换为横排，移除题库按钮保留可访问名称", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 812 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "导入学习资料" }).click();
+  const dialog = page.getByRole("dialog", { name: "导入学习资料" });
+  await dialog.getByLabel("配套题库", { exact: true }).setInputFiles(quizFile);
+  const remove = dialog.getByRole("button", { name: "移除配套题库" });
+  const label = dialog.getByText("资料名称", { exact: true });
+  const input = dialog.getByRole("textbox", { name: "资料名称" });
+  await expect(remove.getByText("移除")).toBeVisible();
+  const labelBottom = () => label.evaluate((el) => el.getBoundingClientRect().bottom);
+  const inputTop = () => input.evaluate((el) => el.getBoundingClientRect().top);
+  expect(await labelBottom()).toBeLessThanOrEqual(await inputTop());
+
+  await page.setViewportSize({ width: 441, height: 812 });
+  await expect(remove).toBeVisible();
+  await expect(remove.getByText("移除")).toBeHidden();
+  expect(await labelBottom()).toBeGreaterThan(await inputTop());
+});

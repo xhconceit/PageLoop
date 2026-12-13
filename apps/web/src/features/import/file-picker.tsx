@@ -60,14 +60,12 @@ export function FilePicker<T>({ hint, error, children, ...choice }: FilePickerPr
   const label = labels[kind];
 
   return (
-    <div className="flex flex-col gap-1.25 min-[441px]:flex-row min-[441px]:gap-3">
-      <span className="shrink-0 text-sm font-medium min-[441px]:w-17 min-[441px]:pt-1.5">
-        {label}
-      </span>
+    <div className="xs:flex-row xs:gap-3 flex flex-col gap-1.25">
+      <span className="xs:w-17 xs:pt-1.5 shrink-0 text-sm font-medium">{label}</span>
       <div className="min-w-0 flex-1">
         <ImportFileInput ref={input} kind={kind} label={label} onPick={onSelect} />
         <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5">
-          <div className={file ? "min-w-0 flex-1 max-[441px]:basis-full" : "min-w-0 flex-1"}>
+          <div className={file ? "max-xs:basis-full min-w-0 flex-1" : "min-w-0 flex-1"}>
             {saved.length ? (
               <SavedFileSelect {...choice} hintId={hintId} />
             ) : (
@@ -89,7 +87,7 @@ export function FilePicker<T>({ hint, error, children, ...choice }: FilePickerPr
               onClick={() => onSelect(null)}
             >
               <Icon name="x" size="sm" />
-              <span className="min-[441px]:hidden">移除</span>
+              <span className="xs:hidden">移除</span>
             </Button>
           ) : null}
           <Button

@@ -25,7 +25,7 @@ const trackVariants = cva(
         md: "gap-1 p-0.75",
       },
       shape: {
-        pill: "rounded-pill data-[orientation=vertical]:rounded-md",
+        pill: "rounded-full data-[orientation=vertical]:rounded-md",
         rect: "rounded-md",
       },
     },
@@ -47,7 +47,7 @@ const indicatorVariants = cva(
         elevated: "bg-accent-soft dark:bg-accent-soft shadow-none",
       },
       shape: {
-        pill: "rounded-pill",
+        pill: "rounded-full",
         rect: "rounded-sm",
       },
     },
@@ -74,7 +74,7 @@ const segmentItemVariants = cva(
         md: "h-6.5 px-3 text-xs font-medium",
       },
       shape: {
-        pill: "rounded-pill",
+        pill: "rounded-full",
         rect: "rounded-sm",
       },
     },

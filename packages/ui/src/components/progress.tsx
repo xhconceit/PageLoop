@@ -40,14 +40,14 @@ function Progress({
       <div
         data-slot="progress-track"
         className={cn(
-          "rounded-pill bg-control-border min-w-0 flex-auto overflow-hidden forced-colors:bg-[GrayText] forced-colors:forced-color-adjust-none",
+          "bg-control-border min-w-0 flex-auto overflow-hidden rounded-full forced-colors:bg-[GrayText] forced-colors:forced-color-adjust-none",
           size === "sm" ? "h-0.75 w-9.5" : "h-1.5 w-27.5",
         )}
       >
         <ProgressPrimitive.Indicator
           data-slot="progress-indicator"
           className={cn(
-            "rounded-pill bg-brand-accent h-full w-(--progress-width) forced-colors:bg-[Highlight]",
+            "bg-brand-accent h-full w-(--progress-width) rounded-full forced-colors:bg-[Highlight]",
             "duration-normal ease-layout transition-[width] motion-reduce:transition-none motion-safe:starting:w-0",
           )}
           style={{ "--progress-width": `${percent}%` } as CSSProperties}

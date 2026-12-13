@@ -42,7 +42,7 @@ function Expander({ collapsed, onCollapsedChange, controls, className, ...props 
       {...props}
       data-slot="expander"
       className={cn(
-        "rounded-pill border-control-border inline-flex w-fit shrink-0 border p-1",
+        "border-control-border inline-flex w-fit shrink-0 rounded-full border p-1",
         "bg-practice-surface shadow-xs",
         "duration-spring ease-spring transition-[height] motion-reduce:transition-none",
         centered ? "h-17.5" : "h-19",

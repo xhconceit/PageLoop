@@ -77,7 +77,7 @@ const groups = [
         type: '"sm" | "md"',
         required: "否",
         defaultValue: "md",
-        description: "最大宽度分别为 450px 和 492px",
+        description: "最大宽度分别为 448px 和 512px",
       },
       {
         name: "aria-describedby",

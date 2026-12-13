@@ -98,7 +98,7 @@ function nextRow(key: string, index: number, count: number) {
 function CatalogHeader({ compact }: { compact: CatalogEntry | undefined }) {
   return (
     <div className="library-container flex shrink-0 items-center justify-between gap-3 border-b border-transparent pt-5.5 pb-4">
-      <h1 className={compact ? "sr-only" : "font-display text-xxl"}>资料库</h1>
+      <h1 className={compact ? "sr-only" : "font-display text-3xl"}>资料库</h1>
       {compact ? (
         <QuickActions
           material={compact.material}
@@ -239,7 +239,7 @@ export default function MaterialCatalog({ materials }: { materials: LibraryMater
           {multiple ? (
             <section aria-labelledby="catalog-title">
               <div className="text-muted-foreground text-xxs mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-2 font-normal">
-                <h2 id="catalog-title" className="font-display text-section text-foreground">
+                <h2 id="catalog-title" className="font-display text-foreground text-xl">
                   全部资料
                 </h2>
                 <span role="status">

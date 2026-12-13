@@ -183,7 +183,7 @@ export function CurrentMaterial({ material, label, summary, recent, multiple, re
               </span>
             </p>
             <h2
-              className="font-display text-feature mt-1.5 line-clamp-2 leading-snug text-balance wrap-anywhere"
+              className="font-display mt-1.5 line-clamp-2 text-4xl text-balance wrap-anywhere"
               title={sectionTitle}
             >
               {sectionTitle}
@@ -290,9 +290,7 @@ function FilesHeading({ error, onDismiss }: { error: string; onDismiss: () => vo
     <div className="flex h-7 items-center gap-3">
       <h2
         id="files-title"
-        className={
-          error ? "font-display text-section shrink-0 max-sm:sr-only" : "font-display text-section"
-        }
+        className={error ? "font-display shrink-0 text-xl max-sm:sr-only" : "font-display text-xl"}
       >
         当前教材配套文件
       </h2>

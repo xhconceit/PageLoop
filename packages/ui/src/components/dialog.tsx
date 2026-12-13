@@ -40,7 +40,7 @@ function DialogContent({ size = "md", className, ...props }: DialogContentProps)
             "flex max-h-full w-full min-w-0 flex-col gap-5 overflow-y-auto overscroll-contain p-5 sm:p-6",
             "border-control-border bg-background text-foreground rounded-xl border font-sans text-sm wrap-anywhere antialiased shadow-lg",
             "motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out zoom-in-95 zoom-out-95 duration-normal ease-layout",
-            size === "sm" ? "max-w-dialog-sm" : "max-w-dialog-md",
+            size === "sm" ? "max-w-md" : "max-w-lg",
             className,
           )}
         />

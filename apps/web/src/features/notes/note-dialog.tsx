@@ -64,9 +64,7 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
       >
         <DialogHeader className="shrink-0">
           <div className="flex items-center gap-2">
-            <DialogTitle className="text-section mr-auto">
-              {note ? "编辑笔记" : "添加笔记"}
-            </DialogTitle>
+            <DialogTitle className="mr-auto text-xl">{note ? "编辑笔记" : "添加笔记"}</DialogTitle>
             {quote ? (
               <Button
                 type="button"

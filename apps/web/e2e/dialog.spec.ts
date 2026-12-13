@@ -7,7 +7,7 @@ test("在弹窗中循环切换焦点，用键盘保存并返回触发按钮", as
   const dialog = page.getByRole("dialog", { name: "重命名" });
   const input = dialog.getByRole("textbox", { name: "名称" });
   await expect(input).toBeFocused();
-  await expect(dialog).toHaveCSS("width", "450px");
+  await expect(dialog).toHaveCSS("width", "448px");
   await page.keyboard.press("Shift+Tab");
   await expect(dialog.getByRole("button", { name: "保存" })).toBeFocused();
   await page.keyboard.press("Tab");
@@ -35,7 +35,7 @@ test("默认弹窗支持遮罩关闭，关闭后回焦到触发按钮", async ({
   ).toBeDisabled();
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "使用提示" });
-  await expect(dialog).toHaveCSS("width", "492px");
+  await expect(dialog).toHaveCSS("width", "512px");
   await expect(dialog.getByRole("button", { name: "知道了" })).toBeFocused();
   await expect(dialog).toHaveCSS("opacity", "1");
   await page.mouse.click(8, 8);

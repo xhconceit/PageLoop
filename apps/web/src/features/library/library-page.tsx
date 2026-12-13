@@ -52,7 +52,7 @@ export function LibraryPage() {
         </Suspense>
       ) : (
         <>
-          <h1 className="library-container border-control-border font-display text-xxl border-b pt-5.5 pb-4">
+          <h1 className="library-container border-control-border font-display border-b pt-5.5 pb-4 text-3xl">
             资料库
           </h1>
           <LibraryEmpty />

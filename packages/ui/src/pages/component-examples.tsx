@@ -113,7 +113,7 @@ export default function ComponentExamplesPage() {
     <main className="bg-background text-foreground min-h-screen px-4 py-6 font-sans sm:px-8 sm:py-10">
       <div className="mx-auto max-w-6xl">
         <header className="mb-3 flex flex-wrap items-center justify-between gap-3 md:mb-5">
-          <h1 className="text-xl">基础组件</h1>
+          <h1 className="text-2xl">基础组件</h1>
           <Button
             type="button"
             variant="secondary"

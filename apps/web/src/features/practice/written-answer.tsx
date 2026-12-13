@@ -45,7 +45,7 @@ export function WrittenAnswer({
         ref={comparison}
         tabIndex={-1}
         aria-label="自评对照"
-        className="practice-comparison bg-background border-control-border focus-visible:outline-brand-accent leading-welcome rounded-md border px-3.5 py-3 text-base wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2"
+        className="practice-comparison bg-background border-control-border focus-visible:outline-brand-accent rounded-md border px-3.5 py-3 text-base leading-relaxed wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2"
       >
         <dt className="text-muted-foreground mb-1 text-xs leading-normal font-semibold">
           我的作答

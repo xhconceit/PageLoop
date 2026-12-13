@@ -16,7 +16,7 @@ describe("Segments", () => {
     expect(markup).toContain('data-variant="solid"');
     expect(markup).toContain('data-size="md"');
     expect(markup).toContain('data-shape="pill"');
-    expect(markup).toContain("rounded-pill");
+    expect(markup).toContain("rounded-full");
     expect(markup).toContain("text-xs");
   });
 
@@ -40,7 +40,7 @@ describe("Segments", () => {
     expect(markup).toContain("rounded-md");
     expect(markup).toContain("rounded-sm");
     expect(markup).toContain("text-xxs");
-    expect(markup).not.toContain("rounded-pill");
+    expect(markup).not.toContain("rounded-full");
   });
 
   it("TabsList 透传 variant、size 与 shape 到 Segments", () => {

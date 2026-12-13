@@ -138,7 +138,7 @@ export function ReadingPane({
       >
         <article
           aria-labelledby="section-title"
-          className={pdf ? "py-4" : "max-w-reader mx-auto pt-5 pb-8 wrap-anywhere"}
+          className={pdf ? "py-4" : "mx-auto max-w-2xl pt-5 pb-8 wrap-anywhere"}
         >
           {!pdf ? (
             <p className="text-muted-foreground text-xs font-normal tabular-nums">
@@ -150,7 +150,7 @@ export function ReadingPane({
             className={
               pdf
                 ? "sr-only"
-                : "mt-1.5 mb-2.5 font-serif text-xl leading-snug font-semibold tracking-wide text-balance"
+                : "mt-1.5 mb-2.5 font-serif text-2xl leading-snug font-semibold tracking-wide text-balance"
             }
           >
             {section.title}
