@@ -14,7 +14,6 @@ import {
 import { type ReadingHandle, ReadingPane } from "./reading-pane";
 import { StudyPanels } from "./study-panels";
 import { StudyBar, StudyDrawer, StudyRail, type StudyTool, useStudyDrawer } from "./study-tools";
-import "./reader.css";
 
 // 全宽时保留完整点击区域。支持悬停的设备在鼠标移开且没有键盘焦点时只显示小轮廓。
 const restoreHandle = cn(
@@ -179,8 +178,9 @@ function StudyWorkspace({ material, section }: StudyProps) {
 
   return (
     <main className="md-plus:flex-row flex h-full min-h-0 flex-col overflow-hidden">
+      {/* 双栏时教材占 51%，面板占 47%，手柄贴着面板左沿。 */}
       <div
-        className="study-panes group/panes md-plus:ms-4 md-plus:me-14.5 relative min-h-0 min-w-0 flex-1 xl:ms-5 2xl:ms-6"
+        className="group/panes md-plus:ms-4 md-plus:me-14.5 relative min-h-0 min-w-0 flex-1 xl:ms-5 2xl:ms-6"
         data-collapsed={collapsed}
       >
         <ReadingPane
@@ -194,7 +194,7 @@ function StudyWorkspace({ material, section }: StudyProps) {
           editingNote={Boolean(noteDraft)}
           onOpenNote={setNoteDraft}
         />
-        <div className="motion-safe:ease-layout md-plus:flex absolute top-1/2 right-(--panel-width) z-1 hidden translate-x-1/2 -translate-y-1/2 group-data-[collapsed=left]/panes:right-full group-data-[collapsed=left]/panes:-mr-5 group-data-[collapsed=right]/panes:right-5 motion-safe:transition-[right,margin-right] motion-safe:duration-210">
+        <div className="motion-safe:ease-layout md-plus:flex absolute top-1/2 right-47/100 z-1 hidden translate-x-1/2 -translate-y-1/2 group-data-[collapsed=left]/panes:right-full group-data-[collapsed=left]/panes:-mr-5 group-data-[collapsed=right]/panes:right-5 motion-safe:transition-[right,margin-right] motion-safe:duration-210">
           <Expander
             className={collapsed ? restoreHandle : undefined}
             collapsed={collapsed}
@@ -223,7 +223,7 @@ function StudyWorkspace({ material, section }: StudyProps) {
           <aside
             id="study-panel"
             aria-label="学习面板"
-            className="bg-practice-surface motion-safe:ease-layout md-plus:block absolute inset-y-3 right-0 hidden w-(--panel-width) overflow-hidden rounded-xl group-data-[collapsed=left]/panes:w-full inert:invisible motion-safe:transition-[width] motion-safe:duration-210"
+            className="bg-practice-surface motion-safe:ease-layout md-plus:block absolute inset-y-3 right-0 hidden w-47/100 overflow-hidden rounded-xl group-data-[collapsed=left]/panes:w-full inert:invisible motion-safe:transition-[width] motion-safe:duration-210"
             inert={collapsed === "right"}
             onKeyDown={handleEscape}
           >

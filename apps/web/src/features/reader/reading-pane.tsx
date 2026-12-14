@@ -118,7 +118,7 @@ export function ReadingPane({
     <section
       id="reading-pane"
       aria-label="教材阅读"
-      className="bg-background md-plus:w-(--reading-width) md-plus:group-data-[collapsed=right]/panes:w-full md-plus:group-data-[collapsed=left]/panes:invisible md-plus:motion-safe:transition-[width] md-plus:motion-safe:duration-210 md-plus:motion-safe:ease-layout absolute inset-y-0 left-0 flex min-h-0 w-full min-w-0 flex-col"
+      className="bg-background md-plus:w-51/100 md-plus:group-data-[collapsed=right]/panes:w-full md-plus:group-data-[collapsed=left]/panes:invisible md-plus:motion-safe:transition-[width] md-plus:motion-safe:duration-210 md-plus:motion-safe:ease-layout absolute inset-y-0 left-0 flex min-h-0 w-full min-w-0 flex-col"
     >
       <ReadingToolbar
         material={material}

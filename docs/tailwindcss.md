@@ -11,7 +11,6 @@
 | 外观、尺寸、形状可以独立变化 | 用 CVA 分离基础样式和变体，特定组合用 `compoundVariants`    | [Button](../packages/ui/src/components/button.tsx)                        |
 | 多处共用一组样式，结构各异   | 在功能模块中按用途命名样式常量                              | [阅读区的 readingGutter](../apps/web/src/features/reader/study-styles.ts) |
 | 多处共用结构和行为           | 优先复用或提取 React 组件，跨业务场景通用时再放进公共组件库 | [分页器 Pager](../packages/ui/src/components/pager.tsx)                   |
-| 多个尺寸相互依赖、选择器复杂 | 在功能模块的 CSS 中定义局部变量和选择器                     | [阅读分栏与浮层定位](../apps/web/src/features/reader/reader.css)          |
 
 页面安排组件的位置、可用宽度和组件之间的间距。组件管理内部布局、外观和交互反馈。先用已有 props 表达需求，页面特有的布局用 `className` 补充。不要为某个页面单独增加公共组件的 prop，或在各页面重复覆盖同一组内部样式。
 

@@ -66,9 +66,10 @@ type ToolbarProps = {
   onSectionStart: () => void;
 };
 
+// 原生浮层相对视口定位，两个菜单共用阅读工具栏的右边缘。
 const popoverStyle = cn(
-  "border-control-border bg-background text-foreground fixed inset-auto m-0 mt-1 max-w-9/10 overflow-auto overscroll-contain rounded-xl border p-2 shadow-md",
-  "not-supports-[top:anchor(bottom)]:inset-0 not-supports-[top:anchor(bottom)]:m-auto",
+  "md-plus:right-49/100 md-plus:mr-13 md-plus:group-data-[collapsed=right]/panes:right-10 fixed inset-auto top-24 right-4 m-0",
+  "border-control-border bg-background text-foreground max-h-[60dvh] max-w-9/10 overflow-auto overscroll-contain rounded-xl border p-2 shadow-md",
 );
 
 const toolStyle =
