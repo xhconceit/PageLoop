@@ -77,13 +77,11 @@
 }
 
 @theme inline {
-  /* 教材、练习面板和文字 */
   --color-overlay: var(--overlay);
   --color-background: var(--background);
   --color-practice-surface: var(--practice-surface);
   --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground);
-
   --color-primary-foreground: var(--primary-foreground);
 
   /* 主要操作、当前焦点和自评反馈 */
