@@ -24,6 +24,7 @@ test("用键盘切换主题，刷新后保留深色和浅色选择", async ({ pa
 
   await toggle.press("Space");
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle).toHaveCSS("background-color", "rgb(28, 31, 37)");
   await page.reload();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");

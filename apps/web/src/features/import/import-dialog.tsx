@@ -22,11 +22,11 @@ import { bookLength, fileAccept, quizTypeNames } from "./prepare-import";
 import { useImportDraft } from "./use-import-draft";
 
 export function ImportDialog({ children }: { children: ReactElement }) {
-  const { setImporting } = useOutletContext<AppShellContext>();
-  useEffect(() => () => setImporting(false), [setImporting]);
+  const { setImportDialogOpen } = useOutletContext<AppShellContext>();
+  useEffect(() => () => setImportDialogOpen(false), [setImportDialogOpen]);
 
   return (
-    <Dialog onOpenChange={setImporting}>
+    <Dialog onOpenChange={setImportDialogOpen}>
       <DialogTrigger
         asChild
         id="library-import"

@@ -4,3 +4,8 @@
 
 /* 将工作区 UI 包的类名纳入 Tailwind 扫描范围。 */
 @source "../node_modules/@pageloop/ui/src";
+
+/* 标题栏、拖拽层和挂在 body 下的弹窗遮罩共用同一高度。 */
+@theme {
+  --spacing-title-bar: --spacing(11);
+}

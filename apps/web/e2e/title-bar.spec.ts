@@ -33,6 +33,15 @@ async function openRemoval(page: Page) {
   return remove;
 }
 
+test("macOS 桌面端用空格切换深色模式，按钮名称不变并显示按下状态", async ({ page }) => {
+  await openDesktop(page);
+  const toggle = page.getByRole("button", { name: "深色模式", exact: true });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.press("Space");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle).toHaveText("深色模式");
+});
+
 test("macOS 桌面端的遮罩从标题栏下方开始，点击遮罩取消移除教材", async ({ page }) => {
   await openDesktop(page);
   const bottom = await page.getByRole("banner").evaluate((el) => el.getBoundingClientRect().bottom);

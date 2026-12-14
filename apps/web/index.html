@@ -18,7 +18,7 @@
   </head>
   <!-- 弹窗和抽屉通过 Portal 挂在 body 下，macOS 桌面端的遮罩要让出标题栏。 -->
   <body
-    class="has-data-macos:[&_[data-slot=dialog-overlay]]:top-11 has-data-macos:[&_[data-slot=dialog-overlay]]:overflow-clip"
+    class="has-data-macos:[&_[data-slot=dialog-overlay]]:top-title-bar has-data-macos:[&_[data-slot=dialog-overlay]]:overflow-clip"
   >
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

@@ -243,15 +243,22 @@ test("从筛选结果给非最近学习的资料添加题库，原书的作答�
 
 test("导入快捷键更新窗口标题，移除确认期间不再打开导入弹窗", async ({ page }) => {
   await page.goto("/");
+  const banner = page.getByRole("banner");
+  const back = banner.getByRole("link", { name: "返回资料库首页" });
   await page.keyboard.press("Control+o");
   const dialog = page.getByRole("dialog", { name: "导入学习资料" });
   await expect(dialog).toBeVisible();
   await expect(page.getByText("PageLoop · 导入学习资料", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "导入学习资料" })).toBeFocused();
-  await expect(page.getByRole("banner")).toContainText("PageLoop · 资料库");
+  await expect(banner).toContainText("PageLoop · 资料库");
+
   await importBook(page, "网络基础", []);
-  await page.getByRole("link", { name: "首页" }).click();
+  await expect(banner).toContainText("网络基础");
+  await back.click();
+  await expect(banner).toContainText("PageLoop · 资料库");
+  await expect(back).toBeHidden();
+
   const remove = page.getByRole("button", { name: "移除教材" });
   await remove.click();
   const confirmation = page.getByRole("dialog", { name: "确认移除教材？" });

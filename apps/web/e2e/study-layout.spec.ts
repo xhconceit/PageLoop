@@ -41,7 +41,7 @@ async function openStudy(
   };
 }
 
-test("320px 长资料名居中且不挤占两侧操作，工具栏随当前小节更新", async ({ page }) => {
+test("窄屏标题居中，拉宽后显示全名，工具栏随当前小节更新", async ({ page }) => {
   const name = "计算机网络课程期末考试重点复习资料（第二版）";
   await page.setViewportSize({ width: 320, height: 660 });
   await page.goto("/");
@@ -56,7 +56,8 @@ test("320px 长资料名居中且不挤占两侧操作，工具栏随当前小�
   });
   await dialog.getByRole("button", { name: "开始学习" }).click();
   const banner = page.getByRole("banner");
-  const title = await banner.getByText(name, { exact: true }).boundingBox();
+  const materialTitle = banner.getByText(name, { exact: true });
+  const title = await materialTitle.boundingBox();
   const back = await banner.getByRole("link", { name: "首页" }).boundingBox();
   const theme = await banner.getByRole("button", { name: "深色模式" }).boundingBox();
   if (!title || !back || !theme) {
@@ -70,6 +71,9 @@ test("320px 长资料名居中且不挤占两侧操作，工具栏随当前小�
   await page.getByRole("button", { name: "目录", exact: true }).click();
   await page.getByRole("button", { name: "1.2 最长前缀匹配" }).click();
   await expect(reader.getByTitle("1.2 最长前缀匹配")).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 660 });
+  expect(await materialTitle.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 });
 
 test("窄屏 PDF 用自定义资料名和当前页码区分顶栏与阅读工具栏", async ({ page }) => {
