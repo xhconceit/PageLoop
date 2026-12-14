@@ -77,7 +77,8 @@ export function ObjectiveAnswer({
           <Choices question={question} values={values} onChange={edit} />
         )}
       </fieldset>
-      <div className="max-md-plus:has-data-choice-summary:min-h-(--feedback-space)">
+      {/* 多选判错时给反馈留出滚动空间，较矮的抽屉由内容自然撑开。 */}
+      <div className="max-md-plus:has-data-choice-summary:[@container(height>=24rem)]:min-h-104">
         {reviewing ? (
           <div ref={feedback} tabIndex={-1} className="mt-3 outline-none">
             <AnswerFeedback
@@ -137,8 +138,11 @@ function Choices({ question, values, onChange }: FieldProps<ChoiceQuestion>) {
             htmlFor={id}
             className={cn(
               "group has-enabled:not-has-checked:hover:bg-control-border/50 has-checked:bg-control sm:text-md has-checked:inset-ring-brand-accent has-checked:shadow-brand-accent/7 relative flex min-h-10.5 items-baseline gap-3 rounded-sm py-2.25 pr-2 pl-3 text-sm leading-normal transition-colors duration-170 has-checked:shadow-sm has-checked:inset-ring-2 has-enabled:cursor-pointer motion-reduce:transition-none pointer-coarse:min-h-11",
-              single &&
-                "between-unchecked:before:absolute between-unchecked:before:inset-x-2 between-unchecked:before:-top-px between-unchecked:before:h-px between-unchecked:before:bg-control-border",
+              // 只在相邻两项均未选中时显示分隔线。
+              single && [
+                "before:bg-control-border before:absolute before:inset-x-2 before:-top-px before:hidden before:h-px",
+                "[label:not(:has(:checked))+&:not(:has(:checked))]:before:block",
+              ],
             )}
           >
             <span className="text-muted-foreground group-has-checked:text-brand-accent max-w-1/4 min-w-4 font-medium wrap-anywhere group-has-checked:font-semibold">

@@ -77,7 +77,7 @@ function Expander({ collapsed, onCollapsedChange, controls, className, ...props 
                 "absolute inset-x-0 h-auto w-full border-0 px-0 after:absolute after:-inset-x-1 after:inset-y-0",
                 "ease-spring transition-[top,bottom,opacity,color,background-color,border-color] duration-420",
                 "motion-reduce:transition-none motion-safe:starting:opacity-0",
-                "button-enabled:hover:bg-accent-soft button-enabled:hover:text-brand-accent dark:button-enabled:hover:bg-brand-accent/15",
+                "not-disabled:not-aria-disabled:hover:bg-accent-soft not-disabled:not-aria-disabled:hover:text-brand-accent dark:not-disabled:not-aria-disabled:hover:bg-brand-accent/15",
                 slotPosition,
               )}
               title={label}

@@ -90,7 +90,7 @@ export function TitleBar({ importing }: { importing: boolean }) {
       {/* 弹窗打开时隔离外部点击并保留输入焦点，mousedown 仍需冒泡给 Tauri。 */}
       <div
         aria-hidden="true"
-        className="modal-title-drag pointer-events-auto fixed inset-x-0 top-0 z-100 hidden h-11"
+        className="pointer-events-auto fixed inset-x-0 top-0 z-100 hidden h-11 group-data-macos:in-[body:has([data-slot=dialog-overlay])]:block"
         data-tauri-drag-region="true"
         onMouseDown={(event) => event.preventDefault()}
         onPointerDown={(event) => event.stopPropagation()}

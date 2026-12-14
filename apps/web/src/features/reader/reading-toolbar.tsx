@@ -1,6 +1,7 @@
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Segment, Segments } from "@pageloop/ui/components/segments";
+import { cn } from "@pageloop/ui/lib/utils";
 import { type KeyboardEvent, type ToggleEvent, useRef } from "react";
 import { type LibraryMaterial, sourceLabel, useReaderStore } from "./reader-store";
 import { readingGutter, studyScroll } from "./study-styles";
@@ -65,8 +66,10 @@ type ToolbarProps = {
   onSectionStart: () => void;
 };
 
-const popoverStyle =
-  "study-popover fixed inset-auto m-0 mt-1 max-w-9/10 overflow-auto overscroll-contain rounded-xl border border-control-border bg-background p-2 text-foreground shadow-md";
+const popoverStyle = cn(
+  "border-control-border bg-background text-foreground fixed inset-auto m-0 mt-1 max-w-9/10 overflow-auto overscroll-contain rounded-xl border p-2 shadow-md",
+  "not-supports-[top:anchor(bottom)]:inset-0 not-supports-[top:anchor(bottom)]:m-auto",
+);
 
 const toolStyle =
   "h-11 min-w-11 border-0 bg-transparent px-2.5 hover:bg-practice-surface has-[+:popover-open]:bg-accent-soft has-[+:popover-open]:text-brand-accent";
@@ -99,13 +102,10 @@ export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }:
 
   return (
     <header
-      className={`${readingGutter} border-control-border flex h-12.5 shrink-0 items-center gap-1 border-b`}
+      className={`${readingGutter} border-control-border @container flex h-12.5 shrink-0 items-center gap-1 border-b`}
     >
-      <Icon name="book" className="text-muted-foreground max-2xs:hidden mr-1" />
-      <span
-        className="md-plus:text-md md-plus:font-semibold min-w-0 flex-1 truncate text-sm font-semibold"
-        title={title}
-      >
+      <Icon name="book" className="text-muted-foreground mr-1 @max-sm:hidden" />
+      <span className="md-plus:text-md min-w-0 flex-1 truncate text-sm font-semibold" title={title}>
         {title}
       </span>
       <Button

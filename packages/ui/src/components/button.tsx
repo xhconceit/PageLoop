@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
 import * as React from "react";
-import { withPointerFocus } from "../lib/pointer-focus";
+import { controlFocusStyles, withPointerFocus } from "../lib/pointer-focus";
 import { cn } from "../lib/utils";
 
 const buttonBase = [
@@ -11,27 +11,26 @@ const buttonBase = [
   "cursor-pointer border font-sans font-semibold",
   // 动效：颜色变化使用快速过渡，用户开启减少动态效果时关闭过渡。
   "transition-colors duration-170 ease-standard motion-reduce:transition-none",
-  // 焦点：需要显示焦点时，在按钮外侧 2px 处绘制 2px 宽的主题强调色轮廓。
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent",
+  controlFocusStyles,
   // 禁用态：显示禁止操作的指针，并将按钮的不透明度降至 45%。
-  "button-disabled:cursor-not-allowed button-disabled:opacity-45",
+  "disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:cursor-not-allowed aria-disabled:opacity-45",
 ];
 
 // 外观（variant）：颜色、轮廓和交互状态。
 const outlinedControl =
-  "border-control-border bg-control button-enabled:hover:border-muted-foreground";
+  "border-control-border bg-control not-disabled:not-aria-disabled:hover:border-muted-foreground";
 
 const buttonVariants = cva([buttonBase, "gap-1.5 py-0"], {
   variants: {
     variant: {
       primary:
-        "bg-primary text-primary-foreground button-enabled:hover:bg-primary-hover border-transparent",
-      ink: "border-ink-border bg-ink text-ink-foreground button-enabled:hover:bg-ink-hover",
+        "bg-primary text-primary-foreground not-disabled:not-aria-disabled:hover:bg-primary-hover border-transparent",
+      ink: "border-ink-border bg-ink text-ink-foreground not-disabled:not-aria-disabled:hover:bg-ink-hover",
       secondary: [outlinedControl, "text-foreground"],
       danger:
-        "border-danger-border bg-danger-soft text-danger-foreground button-enabled:hover:border-error",
+        "border-danger-border bg-danger-soft text-danger-foreground not-disabled:not-aria-disabled:hover:border-error",
       tool: [outlinedControl, "text-muted-foreground font-medium"],
-      link: "text-brand-accent button-enabled:hover:underline border-transparent bg-transparent underline-offset-2",
+      link: "text-brand-accent border-transparent bg-transparent underline-offset-2 not-disabled:not-aria-disabled:hover:underline",
     },
     size: {
       xs: "text-xxs h-7 gap-1.25 px-2.5",

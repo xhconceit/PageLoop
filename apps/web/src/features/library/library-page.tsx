@@ -39,7 +39,7 @@ export function LibraryPage() {
   const materials = useReaderStore((state) => state.materials);
 
   return (
-    <main className="flex h-full flex-col">
+    <main className="@container flex h-full flex-col">
       {materials.length ? (
         <Suspense
           fallback={

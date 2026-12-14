@@ -10,6 +10,7 @@ import {
 } from "@pageloop/ui/components/dialog";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Textarea } from "@pageloop/ui/components/textarea";
+import { cn } from "@pageloop/ui/lib/utils";
 import { useId, useRef, useState } from "react";
 import { type LibraryMaterial, type ReadingNote, useReaderStore } from "../reader/reader-store";
 import { studyScroll } from "../reader/study-styles";
@@ -45,7 +46,7 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent
         size="sm"
-        className="max-h-xs:gap-2 max-h-xs:py-3 gap-3.5 shadow-xl"
+        className="gap-3.5 shadow-xl [@media(height<=24rem)]:gap-2 [@media(height<=24rem)]:py-3"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           input.current?.focus();
@@ -107,7 +108,11 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
             id={quoteId}
             hidden={!expanded}
             aria-label="原文摘录"
-            className={`${studyScroll} border-brand-accent bg-practice-surface text-muted-foreground max-h-xs:max-h-12 max-h-xs:py-1 max-h-xs:leading-6 max-h-24 shrink-0 overflow-y-auto overscroll-contain rounded-r-md border-l-3 px-3.5 py-2.5 text-sm leading-loose whitespace-pre-wrap`}
+            className={cn(
+              studyScroll,
+              "border-brand-accent bg-practice-surface text-muted-foreground max-h-24 shrink-0 overflow-y-auto overscroll-contain rounded-r-md border-l-3 px-3.5 py-2.5 text-sm leading-loose whitespace-pre-wrap",
+              "[@media(height<=24rem)]:max-h-12 [@media(height<=24rem)]:py-1 [@media(height<=24rem)]:leading-6",
+            )}
           >
             {quote}
           </blockquote>
@@ -132,32 +137,32 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
             placeholder="写下你的理解、易错点或补充推导…"
             minRows={3}
             maxRows={6}
-            className="max-h-xs:py-1 max-h-xs:leading-6 text-md min-h-16 rounded-lg px-3.5 py-3 leading-loose"
+            className="text-md min-h-16 rounded-lg px-3.5 py-3 leading-loose [@media(height<=24rem)]:py-1 [@media(height<=24rem)]:leading-6"
             value={content}
             onChange={(event) => setContent(event.currentTarget.value)}
           />
           <DialogFooter className="shrink-0">
-            <span className="text-muted-foreground text-xxs max-3xs:w-full mr-auto">
-              刷新页面后笔记会清空
-            </span>
-            <DialogClose asChild>
+            <span className="text-muted-foreground text-xxs mr-auto">刷新页面后笔记会清空</span>
+            <div className="flex gap-2">
+              <DialogClose asChild>
+                <Button
+                  type="button"
+                  variant="tool"
+                  shape="pill"
+                  className="bg-practice-surface h-11 border-0 px-4.5 text-sm"
+                >
+                  取消
+                </Button>
+              </DialogClose>
               <Button
-                type="button"
-                variant="tool"
+                type="submit"
                 shape="pill"
-                className="bg-practice-surface h-11 border-0 px-4.5 text-sm"
+                className="h-11 px-4.5 text-sm"
+                disabled={!open || !value}
               >
-                取消
+                保存笔记
               </Button>
-            </DialogClose>
-            <Button
-              type="submit"
-              shape="pill"
-              className="h-11 px-4.5 text-sm"
-              disabled={!open || !value}
-            >
-              保存笔记
-            </Button>
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>

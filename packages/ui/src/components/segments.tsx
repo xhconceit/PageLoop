@@ -44,7 +44,7 @@ const indicatorVariants = cva(
       variant: {
         solid: "bg-control dark:bg-control-border shadow-xs",
         outline: "bg-control dark:bg-control-border shadow-xs",
-        elevated: "bg-accent-soft dark:bg-accent-soft shadow-none",
+        elevated: "bg-accent-soft shadow-none",
       },
       shape: {
         pill: "rounded-full",
@@ -55,19 +55,25 @@ const indicatorVariants = cva(
   },
 );
 
+const accentItemStyles =
+  "enabled:hover:text-brand-accent aria-pressed:text-brand-accent aria-selected:text-brand-accent data-highlighted:text-brand-accent";
+
 const segmentItemVariants = cva(
   [
     "text-muted-foreground relative inline-flex shrink-0 cursor-pointer items-center justify-center py-0 text-center font-sans whitespace-nowrap",
-    "segment-active:font-semibold forced-colors:segment-active:underline",
+    "aria-pressed:font-semibold aria-selected:font-semibold data-highlighted:font-semibold",
+    "forced-colors:aria-pressed:underline forced-colors:aria-selected:underline forced-colors:data-highlighted:underline",
     "focus-visible:outline-brand-accent focus-visible:outline-2 focus-visible:-outline-offset-2",
-    "disabled:text-field-disabled-foreground disabled:segment-active:text-field-disabled-foreground disabled:cursor-not-allowed dark:disabled:opacity-60",
+    "disabled:text-field-disabled-foreground disabled:cursor-not-allowed dark:disabled:opacity-60",
+    "disabled:aria-pressed:text-field-disabled-foreground disabled:aria-selected:text-field-disabled-foreground disabled:data-highlighted:text-field-disabled-foreground",
   ],
   {
     variants: {
       variant: {
-        solid: "enabled:hover:text-foreground segment-active:text-foreground",
-        outline: "enabled:hover:text-brand-accent segment-active:text-brand-accent",
-        elevated: "enabled:hover:text-brand-accent segment-active:text-brand-accent",
+        solid:
+          "enabled:hover:text-foreground aria-pressed:text-foreground aria-selected:text-foreground data-highlighted:text-foreground",
+        outline: accentItemStyles,
+        elevated: accentItemStyles,
       },
       size: {
         sm: "text-xxs h-5.5 px-2 font-medium",
@@ -104,7 +110,7 @@ const SegmentsContext = createContext<SegmentsContextValue>({
   select: () => {},
 });
 
-// 指示器跟随按下的分段项，或 Tabs 中选中的标签，与 theme.css 的 segment-active 保持一致。
+// 指示器只跟随按下的分段项或 Tabs 中选中的标签。
 const activeSelector = '[aria-pressed="true"], [aria-selected="true"]';
 
 function Indicator({

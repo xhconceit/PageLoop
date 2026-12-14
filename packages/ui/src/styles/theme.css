@@ -2,31 +2,11 @@
 
 /* 与 Tailwind 内置断点统一使用 rem，确保按宽度排序。像素值按默认 16px 换算。 */
 @theme {
-  --breakpoint-3xs: 24rem;
-  --breakpoint-2xs: 25rem;
   --breakpoint-xs: 27.5625rem; /* 441px */
-  --breakpoint-xs-plus: 33.1875rem; /* 531px */
   --breakpoint-md-plus: 60rem; /* 960px */
 }
 
-/* 视口高度与宽高组合。 */
-@custom-variant max-h-xs (@media (height <= 24rem));
-@custom-variant compact (@media (width < --theme(--breakpoint-md-plus)) and (height < 47.5rem));
-@custom-variant compact-wide (
-  @media (30rem <= width < --theme(--breakpoint-md-plus)) and (height <= 25rem)
-);
-
 @custom-variant dark (&:where(.dark, .dark *));
-@custom-variant field-invalid (&:enabled:is([aria-invalid="true"], :user-invalid));
-@custom-variant segment-active (
-  &:is([aria-selected="true"], [aria-pressed="true"], [data-highlighted])
-);
-@custom-variant button-enabled (&:not(:disabled, [aria-disabled="true"]));
-@custom-variant button-disabled (&:is(:disabled, [aria-disabled="true"]));
-
-[data-pageloop-pointer-focus]:focus-visible {
-  outline-style: none;
-}
 
 /* 默认浅色主题。颜色用途见项目根目录 DESIGN.md 的「颜色的用途」。 */
 :root {
@@ -139,11 +119,6 @@
   /* 阅读字体：教材正文和书籍封面 */
   --font-serif:
     "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
-
-  /* 等宽内容：代码、IP 地址和 CIDR 前缀 */
-  --font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
-    monospace;
 
   /* 字号与默认行高、字重 */
   --text-xxs: 11.5px;

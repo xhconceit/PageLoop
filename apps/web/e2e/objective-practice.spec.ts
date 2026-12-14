@@ -121,6 +121,9 @@ test("竖屏论述题能直接提交，横屏只留一行练习工具并保留�
   await input.fill("1. 优先选择 /24。\n2. 如果没有，则检查 /16。");
   const submit = content.getByRole("button", { name: "提交并对照参考答案" });
   await expect(submit).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 320, height: 480 });
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await expect(submit).toBeInViewport({ ratio: 1 });
   await page.setViewportSize({ width: 568, height: 320 });
   await expect(practice.getByRole("heading", { name: "配套练习" })).toBeHidden();
   await expect(practice.getByRole("button", { name: /错题回看/ })).toBeInViewport({ ratio: 1 });

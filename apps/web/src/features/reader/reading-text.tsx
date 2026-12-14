@@ -1,6 +1,7 @@
 import type { PdfLayout } from "@pageloop/reader/pdf";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
+import { cn } from "@pageloop/ui/lib/utils";
 import {
   Fragment,
   type ReactNode,
@@ -179,7 +180,7 @@ type SelectionProps = {
 };
 
 const selectionButton =
-  "border-0 bg-transparent px-2 font-normal button-enabled:hover:bg-accent-soft button-enabled:hover:text-brand-accent";
+  "border-0 bg-transparent px-2 font-normal not-disabled:not-aria-disabled:hover:bg-accent-soft not-disabled:not-aria-disabled:hover:text-brand-accent";
 
 function SelectionActions({ material, marks, range, onApply }: SelectionProps) {
   return (
@@ -397,7 +398,11 @@ export function ReadingText({
           <div
             ref={passage}
             data-passage="pdf"
-            className="note-source:bg-brand-accent/30 note-source:text-transparent selection:bg-brand-accent/30 absolute inset-0 leading-none text-transparent selection:text-transparent [&_mark]:bg-(--amber-200)/55 [&_u]:underline-offset-2"
+            className={cn(
+              "selection:bg-brand-accent/30 absolute inset-0 leading-none text-transparent selection:text-transparent",
+              "[&_::highlight(note-source)]:bg-brand-accent/30 [&_::highlight(note-source)]:text-transparent",
+              "[&_mark]:bg-(--amber-200)/55 [&_u]:underline-offset-2",
+            )}
           >
             {content}
           </div>
@@ -412,7 +417,12 @@ export function ReadingText({
           <div
             ref={passage}
             data-passage="text"
-            className="note-source:bg-brand-accent/25 note-source:text-foreground selection:bg-brand-accent/18 text-md font-serif leading-loose font-normal tracking-wide selection:text-inherit data-[size=大]:text-lg data-[size=小]:text-sm data-[size=特大]:text-xl [&_mark]:rounded-xs dark:[&_mark]:bg-(--amber-dark-highlight)"
+            className={cn(
+              "text-md selection:bg-brand-accent/18 font-serif leading-loose font-normal tracking-wide selection:text-inherit",
+              "data-[size=大]:text-lg data-[size=小]:text-sm data-[size=特大]:text-xl",
+              "[&_::highlight(note-source)]:bg-brand-accent/25 [&_::highlight(note-source)]:text-foreground",
+              "[&_mark]:rounded-xs dark:[&_mark]:bg-(--amber-dark-highlight)",
+            )}
             data-size={size}
           >
             {content}

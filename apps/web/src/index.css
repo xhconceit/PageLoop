@@ -1,20 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "@pageloop/ui/styles.css";
-@import "./features/practice/practice.css";
 
 /* 将工作区 UI 包的类名纳入 Tailwind 扫描范围。 */
-@source "../../../packages/ui/src";
-
-@custom-variant note-source (& ::highlight(note-source));
-
-/* macOS 的弹窗和抽屉通过 Portal 挂载，遮罩上方留给标题栏拖动。 */
-body:has(header[data-macos]):has([data-slot="dialog-overlay"]) {
-  & [data-slot="dialog-overlay"] {
-    @apply top-11 overflow-clip;
-  }
-
-  & .modal-title-drag {
-    @apply block;
-  }
-}
+@source "../node_modules/@pageloop/ui/src";

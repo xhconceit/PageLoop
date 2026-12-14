@@ -10,11 +10,21 @@ import { AnswerActions } from "./answer-feedback";
 import type { Advance, AnswerProps } from "./practice-question";
 import type { PracticeAnswer } from "./practice-session";
 
+// 按练习区可用高度调整输入框，矮且足够宽的抽屉将提交按钮放在右侧。
 const essayLayout = {
-  form: "compact-wide:grid compact-wide:grid-cols-1 compact-wide:gap-x-3",
-  draft: "compact-wide:mt-0.5",
-  actions:
-    "compact-wide:col-start-2 compact-wide:row-span-2 compact-wide:row-start-1 compact-wide:mt-0 compact-wide:flex-col compact-wide:self-start compact-wide:gap-1",
+  form: "grid-cols-1 gap-x-3 max-md-plus:[@media(width>=30rem)_and_(height<=25rem)]:grid",
+  input: cn(
+    "text-md min-h-44 leading-loose",
+    "max-md-plus:[@media(height<47.5rem)]:min-h-18 max-md-plus:[@media(height<47.5rem)]:leading-normal",
+    "[@container(16rem<=height<22rem)]:h-28 [@container(22rem<=height<30rem)]:h-40 [@container(height<16rem)]:h-18",
+  ),
+  draft: "max-md-plus:[@media(width>=30rem)_and_(height<=25rem)]:mt-0.5",
+  actions: [
+    "col-start-2 row-span-2 row-start-1 self-start",
+    "max-md-plus:[@media(width>=30rem)_and_(height<=25rem)]:mt-0",
+    "max-md-plus:[@media(width>=30rem)_and_(height<=25rem)]:flex-col",
+    "max-md-plus:[@media(width>=30rem)_and_(height<=25rem)]:gap-1",
+  ],
 };
 
 export function WrittenAnswer({
@@ -88,11 +98,7 @@ export function WrittenAnswer({
         aria-label="我的作答"
         ref={input}
         {...(essay ? { rows: 7 } : { minRows: 5, maxRows: 10 })}
-        className={
-          essay
-            ? "compact:h-(--essay-height) compact:leading-normal compact:min-h-18 text-md min-h-44 leading-loose"
-            : "text-md leading-relaxed"
-        }
+        className={layout?.input ?? "text-md leading-relaxed"}
         value={draft}
         placeholder={
           essay
@@ -179,7 +185,7 @@ function Assessment({ number, result, advance, finished, onRetry }: AssessmentPr
       <Button
         type="button"
         shape="pill"
-        className="bg-success text-background button-enabled:hover:bg-success/90"
+        className="bg-success text-background not-disabled:not-aria-disabled:hover:bg-success/90"
         onClick={() => evaluate(true)}
       >
         <Icon name="check" size="sm" />

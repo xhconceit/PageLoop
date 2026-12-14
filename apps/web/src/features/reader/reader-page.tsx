@@ -1,4 +1,5 @@
 import { Expander, type ExpanderSide } from "@pageloop/ui/components/expander";
+import { cn } from "@pageloop/ui/lib/utils";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router";
 import { NoteDialog, type NoteRequest } from "../notes/note-dialog";
@@ -14,6 +15,17 @@ import { type ReadingHandle, ReadingPane } from "./reading-pane";
 import { StudyPanels } from "./study-panels";
 import { StudyBar, StudyDrawer, StudyRail, type StudyTool, useStudyDrawer } from "./study-tools";
 import "./reader.css";
+
+// 全宽时保留完整点击区域。支持悬停的设备在鼠标移开且没有键盘焦点时只显示小轮廓。
+const restoreHandle = cn(
+  "[&_button]:after:-inset-1.25",
+  "before:border-control-border before:bg-control before:absolute before:inset-2.75 before:hidden before:rounded-full before:border before:shadow-xs",
+  "[@media(hover)]:[&:not(:hover,:has(:focus-visible))]:before:block",
+  "[@media(hover)]:[&:not(:hover,:has(:focus-visible))]:border-transparent",
+  "[@media(hover)]:[&:not(:hover,:has(:focus-visible))]:bg-transparent",
+  "[@media(hover)]:[&:not(:hover,:has(:focus-visible))]:shadow-none",
+  "[@media(hover)]:[&:not(:hover,:has(:focus-visible))_button]:bg-transparent",
+);
 
 type Layout = {
   tool: StudyTool;
@@ -184,7 +196,7 @@ function StudyWorkspace({ material, section }: StudyProps) {
         />
         <div className="motion-safe:ease-layout md-plus:flex absolute top-1/2 right-(--panel-width) z-1 hidden translate-x-1/2 -translate-y-1/2 group-data-[collapsed=left]/panes:right-full group-data-[collapsed=left]/panes:-mr-5 group-data-[collapsed=right]/panes:right-5 motion-safe:transition-[right,margin-right] motion-safe:duration-210">
           <Expander
-            className="study-divider"
+            className={collapsed ? restoreHandle : undefined}
             collapsed={collapsed}
             controls={{ left: "reading-pane", right: "study-panel" }}
             onCollapsedChange={(next) => showPanel({ ...view, collapsed: next })}

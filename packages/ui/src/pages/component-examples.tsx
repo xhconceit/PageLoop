@@ -90,8 +90,8 @@ const orderedComponentExamples = componentCategories.flatMap((category) =>
 const pressedButtonStyles = [
   "aria-pressed:border-transparent aria-pressed:bg-accent-soft",
   "aria-pressed:font-semibold aria-pressed:text-brand-accent",
-  "dark:aria-pressed:border-brand-accent aria-pressed:button-enabled:hover:border-brand-accent",
-  "dark:aria-pressed:button-enabled:hover:bg-control",
+  "dark:aria-pressed:border-brand-accent aria-pressed:not-disabled:not-aria-disabled:hover:border-brand-accent",
+  "dark:aria-pressed:not-disabled:not-aria-disabled:hover:bg-control",
 ].join(" ");
 
 export default function ComponentExamplesPage() {

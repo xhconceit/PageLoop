@@ -74,16 +74,16 @@ Prop 名称和取值应描述组件自身的内容、状态和操作。调用方
 
 确定 props 后，逐条判断**这条样式在什么条件下需要改变**。所有配置都共用的放进基础样式，再按布局、基础外观、动效、焦点和禁用反馈分行。随某个 prop 改变的样式放在该 prop 的对应取值下。下表以 Button 为例。
 
-| 类别           | 判断依据                                       | Button 中的 class 示例                                                 |
-| -------------- | ---------------------------------------------- | ---------------------------------------------------------------------- |
-| 基础布局       | 各种按钮都要让内容居中                         | `inline-flex items-center justify-center`                              |
-| 基础外观       | 各种按钮共用的边框宽度、字体和默认字重         | `border font-sans font-semibold`                                       |
-| 动效           | 颜色变化使用相同过渡，并尊重减少动态效果的偏好 | `transition-colors`、`motion-reduce:transition-none`                   |
-| 共用交互状态   | 任何外观获得键盘焦点或被禁用时，都给出相同反馈 | `focus-visible:outline-2`、`button-disabled:opacity-45`                |
-| 外观 `variant` | 换一种操作用途，底色、文字色或悬停反馈随之改变 | `primary` 使用 `bg-primary` 和 `button-enabled:hover:bg-primary-hover` |
-| 尺寸 `size`    | 改变大小时，高度、内边距和字号一起调整         | `md` 使用 `h-8.5 px-3.5 text-xs`                                       |
-| 形状 `shape`   | 改变轮廓时，圆角或宽高比随之改变               | `circle` 使用 `aspect-square rounded-full px-0`                        |
-| 特定组合       | 一条规则只在多个条件同时满足时成立             | 仅 `sm` 的圆形按钮需要 `size-8`，写进 `compoundVariants`               |
+| 类别           | 判断依据                                       | Button 中的 class 示例                                                                 |
+| -------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 基础布局       | 各种按钮都要让内容居中                         | `inline-flex items-center justify-center`                                              |
+| 基础外观       | 各种按钮共用的边框宽度、字体和默认字重         | `border font-sans font-semibold`                                                       |
+| 动效           | 颜色变化使用相同过渡，并尊重减少动态效果的偏好 | `transition-colors`、`motion-reduce:transition-none`                                   |
+| 共用交互状态   | 任何外观获得键盘焦点或被禁用时，都给出相同反馈 | `focus-visible:outline-2`、`disabled:opacity-45 aria-disabled:opacity-45`              |
+| 外观 `variant` | 换一种操作用途，底色、文字色或悬停反馈随之改变 | `primary` 使用 `bg-primary` 和 `not-disabled:not-aria-disabled:hover:bg-primary-hover` |
+| 尺寸 `size`    | 改变大小时，高度、内边距和字号一起调整         | `md` 使用 `h-8.5 px-3.5 text-xs`                                                       |
+| 形状 `shape`   | 改变轮廓时，圆角或宽高比随之改变               | `circle` 使用 `aspect-square rounded-full px-0`                                        |
+| 特定组合       | 一条规则只在多个条件同时满足时成立             | 仅 `sm` 的圆形按钮需要 `size-8`，写进 `compoundVariants`                               |
 
 同样是左右内边距，`px-3.5` 给中号按钮留出文字空间，归到 `size.md`。`px-0` 去掉圆形按钮多余的留白，归到 `shape.circle`。其他组件也按自己的变化条件分组。页面专用的样式通过 `className` 传入，组件用 `cn(buttonVariants({ variant, size, shape }), className)` 合并，把调用方的样式放在最后。[Button 实现](../packages/ui/src/components/button.tsx)
 

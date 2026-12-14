@@ -11,7 +11,7 @@
 | 外观、尺寸、形状可以独立变化 | 用 CVA 分离基础样式和变体，特定组合用 `compoundVariants`    | [Button](../packages/ui/src/components/button.tsx)                        |
 | 多处共用一组样式，结构各异   | 在功能模块中按用途命名样式常量                              | [阅读区的 readingGutter](../apps/web/src/features/reader/study-styles.ts) |
 | 多处共用结构和行为           | 优先复用或提取 React 组件，跨业务场景通用时再放进公共组件库 | [分页器 Pager](../packages/ui/src/components/pager.tsx)                   |
-| 多个尺寸相互依赖、选择器复杂 | 在功能模块的 CSS 中定义局部变量和选择器                     | [阅读分栏与恢复手柄](../apps/web/src/features/reader/reader.css)          |
+| 多个尺寸相互依赖、选择器复杂 | 在功能模块的 CSS 中定义局部变量和选择器                     | [阅读分栏与浮层定位](../apps/web/src/features/reader/reader.css)          |
 
 页面安排组件的位置、可用宽度和组件之间的间距。组件管理内部布局、外观和交互反馈。先用已有 props 表达需求，页面特有的布局用 `className` 补充。不要为某个页面单独增加公共组件的 prop，或在各页面重复覆盖同一组内部样式。
 
@@ -58,7 +58,7 @@ function AnswerResult({ result }: { result: keyof typeof resultClass }) {
 ## 使用原生 CSS 和运行时数值
 
 - 业务 CSS 与功能代码放在一起。复杂的父子或相邻关系、伪元素、Portal 和第三方 DOM 可以用原生选择器，必要时用 `@apply` 复用主题工具类。不要仅为缩短 JSX 把一串工具类搬进 CSS。
-- 多处使用同一个状态选择条件时，可用 `@custom-variant` 命名。业务专用的条件留在模块内，如[练习选项的分隔线](../apps/web/src/features/practice/practice.css)。有稳定复用价值且现有工具类无法表达的样式，再定义为 `@utility`。
+- 业务专用的条件用 Tailwind 变体写在对应组件内，如[单选题相邻选项的分隔线](../apps/web/src/features/practice/objective-answer.tsx)。有稳定复用价值且现有工具类无法表达的样式，再定义为 `@utility`。
 - 进度百分比、测量得到的坐标和 [PDF 页面的缩放尺寸](../apps/web/src/features/reader/pdf-page.tsx)可通过 `style` 传入。需要和工具类配合时，只传变化的 CSS 变量，例如进度条用 `--progress-width` 配合 `w-(--progress-width)`。
 - 默认不使用 `!important` 和工具类的 `!` 修饰符。先处理冲突来源和样式作用范围。确需覆盖无法控制的第三方样式时，限制到受影响的元素并注明原因。
 

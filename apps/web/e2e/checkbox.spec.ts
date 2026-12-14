@@ -28,6 +28,16 @@ test("全选框随子项勾选自动切换 indeterminate 与全选，支持键�
   await expect(selectAll).not.toBeChecked();
   await expect(selectAll).toHaveJSProperty("indeterminate", true);
 
+  // 在同一个多选框上切换键盘和鼠标，焦点保留，描边跟随操作方式。
+  await page.keyboard.press("Space");
+  await expect(practice).toBeChecked();
+  await expect(practice).toHaveCSS("outline-style", "solid");
+  await practice.click();
+  await expect(practice).toBeFocused();
+  await expect(practice).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Space");
+  await expect(practice).toHaveCSS("outline-style", "solid");
+
   // 禁用示例保持不可操作。
   const disabledUnchecked = section.getByRole("checkbox", { name: "未选（禁用）" });
   const disabledChecked = section.getByRole("checkbox", { name: "已选（禁用）" });

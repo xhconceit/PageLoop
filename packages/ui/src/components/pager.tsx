@@ -16,7 +16,7 @@ type PagerProps = Omit<ComponentProps<"nav">, "children"> & {
 };
 
 const arrowStyles =
-  "size-6 border-0 bg-control-border/65 button-enabled:hover:bg-control-border button-enabled:hover:text-foreground";
+  "size-6 border-0 bg-control-border/65 not-disabled:not-aria-disabled:hover:bg-control-border not-disabled:not-aria-disabled:hover:text-foreground";
 
 function defaultStatus(page: number, total: number) {
   return `${page} / ${total} 页`;

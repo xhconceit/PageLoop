@@ -20,6 +20,12 @@ test("单选组支持鼠标和方向键切换，单项与整组禁用不可选",
   await expect(optionB).toBeFocused();
   await expect(optionB).toHaveCSS("outline-style", "solid");
 
+  await optionB.click();
+  await expect(optionB).toBeFocused();
+  await expect(optionB).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Space");
+  await expect(optionB).toHaveCSS("outline-style", "solid");
+
   await expect(section.getByRole("radio", { name: "未选（禁用）" })).toBeDisabled();
   const disabledChecked = section.getByRole("radio", { name: "已选（禁用）" });
   await expect(disabledChecked).toBeDisabled();
