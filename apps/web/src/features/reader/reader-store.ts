@@ -67,10 +67,13 @@ export function currentNote(material: LibraryMaterial, range: TextRange | null) 
 type ReaderState = {
   // 按最近打开顺序排列，首项即当前阅读的资料。
   materials: LibraryMaterial[];
+  // 同一会话内不复用编号，避免旧的异步导入结果写入新教材。
+  nextMaterialId: number;
   // 从笔记跳回原文时，暂存本次练习所在的小节。
   practiceReturnIndex: number | null;
   replaceBook: (book: Textbook, options?: BookImport) => void;
   openMaterial: (id: number) => void;
+  removeMaterial: (id: number) => void;
   replaceQuiz: (quiz: ImportedQuiz, materialId?: number) => void;
   selectSection: (index: number) => void;
   selectQuestion: (page: number) => void;
@@ -137,14 +140,16 @@ export function sameQuiz(current: ImportedQuiz | null, next: ImportedQuiz) {
 
 export const useReaderStore = create<ReaderState>()((set) => ({
   materials: [],
+  nextMaterialId: 1,
   practiceReturnIndex: null,
 
   replaceBook: (book, options) =>
-    set(({ materials }) => ({
+    set(({ materials, nextMaterialId }) => ({
+      nextMaterialId: nextMaterialId + 1,
       practiceReturnIndex: null,
       materials: [
         {
-          id: materials.length + 1,
+          id: nextMaterialId,
           book,
           materialName: options?.name?.trim() || book.title,
           bookFileName: options?.fileName ?? "",
@@ -168,6 +173,17 @@ export const useReaderStore = create<ReaderState>()((set) => ({
       return {
         materials: [selected, ...materials.slice(0, index), ...materials.slice(index + 1)],
         practiceReturnIndex: null,
+      };
+    }),
+  removeMaterial: (id) =>
+    set((state) => {
+      const index = state.materials.findIndex((item) => item.id === id);
+      if (index === -1) {
+        return state;
+      }
+      return {
+        materials: state.materials.toSpliced(index, 1),
+        practiceReturnIndex: index === 0 ? null : state.practiceReturnIndex,
       };
     }),
   replaceQuiz: (quiz, materialId) =>

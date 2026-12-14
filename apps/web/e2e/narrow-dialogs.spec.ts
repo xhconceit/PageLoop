@@ -122,20 +122,31 @@ test("从中等窗口拉宽到桌面后，配套文件仍可完整展示两行�
   await expect(page.getByRole("region", { name: "题库预览" })).toContainText(name);
 });
 
-test("矮屏帮助框可滚动正文，始终可以在标题处关闭并回焦", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 435 });
-  await page.goto("/");
-  const help = page.getByRole("button", { name: "使用帮助" });
-  await help.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "使用帮助" });
-  const close = dialog.getByRole("button", { name: "关闭", exact: true });
-  await expect(close).toBeInViewport({ ratio: 1 });
-  await dialog.getByText(/刷新页面会清空/).scrollIntoViewIfNeeded();
+test("矮屏移除教材时可滚动核对长名称，操作始终可见且取消后回焦", async ({ page }) => {
+  const importing = await openImport(page, 435);
+  await importing.getByLabel("同时选择教材和题库").setInputFiles([book, quiz]);
+  const name = "计算机网络与路由选择入门".repeat(16);
+  await importing.getByRole("textbox", { name: "资料名称" }).fill(name);
+  await importing.getByRole("button", { name: "开始学习" }).click();
+  await page.getByRole("link", { name: "首页" }).click();
+  const remove = page.getByRole("button", { name: "移除教材" });
+  await expect(remove).toBeInViewport({ ratio: 1 });
+  await remove.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "确认移除教材？" });
+  const cancel = dialog.getByRole("button", { name: "取消" });
+  await expect(cancel).toBeFocused();
+  await expect(cancel).toBeInViewport({ ratio: 1 });
+  await expect(dialog).toContainText(name);
+  const file = dialog.getByText(/混合题库\.json/);
+  await expect(file).not.toBeInViewport();
+  await cancel.press("Shift+Tab");
+  await page.keyboard.press("End");
+  await expect(file).toBeInViewport({ ratio: 1 });
   await expect(dialog.getByRole("heading")).toBeInViewport({ ratio: 1 });
-  await expect(close).toBeInViewport({ ratio: 1 });
-  await expect(dialog.getByRole("button", { name: "回到资料库" })).toBeInViewport({ ratio: 1 });
-  await close.click();
-  await expect(help).toBeFocused();
+  await expect(cancel).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole("button", { name: "确认移除" })).toBeInViewport({ ratio: 1 });
+  await cancel.click();
+  await expect(remove).toBeFocused();
 });
 
 test("窄屏预览滚至第五题后，表头及标题栏的关闭按钮仍可见", async ({ page }) => {

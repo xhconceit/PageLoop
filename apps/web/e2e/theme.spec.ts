@@ -7,10 +7,10 @@ test("资料库只在顶栏中央标注页面，窄屏仍可通过主题图标�
   await expect(banner.getByText("资料库", { exact: true })).toBeHidden();
   await page.setViewportSize({ width: 320, height: 660 });
   const toggle = banner.getByRole("button", { name: "深色模式" });
+  await expect(toggle).toBeInViewport({ ratio: 1 });
   await expect(toggle.locator("svg")).toBeVisible();
   await toggle.press("Space");
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await expect(banner.getByRole("button", { name: "使用帮助" })).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "导入学习资料" }).click();
   const importing = page.getByText("PageLoop · 导入学习资料", { exact: true });
   await expect(importing).toBeVisible();

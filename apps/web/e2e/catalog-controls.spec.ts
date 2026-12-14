@@ -241,7 +241,7 @@ test("从筛选结果给非最近学习的资料添加题库，原书的作答�
   await expect(page.getByRole("textbox", { name: "我的作答" })).toHaveValue("");
 });
 
-test("导入快捷键、窗口标题与帮助弹窗跟随资料库状态", async ({ page }) => {
+test("导入快捷键更新窗口标题，移除确认期间不再打开导入弹窗", async ({ page }) => {
   await page.goto("/");
   await page.keyboard.press("Control+o");
   const dialog = page.getByRole("dialog", { name: "导入学习资料" });
@@ -250,16 +250,86 @@ test("导入快捷键、窗口标题与帮助弹窗跟随资料库状态", async
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "导入学习资料" })).toBeFocused();
   await expect(page.getByRole("banner")).toContainText("PageLoop · 资料库");
-  const help = page.getByRole("button", { name: "使用帮助" });
-  await help.click();
-  const guide = page.getByRole("dialog", { name: "使用帮助" });
-  await expect(guide).toContainText("双击");
+  await importBook(page, "网络基础", []);
+  await page.getByRole("link", { name: "首页" }).click();
+  const remove = page.getByRole("button", { name: "移除教材" });
+  await remove.click();
+  const confirmation = page.getByRole("dialog", { name: "确认移除教材？" });
+  await expect(confirmation).toContainText("网络基础");
   await page.keyboard.press("Meta+o");
   await expect(dialog).toBeHidden();
-  await guide.getByRole("button", { name: "回到资料库" }).click();
-  await expect(help).toBeFocused();
+  await confirmation.getByRole("button", { name: "取消" }).click();
+  await expect(remove).toBeFocused();
   await page.keyboard.press("Meta+o");
   await expect(dialog).toBeVisible();
+});
+
+test("筛选中移除预览的同名教材，保留另一本的记录并可再次导入", async ({ page }) => {
+  await page.goto("/");
+  const home = page.getByRole("link", { name: "首页" });
+  await importBook(page, "计算机网络", [defaultRoute]);
+  await home.click();
+  await importBook(page, "计算机网络", [hostRoute]);
+  await submitAndAssess(page, "32", "答对");
+  await home.click();
+  await page.getByRole("searchbox").fill("#1");
+  const selected = page.getByRole("region", { name: "所选资料" });
+  const remove = selected.getByRole("button", { name: "移除教材" });
+  await remove.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "确认移除教材？" });
+  await expect(dialog).toContainText("#1 · 计算机网络");
+  await expect(dialog).toContainText("前缀集训.json");
+  await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(remove).toBeFocused();
+  await remove.press("Enter");
+  await dialog.getByRole("button", { name: "确认移除" }).press("Enter");
+  const recent = page.getByRole("region", { name: "最近学习" });
+  await expect(recent).toContainText("已掌握 1 / 1 题");
+  await expect(recent.getByRole("link", { name: "继续阅读与做题" })).toBeFocused();
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
+
+  await importBook(page, "计算机网络", []);
+  await home.click();
+  await expect(page.getByRole("searchbox")).toHaveValue("");
+  const rows = page.getByRole("listbox").getByRole("option");
+  await expect(rows).toContainText(["#3 · 计算机网络", "#2 · 计算机网络"]);
+  await expect(rows.last()).toContainText("已作答 1 题");
+});
+
+test("移除搜索结果中的唯一一本后，可以清空搜索查看其余教材", async ({ page }) => {
+  await page.goto("/");
+  for (const name of ["网络基础", "路由选择", "交换技术"]) {
+    await importBook(page, name, []);
+    await page.getByRole("link", { name: "首页" }).click();
+  }
+  const search = page.getByRole("searchbox");
+  await search.fill("交换");
+  await page.getByRole("button", { name: "移除教材" }).click();
+  await page.getByRole("button", { name: "确认移除" }).click();
+  await expect(search).toBeFocused();
+  await expect(page.getByText("没有找到匹配的教材或题库")).toBeVisible();
+  await search.press("Escape");
+  await expect(page.getByRole("listbox").getByRole("option")).toContainText([
+    "路由选择",
+    "网络基础",
+  ]);
+  await expect(page.getByRole("region", { name: "最近学习" })).toContainText("路由选择");
+});
+
+test("移除最后一本教材返回空资料库，再次导入从头开始", async ({ page }) => {
+  await page.goto("/");
+  await importBook(page, "网络基础", [defaultRoute]);
+  await submitAndAssess(page, "0", "答对");
+  await page.getByRole("link", { name: "首页" }).click();
+  await page.getByRole("button", { name: "移除教材" }).click();
+  const dialog = page.getByRole("dialog", { name: "确认移除教材？" });
+  await expect(dialog).toContainText("原始文件");
+  await dialog.getByRole("button", { name: "确认移除" }).click();
+  await expect(page.getByRole("heading", { name: "从一本教材开始" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "导入学习资料" })).toBeFocused();
+  await importBook(page, "网络基础", [defaultRoute]);
+  await expect(page.getByRole("textbox", { name: "我的作答" })).toHaveValue("");
 });
 
 test("长列表选书后就地打开，返回保持搜索、排序、筛选和滚动位置", async ({ page }) => {

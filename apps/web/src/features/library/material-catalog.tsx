@@ -162,15 +162,15 @@ export default function MaterialCatalog({ materials }: { materials: LibraryMater
     setFilter,
     sort,
     setSort,
-  } = useCatalogView(materials.length);
+  } = useCatalogView();
   const [choice, setChoice] = useState<number | null>(null);
   const navigate = useNavigate();
   const entries = useMemo(() => {
     const labelFor = materialLabels(materials);
     return materials.map((material) => catalogEntry(material, labelFor(material)));
   }, [materials]);
-  const visible = visibleEntries(entries, search, filter, sort);
   const multiple = entries.length > 1;
+  const visible = multiple ? visibleEntries(entries, search, filter, sort) : entries;
   const selected =
     visible.find(({ material }) => material.id === choice) ??
     visible.find(({ material }) => material === materials[0]) ??

@@ -142,6 +142,49 @@ describe("useReaderStore", () => {
     ]);
   });
 
+  it("只移除指定的同名教材，保留其余教材的最近打开顺序和学习记录", () => {
+    const store = useReaderStore.getState();
+    const options = { fileName: "路由.txt", quiz: routingQuiz };
+    store.replaceBook(routingBook, options);
+    store.selectSection(1);
+    store.updateDraft(2, "保留草稿");
+    store.toggleTextMark("highlight", { start: 0, end: 4 });
+    store.saveNote(null, "保留笔记");
+    store.replaceBook(routingBook, options);
+    store.saveNote(null, "移除这份");
+    store.replaceBook(switchingBook);
+    store.removeMaterial(2);
+
+    expect(useReaderStore.getState().materials).toMatchObject([
+      { id: 3, book: switchingBook },
+      {
+        id: 1,
+        quiz: routingQuiz,
+        selectedSectionIndex: 1,
+        practice: { answers: { 2: { draft: "保留草稿" } } },
+        marks: { 1: { highlight: [{ start: 0, end: 4 }] } },
+        notes: [{ content: "保留笔记" }],
+      },
+    ]);
+  });
+
+  it("移除教材后导入不会重用编号，过期的移除和更换题库请求不会影响新教材", () => {
+    const store = useReaderStore.getState();
+    store.replaceBook(routingBook);
+    store.replaceBook(switchingBook);
+    store.removeMaterial(1);
+    store.replaceBook(routingBook);
+    expect(useReaderStore.getState().materials.map((item) => item.id)).toEqual([3, 2]);
+
+    store.removeMaterial(3);
+    store.removeMaterial(2);
+    expect(useReaderStore.getState().materials).toEqual([]);
+    store.replaceBook(routingBook);
+    store.replaceQuiz(routingQuiz, 1);
+    store.removeMaterial(1);
+    expect(useReaderStore.getState().materials).toMatchObject([{ id: 4, quiz: null }]);
+  });
+
   it("给选中资料换题库不会改变最近打开顺序或清空另一本书的练习", () => {
     const { replaceBook, replaceQuiz, updateDraft } = useReaderStore.getState();
     replaceBook(routingBook);
@@ -280,6 +323,23 @@ describe("笔记编辑与练习位置", () => {
     store.visitNote(note);
     store.resumePractice();
     expect(useReaderStore.getState().materials[0]?.selectedSectionIndex).toBe(1);
+  });
+
+  it("移除其他教材保留练习返回位置，移除当前教材后不把返回位置带到下一本", () => {
+    const store = useReaderStore.getState();
+    store.selectSection(1);
+    store.replaceBook(switchingBook);
+    store.replaceBook(book, options);
+    const note = addSectionNote(1, "匹配规则");
+    store.selectSection(0);
+    store.visitNote(note);
+
+    store.removeMaterial(2);
+    expect(useReaderStore.getState().practiceReturnIndex).toBe(0);
+    store.removeMaterial(3);
+    expect(useReaderStore.getState().practiceReturnIndex).toBeNull();
+    store.resumePractice();
+    expect(useReaderStore.getState().materials).toMatchObject([{ id: 1, selectedSectionIndex: 1 }]);
   });
 
   it("切换教材会清除临时返回位置，再次打开时保留笔记所在的阅读小节", () => {

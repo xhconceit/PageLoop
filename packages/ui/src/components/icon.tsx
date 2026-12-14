@@ -17,6 +17,7 @@ import {
   SquareCheckBig,
   SquareMenu,
   Sun,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
@@ -35,6 +36,7 @@ const icons = {
   "chevron-right": ChevronRight,
   "chevron-down": ChevronDown,
   plus: Plus,
+  trash: Trash2,
   upload: Upload,
   file: File,
   info: Info,

@@ -22,6 +22,7 @@ import { BookCover } from "./book-cover";
 import { practiceTarget } from "./practice-target";
 import { QuizQuestionTable } from "./quiz-question-table";
 import { QuizReplacementDialog } from "./quiz-replacement-dialog";
+import { RemoveMaterialDialog } from "./remove-material-dialog";
 
 type Summary = ReturnType<typeof practiceSummary>;
 
@@ -172,30 +173,33 @@ export function CurrentMaterial({ material, label, summary, recent, multiple, re
         aria-label={context}
         className="bg-practice-surface border-control-border xs:grid-cols-4 grid grid-cols-3 items-center gap-2.5 rounded-lg border p-4 sm:min-h-45 sm:gap-x-5.5 sm:gap-y-4 sm:px-6 sm:py-5 md:px-7 lg:px-9 xl:px-11"
       >
+        <div className="col-span-full -my-1.5 flex min-w-0 items-center justify-between gap-2">
+          <p className="text-muted-foreground text-xxs flex min-w-0 items-center gap-2 font-semibold">
+            <span className="shrink-0">{context}</span>
+            <span aria-hidden="true">·</span>
+            <span className="truncate" title={label}>
+              {label}
+            </span>
+          </p>
+          <RemoveMaterialDialog material={material} label={label} disabled={loading} />
+        </div>
         <div className="contents min-w-0 sm:col-span-3 sm:block">
-          <div className="xs:col-span-3 col-span-2 min-w-0">
-            <p className="text-muted-foreground text-xxs flex items-center gap-2 font-semibold">
-              <span className="shrink-0">{context}</span>
-              <span aria-hidden="true">·</span>
-              <span className="truncate" title={label}>
-                {label}
-              </span>
-            </p>
-            {/* 切换资料时为小节标题预留两行，避免列表和双击目标移位。 */}
-            <h2
-              data-multiple={multiple || undefined}
-              className="font-display mt-1.5 line-clamp-2 text-4xl text-balance wrap-anywhere sm:data-multiple:min-h-18.5 sm:data-multiple:content-center lg:data-multiple:min-h-22.5 xl:data-multiple:min-h-24"
-              title={sectionTitle}
-            >
-              {sectionTitle}
-            </h2>
-          </div>
+          {/* 切换资料时为小节标题预留两行，避免列表和双击目标移位。 */}
+          <h2
+            data-multiple={multiple || undefined}
+            className="font-display xs:col-span-3 col-span-2 line-clamp-2 min-w-0 text-4xl text-balance wrap-anywhere sm:data-multiple:min-h-18.5 sm:data-multiple:content-center lg:data-multiple:min-h-22.5 xl:data-multiple:min-h-24"
+            title={sectionTitle}
+          >
+            {sectionTitle}
+          </h2>
           <RecentProgress material={material} summary={summary} multiple={multiple} />
         </div>
         <div className="col-span-full min-w-0 sm:col-span-3">
           <div className="flex flex-wrap items-center gap-x-1 gap-y-1 md:gap-x-3">
             <Button asChild className="px-3">
-              <MaterialLink materialId={id}>{readingAction(recent, quiz)}</MaterialLink>
+              <MaterialLink id="library-open" materialId={id}>
+                {readingAction(recent, quiz)}
+              </MaterialLink>
             </Button>
             {target ? (
               <Button asChild variant="secondary" className="px-3">
@@ -237,7 +241,7 @@ export function CurrentMaterial({ material, label, summary, recent, multiple, re
             </div>
           </div>
         </div>
-        <div className="-col-start-2 row-start-1 grid place-items-center sm:row-end-3">
+        <div className="-col-start-2 row-start-2 grid place-items-center sm:row-end-4">
           <BookCover id={id} title={book.title} />
         </div>
       </section>

@@ -13,8 +13,7 @@ async function openDesktop(page: Page) {
   await page.goto("/");
 }
 
-async function openReader(page: Page) {
-  await openDesktop(page);
+async function importBook(page: Page) {
   await page.getByRole("button", { name: "导入学习资料" }).click();
   await page.getByLabel("教材文件", { exact: true }).setInputFiles({
     name: "路由.txt",
@@ -25,19 +24,28 @@ async function openReader(page: Page) {
   await expect(page.getByRole("article")).toBeVisible();
 }
 
-test("macOS 桌面端的遮罩从标题栏下方开始，点击遮罩仍可关闭帮助", async ({ page }) => {
+async function openRemoval(page: Page) {
+  await importBook(page);
+  await page.getByRole("link", { name: "首页" }).click();
+  const remove = page.getByRole("button", { name: "移除教材" });
+  await remove.click();
+  await expect(page.getByRole("dialog", { name: "确认移除教材？" })).toBeVisible();
+  return remove;
+}
+
+test("macOS 桌面端的遮罩从标题栏下方开始，点击遮罩取消移除教材", async ({ page }) => {
   await openDesktop(page);
-  const help = page.getByRole("button", { name: "使用帮助" });
   const bottom = await page.getByRole("banner").evaluate((el) => el.getBoundingClientRect().bottom);
-  await help.click();
+  const remove = await openRemoval(page);
   const overlay = page.locator('[data-slot="dialog-overlay"]');
   await expect(overlay).toHaveCSS("top", `${bottom}px`);
   await overlay.click({ position: { x: 8, y: 8 } });
-  await expect(help).toBeFocused();
+  await expect(remove).toBeFocused();
 });
 
 test("macOS 桌面端拖动和双击标题栏时保留笔记草稿与输入焦点", async ({ page }) => {
-  await openReader(page);
+  await openDesktop(page);
+  await importBook(page);
   const add = page.getByRole("button", { name: "记笔记", exact: true });
   await add.click();
   const input = page.getByRole("textbox", { name: "笔记内容" });
@@ -55,7 +63,8 @@ test("macOS 桌面端拖动和双击标题栏时保留笔记草稿与输入焦�
 });
 
 test("macOS 桌面端的学习抽屉紧贴标题栏下沿并铺满剩余高度", async ({ page }) => {
-  await openReader(page);
+  await openDesktop(page);
+  await importBook(page);
   await page.getByRole("button", { name: "笔记", exact: true }).click();
   const drawer = page.getByRole("dialog", { name: "学习工具" });
   await expect(drawer).toBeVisible();
@@ -65,11 +74,10 @@ test("macOS 桌面端的学习抽屉紧贴标题栏下沿并铺满剩余高度",
 
 test("macOS 浏览器中的遮罩仍覆盖整个页面", async ({ page }) => {
   await page.goto("/");
-  const help = page.getByRole("button", { name: "使用帮助" });
-  await help.click();
+  const remove = await openRemoval(page);
   const overlay = page.locator('[data-slot="dialog-overlay"]');
   await expect(overlay).toHaveCSS("top", "0px");
   await overlay.click({ position: { x: 400, y: 22 } });
   await expect(overlay).toBeHidden();
-  await expect(help).toBeFocused();
+  await expect(remove).toBeFocused();
 });
