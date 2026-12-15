@@ -175,6 +175,51 @@ describe("按教材保存和恢复", () => {
   });
 });
 
+describe("独立章节学习记录", () => {
+  const source = quizSource.replaceAll("1.2 最长前缀匹配", "上册 · 网络及信息安全知识点总结");
+  const read = async (digest: string) =>
+    new TextEncoder().encode(digest === bookDigest ? bookSource : source);
+  const independent = { activeGroup: 2, pages: { 2: 3 } };
+  const practice = { ...record.progress.practice, pages: { 3: 1 }, independent };
+  const progress = { ...record.progress, version: 3, practice };
+
+  it("重建自定义章节、教材内题序与原题号作答，再次保存保持一致", async () => {
+    const saved = { ...record, progress };
+    const material = await restoreMaterial(saved, read);
+    expect(material.quiz?.questions[3]).toMatchObject({ sectionStartLine: null, groupNumber: 2 });
+    expect(material.practice).toEqual(practice);
+    expect(material.selectedSectionIndex).toBe(1);
+    expect(
+      await encodeMaterial(material, async (blob) =>
+        (await blob.text()) === bookSource ? bookDigest : quizDigest,
+      ),
+    ).toEqual(saved);
+  });
+
+  it.each([
+    ["题库章节不存在", { ...independent, activeGroup: 4 }],
+    ["题库章节页码越界", { ...independent, pages: { 2: 5 } }],
+    ["把教材起始行当作题库章节", { ...independent, pages: { 3: 1 } }],
+    ["未指定当前章节", { pages: {} }],
+  ])("拒绝%s", async (_name, invalid) => {
+    const bad = { ...progress, practice: { ...practice, independent: invalid } };
+    await expect(restoreMaterial({ ...record, progress: bad }, read)).rejects.toThrow(/学习记录/);
+  });
+
+  it("全是独立题目时不允许恢复到跟随教材的位置", async () => {
+    const bad = {
+      ...progress,
+      practice: { pages: {}, answers: {}, independent: { activeGroup: null, pages: {} } },
+    };
+    const all = source.replaceAll("1.1 默认路由", "序言");
+    await expect(
+      restoreMaterial({ ...record, progress: bad }, async (digest) =>
+        new TextEncoder().encode(digest === bookDigest ? bookSource : all),
+      ),
+    ).rejects.toThrow(/学习记录/);
+  });
+});
+
 describe("拒绝不完整或错位的学习记录", () => {
   const { progress } = record;
   const { answers } = progress.practice;

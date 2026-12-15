@@ -30,7 +30,8 @@ function useReaderFocus() {
         current.id === target?.id &&
         current.selectedSectionIndex === target.selectedSectionIndex &&
         current.quiz === target.quiz &&
-        current.practice.pages === target.practice.pages
+        current.practice.pages === target.practice.pages &&
+        current.practice.independent === target.practice.independent
       ) {
         focus();
       }
@@ -63,7 +64,8 @@ export function useReadingNavigation({
     typeof reviewPage === "number"
       ? quiz?.questions.find((item) => item.number === reviewPage)
       : undefined;
-  const target = reviewing ?? question;
+  const active = reviewing ?? question;
+  const target = active?.sectionStartLine === null ? undefined : active;
   // 翻阅其他小节时保留返回入口。原题开始重答或改评后，上次回看的入口随之失效。
   const pendingReturn = useReaderStore((state) =>
     source && state.materials[0]?.practice.answers[source.number] === source.answer

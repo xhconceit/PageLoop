@@ -43,27 +43,57 @@ test("从最近学习添加题库后，可在配套文件中核对题数和每�
   await expect(secondQuestion.getByText("1.2 最长前缀匹配", { exact: true })).toBeVisible();
 });
 
-test("更换题库失败时报告未匹配题目的序号与小节，保留原配套文件和题目", async ({ page }) => {
-  const wrongSection = "1.2 最短前缀匹配";
+test("更换题库后预览同时保留教材小节和独立练习的原章节名", async ({ page }) => {
+  const section = "上册 · 网络及信息安全知识点总结";
   const replace = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "更换题库" }).press("Enter");
   await (await replace).setFiles({
-    name: "小节错误.json",
+    name: "混合章节.json",
     mimeType: "application/json",
     buffer: Buffer.from(
       JSON.stringify({
         questions: [
           { section: "1.1 默认路由", prompt: "第一道新题", referenceAnswer: "答案一" },
-          { section: wrongSection, prompt: "第二道新题", referenceAnswer: "答案二" },
+          { section, prompt: "第二道新题", referenceAnswer: "答案二" },
+        ],
+      }),
+    ),
+  });
+  const quiz = page.getByRole("button", { name: /混合章节\.json/ });
+  await expect(quiz).toContainText("独立 1 题");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await quiz.press("Enter");
+  const preview = page.getByRole("region", { name: "题库预览" });
+  await expect(preview).toContainText("1 题已关联教材，1 题按题库章节独立练习。");
+  const table = preview.getByRole("table", { name: "题目与练习分组" });
+  const first = table.getByRole("row").filter({ hasText: "第一道新题" });
+  const second = table.getByRole("row").filter({ hasText: "第二道新题" });
+  await expect(first).toContainText("1.1 默认路由");
+  await expect(first).not.toContainText("独立练习");
+  await expect(second).toContainText(section);
+  await expect(second).toContainText("独立练习");
+});
+
+test("更换题库失败时报告题号和错误字段，保留原配套文件和题目", async ({ page }) => {
+  const replace = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "更换题库" }).press("Enter");
+  await (await replace).setFiles({
+    name: "缺少题干.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        questions: [
+          { section: "1.1 默认路由", prompt: "第一道新题", referenceAnswer: "答案一" },
+          { section: "1.2 最短前缀匹配", prompt: "", referenceAnswer: "答案二" },
         ],
       }),
     ),
   });
   const error = page.getByRole("alert");
   await expect(error).toContainText(/第\s*2\s*题/);
-  await expect(error).toContainText(wrongSection);
+  await expect(error).toContainText("prompt");
   const change = page.getByRole("button", { name: "更换题库" });
-  await expect(change).toHaveAccessibleDescription(/第\s*2\s*题.*最短前缀匹配/);
+  await expect(change).toHaveAccessibleDescription(/第\s*2\s*题.*prompt/);
   await expect(change).toBeFocused();
   await page.getByRole("button", { name: /路由选择入门\.json/ }).click();
   const table = page.getByRole("table", { name: "题目与教材小节" });

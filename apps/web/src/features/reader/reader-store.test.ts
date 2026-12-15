@@ -49,6 +49,51 @@ describe("useReaderStore", () => {
     useReaderStore.setState(useReaderStore.getInitialState());
   });
 
+  it("独立练习不改变教材位置，教材翻节不打断作答，同号的两种章节各记题序", () => {
+    const store = useReaderStore.getState();
+    const extra = (number: number) => ({
+      section: "课后思考",
+      sectionStartLine: null,
+      groupNumber: 3,
+      number,
+      prompt: "理由？",
+      referenceAnswer: "答",
+    });
+    const quiz = {
+      fileName: "练习.json",
+      questions: [...routingQuiz.questions.slice(0, 2), extra(3), extra(4)],
+    };
+    store.replaceBook(routingBook, { fileName: "教材.txt", quiz });
+    store.jumpToQuestion(1);
+    store.selectSection(1);
+    store.jumpToQuestion(3);
+    store.selectQuestion(2);
+    store.updateDraft(4, "草稿");
+    expect(useReaderStore.getState().materials[0]).toMatchObject({
+      selectedSectionIndex: 1,
+      practice: {
+        pages: { 3: 1 },
+        independent: { activeGroup: 3, pages: { 3: 2 } },
+        answers: { 4: { draft: "草稿" } },
+      },
+    });
+    store.selectSection(0);
+    const current = useReaderStore.getState().materials[0];
+    expect(current && activeQuestion(current)?.number).toBe(4);
+    store.submitAnswer(4);
+    store.assessAnswer(4, "incorrect");
+    store.jumpToQuestion(2);
+    store.updateDraft(4, "过期操作");
+    const linked = useReaderStore.getState().materials[0];
+    expect(linked && activeQuestion(linked)?.number).toBe(2);
+    expect(linked?.selectedSectionIndex).toBe(1);
+    expect(linked?.practice.answers[4]).toMatchObject({
+      submitted: "草稿",
+      result: "incorrect",
+      draft: "",
+    });
+  });
+
   it("按原题号跳转到交错排列的题目，恢复小节内页码且不清空其他小节草稿", () => {
     const { replaceBook, jumpToQuestion, updateDraft } = useReaderStore.getState();
     replaceBook(routingBook, { fileName: "路由.txt", quiz: routingQuiz });

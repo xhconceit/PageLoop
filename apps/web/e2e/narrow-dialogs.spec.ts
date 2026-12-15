@@ -49,7 +49,7 @@ test("小窗导入与展开格式示例时校验状态和开始操作始终可�
   await expect(page.getByRole("article")).toContainText("1.1 默认路由");
 });
 
-test("小窗校验错误自动露出，紧跟不匹配的题库，移除题库后可以继续", async ({ page }) => {
+test("小窗校验错误自动露出，紧跟格式错误的题库，移除题库后可以继续", async ({ page }) => {
   const dialog = await openImport(page, 480);
   const start = dialog.getByRole("button", { name: "开始学习" });
   await dialog.getByLabel("教材文件", { exact: true }).setInputFiles({
@@ -58,9 +58,16 @@ test("小窗校验错误自动露出，紧跟不匹配的题库，移除题库�
     buffer: Buffer.from("1.1 默认路由\n只有一节"),
   });
   await expect(start).toBeEnabled();
-  await dialog.getByLabel("配套题库", { exact: true }).setInputFiles(quiz);
+  await dialog.getByLabel("配套题库", { exact: true }).setInputFiles({
+    name: "未填章节.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({ questions: [{ section: " ", prompt: "问题", referenceAnswer: "答案" }] }),
+    ),
+  });
   const alert = dialog.getByRole("alert");
-  await expect(alert).toContainText("1.2 最长前缀匹配");
+  await expect(alert).toContainText("第 1 题");
+  await expect(alert).toContainText("section");
   await expect(alert).toBeInViewport({ ratio: 1 });
   await expect(start).toBeDisabled();
   await expect(start).toBeInViewport({ ratio: 1 });
@@ -71,6 +78,31 @@ test("小窗校验错误自动露出，紧跟不匹配的题库，移除题库�
   await dialog.getByRole("button", { name: "移除配套题库" }).click();
   await expect(alert).toBeHidden();
   await expect(start).toBeEnabled();
+});
+
+test("矮屏导入自定义章节时可直接看到独立练习提示，PDF 预览不显示虚构的页码", async ({ page }) => {
+  const dialog = await openImport(page, 480);
+  const section = "上册 · 网络及信息安全知识点总结";
+  await dialog.getByLabel("教材文件", { exact: true }).setInputFiles(example(".pdf"));
+  await dialog.getByLabel("配套题库", { exact: true }).setInputFiles({
+    name: "网络及信息安全知识点总结-上册-章节练习.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({ questions: [{ section, prompt: "题干", referenceAnswer: "答案" }] }),
+    ),
+  });
+  const summary = "1 题按题库章节独立练习。";
+  await expect(dialog.getByText(summary)).toBeInViewport({ ratio: 1 });
+  const start = dialog.getByRole("button", { name: "开始学习" });
+  await expect(start).toBeInViewport({ ratio: 1 });
+  await start.press("Enter");
+  await page.getByRole("link", { name: "首页" }).click();
+  await page.getByRole("button", { name: /上册-章节练习\.json/ }).press("Enter");
+  const preview = page.getByRole("region", { name: "题库预览" });
+  await expect(preview).toContainText(summary);
+  const location = preview.getByRole("cell").filter({ hasText: section });
+  await expect(location).toHaveText(`独立练习${section}`);
+  await expectUnclipped(location);
 });
 
 test("窄屏复用菜单保留完整的题库名和版本号，移除和重新选择在下一行", async ({ page }) => {

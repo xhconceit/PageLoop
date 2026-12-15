@@ -17,26 +17,32 @@ const digest = (bytes) => hash("sha256", bytes);
 async function pack(sourceRevision, nextMaterialId, books = []) {
   const zip = new JSZip();
   const objects = new Map();
-  function source(extension) {
+  function source(extension, override) {
     const fileName = `路由选择入门.${extension}`;
-    const bytes = readFileSync(new URL(`examples/${fileName}`, root));
+    const bytes = override ?? readFileSync(new URL(`examples/${fileName}`, root));
     const key = digest(bytes);
     objects.set(key, bytes);
     return { fileName, digest: key };
   }
-  const materials = books.map(({ id, format, quiz, index, answers = {}, notes = [] }) => ({
-    id,
-    materialName: "路由选择入门",
-    book: source(format),
-    quiz: quiz ? source("json") : null,
-    progress: {
-      version: notes.some((note) => note.area) ? 2 : 1,
-      selectedSectionIndex: index,
-      marks: {},
-      notes,
-      practice: { answers, pages: {} },
+  const materials = books.map(
+    ({ id, format, quiz, index, answers = {}, notes = [], pages = {}, independent }) => {
+      const quizBytes = typeof quiz === "object" ? Buffer.from(JSON.stringify(quiz)) : undefined;
+      const noteVersion = notes.some((note) => note.area) ? 2 : 1;
+      return {
+        id,
+        materialName: "路由选择入门",
+        book: source(format),
+        quiz: quiz ? source("json", quizBytes) : null,
+        progress: {
+          version: independent ? 3 : noteVersion,
+          selectedSectionIndex: index,
+          marks: {},
+          notes,
+          practice: { answers, pages, independent },
+        },
+      };
     },
-  }));
+  );
   const library = Buffer.from(JSON.stringify({ version: 1, nextMaterialId, materials }));
   const manifest = JSON.stringify({
     format: "pageloop-backup",
@@ -226,6 +232,29 @@ await accept("PDF 图片摘录和整页笔记", await pack(21, 11, formats.with(
 await reject(
   "图片摘录页码越界",
   await pack(22, 11, [{ ...illustrated, notes: [{ ...clip, sectionIndex: 2 }] }]),
+);
+// 第 2 页和第 2 题开头的自定义章节各有一份进度，试读时两者不能混用。
+const mixed = {
+  ...illustrated,
+  quiz: {
+    questions: [
+      { section: "第 2 页", prompt: "选择依据？", referenceAnswer: "最长匹配" },
+      { section: "课后复习", prompt: "选 /16 还是 /24？", referenceAnswer: "/24" },
+      { section: "课后复习", prompt: "为什么？", referenceAnswer: "/24 的前缀更长" },
+    ],
+  },
+  pages: { 2: 1 },
+  independent: { activeGroup: 2, pages: { 2: 2 } },
+};
+const following = { ...mixed, id: 4, independent: { activeGroup: null, pages: { 2: 1 } } };
+await accept("PDF 页码、独立章节与图片摘录", await pack(23, 11, [mixed, following]));
+await reject(
+  "独立章节组内题序越界",
+  await pack(24, 11, [{ ...mixed, independent: { activeGroup: 2, pages: { 2: 3 } } }]),
+);
+await reject(
+  "使用非首题题号作为独立章节编号",
+  await pack(25, 11, [{ ...mixed, independent: { activeGroup: 3, pages: {} } }]),
 );
 const shared = fixture("valid");
 await accept("同名书共享教材和题库", shared);

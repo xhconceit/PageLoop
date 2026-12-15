@@ -15,11 +15,22 @@ export type PracticeAnswer = {
 export type PracticeSession = {
   // 页码按小节起始行保存，从 1 开始。作答始终使用整份题库的原题号。
   pages: Record<number, number>;
+  // 自定义章节按组内第一题的原题号索引。activeGroup 为 null 时练习跟随教材。
+  independent?: { activeGroup: number | null; pages: Record<number, number> };
   answers: Record<number, PracticeAnswer>;
 };
 
-export function createPracticeSession(): PracticeSession {
-  return { pages: {}, answers: {} };
+export function createPracticeSession(
+  questions: QuizQuestion[] = [],
+  startLine?: number,
+): PracticeSession {
+  const session: PracticeSession = { pages: {}, answers: {} };
+  const first = questions.find((question) => question.sectionStartLine === null);
+  if (first) {
+    const linked = questions.some((question) => question.sectionStartLine === startLine);
+    session.independent = { activeGroup: linked ? null : first.groupNumber, pages: {} };
+  }
+  return session;
 }
 
 export function practiceProgress(session: PracticeSession) {

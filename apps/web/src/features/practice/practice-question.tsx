@@ -37,7 +37,7 @@ export type AnswerProps<T extends QuizQuestion> = {
 };
 
 type QuestionProps = {
-  location: string;
+  location: string | null;
   heading: Ref<HTMLHeadingElement>;
   question: QuizQuestion;
   questions: QuizQuestion[];
@@ -62,7 +62,7 @@ export function PracticeQuestion({
   const { number, prompt } = question;
   const answer = answers[number];
   const comparing = !("answer" in question) && isReviewing(answer);
-  const read = (
+  const read = location && (
     <Button
       type="button"
       variant="link"
@@ -83,10 +83,14 @@ export function PracticeQuestion({
           {comparing ? " · 自评对照" : ""}
         </span>
         <span aria-hidden="true" className="bg-muted-foreground/50 size-0.75 rounded-full" />
-        <span>
-          <span className="hidden sm:inline">教材</span>
-          {location}
-        </span>
+        {location ? (
+          <span>
+            <span className="hidden sm:inline">教材</span>
+            {location}
+          </span>
+        ) : (
+          <span>独立练习</span>
+        )}
         <div className="ml-auto min-w-0">
           <QuestionPicker number={number} questions={questions} answers={answers} onJump={onJump} />
         </div>

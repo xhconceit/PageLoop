@@ -16,7 +16,7 @@ import quizTemplate from "../../../../../examples/路由选择入门-混合题�
 import type { AppShellContext } from "../../layouts/app-shell";
 import { useReaderStore } from "../reader/reader-store";
 import { BatchPicker, FilePicker } from "./file-picker";
-import { bookLength, quizTypeNames, savedFiles } from "./prepare-import";
+import { bookLength, independentSummary, quizTypeNames, savedFiles } from "./prepare-import";
 import { useImportDraft } from "./use-import-draft";
 
 export function ImportDialog({ children }: { children: ReactElement }) {
@@ -140,6 +140,11 @@ function ImportForm({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
+// 只在独立练习提示首次出现时滚动，编辑资料名称时保留当前位置。
+function revealGrouping(element: HTMLSpanElement | null) {
+  element?.scrollIntoView({ block: "nearest" });
+}
+
 function ImportPickers({
   draft,
 }: {
@@ -150,6 +155,7 @@ function ImportPickers({
   // 输入资料名和拖放文件期间复用已有教材、题库列表及其同名编号。
   const { savedBooks, savedQuizzes } = useMemo(() => savedFiles(materials), [materials]);
   const unit = book?.format === "PDF" ? "页码" : "小节";
+  const independent = quiz && independentSummary(quiz.questions);
   return (
     <>
       <FilePicker
@@ -175,6 +181,11 @@ function ImportPickers({
             <>
               已校验 {quiz.questions.length} 道题目
               <span className="inline-block">（{quizTypeNames(quiz.questions)}）</span>
+              {independent ? (
+                <span ref={revealGrouping} className="block scroll-mb-2">
+                  {independent.description}
+                </span>
+              ) : null}
             </>
           ) : (
             "选填，支持 JSON 文件"
@@ -193,11 +204,10 @@ function ImportPickers({
           <summary className="hover:text-brand-accent focus-visible:outline-brand-accent ml-2.5 inline-block cursor-pointer underline underline-offset-2">
             查看题库格式示例
           </summary>
-          {book?.format === "PDF" ? (
-            <p className="mt-2">
-              PDF 题目的 section 可填页码（如「第 1 页」）或目录中的完整小节标题。扫描页请填页码。
-            </p>
-          ) : null}
+          <p className="mt-2">
+            section 可填教材的完整小节标题或 PDF 页码（如「第 1 页」）。
+            也可以自定义章节名，无法唯一匹配教材的题目会按章节名分组，供你独立练习。
+          </p>
           <pre className="bg-practice-surface mt-2 rounded-sm p-3 font-mono wrap-anywhere whitespace-pre-wrap">
             {quizExample.trim()}
           </pre>

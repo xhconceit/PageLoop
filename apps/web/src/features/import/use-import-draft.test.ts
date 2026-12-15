@@ -95,7 +95,7 @@ describe("导入弹窗草稿", () => {
     expect(result.current.ready).toBe(true);
   });
 
-  it("先选题库时等待教材，更换教材后重新校验，移除不匹配的题库后可以单独导入教材", async () => {
+  it("先选题库时等待教材，换书后保留独立练习，移除格式错误的题库后可单独导入教材", async () => {
     const { result } = renderHook(useImportDraft);
     await act(() => result.current.select({ quiz: new File([routingQuiz], "习题.json") }));
     expect(result.current.ready).toBe(false);
@@ -105,9 +105,17 @@ describe("导入弹窗草稿", () => {
 
     const excerpt = new File(["1.1 默认路由\n正文"], "节选.txt");
     await act(() => result.current.select({ book: excerpt }));
-    expect(result.current.error).toContain("1.2 最长前缀匹配");
-    expect(result.current.ready).toBe(false);
+    expect(result.current.ready).toBe(true);
+    expect(result.current.quiz?.questions[1]).toMatchObject({
+      section: "1.2 最长前缀匹配",
+      sectionStartLine: null,
+      groupNumber: 2,
+    });
     expect(result.current.name).toBe("节选");
+    await act(() => result.current.select({ quiz: new File(["{}"], "错误.json") }));
+    expect(result.current.error).toContain("questions");
+    expect(result.current.errorField).toBe("quiz");
+    expect(result.current.ready).toBe(false);
     await act(() => result.current.select({ quiz: null }));
     expect(result.current.quiz).toBeNull();
     expect(result.current.error).toBe("");
@@ -141,8 +149,13 @@ describe("导入弹窗草稿", () => {
     expect(result.current.ready).toBe(true);
 
     await act(() => result.current.selectMultiple([new File(["1.1 默认路由\n正文"], "路由.txt")]));
-    expect(result.current.error).toContain("1.2 最长前缀匹配");
-    expect(result.current.ready).toBe(false);
+    expect(result.current.error).toBe("");
+    expect(result.current.ready).toBe(true);
+    expect(result.current.quiz?.questions[1]).toMatchObject({
+      section: "1.2 最长前缀匹配",
+      sectionStartLine: null,
+      groupNumber: 2,
+    });
     await act(() => result.current.select({ book }));
     expect(result.current.quiz?.questions[1]?.sectionStartLine).toBe(3);
     expect(result.current.quiz?.source).toBe(routingQuiz);

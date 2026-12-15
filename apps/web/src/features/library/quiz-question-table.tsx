@@ -1,8 +1,17 @@
-import { questionTypeLabel } from "@pageloop/quiz";
+import { type QuizQuestion, questionTypeLabel } from "@pageloop/quiz";
 import type { ImportedQuiz } from "../import/prepare-import";
 
-export function QuizQuestionTable({ quiz, isPdf }: { quiz: ImportedQuiz; isPdf: boolean }) {
-  const location = isPdf ? "教材页码" : "教材小节";
+function sourceLabel(question: QuizQuestion, isPdf: boolean) {
+  if (question.sectionStartLine === null) {
+    return "独立练习";
+  }
+  const page = isPdf ? `第 ${question.sectionStartLine} 页` : null;
+  return page !== question.section ? page : null;
+}
+
+type TableProps = { quiz: ImportedQuiz; isPdf: boolean; location: string };
+
+export function QuizQuestionTable({ quiz, isPdf, location }: TableProps) {
   return (
     <table aria-label={`题目与${location}`} className="mt-3 w-full text-left text-sm">
       <thead className="bg-background text-muted-foreground border-control-border sticky top-0 border-b text-xs">
@@ -20,7 +29,7 @@ export function QuizQuestionTable({ quiz, isPdf }: { quiz: ImportedQuiz; isPdf: 
       </thead>
       <tbody>
         {quiz.questions.map((question) => {
-          const page = isPdf ? `第 ${question.sectionStartLine} 页` : null;
+          const source = sourceLabel(question, isPdf);
           return (
             <tr key={question.number} className="border-control-border border-t align-top">
               <th scope="row" className="py-2 pr-3 font-normal">
@@ -33,8 +42,8 @@ export function QuizQuestionTable({ quiz, isPdf }: { quiz: ImportedQuiz; isPdf: 
                 <span>{question.prompt}</span>
               </td>
               <td className="py-2 wrap-anywhere">
-                {page && page !== question.section ? (
-                  <span className="text-muted-foreground text-xxs mb-0.5 block">{page}</span>
+                {source ? (
+                  <span className="text-muted-foreground text-xxs mb-0.5 block">{source}</span>
                 ) : null}
                 {question.section}
               </td>

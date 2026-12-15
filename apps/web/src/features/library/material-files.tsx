@@ -10,7 +10,12 @@ import {
   DialogTrigger,
 } from "@pageloop/ui/components/dialog";
 import { Icon } from "@pageloop/ui/components/icon";
-import { bookDescription, type ImportedQuiz, quizTypeNames } from "../import/prepare-import";
+import {
+  bookDescription,
+  type ImportedQuiz,
+  independentSummary,
+  quizTypeNames,
+} from "../import/prepare-import";
 import type { LibraryMaterial } from "../reader/reader-store";
 import { readingPosition } from "./catalog-entries";
 import { MaterialLink } from "./material-link";
@@ -35,7 +40,6 @@ export function MaterialFiles({
 }: MaterialFilesProps) {
   const { id, book, bookFileName, quiz } = material;
   const isPdf = book.format === "PDF";
-  const location = isPdf ? "页码或标题" : "小节";
   return (
     <section aria-labelledby="files-title">
       <FilesHeading error={error} errorId={errorId} onDismiss={onDismiss} />
@@ -56,7 +60,7 @@ export function MaterialFiles({
             aria-describedby={error ? errorId : undefined}
           >
             <Icon name="square-menu" size="xl" className="mx-1" />
-            <FileInfo name="添加配套题库" description={`选择与教材${location}匹配的 JSON 文件`} />
+            <FileInfo name="添加配套题库" description="选择 JSON 文件，章节不同也可练习" />
             <Icon name="plus" />
           </button>
         )}
@@ -124,16 +128,27 @@ function FileInfo({ name, description }: { name: string; description: string }) 
 
 function QuizPreview({ quiz, isPdf }: { quiz: ImportedQuiz; isPdf: boolean }) {
   const description = quizTypeNames(quiz.questions);
+  const independent = independentSummary(quiz.questions);
+  const location = independent ? "练习分组" : `教材${isPdf ? "页码" : "小节"}`;
   return (
     <Dialog>
       <DialogTrigger className={fileCard}>
         <Icon name="square-menu" size="xl" className="text-foreground mx-1" />
         <FileInfo name={quiz.fileName} description={`JSON 题库 · ${description}`} />
-        <span>{quiz.questions.length} 题</span>
+        <span className="flex flex-col items-end gap-0.5">
+          <span>{quiz.questions.length} 题</span>
+          {independent ? (
+            <span>
+              {independent.count === quiz.questions.length
+                ? "独立练习"
+                : `独立 ${independent.count} 题`}
+            </span>
+          ) : null}
+        </span>
       </DialogTrigger>
       <DialogContent className="gap-3.5 overflow-hidden p-4 sm:p-6">
         <DialogHeader className="shrink-0 flex-row items-center justify-between">
-          <DialogTitle>题目与教材{isPdf ? "页码" : "小节"}</DialogTitle>
+          <DialogTitle>题目与{location}</DialogTitle>
           <DialogClose asChild>
             <Button
               type="button"
@@ -155,8 +170,9 @@ function QuizPreview({ quiz, isPdf }: { quiz: ImportedQuiz; isPdf: boolean }) {
         >
           <DialogDescription>
             {quiz.fileName} · 共 {quiz.questions.length} 题
+            {independent ? <span className="block">{independent.description}</span> : null}
           </DialogDescription>
-          <QuizQuestionTable quiz={quiz} isPdf={isPdf} />
+          <QuizQuestionTable quiz={quiz} isPdf={isPdf} location={location} />
         </section>
       </DialogContent>
     </Dialog>

@@ -1,6 +1,6 @@
 import type { StoredFile, StoredMaterial } from "@pageloop/storage";
 import { type ImportedQuiz, readBook, readQuiz } from "../import/prepare-import";
-import { progressVersion, readProgress } from "./material-progress";
+import { progressVersion, quizModeForRestore, readProgress } from "./material-progress";
 import type { LibraryMaterial } from "./reader-store";
 
 type Previous = { material: LibraryMaterial; record: StoredMaterial };
@@ -43,7 +43,7 @@ export async function encodeMaterial(
   }
   // 与恢复使用同一套校验，避免用下次启动无法读取的记录替换有效版本。
   const progress = {
-    version: progressVersion(notes),
+    version: progressVersion(notes, practice),
     selectedSectionIndex,
     practice,
     marks,
@@ -84,7 +84,9 @@ export async function restoreMaterial(
 
   const signal = options?.signal;
   const book = await readBook(await readFile(record.book), signal, options);
-  const quiz = record.quiz ? await readQuiz(await readFile(record.quiz), book, signal) : null;
+  const quiz = record.quiz
+    ? await readQuiz(await readFile(record.quiz), book, signal, quizModeForRestore(record.progress))
+    : null;
   signal?.throwIfAborted();
   const progress = readProgress(record.progress, book, quiz?.questions ?? []);
   return {

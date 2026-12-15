@@ -77,6 +77,16 @@ export function quizTypeNames(questions: QuizQuestion[]) {
   return [...types].join(" / ");
 }
 
+export function independentSummary(questions: QuizQuestion[]) {
+  const count = questions.filter((question) => question.sectionStartLine === null).length;
+  if (!count) {
+    return null;
+  }
+  const linked = questions.length - count;
+  const prefix = linked ? `${linked} 题已关联教材，` : "";
+  return { count, description: `${prefix}${count} 题按题库章节独立练习。` };
+}
+
 export function importErrorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : "导入失败，请重新选择文件。";
 }
@@ -93,6 +103,7 @@ export async function readQuiz(
   file: FileChoice<string>,
   book: Textbook,
   signal?: AbortSignal,
+  mode: "auto" | "strict" = "auto",
 ): Promise<ImportedQuiz> {
   if (!file.name.toLowerCase().endsWith(".json")) {
     throw new Error("请选择扩展名为 .json 的题库文件。");
@@ -100,5 +111,5 @@ export async function readQuiz(
   // 文件可能在首次导入后被修改或删除，复用时按快照重新匹配目标教材。
   const source = "source" in file ? file.source : await decodeQuiz(file);
   signal?.throwIfAborted();
-  return { fileName: file.name, questions: parseQuiz(source, book.sections), source };
+  return { fileName: file.name, questions: parseQuiz(source, book.sections, mode), source };
 }

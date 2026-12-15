@@ -60,10 +60,21 @@ test("窄屏拖入一套资料后，取消校验失败的新导入仍能继续�
     buffer: Buffer.from("另一份教材\n\n1.1 默认路由\n\n这里只有第一节。"),
   });
   await expect(start).toBeEnabled();
-  await dialog.getByLabel("配套题库", { exact: true }).setInputFiles(quizFile);
+  await dialog.getByLabel("配套题库", { exact: true }).setInputFiles({
+    name: "缺少答案.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        questions: [
+          { section: "1.1 默认路由", prompt: "第一题", referenceAnswer: "答" },
+          { section: "1.2 最长前缀匹配", prompt: "第二题" },
+        ],
+      }),
+    ),
+  });
   const error = dialog.getByRole("alert");
   await expect(error).toContainText(/第\s*2\s*题/);
-  await expect(error).toContainText("1.2 最长前缀匹配");
+  await expect(error).toContainText("referenceAnswer");
   await expect(start).toBeDisabled();
   await dialog.getByRole("button", { name: "取消" }).click();
   await expect(trigger).toBeFocused();

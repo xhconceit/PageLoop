@@ -1,6 +1,11 @@
 import type { QuizQuestion } from "@pageloop/quiz";
 import { describe, expect, it } from "vitest";
-import { nextPracticeStep, practiceSections, questionInProgress } from "./practice-navigation";
+import {
+  adjacentSections,
+  nextPracticeStep,
+  practiceSections,
+  questionInProgress,
+} from "./practice-navigation";
 import type { PracticeAnswer } from "./practice-session";
 
 const book = {
@@ -48,6 +53,33 @@ describe("练习导航", () => {
       { index: 2, title: "1.3 前缀", startLine: 7, firstNumber: 1 },
     ]);
     expect(nextPracticeStep(questions, {}, 2, 1)).toEqual({ number: 1, resume: false });
+  });
+
+  it("自定义章节按首题顺序排在教材之后，交错题号按各组题序继续", () => {
+    const extra = (number: number, groupNumber: number, section: string) => ({
+      number,
+      section,
+      sectionStartLine: null,
+      groupNumber,
+      prompt: "复习",
+      referenceAnswer: "答案",
+    });
+    const upper = extra(4, 4, "上册");
+    const lower = extra(5, 5, "下册");
+    const all = [...questions, upper, lower, extra(6, 4, "上册")];
+    const sections = practiceSections(book, all);
+    expect(sections.map((section) => section.firstNumber)).toEqual([2, 1, 4, 5]);
+    expect(adjacentSections(sections, 2, { sectionStartLine: 7 }).next?.title).toBe("上册");
+    expect(adjacentSections(sections, 0, upper)).toMatchObject({
+      previous: { title: "1.3 前缀" },
+      next: { title: "下册" },
+    });
+    expect(adjacentSections(sections, 0, lower).next).toBeUndefined();
+    const independent = { activeGroup: 4, pages: { 4: 2 } };
+    expect(questionInProgress(all, 7, { 7: 1 }, independent)?.number).toBe(6);
+    expect(
+      questionInProgress(all, 7, { 7: 1 }, { ...independent, activeGroup: null })?.number,
+    ).toBe(1);
   });
 
   it("末题按原题号补做，处于重答中的题仍需继续", () => {

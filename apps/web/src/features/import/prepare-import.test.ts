@@ -9,7 +9,7 @@ describe("准备导入资料", () => {
     expect(book.title).toBe("网络.第八版");
   });
 
-  it("按本次选择的教材核对题库，换书后重新校验同一个文件", async () => {
+  it("按本次选择的教材重新匹配题库，节选中缺失的小节可以独立练习", async () => {
     const book = await readBook(new File([routingBook], "教材.txt"));
     const file = new File([routingQuiz], "章节练习.JSON");
     const quiz = await readQuiz(file, book);
@@ -17,7 +17,19 @@ describe("准备导入资料", () => {
     expect(quiz.questions[1]?.section).toBe("1.2 最长前缀匹配");
 
     const shorterBook = await readBook(new File(["1.1 默认路由\n正文"], "节选.txt"));
-    await expect(readQuiz(file, shorterBook)).rejects.toThrow(
+    const mixed = await readQuiz(file, shorterBook);
+    expect(mixed.questions).toMatchObject([
+      { number: 1, section: "1.1 默认路由", sectionStartLine: 1 },
+      { number: 2, section: "1.2 最长前缀匹配", sectionStartLine: null, groupNumber: 2 },
+    ]);
+    expect(mixed.source).toBe(routingQuiz);
+    expect(quiz.questions[1]?.sectionStartLine).toBe(7);
+  });
+
+  it("严格模式下仍报告具体题号和缺失的小节，供旧记录恢复校验", async () => {
+    const shorterBook = await readBook(new File(["1.1 默认路由\n正文"], "节选.txt"));
+    const file = new File([routingQuiz], "章节练习.JSON");
+    await expect(readQuiz(file, shorterBook, undefined, "strict")).rejects.toThrow(
       "第 2 题：教材中找不到小节「1.2 最长前缀匹配」",
     );
   });

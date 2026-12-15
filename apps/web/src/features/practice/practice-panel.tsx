@@ -10,6 +10,8 @@ import { retainScrollPosition } from "../reader/retain-scroll-position";
 import { studyEmpty, studyPanel, studyScroll } from "../reader/study-styles";
 import { MistakeReview, type ReviewControls } from "./mistake-review";
 import {
+  adjacentSections,
+  currentGroup,
   nextPracticeStep,
   practiceSections,
   questionsInSection,
@@ -110,6 +112,24 @@ type QuestionsProps = Pick<ContentProps, "onRead" | "summary"> &
     quiz: NonNullable<LibraryMaterial["quiz"]>;
   };
 
+// 只在教材位置、练习分组或题库变化时重新筛选，输入答案不会改变分组。
+function usePracticeGroup(
+  { book, selectedSectionIndex: index, practice }: QuestionsProps["material"],
+  quiz: QuestionsProps["quiz"],
+) {
+  const section = book.sections[index];
+  const { independent } = practice;
+  return useMemo(() => {
+    if (!section) {
+      return;
+    }
+    const group = currentGroup(section.startLine, independent);
+    const questions = questionsInSection(quiz.questions, group);
+    const title = group.sectionStartLine === null ? questions[0]?.section : section.title;
+    return { group, questions, title: title ?? section.title };
+  }, [section, independent, quiz]);
+}
+
 function PracticeQuestions({
   material,
   quiz,
@@ -119,10 +139,10 @@ function PracticeQuestions({
 }: QuestionsProps) {
   const { book, practice, selectedSectionIndex: index } = material;
   const pdf = book.format === "PDF";
-  const unit = pdf ? "页" : "节";
+  const byPage = pdf && !practice.independent;
   const selectQuestion = useReaderStore((state) => state.selectQuestion);
   const jumpToQuestion = useReaderStore((state) => state.jumpToQuestion);
-  const selectSection = useReaderStore((state) => state.selectSection);
+  const selectSection = useReaderStore((state) => state.selectPracticeSection);
   // 只在主动跳题或继续作答后聚焦新挂载的题干，翻页和初次打开保留原焦点。
   const focusNextPrompt = useRef(false);
   const attachHeading = useCallback(
@@ -145,18 +165,16 @@ function PracticeQuestions({
   );
 
   const sections = useMemo(() => practiceSections(book, quiz.questions), [book, quiz]);
-  const section = book.sections[index];
-  const questions = useMemo(
-    () => (section ? questionsInSection(quiz.questions, section.startLine) : []),
-    [quiz, section],
-  );
-  if (!section) {
+  const selection = usePracticeGroup(material, quiz);
+  if (!selection) {
     return null;
   }
-  const page = sectionPage(practice.pages, section.startLine);
+  const { group, questions, title } = selection;
+  const page = sectionPage(practice, group);
   const question = questions[page - 1];
-  const previous = sections.findLast((item) => item.index < index);
-  const next = sections.find((item) => item.index > index);
+  const { previous, next } = adjacentSections(sections, index, group);
+  const independent = group.sectionStartLine === null;
+  const unit = pdf && !independent ? "页" : "节";
 
   const { mastered, finished } = summary;
   const step =
@@ -177,11 +195,10 @@ function PracticeQuestions({
     <>
       <div className="text-muted-foreground mx-auto flex min-h-8.5 w-full max-w-180 shrink-0 items-center justify-between gap-3 text-xs font-normal">
         <SectionPicker
-          pdf={pdf}
-          title={section.title}
-          index={index}
+          byPage={byPage}
+          title={title}
+          firstNumber={questions[0]?.number}
           sections={sections}
-          hasQuestions={Boolean(question)}
           onSelect={sections.length === 1 ? enterSection : selectSection}
         />
         {question ? (
@@ -213,7 +230,7 @@ function PracticeQuestions({
           className={`${studyScroll} max-md-plus:@container-size -mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pt-0.5 pb-5`}
         >
           <PracticeQuestion
-            location={sourceLabel(book, index)}
+            location={independent ? null : sourceLabel(book, index)}
             heading={attachHeading}
             question={question}
             questions={questions}
@@ -228,7 +245,7 @@ function PracticeQuestions({
         <NoQuestions unit={unit} next={next} previous={previous} onSelect={enterSection} />
       )}
       <PracticeFooter
-        unit={unit}
+        unit={byPage ? "页" : "节"}
         previous={previous}
         next={next}
         onSelect={selectSection}
@@ -239,22 +256,22 @@ function PracticeQuestions({
   );
 }
 
-type PickerProps = Pick<SectionLink, "title" | "index"> & {
-  pdf: boolean;
+type PickerProps = {
+  title: string;
+  firstNumber: number | undefined;
+  byPage: boolean;
   sections: SectionLink[];
-  hasQuestions: boolean;
-  onSelect: (index: number) => void;
+  onSelect: (firstNumber: number) => void;
 };
 
 const SectionPicker = memo(function SectionMenu({
-  pdf,
+  byPage,
   title,
-  index,
+  firstNumber,
   sections,
-  hasQuestions,
   onSelect,
 }: PickerProps) {
-  if (hasQuestions && sections.length === 1) {
+  if (firstNumber && sections.length === 1) {
     return (
       <span className="truncate" title={title}>
         {title}
@@ -264,16 +281,16 @@ const SectionPicker = memo(function SectionMenu({
   return (
     <div className="min-w-0 flex-1">
       <Select
-        aria-label={pdf ? "选择页码" : "选择章节"}
+        aria-label={byPage ? "选择页码" : "选择章节"}
         title={title}
-        value={String(index)}
+        value={String(firstNumber ?? 0)}
         onChange={(event) => onSelect(Number(event.currentTarget.value))}
         className="text-muted-foreground hover:text-foreground h-8 justify-start gap-1 border-0 bg-transparent px-0 focus:ring-0 focus-visible:ring-2"
       >
-        {!hasQuestions ? <option value={index}>{title}</option> : null}
+        {!firstNumber ? <option value={0}>{title}</option> : null}
         {sections.map((item) => (
-          <option key={item.startLine} value={item.index}>
-            {item.title}
+          <option key={item.firstNumber} value={item.firstNumber}>
+            {item.index === null ? `题库 · ${item.title}` : item.title}
           </option>
         ))}
       </Select>
@@ -285,7 +302,7 @@ type SectionProps = {
   unit: string;
   previous: SectionLink | undefined;
   next: SectionLink | undefined;
-  onSelect: (index: number) => void;
+  onSelect: (firstNumber: number) => void;
 };
 
 function NoQuestions({ unit, previous, next, onSelect }: SectionProps) {
@@ -295,8 +312,10 @@ function NoQuestions({ unit, previous, next, onSelect }: SectionProps) {
       <Icon name="square-check" size="xl" />
       <p>本{unit}暂无练习</p>
       {nearest ? (
-        <Button type="button" variant="link" onClick={() => onSelect(nearest.index)}>
-          前往{next ? "下一" : "上一"}个有练习的{unit === "页" ? "页面" : "小节"}
+        <Button type="button" variant="link" onClick={() => onSelect(nearest.firstNumber)}>
+          {nearest.index === null
+            ? "进入独立练习"
+            : `前往${next ? "下一" : "上一"}个有练习的${unit === "页" ? "页面" : "小节"}`}
         </Button>
       ) : null}
     </div>
@@ -334,7 +353,7 @@ function PracticeFooter({ previous, next, mastered, total, unit, onSelect }: Foo
             size="sm"
             aria-disabled={!target}
             tabIndex={target ? undefined : -1}
-            onClick={() => target && onSelect(target.index)}
+            onClick={() => target && onSelect(target.firstNumber)}
           >
             <Icon name={icon} size="sm" />
           </Button>

@@ -1,7 +1,14 @@
+import type { QuestionSection } from "@pageloop/quiz";
 import type { Textbook } from "@pageloop/reader";
 import { create } from "zustand";
 import type { ImportedQuiz } from "../import/prepare-import";
-import { questionInProgress, questionsInSection } from "../practice/practice-navigation";
+import {
+  currentGroup,
+  inGroup,
+  questionInProgress,
+  questionsInSection,
+  sectionPage,
+} from "../practice/practice-navigation";
 import {
   type AnswerAction,
   createPracticeSession,
@@ -41,7 +48,7 @@ export function activeQuestion({ book, quiz, selectedSectionIndex, practice }: L
   if (!quiz || line === undefined) {
     return;
   }
-  return questionInProgress(quiz.questions, line, practice.pages);
+  return questionInProgress(quiz.questions, line, practice.pages, practice.independent);
 }
 
 export function sourceLabel(book: Textbook, index: number) {
@@ -101,6 +108,7 @@ type ReaderState = {
   replaceQuiz: (quiz: ImportedQuiz, materialId?: number) => void;
   selectSection: (index: number) => void;
   selectQuestion: (page: number) => void;
+  selectPracticeSection: (firstNumber: number) => void;
   jumpToQuestion: (number: number) => void;
   updateDraft: (number: number, draft: string | string[]) => void;
   submitAnswer: (number: number) => void;
@@ -137,7 +145,12 @@ function changeAnswer(number: number, action: AnswerAction) {
     const [current, ...others] = state.materials;
     const section = current?.book.sections[current.selectedSectionIndex];
     const question = current?.quiz?.questions.find((item) => item.number === number);
-    if (!current || !section || question?.sectionStartLine !== section.startLine) {
+    if (
+      !current ||
+      !section ||
+      !question ||
+      !inGroup(question, currentGroup(section.startLine, current.practice.independent))
+    ) {
       return state;
     }
     const { practice } = current;
@@ -149,6 +162,60 @@ function changeAnswer(number: number, action: AnswerAction) {
     const answers = { ...practice.answers, [number]: next };
     return {
       materials: [{ ...current, practice: { ...practice, answers } }, ...others],
+      practiceReturnIndex: null,
+    };
+  };
+}
+
+function setPracticePage(
+  practice: PracticeSession,
+  group: QuestionSection,
+  page: number,
+): PracticeSession {
+  const { independent } = practice;
+  if (group.sectionStartLine === null) {
+    if (!independent) {
+      return practice;
+    }
+    return {
+      ...practice,
+      independent: {
+        activeGroup: group.groupNumber,
+        pages: { ...independent.pages, [group.groupNumber]: page },
+      },
+    };
+  }
+  const pages = { ...practice.pages, [group.sectionStartLine]: page };
+  if (independent?.activeGroup != null) {
+    return { ...practice, pages, independent: { ...independent, activeGroup: null } };
+  }
+  return { ...practice, pages };
+}
+
+// 跳到某题时按原题号定位。从章节选择器进入时回到上次练习的题目。
+function openPractice(number: number, destination: "question" | "section") {
+  return (state: ReaderState) => {
+    const [current, ...others] = state.materials;
+    const target = current?.quiz?.questions.find((item) => item.number === number);
+    if (!current?.quiz || !target) {
+      return state;
+    }
+    const index =
+      target.sectionStartLine === null
+        ? current.selectedSectionIndex
+        : current.book.sections.findIndex(
+            (section) => section.startLine === target.sectionStartLine,
+          );
+    if (index < 0) {
+      return state;
+    }
+    const page =
+      destination === "section"
+        ? sectionPage(current.practice, target)
+        : questionsInSection(current.quiz.questions, target).indexOf(target) + 1;
+    const practice = setPracticePage(current.practice, target, page);
+    return {
+      materials: [{ ...current, selectedSectionIndex: index, practice }, ...others],
       practiceReturnIndex: null,
     };
   };
@@ -180,7 +247,7 @@ export const useReaderStore = create<ReaderState>()((set) => ({
           bookFileName: options?.fileName ?? "",
           quiz: options?.quiz ?? null,
           selectedSectionIndex: 0,
-          practice: createPracticeSession(),
+          practice: createPracticeSession(options?.quiz?.questions, book.sections[0]?.startLine),
           marks: {},
           notes: [],
         },
@@ -225,34 +292,17 @@ export const useReaderStore = create<ReaderState>()((set) => ({
         materials: state.materials.with(index, {
           ...selected,
           quiz,
-          practice: createPracticeSession(),
+          practice: createPracticeSession(
+            quiz.questions,
+            selected.book.sections[selected.selectedSectionIndex]?.startLine,
+          ),
         }),
         practiceReturnIndex: index === 0 ? null : state.practiceReturnIndex,
       };
     }),
   selectSection: (index) => set((state) => changeSection(state, index)),
-  jumpToQuestion: (number) =>
-    set((state) => {
-      const [current, ...others] = state.materials;
-      const target = current?.quiz?.questions.find((item) => item.number === number);
-      if (!current?.quiz || !target) {
-        return state;
-      }
-      const line = target.sectionStartLine;
-      const index = current.book.sections.findIndex((section) => section.startLine === line);
-      if (index < 0) {
-        return state;
-      }
-      const page = questionsInSection(current.quiz.questions, line).indexOf(target) + 1;
-      const pages = { ...current.practice.pages, [line]: page };
-      return {
-        materials: [
-          { ...current, selectedSectionIndex: index, practice: { ...current.practice, pages } },
-          ...others,
-        ],
-        practiceReturnIndex: null,
-      };
-    }),
+  jumpToQuestion: (number) => set(openPractice(number, "question")),
+  selectPracticeSection: (firstNumber) => set(openPractice(firstNumber, "section")),
   selectQuestion: (page) =>
     set((state) => {
       const [current, ...others] = state.materials;
@@ -261,16 +311,17 @@ export const useReaderStore = create<ReaderState>()((set) => ({
         return state;
       }
       const { practice } = current;
-      const questions = questionsInSection(current.quiz.questions, section.startLine);
+      const group = currentGroup(section.startLine, practice.independent);
+      const questions = questionsInSection(current.quiz.questions, group);
       if (
         !questions[page - 1] ||
-        (practice.pages[section.startLine] === page && state.practiceReturnIndex === null)
+        (sectionPage(practice, group) === page && state.practiceReturnIndex === null)
       ) {
         return state;
       }
-      const pages = { ...practice.pages, [section.startLine]: page };
+      const next = setPracticePage(practice, group, page);
       return {
-        materials: [{ ...current, practice: { ...practice, pages } }, ...others],
+        materials: [{ ...current, practice: next }, ...others],
         practiceReturnIndex: null,
       };
     }),
@@ -325,9 +376,9 @@ export const useReaderStore = create<ReaderState>()((set) => ({
       }
       const index = current.selectedSectionIndex;
       const section = current.book.sections[index];
-      const hasQuestions = current.quiz?.questions.some(
-        (q) => q.sectionStartLine === section?.startLine,
-      );
+      const hasQuestions =
+        current.practice.independent?.activeGroup == null &&
+        current.quiz?.questions.some((q) => q.sectionStartLine === section?.startLine);
       const origin = state.practiceReturnIndex ?? (hasQuestions ? index : null);
       return changeSection(state, note.sectionIndex, origin);
     }),

@@ -21,6 +21,22 @@ pub(super) struct Progress {
 struct Practice {
     #[serde(with = "serde_with::rust::maps_duplicate_key_is_error")]
     answers: BTreeMap<String, Answer>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::unwrap_or_skip"
+    )]
+    independent: Option<IndependentPractice>,
+    #[serde(with = "serde_with::rust::maps_duplicate_key_is_error")]
+    pages: BTreeMap<String, i64>,
+}
+
+// 独立章节按首题原题号保存，同号教材行或 PDF 页的进度互不影响。
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct IndependentPractice {
+    #[serde(deserialize_with = "Option::deserialize")]
+    active_group: Option<i64>,
     #[serde(with = "serde_with::rust::maps_duplicate_key_is_error")]
     pages: BTreeMap<String, i64>,
 }
@@ -136,6 +152,20 @@ fn valid_key(key: &str, min: i64) -> bool {
         .is_ok_and(|n| (min..=MAX_SAFE_INTEGER).contains(&n) && n.to_string() == key)
 }
 
+fn valid_pages(pages: &BTreeMap<String, i64>) -> bool {
+    pages
+        .iter()
+        .all(|(key, page)| valid_key(key, 1) && (1..=MAX_SAFE_INTEGER).contains(page))
+}
+
+impl IndependentPractice {
+    fn valid(&self) -> bool {
+        self.active_group
+            .is_none_or(|id| (1..=MAX_SAFE_INTEGER).contains(&id))
+            && valid_pages(&self.pages)
+    }
+}
+
 impl Answer {
     fn valid_submission(&self, submitted: &Response, result: Option<&Grade>) -> bool {
         match (&self.draft, submitted) {
@@ -180,9 +210,16 @@ impl Progress {
         }
     }
 
-    // 教材长度、题号对应的题型及各轮判分由前端使用正式解析结果核对。
+    // 教材长度、独立章节的首题与题数、题型及各轮判分由前端按原件核对。
     pub(super) fn supported(&self) -> bool {
-        self.version == if self.has_areas() { 2 } else { VERSION }
+        let required = if self.practice.independent.is_some() {
+            3
+        } else if self.has_areas() {
+            2
+        } else {
+            VERSION
+        };
+        self.version == required
     }
 
     pub(super) fn has_areas(&self) -> bool {
@@ -193,13 +230,16 @@ impl Progress {
         if !self.supported() || !(0..=MAX_SAFE_INTEGER).contains(&self.selected_section_index) {
             return Err("学习记录版本或阅读位置无效，请检查资料库。".into());
         }
-        let Practice { answers, pages } = &self.practice;
-        if !has_quiz && (!answers.is_empty() || !pages.is_empty()) {
+        let Practice {
+            answers,
+            independent,
+            pages,
+        } = &self.practice;
+        if !has_quiz && (!answers.is_empty() || !pages.is_empty() || independent.is_some()) {
             return Err("练习记录缺少配套题库，请恢复完整资料库。".into());
         }
-        if pages
-            .iter()
-            .any(|(line, page)| !valid_key(line, 1) || !(1..=MAX_SAFE_INTEGER).contains(page))
+        if !valid_pages(pages)
+            || !independent.as_ref().is_none_or(IndependentPractice::valid)
             || answers
                 .iter()
                 .any(|(number, answer)| !valid_key(number, 1) || !answer.valid())
@@ -290,6 +330,73 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn independent_progress_requires_its_own_version_and_quiz() {
+        let mut raw = json!({
+            "version":3, "selectedSectionIndex":0, "marks":{}, "notes":[],
+            "practice":{"answers":{},"pages":{"1":1},
+                "independent":{"activeGroup":1,"pages":{"1":2}}}
+        });
+        let progress: Progress = serde_json::from_value(raw.clone()).unwrap();
+        assert_eq!(progress.validate(true), Ok(()));
+        assert_eq!(
+            serde_json::to_vec(&progress).unwrap(),
+            serde_json::to_vec(&raw).unwrap()
+        );
+        raw["practice"]["independent"] = json!({"activeGroup":null,"pages":{}});
+        raw["practice"]["pages"] = json!({});
+        let mut progress: Progress = serde_json::from_value(raw).unwrap();
+        assert_eq!(progress.validate(true), Ok(()));
+        assert!(progress.validate(false).is_err());
+        progress.notes = serde_json::from_value(json!([{
+            "sectionIndex":0,"range":null,"content":"",
+            "area":{"left":10,"top":20,"right":30,"bottom":40}
+        }]))
+        .unwrap();
+        assert_eq!(progress.validate(true), Ok(()));
+        for version in [1, 2, 4] {
+            progress.version = version;
+            assert!(progress.validate(true).is_err());
+        }
+        let mut missing = Progress::initial(0);
+        missing.version = 3;
+        assert!(missing.validate(true).is_err());
+    }
+
+    #[test]
+    fn independent_groups_reject_incomplete_or_ambiguous_positions() {
+        let read = |value| {
+            serde_json::from_value::<Progress>(json!({
+                "version":3, "selectedSectionIndex":0, "marks":{}, "notes":[],
+                "practice":{"pages":{},"answers":{},"independent":value}
+            }))
+        };
+        for malformed in [
+            json!(null),
+            json!({"pages":{}}),
+            json!({"activeGroup":1}),
+            json!({"activeGroup":null,"pages":{},"unknown":true}),
+        ] {
+            assert!(read(malformed).is_err());
+        }
+        assert!(
+            serde_json::from_str::<Practice>(
+                r#"{"pages":{},"answers":{},"independent":{"activeGroup":1,"pages":{"1":1,"1":2}}}"#
+            )
+            .is_err()
+        );
+        for invalid in [
+            json!({"activeGroup":0,"pages":{}}),
+            json!({"activeGroup":MAX_SAFE_INTEGER + 1,"pages":{}}),
+            json!({"activeGroup":null,"pages":{"0":1}}),
+            json!({"activeGroup":null,"pages":{"01":1}}),
+            json!({"activeGroup":null,"pages":{"1":0}}),
+            json!({"activeGroup":null,"pages":{"1":MAX_SAFE_INTEGER + 1}}),
+        ] {
+            assert!(read(invalid).unwrap().validate(true).is_err());
+        }
     }
 
     #[test]

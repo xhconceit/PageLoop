@@ -13,6 +13,68 @@ const question = {
 };
 
 describe("parseQuiz", () => {
+  it("自动匹配时同一题库可混用教材小节、PDF 页码和自定义章节", () => {
+    const pages = [
+      { title: "1.1 默认路由", aliases: ["第 1 页"], startLine: 1 },
+      { title: "第 2 页", aliases: ["第 2 页"], startLine: 2 },
+    ];
+    const custom = { ...question, section: "上册 · 网络及信息安全知识点总结" };
+    const byPage = { ...question, section: "第 2 页" };
+    const other = { ...question, section: "下册 · 复习" };
+    const text = JSON.stringify({ questions: [question, custom, byPage, other, custom] });
+    expect(parseQuiz(text, pages, "auto")).toStrictEqual([
+      { ...question, number: 1, sectionStartLine: 1 },
+      { ...custom, number: 2, sectionStartLine: null, groupNumber: 2 },
+      { ...byPage, number: 3, sectionStartLine: 2 },
+      { ...other, number: 4, sectionStartLine: null, groupNumber: 4 },
+      { ...custom, number: 5, sectionStartLine: null, groupNumber: 2 },
+    ]);
+  });
+
+  it("同名标题无法确定页码时按题库章节分组，显式填写的页码仍可定位", () => {
+    const pages = [
+      { title: "1.1 默认路由", aliases: ["第 1 页"], startLine: 1 },
+      { title: "1.1 默认路由", aliases: ["第 2 页"], startLine: 2 },
+    ];
+    const byPage = { ...question, section: "第 1 页" };
+    const text = JSON.stringify({ questions: [question, byPage, question] });
+    expect(parseQuiz(text, pages, "auto")).toStrictEqual([
+      { ...question, number: 1, sectionStartLine: null, groupNumber: 1 },
+      { ...byPage, number: 2, sectionStartLine: 1 },
+      { ...question, number: 3, sectionStartLine: null, groupNumber: 1 },
+    ]);
+  });
+
+  it("整份题库的章节均不匹配时仍按原题号分组，换回原教材后重新定位", () => {
+    const scan = [{ title: "第 1 页", startLine: 1 }];
+    expect(parseQuiz(routingQuiz, scan, "auto")).toMatchObject([
+      { number: 1, section: "1.1 默认路由", sectionStartLine: null, groupNumber: 1 },
+      { number: 2, section: "1.2 最长前缀匹配", sectionStartLine: null, groupNumber: 2 },
+    ]);
+    expect(parseQuiz(routingQuiz, sections, "auto")).toStrictEqual(
+      parseQuiz(routingQuiz, sections),
+    );
+  });
+
+  it("自动分组仍校验章节名、题干、摘录和答案", () => {
+    const text = JSON.stringify({
+      questions: [
+        { ...question, section: "  " },
+        { ...question, section: "复习", prompt: "", quote: null, referenceAnswer: "" },
+        {
+          ...question,
+          section: "复习",
+          type: "single_choice",
+          options: { A: "甲", B: "乙" },
+          answer: "C",
+        },
+      ],
+    });
+    expect(() => parseQuiz(text, sections, "auto")).toThrow(
+      /第 1 题：字段 section.*\n第 2 题：字段 prompt.*quote.*referenceAnswer.*\n第 3 题：答案「C」不在 options 中/,
+    );
+  });
+
   it("题目可附带原文摘录，传入时须为非空文字", () => {
     const quiz = (quote: unknown) => JSON.stringify({ questions: [{ ...question, quote }] });
     expect(parseQuiz(quiz("默认路由转发"), sections)[0]?.quote).toBe("默认路由转发");

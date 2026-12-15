@@ -55,7 +55,14 @@ export default function ReaderPage() {
         return;
       }
       const { id, book, quiz, selectedSectionIndex, practice } = material;
-      return { id, book, quiz, selectedSectionIndex, pages: practice.pages };
+      return {
+        id,
+        book,
+        quiz,
+        selectedSectionIndex,
+        pages: practice.pages,
+        independent: practice.independent,
+      };
     }),
   );
   const section = current?.book.sections[current.selectedSectionIndex];
@@ -64,7 +71,12 @@ export default function ReaderPage() {
   }
 
   const question = current.quiz
-    ? questionInProgress(current.quiz.questions, section.startLine, current.pages)
+    ? questionInProgress(
+        current.quiz.questions,
+        section.startLine,
+        current.pages,
+        current.independent,
+      )
     : undefined;
   return (
     <StudyWorkspace key={current.id} material={current} section={section} question={question} />

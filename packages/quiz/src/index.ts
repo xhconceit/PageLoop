@@ -1,8 +1,11 @@
-type QuestionBase = {
+export type QuestionSection =
+  | { sectionStartLine: number }
+  | { sectionStartLine: null; groupNumber: number };
+
+type QuestionBase = QuestionSection & {
   number: number;
   section: string;
   prompt: string;
-  sectionStartLine: number;
   quote?: string;
 };
 
@@ -156,10 +159,32 @@ function readAnswer(
   return typeof fields === "string" ? fields : { ...fields, ...feedback };
 }
 
+function matchSection(
+  section: string,
+  number: number,
+  sectionLines: ReadonlyMap<string, number | null>,
+  groups: Map<string, number> | null,
+): QuestionSection | string {
+  const sectionStartLine = sectionLines.get(section);
+  if (typeof sectionStartLine === "number") {
+    return { sectionStartLine };
+  }
+  if (groups) {
+    // 用同名组首题的原题号标识独立练习，不占用教材行号或 PDF 页码。
+    const groupNumber = groups.get(section) ?? number;
+    groups.set(section, groupNumber);
+    return { sectionStartLine: null, groupNumber };
+  }
+  return sectionStartLine === null
+    ? `教材中有多个同名小节「${section}」，无法确定题目归属`
+    : `教材中找不到小节「${section}」，请核对完整标题和编号`;
+}
+
 function matchQuestion(
   item: unknown,
   number: number,
   sectionLines: ReadonlyMap<string, number | null>,
+  groups: Map<string, number> | null,
 ): QuizQuestion | string {
   if (!isRecord(item)) {
     return "题目应是包含 section、prompt 和对应题型答案的对象";
@@ -169,24 +194,23 @@ function matchQuestion(
   const prompt = readTextField(item, "prompt", issues);
   const quote = item.quote === undefined ? undefined : readTextField(item, "quote", issues);
   const answer = readAnswer(item, issues);
-  const sectionStartLine = sectionLines.get(section);
-  if (section && sectionStartLine === undefined) {
-    issues.push(`教材中找不到小节「${section}」，请核对完整标题和编号`);
-  } else if (sectionStartLine === null) {
-    issues.push(`教材中有多个同名小节「${section}」，无法确定题目归属`);
+  const link = matchSection(section, number, sectionLines, groups);
+  if (section && typeof link === "string") {
+    issues.push(link);
   }
   if (typeof answer === "string") {
     return [...issues, answer].join("。");
   }
-  if (issues.length || typeof sectionStartLine !== "number") {
+  if (issues.length || typeof link === "string") {
     return issues.join("。");
   }
-  return { number, section, prompt, ...answer, sectionStartLine, ...(quote ? { quote } : {}) };
+  return { number, section, prompt, ...answer, ...link, ...(quote ? { quote } : {}) };
 }
 
 export function parseQuiz(
   text: string,
   sections: readonly { title: string; startLine: number; aliases?: readonly string[] }[],
+  mode: "strict" | "auto" = "strict",
 ): QuizQuestion[] {
   const items = readQuestions(text);
   const sectionLines = new Map<string, number | null>();
@@ -198,9 +222,11 @@ export function parseQuiz(
   }
   const questions: QuizQuestion[] = [];
   const errors: string[] = [];
+  // 旧版学习记录只包含已关联教材的题目，恢复时仍需严格核对原件。
+  const groups = mode === "auto" ? new Map<string, number>() : null;
   for (const [index, item] of items.entries()) {
     const number = index + 1;
-    const result = matchQuestion(item, number, sectionLines);
+    const result = matchQuestion(item, number, sectionLines, groups);
     if (typeof result === "string") {
       errors.push(`第 ${number} 题：${result}。`);
     } else {

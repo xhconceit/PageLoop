@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@pageloop/ui/components/dialog";
-import type { ImportedQuiz } from "../import/prepare-import";
+import { type ImportedQuiz, independentSummary } from "../import/prepare-import";
 import type { LibraryMaterial } from "../reader/reader-store";
 import { replacementCounts } from "./quiz-replacement";
 
@@ -30,6 +30,7 @@ export function QuizReplacementDialog({
   restoreFocus,
 }: Props) {
   const { drafts, assessed } = replacementCounts(material);
+  const independent = independentSummary(nextQuiz.questions);
 
   return (
     <Dialog
@@ -60,7 +61,10 @@ export function QuizReplacementDialog({
           </div>
           <div className="flex gap-3">
             <dt className="text-muted-foreground shrink-0">新题库</dt>
-            <dd>{nextQuiz.fileName}</dd>
+            <dd>
+              {nextQuiz.fileName}
+              {independent ? <span className="block">{independent.description}</span> : null}
+            </dd>
           </div>
         </dl>
         <p className="text-danger-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold tabular-nums">

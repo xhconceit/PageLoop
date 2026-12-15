@@ -131,20 +131,45 @@ function isAnswer(question: QuizQuestion, value: unknown): value is PracticeAnsw
   );
 }
 
-function readPractice(raw: unknown, questions: QuizQuestion[]): PracticeSession {
-  if (!isRecord(raw, ["pages", "answers"])) {
-    invalid("练习");
-  }
-  const counts = new Map<number, number>();
-  for (const { sectionStartLine } of questions) {
-    counts.set(sectionStartLine, (counts.get(sectionStartLine) ?? 0) + 1);
-  }
-  const pages = indexed(raw.pages, (line, page) => {
+function readPages(raw: unknown, counts: Map<number, number>) {
+  return indexed(raw, (line, page) => {
     if (!isIndex(page) || page < 1 || page > (counts.get(line) ?? 0)) {
       invalid("节内题序");
     }
     return page;
   });
+}
+
+function readIndependent(raw: unknown, groups: Map<number, number>, linked: boolean) {
+  if (!isRecord(raw, ["activeGroup", "pages"])) {
+    invalid("独立练习");
+  }
+  const { activeGroup } = raw;
+  if (
+    (activeGroup === null && !linked) ||
+    (activeGroup !== null && (!isIndex(activeGroup) || !groups.has(activeGroup)))
+  ) {
+    invalid("题库章节");
+  }
+  return { activeGroup, pages: readPages(raw.pages, groups) };
+}
+
+function readPractice(raw: unknown, questions: QuizQuestion[]): PracticeSession {
+  if (!isRecord(raw, ["pages", "answers", "independent"])) {
+    invalid("练习");
+  }
+  const lines = new Map<number, number>();
+  const groups = new Map<number, number>();
+  for (const question of questions) {
+    const counts = question.sectionStartLine === null ? groups : lines;
+    const key = question.sectionStartLine ?? question.groupNumber;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const hasGroups = groups.size > 0;
+  if (hasGroups !== "independent" in raw) {
+    invalid("题库章节");
+  }
+  const pages = readPages(raw.pages, lines);
   const answers = indexed(raw.answers, (number, answer) => {
     const question = questions[number - 1];
     if (!question || question.number !== number || !isAnswer(question, answer)) {
@@ -152,6 +177,13 @@ function readPractice(raw: unknown, questions: QuizQuestion[]): PracticeSession 
     }
     return answer;
   });
+  if (hasGroups) {
+    return {
+      pages,
+      answers,
+      independent: readIndependent(raw.independent, groups, lines.size > 0),
+    };
+  }
   return { pages, answers };
 }
 
@@ -237,19 +269,28 @@ function readNotes(value: unknown, book: Textbook): ReadingNote[] {
   });
 }
 
-export function progressVersion(notes: ReadingNote[]) {
+export function progressVersion(notes: ReadingNote[], practice: PracticeSession) {
+  if (practice.independent) {
+    return 3;
+  }
   return notes.some((note) => note.area) ? 2 : 1;
+}
+
+// 旧记录的题库在导入时已全部匹配，恢复时仍须拒绝错配的教材原件。
+export function quizModeForRestore(value: unknown) {
+  return isRecord(value) && value.version === 3 ? "auto" : "strict";
 }
 
 export function readProgress(value: unknown, book: Textbook, questions: QuizQuestion[]): Progress {
   if (
     !isRecord(value, ["version", "selectedSectionIndex", "practice", "marks", "notes"]) ||
-    (value.version !== 1 && value.version !== 2)
+    (value.version !== 1 && value.version !== 2 && value.version !== 3)
   ) {
     invalid("版本");
   }
   const notes = readNotes(value.notes, book);
-  if (value.version !== progressVersion(notes)) {
+  const practice = readPractice(value.practice, questions);
+  if (value.version !== progressVersion(notes, practice)) {
     invalid("版本");
   }
   const { selectedSectionIndex } = value;
@@ -258,7 +299,7 @@ export function readProgress(value: unknown, book: Textbook, questions: QuizQues
   }
   return {
     selectedSectionIndex,
-    practice: readPractice(value.practice, questions),
+    practice,
     marks: readMarks(value.marks, book),
     notes,
   };

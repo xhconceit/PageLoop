@@ -202,11 +202,11 @@ test("题库校验报错后双击其他资料，列表保持原位并打开目�
   const targetTop = () => target.evaluate((row) => row.getBoundingClientRect().top);
   const before = await targetTop();
   await page.getByLabel("选择 JSON 题库").setInputFiles({
-    name: "小节错误.json",
+    name: "小节缺失.json",
     mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify({ questions: [{ ...hostRoute, section: "2.1 协议" }] })),
+    buffer: Buffer.from(JSON.stringify({ questions: [{ ...hostRoute, section: "" }] })),
   });
-  await expect(page.getByRole("alert")).toContainText("2.1 协议");
+  await expect(page.getByRole("alert")).toContainText("第 1 题：字段 section 应填写非空字符串");
   expect(await targetTop()).toBe(before);
   await target.dblclick();
   await expect(page.getByRole("banner")).toContainText("路由基础");

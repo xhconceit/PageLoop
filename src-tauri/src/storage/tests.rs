@@ -109,6 +109,41 @@ fn restart_keeps_order_and_separate_progress_for_shared_sources() {
 }
 
 #[test]
+fn independent_positions_survive_reopen_and_participate_in_request_replay() {
+    let dir = tempdir().unwrap();
+    let mut quiz: Value = serde_json::from_slice(QUIZ).unwrap();
+    let extra = json!({"section":"课后复习","prompt":"如何选择？","referenceAnswer":"最长匹配"});
+    quiz["questions"]
+        .as_array_mut()
+        .unwrap()
+        .extend([extra.clone(), extra]);
+    let bytes = serde_json::to_vec(&quiz).unwrap();
+    let mut request = initial();
+    request["assets"]
+        .as_array_mut()
+        .unwrap()
+        .push(upload(&bytes));
+    let item = &mut request["upserts"][1];
+    item["quiz"] = source("混合章节.json", &bytes);
+    item["progress"]["version"] = json!(3);
+    item["progress"]["practice"] = json!({
+        "answers":{"4":{"draft":"草稿","submitted":null,"result":null,"retrying":false}},
+        "pages":{"3":1},
+        "independent":{"activeGroup":3,"pages":{"3":2}}
+    });
+    assert_eq!(save(&open(&dir), &request), Ok(1));
+    let reopened = open(&dir);
+    assert_eq!(save(&reopened, &request), Ok(1));
+    let mut other = request.clone();
+    other["upserts"][1]["progress"]["practice"]["independent"]["activeGroup"] = json!(null);
+    assert_eq!(save(&reopened, &other), Err(REVISION_CONFLICT.into()));
+    let restored = reopened.load_library().unwrap();
+    assert_eq!(restored.revision, 1);
+    assert_eq!(json!(restored.materials[0]), request["upserts"][1]);
+    assert_eq!(json!(restored.materials[1]), request["upserts"][0]);
+}
+
+#[test]
 fn retry_after_lost_reply_is_idempotent_and_old_requests_cannot_resurrect_removed_data() {
     let dir = tempdir().unwrap();
     assert_eq!(save(&open(&dir), &initial()), Ok(1));

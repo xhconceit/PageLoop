@@ -50,7 +50,9 @@ test("键盘复用已有教材和题库，新资料从头开始，原资料保�
   await expect(answer).toHaveValue("优先匹配更长的前缀");
 });
 
-test("窄屏下载五题型模板，校验失败后改用匹配的已有教材即可导入", async ({ page }, testInfo) => {
+test("窄屏下载五题型模板，节选中未匹配的题可独立练习，换回完整教材后重新关联", async ({
+  page,
+}, testInfo) => {
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto("/");
   const add = page.getByRole("button", { name: "导入学习资料" });
@@ -76,13 +78,15 @@ test("窄屏下载五题型模板，校验失败后改用匹配的已有教材�
     mimeType: "text/plain",
     buffer: Buffer.from("1.1 默认路由\n只有一节。"),
   });
-  await expect(dialog.getByRole("alert")).toContainText("1.2 最长前缀匹配");
-  await expect(start).toBeDisabled();
+  const groups = dialog.getByText("1 题已关联教材，4 题按题库章节独立练习。");
+  await expect(groups).toBeInViewport({ ratio: 1 });
+  await expect(start).toBeEnabled();
   await dialog.getByRole("combobox", { name: "选择已有教材" }).click();
   const option = page.getByRole("option", { name: /路由选择入门\.txt/ });
   await expect(option).toBeInViewport({ ratio: 1 });
   await option.click();
   await expect(dialog.getByRole("alert")).toBeHidden();
+  await expect(groups).toBeHidden();
   const summary = dialog.getByText("已校验 5 道题目（单选 / 多选 / 填空 / 简答 / 论述）");
   await expect(summary).toBeInViewport({ ratio: 1 });
   await start.click();

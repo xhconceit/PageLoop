@@ -125,10 +125,14 @@ function MistakeDetail({ question, answer, onBack, onRetry, onRead, heading }: D
         <Button type="button" shape="pill" onClick={onRetry}>
           {answer.retrying ? "继续作答" : "重新作答"}
         </Button>
-        <Button type="button" variant="link" onClick={onRead}>
-          <Icon name="book" size="sm" />
-          回看原文
-        </Button>
+        {question.sectionStartLine !== null ? (
+          <Button type="button" variant="link" onClick={onRead}>
+            <Icon name="book" size="sm" />
+            回看原文
+          </Button>
+        ) : (
+          <span className="text-muted-foreground text-xs">独立练习</span>
+        )}
       </div>
     </>
   );
