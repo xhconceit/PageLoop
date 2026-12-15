@@ -49,7 +49,7 @@ export function ReadingPane({
   const marks = useReaderStore((state) => state.materials[0]?.marks[index] ?? emptyMarks);
   const noteSource = { notes: notes ?? [], selectedSectionIndex: index };
   const pdf = book.format === "PDF";
-  const pageView = usePdfPage(book.originalPdf, index + 1);
+  const pageView = usePdfPage(pdf ? book.originalFile : undefined, index + 1);
   const unit = pdf ? "页" : "节";
   const parentNumber = section.title.match(/^(\d+(?:\.\d+)+)\.\d+\s/)?.[1];
   const parent = parentNumber

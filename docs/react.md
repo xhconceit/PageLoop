@@ -115,7 +115,7 @@ type SelectionProps =
 | 新增或修改 TypeScript 测试 | 另跑 `pnpm typecheck`                                |
 | 改动浏览器交互或浏览器用例 | 另跑 `pnpm test:e2e`，交互组件用键盘完成一次主要操作 |
 
-`pnpm check` 依次运行两项检查，任何错误或警告都会导致命令失败。
+`pnpm check` 先运行 `pnpm check:web`，再运行 [Rust 检查](rust.md#自动检查)。前端部分依次运行以下两项检查，任何错误或警告都会导致命令失败。
 
 1. [Biome](../biome.json) 检查全仓格式和代码规范，包括直接给 props 赋值、组件和 Hook 工厂、重复展开属性、延迟访问事件、无效的监听移除等。Web 和 UI 的生产源码还检查所属包的依赖声明。
 2. [ESLint](../eslint.config.js) 对 `apps/web/src` 和 `packages/ui/src` 下的源码和测试启用 `eslint-plugin-react-hooks` 官方 `recommended-latest` 预设，检查 Hook 调用顺序、依赖、渲染纯度、ref 访问和 Effect 中的状态更新等。额外启用 `exhaustive-effect-dependencies` 的 `extra-only` 模式，专门检查多余的 Effect 依赖。行内 ESLint 配置无法关闭规则。

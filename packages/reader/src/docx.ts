@@ -1,4 +1,10 @@
-import { first, openArchive, type Paragraph, reflowBook } from "./book-archive";
+import {
+  type ArchiveOptions,
+  first,
+  openArchive,
+  type Paragraph,
+  reflowBook,
+} from "./book-archive";
 import { numberedHeading } from "./headings";
 import type { Textbook } from "./index";
 
@@ -92,8 +98,12 @@ function readBody(body: Element, styles: ReturnType<typeof readStyles>) {
   return { title, paragraphs };
 }
 
-export async function parseDocx(buffer: ArrayBuffer, fallbackTitle: string): Promise<Textbook> {
-  const archive = await openArchive(buffer, "DOCX");
+export async function parseDocx(
+  buffer: ArrayBuffer,
+  fallbackTitle: string,
+  options?: ArchiveOptions,
+): Promise<Textbook> {
+  const archive = await openArchive(buffer, "DOCX", options);
   const [document, styles, metadata] = await Promise.all([
     archive.xml("word/document.xml"),
     archive.has("word/styles.xml") ? archive.xml("word/styles.xml") : undefined,

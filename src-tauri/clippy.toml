@@ -1,0 +1,7 @@
+allow-unwrap-in-consts = false
+allow-expect-in-consts = false
+
+# 测试准备或断言失败应直接终止当前用例。生产代码仍须返回或处理错误。
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true

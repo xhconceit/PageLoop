@@ -1,42 +1,79 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { persistence, useStorageState } from "../reader/persistence";
 import { type LibraryMaterial, sameQuiz, useReaderStore } from "../reader/reader-store";
 import { type ImportedQuiz, importErrorMessage, readQuiz } from "./prepare-import";
 import { useImportTask } from "./use-import-task";
+
+type QuizTarget = Pick<LibraryMaterial, "id" | "book" | "quiz" | "practice">;
 
 type QuizImport =
   | { status: "idle" }
   | { status: "reading" }
   | { status: "error"; message: string }
-  | { status: "confirm"; quiz: ImportedQuiz };
+  | { status: "confirm"; quiz: ImportedQuiz; target: QuizTarget };
+
+function currentTarget(target: QuizTarget) {
+  const current = useReaderStore.getState().materials.find((item) => item.id === target.id);
+  if (current?.book === target.book && current.quiz === target.quiz) {
+    return current;
+  }
+}
 
 // 资料卡按教材 ID 挂载，切换教材时一并取消旧卡片的校验和待确认操作。
-export function useQuizImport(
-  material: Pick<LibraryMaterial, "id" | "book" | "quiz">,
-  hasRecords: boolean,
-) {
+export function useQuizImport(material: QuizTarget, hasRecords: boolean) {
   const replaceQuiz = useReaderStore((store) => store.replaceQuiz);
   const [state, setState] = useState<QuizImport>({ status: "idle" });
-  const task = useImportTask();
+  const { start, cancel } = useImportTask();
+
+  // 在退出开始时同步取消，避免保存队列排空后还有文件读取回调提交变更。
+  useEffect(
+    () =>
+      useStorageState.subscribe(({ closing }, previous) => {
+        if (closing !== "idle" && previous.closing === "idle") {
+          cancel();
+          setState({ status: "idle" });
+        }
+      }),
+    [cancel],
+  );
+
+  function acceptQuiz(quiz: ImportedQuiz) {
+    const target = currentTarget(material);
+    if (!target || sameQuiz(material.quiz, quiz)) {
+      dismiss();
+      return;
+    }
+    if (hasRecords || target.practice.answers !== material.practice.answers) {
+      setState({ status: "confirm", quiz, target });
+      return;
+    }
+    replaceQuiz(quiz, target.id);
+    dismiss();
+  }
 
   async function importQuiz(file: File) {
-    const signal = task.start();
+    const signal = start();
+    const finish = persistence.beginQuizImport(signal);
+    if (!finish) {
+      cancel();
+      return;
+    }
     setState({ status: "reading" });
     try {
       const quiz = await readQuiz(file, material.book, signal);
-      if (signal.aborted) {
-        return;
+      if (!signal.aborted) {
+        acceptQuiz(quiz);
       }
-      if (!hasRecords) {
-        replaceQuiz(quiz, material.id);
-      } else if (!sameQuiz(material.quiz, quiz)) {
-        setState({ status: "confirm", quiz });
-        return;
-      }
-      setState({ status: "idle" });
     } catch (cause) {
       if (!signal.aborted) {
-        setState({ status: "error", message: importErrorMessage(cause) });
+        setState(
+          currentTarget(material)
+            ? { status: "error", message: importErrorMessage(cause) }
+            : { status: "idle" },
+        );
       }
+    } finally {
+      finish();
     }
   }
 
@@ -45,10 +82,16 @@ export function useQuizImport(
   }
 
   function confirmReplacement() {
-    if (state.status === "confirm") {
-      replaceQuiz(state.quiz, material.id);
-      dismiss();
+    if (state.status !== "confirm" || useStorageState.getState().closing !== "idle") {
+      return;
     }
+    const target = currentTarget(state.target);
+    if (!target || target.practice.answers !== state.target.practice.answers) {
+      setState({ status: "error", message: "学习记录已更新，请重新选择题库。" });
+      return;
+    }
+    replaceQuiz(state.quiz, target.id);
+    dismiss();
   }
 
   return {

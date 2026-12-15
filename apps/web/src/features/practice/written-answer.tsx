@@ -5,6 +5,7 @@ import { Icon } from "@pageloop/ui/components/icon";
 import { Textarea } from "@pageloop/ui/components/textarea";
 import { cn } from "@pageloop/ui/lib/utils";
 import { type Ref, useRef } from "react";
+import { useStorageState } from "../reader/persistence";
 import { useReaderStore } from "../reader/reader-store";
 import { studyFocus } from "../reader/study-styles";
 import { AnswerActions, CancelRetry } from "./answer-feedback";
@@ -110,7 +111,7 @@ function WrittenDraft({ ref, question, answer, read }: DraftProps) {
           layout?.draft,
         )}
       >
-        <span>{submitEnabled ? "草稿已保留在本次会话" : ""}</span>
+        <span>{submitEnabled && <DraftStatus />}</span>
         <span className="tabular-nums">{Array.from(draft.trim()).length} 字</span>
       </div>
       <div className={cn("mt-4 flex flex-wrap items-center gap-2", layout?.actions)}>
@@ -122,6 +123,22 @@ function WrittenDraft({ ref, question, answer, read }: DraftProps) {
       </div>
     </form>
   );
+}
+
+function DraftStatus() {
+  const phase = useStorageState((state) => state.status.phase);
+  switch (phase) {
+    case "browser":
+      return "草稿已保留在本次会话";
+    case "ready":
+      return "草稿已从本机恢复";
+    case "saved":
+      return "草稿已自动保存";
+    case "saving":
+      return "正在保存草稿…";
+    default:
+      return "草稿尚未保存";
+  }
 }
 
 type AssessmentProps = {

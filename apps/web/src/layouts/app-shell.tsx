@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Outlet, useMatch } from "react-router";
 import type { CatalogSnapshot } from "../features/library/use-catalog-view";
 import { useReaderStore } from "../features/reader/reader-store";
+import { StorageNotice } from "./storage-status";
 import { TitleBar } from "./title-bar";
 
 export type AppShellContext = {
@@ -22,6 +23,7 @@ export function AppShell() {
   return (
     <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden font-sans antialiased">
       <TitleBar title={title} showBack={isReader} />
+      <StorageNotice />
       <div className="min-h-0 flex-1 overflow-auto">
         <Outlet
           context={

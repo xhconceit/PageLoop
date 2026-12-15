@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "nextMaterialId": 6,
+  "materials": [
+    {
+      "id": 3,
+      "materialName": "课堂笔记",
+      "book": {
+        "fileName": "book.txt",
+        "digest": "9187affdbee60f10de2a8095caec18b703cdacba8848d945d56b4c3e0bce6c1a"
+      },
+      "quiz": {
+        "fileName": "quiz.json",
+        "digest": "592affb1e2fc05976a8389e3a79ccb399b6f4b77c5637b28768acb8b815795c9"
+      },
+      "progress": {
+        "version": 1,
+        "selectedSectionIndex": 0,
+        "marks": {},
+        "notes": [],
+        "practice": {
+          "answers": {},
+          "pages": {}
+        }
+      }
+    },
+    {
+      "id": 1,
+      "materialName": "课堂笔记",
+      "book": {
+        "fileName": "book.txt",
+        "digest": "9187affdbee60f10de2a8095caec18b703cdacba8848d945d56b4c3e0bce6c1a"
+      },
+      "quiz": {
+        "fileName": "quiz.json",
+        "digest": "592affb1e2fc05976a8389e3a79ccb399b6f4b77c5637b28768acb8b815795c9"
+      },
+      "progress": {
+        "version": 1,
+        "selectedSectionIndex": 0,
+        "marks": {},
+        "notes": [
+          {
+            "sectionIndex": 0,
+            "range": {
+              "start": 1,
+              "end": 3
+            },
+            "content": "星星"
+          }
+        ],
+        "practice": {
+          "answers": {
+            "2": {
+              "draft": "一",
+              "submitted": null,
+              "result": null,
+              "retrying": false
+            }
+          },
+          "pages": {}
+        }
+      }
+    }
+  ]
+}

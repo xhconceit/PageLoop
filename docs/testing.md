@@ -46,8 +46,5 @@
 
 ### 仓库位置与命令
 
-- **Rust 单元与命令测试**：放在 `src-tauri/src/`（使用 `#[cfg(test)]` 模块）或 `src-tauri/tests/`，运行：
-
-  ```sh
-  cargo test --manifest-path src-tauri/Cargo.toml
-  ```
+- Rust 单元与命令测试放在 `src-tauri/src/` 的 `#[cfg(test)]` 模块或 `src-tauri/tests/`。从仓库根目录运行 `pnpm test:rust`，等同于 `cargo test --locked --manifest-path src-tauri/Cargo.toml`。
+- 按 [Rust 开发规范](rust.md#合并前检查)核对格式、静态检查、编译和宿主验证。并发测试用屏障或通道控制执行顺序，数据库和文件测试使用独立临时目录。涉及系统回调时还需在目标平台验证。

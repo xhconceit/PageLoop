@@ -1,13 +1,10 @@
 {
   "name": "@pageloop/storage",
   "version": "0.0.0",
-  "description": "为教材、题库和学习记录的本地存储预留的前端接口包。",
+  "description": "PageLoop 桌面资料库的读写协议、文件校验和 Tauri 命令接口。",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
-  },
-  "dependencies": {
-    "idb": "^8.0.4"
   }
 }

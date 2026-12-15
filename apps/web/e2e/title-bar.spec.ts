@@ -1,17 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { openDesktop } from "./desktop-storage";
+
 test.use({
   userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15",
   viewport: { width: 800, height: 600 },
   reducedMotion: "reduce",
 });
-
-async function openDesktop(page: Page) {
-  await page.addInitScript(() => {
-    Object.defineProperty(window, "isTauri", { value: true });
-  });
-  await page.goto("/");
-}
 
 async function importBook(page: Page) {
   await page.getByRole("button", { name: "导入学习资料" }).click();

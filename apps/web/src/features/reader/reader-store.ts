@@ -68,8 +68,10 @@ export function currentNote(material: NoteSource, range: TextRange | null) {
 type ReaderState = {
   // 按最近打开顺序排列，首项即当前阅读的资料。
   materials: LibraryMaterial[];
-  // 同一会话内不复用编号，避免旧的异步导入结果写入新教材。
+  // 删除和重启后也不复用编号，避免旧的异步导入结果写入新教材。
   nextMaterialId: number;
+  // 只有确认移除的动作才改变此编号，供保存队列区分主动移除和清单缺项。
+  lastRemovedId: number | null;
   // 从笔记跳回原文时，暂存本次练习所在的小节。
   practiceReturnIndex: number | null;
   replaceBook: (book: Textbook, options?: BookImport) => void;
@@ -142,6 +144,7 @@ export function sameQuiz(current: ImportedQuiz | null, next: ImportedQuiz) {
 export const useReaderStore = create<ReaderState>()((set) => ({
   materials: [],
   nextMaterialId: 1,
+  lastRemovedId: null,
   practiceReturnIndex: null,
 
   replaceBook: (book, options) =>
@@ -184,6 +187,7 @@ export const useReaderStore = create<ReaderState>()((set) => ({
       }
       return {
         materials: state.materials.toSpliced(index, 1),
+        lastRemovedId: id,
         practiceReturnIndex: index === 0 ? null : state.practiceReturnIndex,
       };
     }),

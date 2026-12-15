@@ -12,6 +12,7 @@ import { Icon } from "@pageloop/ui/components/icon";
 import { Textarea } from "@pageloop/ui/components/textarea";
 import { cn } from "@pageloop/ui/lib/utils";
 import { type Ref, useId, useRef, useState } from "react";
+import { useStorageState } from "../reader/persistence";
 import { type LibraryMaterial, type ReadingNote, useReaderStore } from "../reader/reader-store";
 import { studyScroll } from "../reader/study-styles";
 import type { TextRange } from "../reader/text-marks";
@@ -119,6 +120,7 @@ type FormProps = {
 };
 
 function NoteForm({ ref, open, request, onSave }: FormProps) {
+  const browserOnly = useStorageState((state) => state.status.phase === "browser");
   const editNote = useReaderStore((state) => state.editNote);
   const saveNote = useReaderStore((state) => state.saveNote);
   const [content, setContent] = useState(request.note?.content ?? "");
@@ -152,7 +154,9 @@ function NoteForm({ ref, open, request, onSave }: FormProps) {
         onChange={(event) => setContent(event.currentTarget.value)}
       />
       <DialogFooter className="shrink-0">
-        <span className="text-muted-foreground text-xxs mr-auto">刷新页面后笔记会清空</span>
+        <span className="text-muted-foreground text-xxs mr-auto">
+          {browserOnly ? "刷新页面后笔记会清空" : "保存后写入本机资料库"}
+        </span>
         <div className="flex gap-2">
           <DialogClose asChild>
             <Button

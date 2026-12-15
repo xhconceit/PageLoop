@@ -1,6 +1,36 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 import routingTextbook from "../../../examples/路由选择入门.txt?raw";
-import { parseTextbook } from "./index";
+import { parseBookFile, parseTextbook } from "./index";
+
+vi.mock("./pdf", () => ({
+  // 模拟 PDF.js 将缓冲区转移给 worker。原件不能等解析结束后再读取。
+  parsePdf(bytes: ArrayBuffer) {
+    structuredClone(bytes, { transfer: [bytes] });
+    return Promise.resolve({
+      title: "路由",
+      sections: [{ title: "第 1 页", startLine: 1, body: "原文" }],
+    });
+  },
+}));
+
+describe("parseBookFile", () => {
+  it.each(["txt", "docx", "epub", "pdf"])(
+    "解析 %s 时保留独立于用户原件的字节副本",
+    async (extension) => {
+      const name = `路由选择入门.${extension}`;
+      const bytes = Uint8Array.from(
+        readFileSync(resolve(import.meta.dirname, "../../../examples/", name)),
+      );
+      const file = new File([bytes], name);
+      const book = await parseBookFile(file);
+      expect(book.originalFile).toBeInstanceOf(Blob);
+      expect(book.originalFile).not.toBe(file);
+      expect(await book.originalFile?.arrayBuffer()).toEqual(bytes.buffer);
+    },
+  );
+});
 
 describe("parseTextbook", () => {
   it("从样例教材读取书名和两个小节，保留标题、顺序及各自的原文", () => {

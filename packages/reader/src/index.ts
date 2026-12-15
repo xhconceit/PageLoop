@@ -4,13 +4,17 @@ export type Textbook = {
   title: string;
   author?: string;
   format?: "PDF" | "DOCX" | "EPUB" | "TXT";
-  originalPdf?: Blob;
+  originalFile?: Blob;
   // PDF 按原始页码定位，其他格式按提取的正文行号定位。
   sections: { title: string; body: string; startLine: number; aliases?: string[] }[];
 };
 
 // 格式解析器按需加载，打开资料库和阅读纯文本都不需要加载 PDF 或压缩包代码。
-export async function parseBookFile(file: File, signal?: AbortSignal): Promise<Textbook> {
+export async function parseBookFile(
+  file: File,
+  signal?: AbortSignal,
+  options?: { purpose: "backup" },
+): Promise<Textbook> {
   const extension = bookExtensions.find((suffix) => file.name.toLowerCase().endsWith(suffix));
   if (!extension) {
     throw new Error("请选择文字版 PDF、DOCX、EPUB 或 TXT 教材。");
@@ -23,21 +27,25 @@ export async function parseBookFile(file: File, signal?: AbortSignal): Promise<T
     throw new Error("无法读取教材，请重新选择文件。");
   });
   signal?.throwIfAborted();
+  // 选中的文件可能在导入后被移动，PDF 解析器也会接管字节。先保留副本供保存和原页阅读复用。
+  const originalFile = new Blob([bytes], {
+    type: extension === ".pdf" ? "application/pdf" : file.type,
+  });
   switch (extension) {
     case ".pdf": {
       const { parsePdf } = await import("./pdf");
-      // 原文件可能被移动。解析器接管字节前保留本次会话的原版内容。
-      const originalPdf = new Blob([bytes], { type: "application/pdf" });
       const book = await parsePdf(bytes, title, signal);
-      return { ...book, format: "PDF", originalPdf };
+      return { ...book, format: "PDF", originalFile };
     }
     case ".docx": {
       const { parseDocx } = await import("./docx");
-      return { ...(await parseDocx(bytes, title)), format: "DOCX" };
+      const book = await parseDocx(bytes, title, { ...options, signal });
+      return { ...book, format: "DOCX", originalFile };
     }
     case ".epub": {
       const { parseEpub } = await import("./epub");
-      return { ...(await parseEpub(bytes, title)), format: "EPUB" };
+      const book = await parseEpub(bytes, title, { ...options, signal });
+      return { ...book, format: "EPUB", originalFile };
     }
     case ".txt": {
       let text: string;
@@ -46,7 +54,7 @@ export async function parseBookFile(file: File, signal?: AbortSignal): Promise<T
       } catch {
         throw new Error("无法读取教材，请确认文件为 UTF-8 编码的文本后重试。");
       }
-      return { ...parseTextbook(text, title), format: "TXT" };
+      return { ...parseTextbook(text, title), format: "TXT", originalFile };
     }
   }
 }

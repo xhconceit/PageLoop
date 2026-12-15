@@ -1,4 +1,11 @@
-import { type Chapter, first, openArchive, type Paragraph, reflowBook } from "./book-archive";
+import {
+  type ArchiveOptions,
+  type Chapter,
+  first,
+  openArchive,
+  type Paragraph,
+  reflowBook,
+} from "./book-archive";
 import { numberedHeading } from "./headings";
 import type { Textbook } from "./index";
 
@@ -17,14 +24,18 @@ function localPath(href: string, base = root) {
   throw new Error("教材章节必须位于 EPUB 文件中。");
 }
 
-function chapterPaths(opf: XMLDocument, packagePath: string) {
+// 按阅读顺序逐章展开。拒绝某章时后面的章节尚未启动解压。
+async function* chapterDocuments(
+  opf: XMLDocument,
+  packagePath: string,
+  archive: Awaited<ReturnType<typeof openArchive>>,
+) {
   const manifest = first(opf, "manifest");
   const spine = first(opf, "spine");
   if (!manifest || !spine) {
     throw new Error("EPUB 缺少章节索引。");
   }
   const items = new Map(Array.from(manifest.children, (item) => [item.getAttribute("id"), item]));
-  const paths: string[] = [];
   for (const ref of spine.getElementsByTagNameNS("*", "itemref")) {
     const id = ref.getAttribute("idref");
     const item = id && items.get(id);
@@ -39,9 +50,8 @@ function chapterPaths(opf: XMLDocument, packagePath: string) {
     if (!href) {
       throw new Error("EPUB 章节缺少路径。");
     }
-    paths.push(localPath(href, new URL(packagePath, root).href));
+    yield archive.xml(localPath(href, new URL(packagePath, root).href));
   }
-  return paths;
 }
 
 const ignored = new Set([
@@ -119,8 +129,12 @@ function readChapter(document: XMLDocument): Chapter {
   return { title, paragraphs };
 }
 
-export async function parseEpub(buffer: ArrayBuffer, fallbackTitle: string): Promise<Textbook> {
-  const archive = await openArchive(buffer, "EPUB");
+export async function parseEpub(
+  buffer: ArrayBuffer,
+  fallbackTitle: string,
+  options?: ArchiveOptions,
+): Promise<Textbook> {
+  const archive = await openArchive(buffer, "EPUB", options);
   const container = await archive.xml("META-INF/container.xml");
   const path = first(container, "rootfile")?.getAttribute("full-path");
   if (!path) {
@@ -129,8 +143,9 @@ export async function parseEpub(buffer: ArrayBuffer, fallbackTitle: string): Pro
   const opf = await archive.xml(localPath(path));
   const title = first(opf, "title")?.textContent?.trim() || fallbackTitle;
   const author = first(opf, "creator")?.textContent?.trim();
-  const chapters = await Promise.all(
-    chapterPaths(opf, path).map(async (href) => readChapter(await archive.xml(href))),
-  );
+  const chapters: Chapter[] = [];
+  for await (const chapter of chapterDocuments(opf, path, archive)) {
+    chapters.push(readChapter(chapter));
+  }
   return reflowBook("EPUB", title, author, chapters);
 }
