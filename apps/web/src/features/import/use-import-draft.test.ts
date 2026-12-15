@@ -6,6 +6,61 @@ import { readBook } from "./prepare-import";
 import { useImportDraft } from "./use-import-draft";
 
 describe("导入弹窗草稿", () => {
+  it("关闭弹窗后即使退场动画还未卸载表单，旧教材也不会继续触发题库校验", async () => {
+    const { result, rerender } = renderHook((open: boolean) => useImportDraft(open), {
+      initialProps: true,
+    });
+    const book = new File([routingBook], "路由.txt");
+    const bytes = await book.arrayBuffer();
+    let finish: (data: ArrayBuffer) => void;
+    const pending = new Promise<ArrayBuffer>((resolve) => {
+      finish = resolve;
+    });
+    vi.spyOn(book, "arrayBuffer").mockReturnValue(pending);
+    const quiz = new File([routingQuiz], "习题.json");
+    const read = vi.spyOn(quiz, "arrayBuffer");
+    let loading: Promise<void>;
+    act(() => {
+      loading = result.current.select({ book, quiz });
+    });
+    rerender(false);
+
+    await act(async () => {
+      finish(bytes);
+      await loading;
+    });
+    expect(read).not.toHaveBeenCalled();
+    expect(result.current.ready).toBe(false);
+  });
+
+  it("关闭弹窗后教材才就绪时，不再读取题库", async () => {
+    const { result, unmount } = renderHook(useImportDraft);
+    const source = await readBook(new File([routingBook], "路由.txt"));
+    const book = { id: 1, name: "路由.txt", materialName: "网络", source };
+    const quiz = new File([routingQuiz], "习题.json");
+    const read = vi.spyOn(quiz, "arrayBuffer");
+
+    await act(async () => {
+      const loading = result.current.select({ book, quiz });
+      unmount();
+      await loading;
+    });
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("教材读取暂时失败后，补选题库会重试教材并按新结果校验", async () => {
+    const { result } = renderHook(useImportDraft);
+    const book = new File([routingBook], "路由.txt");
+    vi.spyOn(book, "arrayBuffer").mockRejectedValueOnce(new Error("文件暂不可用"));
+    await act(() => result.current.select({ book }));
+    expect(result.current.errorField).toBe("book");
+
+    await act(() => result.current.select({ quiz: new File([routingQuiz], "题库.json") }));
+    expect(result.current.error).toBe("");
+    expect(result.current.quiz?.questions).toHaveLength(2);
+    expect(result.current.ready).toBe(true);
+  });
+
   it("先填入的资料名称在选择教材后仍保留", async () => {
     const { result } = renderHook(useImportDraft);
     act(() => result.current.setName("自学网络"));

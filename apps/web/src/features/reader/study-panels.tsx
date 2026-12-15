@@ -1,37 +1,68 @@
+import { useShallow } from "zustand/react/shallow";
 import type { NoteRequest } from "../notes/note-dialog";
 import { NotesPanel } from "../notes/notes-panel";
 import type { ReviewControls } from "../practice/mistake-review";
 import { PracticePanel } from "../practice/practice-panel";
-import type { LibraryMaterial } from "./reader-store";
+import { useReaderStore } from "./reader-store";
 import type { ReadSource, StudyTool } from "./study-tools";
 
 type PanelProps = {
   tool: StudyTool;
   review: ReviewControls;
-  material: LibraryMaterial;
   readerVisible: boolean;
   onRead: ReadSource;
   onEdit: (request: NoteRequest) => void;
   onCloseNotes: (() => void) | undefined;
 };
 
+function PracticeContent({ tool, onRead, review }: Pick<PanelProps, "tool" | "onRead" | "review">) {
+  const material = useReaderStore(
+    useShallow((state) => {
+      const current = state.materials[0];
+      if (!current) {
+        return;
+      }
+      const { book, quiz, practice, selectedSectionIndex } = current;
+      return { book, quiz, practice, selectedSectionIndex };
+    }),
+  );
+  if (!material) {
+    return null;
+  }
+  return (
+    <PracticePanel
+      material={material}
+      hidden={tool !== "practice"}
+      onRead={() => onRead()}
+      review={review}
+    />
+  );
+}
+
 export function StudyPanels({
   tool,
-  material,
   review,
   readerVisible,
   onRead,
   onEdit,
   onCloseNotes,
 }: PanelProps) {
+  const material = useReaderStore(
+    useShallow((state) => {
+      const current = state.materials[0];
+      if (!current) {
+        return;
+      }
+      const { book, materialName, notes } = current;
+      return { book, materialName, notes };
+    }),
+  );
+  if (!material) {
+    return null;
+  }
   return (
     <>
-      <PracticePanel
-        material={material}
-        hidden={tool !== "practice"}
-        onRead={() => onRead()}
-        review={review}
-      />
+      <PracticeContent tool={tool} onRead={onRead} review={review} />
       <NotesPanel
         material={material}
         hidden={tool !== "notes"}

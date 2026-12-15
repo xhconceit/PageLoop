@@ -1,5 +1,6 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect } from "react";
 import { Button } from "../components/button";
+import { useDarkMode } from "../hooks/use-dark-mode";
 import { ComponentExamplesNavigation, componentCategories } from "./component-examples-navigation";
 import { BadgeExamples } from "./examples/badge";
 import { BannerExamples } from "./examples/banner";
@@ -95,7 +96,7 @@ const pressedButtonStyles = [
 ].join(" ");
 
 export default function ComponentExamplesPage() {
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
+  const dark = useDarkMode();
 
   useLayoutEffect(() => {
     // 直达组件示例时，浏览器可能在 React 挂载标题前就已尝试定位。
@@ -106,7 +107,7 @@ export default function ComponentExamplesPage() {
   }, []);
 
   function toggleTheme() {
-    setDark(document.documentElement.classList.toggle("dark"));
+    document.documentElement.classList.toggle("dark");
   }
 
   return (

@@ -2,7 +2,7 @@ import type { FillBlankQuestion, ObjectiveQuestion, QuizQuestion } from "@pagelo
 
 // 简答和论述保留原文，选择题保存选项键，填空题按题目顺序保存每一空的原文。
 type AnswerValue = string | string[];
-type Attempt = { submitted: AnswerValue; result: "correct" | "incorrect" | null };
+type Attempt = { round: number; submitted: AnswerValue; result: "correct" | "incorrect" | null };
 
 export type PracticeAnswer = {
   draft: AnswerValue;
@@ -34,6 +34,21 @@ export function isFinished(answer: PracticeAnswer | undefined) {
   return answer?.result === "correct" && !answer.retrying;
 }
 
+export function isMistake(answer: PracticeAnswer | undefined) {
+  return answer?.result === "incorrect";
+}
+
+export function isReviewing(
+  answer: PracticeAnswer | undefined,
+): answer is PracticeAnswer & { submitted: AnswerValue; retrying: false } {
+  return answer?.submitted != null && !answer.retrying;
+}
+
+// 仅在上轮未全对时锁定已答对的空，整题答对后可从头练习。
+export function lockCorrectBlanks(answer: PracticeAnswer | undefined) {
+  return Boolean(answer?.retrying && isMistake(answer));
+}
+
 export function hasDraft(answer: PracticeAnswer | undefined) {
   if (!answer) {
     return false;
@@ -48,7 +63,7 @@ export function practiceSummary(session: PracticeSession, total: number) {
   const answers = Object.values(session.answers);
   return {
     ...practiceProgress(session),
-    mistakes: answers.filter((item) => item.result === "incorrect").length,
+    mistakes: answers.filter(isMistake).length,
     hasDraft: answers.some(hasDraft),
     finished: total > 0 && answers.length === total && answers.every(isFinished),
   };
@@ -120,18 +135,17 @@ function editDraft(
   if (objective !== Array.isArray(draft)) {
     return previous;
   }
-  const answer = previous ?? { submitted: null, result: null, retrying: false };
-  const { submitted, result } = answer;
-  if (submitted !== null && !answer.retrying) {
+  if (isReviewing(previous)) {
     return previous;
   }
+  const answer = previous ?? { submitted: null, result: null, retrying: false };
+  const { submitted } = answer;
   if (
     question.type === "fill_blank" &&
-    result === "incorrect" &&
+    lockCorrectBlanks(previous) &&
     Array.isArray(submitted) &&
     Array.isArray(draft)
   ) {
-    // 仅在上轮未全对时锁定已答对的空，整题答对后可从头练习。
     return {
       ...answer,
       draft: checkBlanks(question, submitted).map(
@@ -152,7 +166,8 @@ function submit(question: QuizQuestion, answer: PracticeAnswer, empty: AnswerVal
   };
   // 只有再次提交时才归档上一轮。编辑草稿和取消重答都不会产生新记录。
   if (submitted !== null) {
-    next.history = [...(answer.history ?? []), { submitted, result: answer.result }];
+    const history = answer.history ?? [];
+    next.history = [...history, { round: history.length + 1, submitted, result: answer.result }];
   }
   return next;
 }
@@ -170,8 +185,8 @@ export function updateAnswer(
   }
   const objective = "answer" in question;
   const empty = objective ? [] : "";
-  const { submitted, draft, retrying } = answer;
-  const editing = submitted === null || retrying;
+  const { draft, retrying } = answer;
+  const editing = !isReviewing(answer);
   switch (action.type) {
     case "submit": {
       if (!editing || !canSubmit(question, draft)) {
@@ -182,7 +197,7 @@ export function updateAnswer(
     case "assess":
       return editing || objective ? answer : { ...answer, result: action.result };
     case "retry":
-      return editing ? answer : { ...answer, draft: submitted.slice(), retrying: true };
+      return editing ? answer : { ...answer, draft: answer.submitted.slice(), retrying: true };
     case "cancel":
       return retrying ? { ...answer, draft: empty, retrying: false } : answer;
   }

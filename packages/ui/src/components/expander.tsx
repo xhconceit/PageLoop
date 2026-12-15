@@ -15,16 +15,19 @@ type ExpanderProps = Omit<ComponentProps<"div">, "children" | "role"> & {
 
 const sides: readonly {
   edge: ExpanderSide;
+  position: string;
   collapse: { icon: IconName; label: string };
   restore: { icon: IconName; label: string };
 }[] = [
   {
     edge: "left",
+    position: "top-0 bottom-[calc(50%+2px)]",
     collapse: { icon: "chevron-left", label: "向左收起" },
     restore: { icon: "chevron-right", label: "向右恢复双栏" },
   },
   {
     edge: "right",
+    position: "top-[calc(50%+2px)] bottom-0",
     collapse: { icon: "chevron-right", label: "向右收起" },
     restore: { icon: "chevron-left", label: "向左恢复双栏" },
   },
@@ -55,16 +58,8 @@ function Expander({ collapsed, onCollapsedChange, controls, className, ...props 
           centered ? "w-4.5" : "w-7",
         )}
       >
-        {visibleSides.map(({ edge, collapse, restore }) => {
+        {visibleSides.map(({ edge, position, collapse, restore }) => {
           const { icon, label } = centered ? collapse : restore;
-          const slotPosition =
-            edge === "left"
-              ? centered
-                ? "top-0 bottom-[calc(50%+2px)]"
-                : "top-0 bottom-0"
-              : centered
-                ? "top-[calc(50%+2px)] bottom-0"
-                : "top-0 bottom-0";
 
           return (
             <Button
@@ -78,10 +73,11 @@ function Expander({ collapsed, onCollapsedChange, controls, className, ...props 
                 "ease-spring transition-[top,bottom,opacity,color,background-color,border-color] duration-420",
                 "motion-reduce:transition-none motion-safe:starting:opacity-0",
                 "not-disabled:not-aria-disabled:hover:bg-accent-soft not-disabled:not-aria-disabled:hover:text-brand-accent dark:not-disabled:not-aria-disabled:hover:bg-brand-accent/15",
-                slotPosition,
+                centered ? position : "top-0 bottom-0",
               )}
               title={label}
               aria-label={label}
+              aria-disabled={props["aria-disabled"]}
               aria-expanded={centered}
               aria-controls={controls?.[edge]}
               onClick={() => onCollapsedChange(centered ? edge : null)}

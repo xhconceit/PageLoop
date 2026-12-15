@@ -1,60 +1,62 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { type LibraryMaterial, sameQuiz, useReaderStore } from "../reader/reader-store";
 import { type ImportedQuiz, importErrorMessage, readQuiz } from "./prepare-import";
+import { useImportTask } from "./use-import-task";
 
-export function useQuizImport(material: LibraryMaterial, hasRecords: boolean) {
-  const replaceQuiz = useReaderStore((state) => state.replaceQuiz);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [pending, setPending] = useState<ImportedQuiz | null>(null);
-  const latestImport = useRef(0);
+type QuizImport =
+  | { status: "idle" }
+  | { status: "reading" }
+  | { status: "error"; message: string }
+  | { status: "confirm"; quiz: ImportedQuiz };
 
-  useEffect(() => {
-    return () => {
-      latestImport.current++;
-    };
-  }, []);
+// 资料卡按教材 ID 挂载，切换教材时一并取消旧卡片的校验和待确认操作。
+export function useQuizImport(
+  material: Pick<LibraryMaterial, "id" | "book" | "quiz">,
+  hasRecords: boolean,
+) {
+  const replaceQuiz = useReaderStore((store) => store.replaceQuiz);
+  const [state, setState] = useState<QuizImport>({ status: "idle" });
+  const task = useImportTask();
 
   async function importQuiz(file: File) {
-    const request = ++latestImport.current;
-    setLoading(true);
-    setError("");
-    setPending(null);
+    const signal = task.start();
+    setState({ status: "reading" });
     try {
-      const nextQuiz = await readQuiz(file, material.book);
-      if (request !== latestImport.current) {
+      const quiz = await readQuiz(file, material.book, signal);
+      if (signal.aborted) {
         return;
       }
       if (!hasRecords) {
-        replaceQuiz(nextQuiz, material.id);
-      } else if (!sameQuiz(material.quiz, nextQuiz)) {
-        setPending(nextQuiz);
+        replaceQuiz(quiz, material.id);
+      } else if (!sameQuiz(material.quiz, quiz)) {
+        setState({ status: "confirm", quiz });
+        return;
       }
+      setState({ status: "idle" });
     } catch (cause) {
-      if (request === latestImport.current) {
-        setError(importErrorMessage(cause));
-      }
-    } finally {
-      if (request === latestImport.current) {
-        setLoading(false);
+      if (!signal.aborted) {
+        setState({ status: "error", message: importErrorMessage(cause) });
       }
     }
   }
 
+  function dismiss() {
+    setState({ status: "idle" });
+  }
+
   function confirmReplacement() {
-    if (pending) {
-      replaceQuiz(pending, material.id);
-      setPending(null);
+    if (state.status === "confirm") {
+      replaceQuiz(state.quiz, material.id);
+      dismiss();
     }
   }
 
   return {
     importQuiz,
-    loading,
-    error,
-    clearError: () => setError(""),
-    pending,
-    cancelReplacement: () => setPending(null),
+    loading: state.status === "reading",
+    error: state.status === "error" ? state.message : "",
+    pending: state.status === "confirm" ? state.quiz : null,
+    dismiss,
     confirmReplacement,
   };
 }

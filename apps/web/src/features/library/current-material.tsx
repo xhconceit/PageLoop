@@ -19,6 +19,7 @@ import { useQuizImport } from "../import/use-quiz-import";
 import type { practiceSummary } from "../practice/practice-session";
 import { type LibraryMaterial, useReaderStore } from "../reader/reader-store";
 import { BookCover } from "./book-cover";
+import { readingPosition } from "./catalog-entries";
 import { practiceTarget } from "./practice-target";
 import { QuizQuestionTable } from "./quiz-question-table";
 import { QuizReplacementDialog } from "./quiz-replacement-dialog";
@@ -110,10 +111,6 @@ type CurrentProps = {
   ref: Ref<HTMLElement>;
 };
 
-export function readingPosition({ book, selectedSectionIndex }: LibraryMaterial) {
-  return `第 ${selectedSectionIndex + 1} / ${book.sections.length} ${book.format === "PDF" ? "页" : "节"}`;
-}
-
 export function QuickActions({
   material,
   summary,
@@ -152,15 +149,23 @@ function readingAction(recent: boolean, quiz: ImportedQuiz | null) {
   return quiz ? "继续阅读与做题" : "继续阅读";
 }
 
+function quizAction(loading: boolean, quiz: ImportedQuiz | null) {
+  if (loading) {
+    return "正在核对…";
+  }
+  return quiz ? "更换题库" : "添加题库";
+}
+
 export function CurrentMaterial({ material, label, summary, recent, multiple, ref }: CurrentProps) {
-  const { id, book, bookFileName, selectedSectionIndex, quiz } = material;
+  const { id, book, selectedSectionIndex, quiz } = material;
   const sectionTitle = book.sections[selectedSectionIndex]?.title;
-  const isPdf = book.format === "PDF";
   const context = recent ? "最近学习" : "所选资料";
   const target = practiceTarget(material, summary);
   const hasRecords = summary.completed > 0 || summary.hasDraft;
-  const { importQuiz, loading, error, clearError, pending, cancelReplacement, confirmReplacement } =
-    useQuizImport(material, hasRecords);
+  const { importQuiz, loading, error, dismiss, pending, confirmReplacement } = useQuizImport(
+    material,
+    hasRecords,
+  );
   const picker = useRef<HTMLInputElement>(null);
   const changeButton = useRef<HTMLButtonElement>(null);
   const chooseQuiz = () => picker.current?.click();
@@ -235,7 +240,7 @@ export function CurrentMaterial({ material, label, summary, recent, multiple, re
                 title={hasRecords ? replacementNotice : undefined}
                 aria-description={hasRecords ? replacementNotice : undefined}
               >
-                {loading ? "正在核对…" : quiz ? "更换题库" : "添加题库"}
+                {quizAction(loading, quiz)}
                 {hasRecords ? <Icon name="info" size="sm" /> : null}
               </Button>
             </div>
@@ -245,40 +250,22 @@ export function CurrentMaterial({ material, label, summary, recent, multiple, re
           <BookCover id={id} title={book.title} />
         </div>
       </section>
-      <section aria-labelledby="files-title">
-        <FilesHeading
-          error={error}
-          onDismiss={() => {
-            clearError();
-            restoreFocus();
-          }}
-        />
-        <div className="mt-3.25 grid gap-3 sm:grid-cols-2">
-          <MaterialLink materialId={id} className={fileCard}>
-            <Icon name="file" size="xl" className="text-brand-accent mx-1" />
-            <FileInfo name={bookFileName || book.title} description={bookDescription(book)} />
-            <span>{readingPosition(material)}</span>
-          </MaterialLink>
-          {quiz ? (
-            <QuizPreview quiz={quiz} isPdf={isPdf} />
-          ) : (
-            <button type="button" className={fileCard} disabled={loading} onClick={chooseQuiz}>
-              <Icon name="square-menu" size="xl" className="mx-1" />
-              <FileInfo
-                name="添加配套题库"
-                description={`选择与教材${isPdf ? "页码或标题" : "小节"}匹配的 JSON 文件`}
-              />
-              <Icon name="plus" />
-            </button>
-          )}
-        </div>
-      </section>
+      <MaterialFiles
+        material={material}
+        error={error}
+        loading={loading}
+        onChoose={chooseQuiz}
+        onDismiss={() => {
+          dismiss();
+          restoreFocus();
+        }}
+      />
       {pending ? (
         <QuizReplacementDialog
           material={material}
           nextQuiz={pending}
           completed={summary.completed}
-          onCancel={cancelReplacement}
+          onCancel={dismiss}
           onConfirm={confirmReplacement}
           restoreFocus={restoreFocus}
         />
@@ -288,6 +275,41 @@ export function CurrentMaterial({ material, label, summary, recent, multiple, re
 }
 
 const replacementNotice = "更换题库前会请你确认是否清空作答、草稿和自评记录";
+
+type MaterialFilesProps = {
+  material: LibraryMaterial;
+  error: string;
+  loading: boolean;
+  onChoose: () => void;
+  onDismiss: () => void;
+};
+
+function MaterialFiles({ material, error, loading, onChoose, onDismiss }: MaterialFilesProps) {
+  const { id, book, bookFileName, quiz } = material;
+  const isPdf = book.format === "PDF";
+  const location = isPdf ? "页码或标题" : "小节";
+  return (
+    <section aria-labelledby="files-title">
+      <FilesHeading error={error} onDismiss={onDismiss} />
+      <div className="mt-3.25 grid gap-3 sm:grid-cols-2">
+        <MaterialLink materialId={id} className={fileCard}>
+          <Icon name="file" size="xl" className="text-brand-accent mx-1" />
+          <FileInfo name={bookFileName || book.title} description={bookDescription(book)} />
+          <span>{readingPosition(material)}</span>
+        </MaterialLink>
+        {quiz ? (
+          <QuizPreview quiz={quiz} isPdf={isPdf} />
+        ) : (
+          <button type="button" className={fileCard} disabled={loading} onClick={onChoose}>
+            <Icon name="square-menu" size="xl" className="mx-1" />
+            <FileInfo name="添加配套题库" description={`选择与教材${location}匹配的 JSON 文件`} />
+            <Icon name="plus" />
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
 
 function FilesHeading({ error, onDismiss }: { error: string; onDismiss: () => void }) {
   // 双击资料时，第一次点击就会切换教材并清除报错。提示与标题共用一行，避免列表移位。

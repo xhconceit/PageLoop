@@ -3,7 +3,7 @@ import { Button } from "@pageloop/ui/components/button";
 import { Select } from "@pageloop/ui/components/select";
 import type { ReactNode, Ref } from "react";
 import { ObjectiveAnswer } from "./objective-answer";
-import { isFinished, type PracticeAnswer } from "./practice-session";
+import { isFinished, isMistake, isReviewing, type PracticeAnswer } from "./practice-session";
 import { WrittenAnswer } from "./written-answer";
 
 export type Advance = { resume: boolean; go: () => void };
@@ -41,7 +41,7 @@ type QuestionProps = {
   question: QuizQuestion;
   questions: QuizQuestion[];
   answers: Record<number, PracticeAnswer>;
-  onJump: (page: number) => void;
+  onJump: (questionNumber: number) => void;
   advance: Advance | undefined;
   finished: boolean;
   onRead: () => void;
@@ -60,7 +60,7 @@ export function PracticeQuestion({
 }: QuestionProps) {
   const { number, prompt } = question;
   const answer = answers[number];
-  const comparing = !("answer" in question) && answer?.submitted != null && !answer.retrying;
+  const comparing = !("answer" in question) && isReviewing(answer);
   const read = (
     <Button
       type="button"
@@ -69,7 +69,7 @@ export function PracticeQuestion({
       className="dark:text-muted-foreground dark:hover:text-foreground font-normal"
       onClick={onRead}
     >
-      {answer?.result === "incorrect" ? "回看原文" : "回到教材原文"}
+      {isMistake(answer) ? "回看原文" : "回到教材原文"}
     </Button>
   );
   const controls = { answer, advance, finished, read };
@@ -87,25 +87,7 @@ export function PracticeQuestion({
           {location}
         </span>
         <div className="ml-auto min-w-0">
-          {questions.length > 1 ? (
-            <Select
-              aria-label="跳转到题目"
-              title="跳转到其他题目"
-              value={String(number)}
-              className="text-muted-foreground hover:text-foreground h-6 gap-1 border-0 bg-transparent pr-1 pl-0 focus:ring-0 focus-visible:ring-2 dark:h-6"
-              onChange={(event) => onJump(event.currentTarget.selectedIndex + 1)}
-            >
-              {questions.map((item) => (
-                <option key={item.number} value={item.number}>
-                  {item.number === number
-                    ? `题库第 ${number} 题`
-                    : `第 ${item.number} 题${isFinished(answers[item.number]) ? " ✓" : ""}`}
-                </option>
-              ))}
-            </Select>
-          ) : (
-            <span>题库第 {number} 题</span>
-          )}
+          <QuestionPicker number={number} questions={questions} answers={answers} onJump={onJump} />
         </div>
       </div>
       <QuestionPrompt id="practice-prompt" ref={heading}>
@@ -117,5 +99,31 @@ export function PracticeQuestion({
         <WrittenAnswer question={question} {...controls} />
       )}
     </div>
+  );
+}
+
+type PickerProps = Pick<QuestionProps, "questions" | "answers" | "onJump"> & { number: number };
+
+function QuestionPicker({ number, questions, answers, onJump }: PickerProps) {
+  if (questions.length === 1) {
+    return <span>题库第 {number} 题</span>;
+  }
+  return (
+    <Select
+      aria-label="跳转到题目"
+      title="跳转到其他题目"
+      value={number}
+      className="text-muted-foreground hover:text-foreground h-6 gap-1 border-0 bg-transparent pr-1 pl-0 focus:ring-0 focus-visible:ring-2 dark:h-6"
+      onChange={(event) => onJump(Number(event.currentTarget.value))}
+    >
+      {questions.map((item) => {
+        const mark = isFinished(answers[item.number]) ? " ✓" : "";
+        return (
+          <option key={item.number} value={item.number}>
+            {item.number === number ? `题库第 ${number} 题` : `第 ${item.number} 题${mark}`}
+          </option>
+        );
+      })}
+    </Select>
   );
 }

@@ -21,8 +21,22 @@ function TableFrame({ children }: { children: ReactNode }) {
 }
 
 function scrollEdge(view: HTMLElement) {
+  if (view.scrollLeft <= 1) {
+    return "left";
+  }
   const remaining = view.scrollWidth - view.clientWidth - view.scrollLeft;
-  return view.scrollLeft <= 1 ? "left" : remaining <= 1 ? "right" : null;
+  return remaining <= 1 ? "right" : null;
+}
+
+function revealFocusedCell(view: HTMLElement) {
+  const cell = view.querySelector("td:focus-within");
+  if (!(cell instanceof HTMLTableCellElement)) {
+    return;
+  }
+  const left = cell.offsetLeft - view.scrollLeft;
+  if (left < 0 || left + cell.offsetWidth > view.clientWidth) {
+    view.scrollLeft = cell.offsetLeft;
+  }
 }
 
 // 分组对照表的首行先列出配置（th），每个实例（td）占一列。
@@ -35,8 +49,7 @@ function SampleColumns({ label, children }: { label: string; children: ReactNode
   useLayoutEffect(() => {
     const view = viewport.current;
     const bar = controls.current;
-    const sample = view?.querySelector("td");
-    if (!view || !bar || !sample) {
+    if (!view || !bar) {
       return;
     }
     let compact = false;
@@ -44,15 +57,9 @@ function SampleColumns({ label, children }: { label: string; children: ReactNode
       const visible = bar.clientWidth > 0;
       // 仅在切换布局时重置起点。调整窗口时，已聚焦的实例比默认列优先。
       if (visible !== compact) {
-        view.scrollLeft = visible ? sample.offsetLeft : 0;
+        view.scrollLeft = visible ? (view.querySelector("td")?.offsetLeft ?? 0) : 0;
       }
-      const focused = view.querySelector("td:focus-within");
-      if (focused instanceof HTMLTableCellElement) {
-        const left = focused.offsetLeft - view.scrollLeft;
-        if (left < 0 || left + focused.offsetWidth > view.clientWidth) {
-          view.scrollLeft = focused.offsetLeft;
-        }
-      }
+      revealFocusedCell(view);
       compact = visible;
       setEdge(scrollEdge(view));
     };

@@ -1,8 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import { Slot } from "radix-ui";
-import * as React from "react";
-import { controlFocusStyles, withPointerFocus } from "../lib/pointer-focus";
+import { controlFocusStyles, pointerFocusEvents } from "../lib/pointer-focus";
 import { cn } from "../lib/utils";
+import { Action, type NativeActionProps, type SlottedActionProps } from "./internal/action";
 
 const buttonBase = [
   // 布局：使用行内弹性布局，内容水平、垂直居中；按钮不收缩，文字不换行。
@@ -57,81 +56,25 @@ const buttonVariants = cva([buttonBase, "gap-1.5 py-0"], {
   defaultVariants: { variant: "primary", size: "md", shape: "rect" },
 });
 
-type ButtonProps = React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & { asChild?: boolean };
-
-function stopActivation(event: React.SyntheticEvent) {
-  event.preventDefault();
-  event.stopPropagation();
-}
-
-function stopActivationKey(event: React.KeyboardEvent) {
-  if (event.key === "Enter" || event.key === " ") {
-    stopActivation(event);
-  }
-}
-
-const disabledEvents = {
-  onClickCapture: stopActivation,
-  onAuxClickCapture: stopActivation,
-  onKeyDownCapture: stopActivationKey,
-  onKeyUpCapture: stopActivationKey,
-};
-
-function cloneDisabledChild(
-  child: React.ReactElement<React.HTMLProps<HTMLElement>>,
-  disabled: boolean | undefined,
-  fallbackRole: React.AriaRole | undefined,
-  fallbackTabIndex: number | undefined,
-) {
-  const isLink = child.type === "a" && child.props.href != null;
-  const tabIndex = disabled
-    ? -1
-    : (child.props.tabIndex ?? fallbackTabIndex ?? (isLink ? 0 : undefined));
-
-  return React.cloneElement(child, {
-    ...disabledEvents,
-    "aria-disabled": true,
-    ...(disabled && child.type === "button" ? { disabled: true } : undefined),
-    ...(isLink ? { href: undefined, role: child.props.role ?? fallbackRole ?? "link" } : undefined),
-    tabIndex,
-  });
-}
+type ButtonProps = (NativeActionProps | SlottedActionProps) & VariantProps<typeof buttonVariants>;
 
 function Button({
   className,
   variant = "primary",
   size = "md",
   shape = "rect",
-  asChild = false,
-  children,
-  disabled,
   ...props
 }: ButtonProps) {
-  const Comp = asChild ? Slot.Root : "button";
-  const child =
-    asChild && React.isValidElement<React.HTMLProps<HTMLElement>>(children) ? children : null;
-  const ariaDisabled = child?.props["aria-disabled"] ?? props["aria-disabled"];
-  const isDisabled =
-    Boolean(asChild && disabled) || ariaDisabled === true || ariaDisabled === "true";
-  const guard = isDisabled ? disabledEvents : undefined;
-  const content =
-    child && guard ? cloneDisabledChild(child, disabled, props.role, props.tabIndex) : children;
-
   return (
-    <Comp
+    <Action
       data-slot="button"
+      {...props}
+      {...pointerFocusEvents(props)}
       data-variant={variant}
       data-size={size}
       data-shape={shape}
       className={cn(buttonVariants({ variant, size, shape }), className)}
-      disabled={child?.type === "a" ? undefined : disabled}
-      {...props}
-      onPointerDown={withPointerFocus(props.onPointerDown)}
-      {...guard}
-    >
-      {content}
-    </Comp>
+    />
   );
 }
 

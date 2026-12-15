@@ -1,10 +1,217 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createRef } from "react";
+import { createRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Select } from "./select";
 
+function ControlledColor({ onChoose }: { onChoose: (value: string) => void }) {
+  const [color, setColor] = useState("red");
+  return (
+    <form aria-label="调色">
+      <Select
+        name="color"
+        aria-label="颜色"
+        value={color}
+        onChange={(event) => {
+          const next = event.currentTarget.value;
+          onChoose(next);
+          setColor(next === "green" ? "blue" : next);
+        }}
+      >
+        <option value="red">红色</option>
+        <option value="gray" disabled>
+          灰色
+        </option>
+        <option value="green">绿色</option>
+        <option value="blue">蓝色</option>
+      </Select>
+    </form>
+  );
+}
+
 describe("Select", () => {
+  it("aria-disabled 同时禁用菜单和表单字段，重新启用后能用键盘选择", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const view = (disabled: boolean) => (
+      <form aria-label="主题设置">
+        <Select name="theme" aria-label="主题" aria-disabled={disabled} onChange={onChange}>
+          <option value="light">浅色</option>
+          <option value="dark">深色</option>
+        </Select>
+        <Select name="styles" multiple aria-label="样式" aria-disabled="true" defaultValue={["a"]}>
+          <option value="a">高亮</option>
+        </Select>
+        <button type="button">下一步</button>
+      </form>
+    );
+    const { rerender } = render(view(true));
+    const trigger = screen.getByRole("combobox", { name: "主题" });
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "主题设置" });
+    await user.click(trigger);
+    expect(screen.queryByRole("listbox", { name: "" })).not.toBeInTheDocument();
+    expect(trigger).toBeDisabled();
+    expect(screen.getByRole("listbox", { name: "样式" })).toBeDisabled();
+    expect(Array.from(new FormData(form))).toEqual([]);
+    await user.tab();
+    expect(screen.getByRole("button", { name: "下一步" })).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+
+    rerender(view(false));
+    await user.tab({ shift: true });
+    expect(screen.getByRole("combobox", { name: "主题" })).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(screen.getByRole("option", { name: "深色" })).toHaveFocus());
+    await user.keyboard("{Enter}");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(new FormData(form).get("theme")).toBe("dark");
+  });
+
+  it("菜单展开期间禁用控件会关闭菜单，按 Enter 不会更改选中值", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const view = (disabled: boolean) => (
+      <Select aria-label="主题" disabled={disabled} onChange={onChange}>
+        <option value="light">浅色</option>
+        <option value="dark">深色</option>
+      </Select>
+    );
+    const { rerender } = render(view(false));
+    const trigger = screen.getByRole("combobox", { name: "主题" });
+    await user.click(trigger);
+    await waitFor(() => expect(screen.getByRole("option", { name: "深色" })).toHaveFocus());
+    rerender(view(true));
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(onChange).not.toHaveBeenCalled();
+    const disabledTrigger = screen.getByRole("combobox", { name: "主题" });
+    expect(disabledTrigger).toHaveTextContent("浅色");
+    expect(disabledTrigger).toBeDisabled();
+    rerender(view(false));
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("Tab 进出选择器时，焦点和键盘回调来自可见触发器", async () => {
+    const user = userEvent.setup();
+    const received = vi.fn();
+    render(
+      <>
+        <Select
+          aria-label="主题"
+          onFocus={(event) => received("focus", event.currentTarget)}
+          onKeyDown={(event) => {
+            received(event.key, event.currentTarget);
+            if (event.key === "ArrowDown") {
+              event.preventDefault();
+            }
+          }}
+          onBlur={(event) => received("blur", event.currentTarget)}
+        >
+          <option value="light">浅色</option>
+          <option value="dark">深色</option>
+        </Select>
+        <button type="button">下一步</button>
+      </>,
+    );
+    const trigger = screen.getByRole("combobox", { name: "主题" });
+
+    await user.tab();
+    expect(trigger).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "下一步" })).toHaveFocus();
+    expect(received.mock.calls).toEqual([
+      ["focus", trigger],
+      ["ArrowDown", trigger],
+      ["Tab", trigger],
+      ["blur", trigger],
+    ]);
+  });
+
+  it("更换 form 后仅新表单可重置非受控选项，显示与提交值一致", async () => {
+    const user = userEvent.setup();
+    const fields = (owner: string) => (
+      <>
+        <form id="first" aria-label="旧设置">
+          <button type="reset">重置旧设置</button>
+        </form>
+        <form id="second" aria-label="新设置">
+          <button type="reset">重置新设置</button>
+        </form>
+        <Select name="theme" form={owner} aria-label="主题" defaultValue="light">
+          <option value="light">浅色</option>
+          <option value="dark">深色</option>
+        </Select>
+      </>
+    );
+    const { rerender } = render(fields("first"));
+    const trigger = screen.getByRole("combobox", { name: "主题" });
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "新设置" });
+
+    await user.click(trigger);
+    await user.click(await screen.findByRole("option", { name: "深色" }));
+    rerender(fields("second"));
+    await user.click(screen.getByRole("button", { name: "重置旧设置" }));
+    expect(trigger).toHaveTextContent("深色");
+    expect(new FormData(form).get("theme")).toBe("dark");
+
+    await user.click(screen.getByRole("button", { name: "重置新设置" }));
+    expect(new FormData(form).get("theme")).toBe("light");
+    await waitFor(() => expect(trigger).toHaveTextContent("浅色"));
+  });
+
+  it("键盘跳过禁用项，取消不通知，确认只通知一次并提交调用方转换后的值", async () => {
+    const user = userEvent.setup();
+    const onChoose = vi.fn();
+    render(<ControlledColor onChoose={onChoose} />);
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "调色" });
+    const trigger = screen.getByRole("combobox", { name: "颜色" });
+
+    await user.tab();
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(screen.getByRole("option", { name: "绿色" })).toHaveFocus());
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(onChoose).not.toHaveBeenCalled();
+    expect(trigger).toHaveTextContent("红色");
+    expect(new FormData(form).get("color")).toBe("red");
+
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(screen.getByRole("option", { name: "绿色" })).toHaveFocus());
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith("green");
+    expect(trigger).toHaveTextContent("蓝色");
+    expect(new FormData(form).get("color")).toBe("blue");
+
+    act(() => form.reset());
+    expect(new FormData(form).get("color")).toBe("blue");
+    expect(trigger).toHaveTextContent("蓝色");
+    expect(onChoose).toHaveBeenCalledTimes(1);
+  });
+
+  it("重置后立即提交时，原生列表仍使用当前受控值", () => {
+    render(
+      <form aria-label="阅读设置">
+        <Select name="size" aria-label="字号" size={2} value="large" onChange={() => {}}>
+          <option value="small">小</option>
+          <option value="large">大</option>
+        </Select>
+        <Select name="marks" aria-label="标记" multiple value={["a", "b"]} onChange={() => {}}>
+          <option value="a">高亮</option>
+          <option value="b">下划线</option>
+        </Select>
+      </form>,
+    );
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "阅读设置" });
+
+    act(() => form.reset());
+    const data = new FormData(form);
+    expect(data.get("size")).toBe("large");
+    expect(data.getAll("marks")).toEqual(["a", "b"]);
+  });
+
   it("传入 multiple 或 size > 1 时渲染为可见原生列表框", async () => {
     const user = userEvent.setup();
     const { rerender } = render(

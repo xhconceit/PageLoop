@@ -6,7 +6,7 @@ import { studyEmpty, studyPanel, studyScroll } from "../reader/study-styles";
 import type { NoteRequest } from "./note-dialog";
 
 type NotesPanelProps = {
-  material: LibraryMaterial;
+  material: Pick<LibraryMaterial, "book" | "materialName" | "notes">;
   hidden: boolean;
   onEdit: (request: NoteRequest) => void;
   onRead: (note: ReadingNote) => void;
@@ -14,7 +14,7 @@ type NotesPanelProps = {
   onClose: (() => void) | undefined;
 };
 
-function noteScope({ materialName, book, notes }: LibraryMaterial) {
+function noteScope({ materialName, book, notes }: NotesPanelProps["material"]) {
   // 笔记始终来自整本教材。只有全部笔记同属一章时才显示章号。
   const first = notes[0];
   const chapter = first && book.sections[first.sectionIndex]?.title.match(/^(\d+)\./)?.[1];
@@ -67,82 +67,102 @@ export function NotesPanel({
           ref={retainScrollPosition}
         >
           <ol className="divide-control-border mx-auto w-full max-w-180 divide-y">
-            {notes.map((note) => {
-              const { sectionIndex, range, content } = note;
-              const section = book.sections[sectionIndex];
-              if (!section) {
-                return null;
-              }
-              const location = sourceLabel(book, sectionIndex);
-              return (
-                <li
-                  key={`${sectionIndex}-${range?.start}-${range?.end}`}
-                  className="space-y-2 py-3.5 wrap-anywhere"
-                >
-                  <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-x-2 text-xs font-normal">
-                    <span className="font-medium sm:hidden">
-                      {range ? "原文批注" : `整${unit}笔记`}
-                    </span>
-                    <span className="order-last w-full sm:order-none sm:w-auto sm:min-w-0 sm:flex-1">
-                      {location === section.title ? location : `${location} · ${section.title}`}
-                    </span>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="link"
-                        size="sm"
-                        className="hover:bg-accent-soft h-11 min-w-11 font-normal sm:h-8.5"
-                        onClick={() => onRead(note)}
-                      >
-                        跳到原文
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="link"
-                        size="sm"
-                        className="hover:bg-accent-soft h-11 min-w-11 font-normal sm:h-8.5"
-                        aria-haspopup="dialog"
-                        onClick={(event) => onEdit({ note, trigger: event.currentTarget })}
-                      >
-                        编辑
-                      </Button>
-                    </div>
-                  </div>
-                  {range ? (
-                    <blockquote className="border-brand-accent bg-background text-muted-foreground text-md rounded-r-sm border-l-3 px-3 py-2 leading-relaxed whitespace-pre-wrap">
-                      {section.body.slice(range.start, range.end)}
-                    </blockquote>
-                  ) : null}
-                  <p className="text-md leading-loose whitespace-pre-wrap">{content}</p>
-                </li>
-              );
-            })}
+            {notes.map((note) => (
+              <NoteItem
+                key={`${note.sectionIndex}-${note.range?.start}-${note.range?.end}`}
+                note={note}
+                book={book}
+                unit={unit}
+                onEdit={onEdit}
+                onRead={onRead}
+              />
+            ))}
           </ol>
         </div>
       ) : (
-        <div className={`${studyEmpty} text-center`}>
-          <Icon name="pencil-line" size="xl" />
-          <p>还没有读书笔记</p>
-          <p className="text-xs font-normal">
-            {onReturn ? "回到教材后，选中原文即可添加批注。" : "选中教材文字即可添加批注。"}
-          </p>
-          <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-            <Button
-              type="button"
-              shape="pill"
-              aria-haspopup="dialog"
-              onClick={(event) => onEdit({ range: null, trigger: event.currentTarget })}
-            >
-              记本{unit}笔记
-            </Button>
-            {onReturn ? (
-              <Button type="button" variant="link" onClick={onReturn}>
-                回到教材
-              </Button>
-            ) : null}
-          </div>
-        </div>
+        <EmptyNotes unit={unit} onEdit={onEdit} onReturn={onReturn} />
       )}
     </section>
+  );
+}
+
+type ItemProps = Pick<NotesPanelProps, "onRead" | "onEdit"> & {
+  book: LibraryMaterial["book"];
+  note: ReadingNote;
+  unit: "节" | "页";
+};
+
+function NoteItem({ book, note, unit, onRead, onEdit }: ItemProps) {
+  const { sectionIndex, range, content } = note;
+  const section = book.sections[sectionIndex];
+  if (!section) {
+    return null;
+  }
+  const location = sourceLabel(book, sectionIndex);
+  return (
+    <li className="space-y-2 py-3.5 wrap-anywhere">
+      <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-x-2 text-xs font-normal">
+        <span className="font-medium sm:hidden">{range ? "原文批注" : `整${unit}笔记`}</span>
+        <span className="order-last w-full sm:order-none sm:w-auto sm:min-w-0 sm:flex-1">
+          {location === section.title ? location : `${location} · ${section.title}`}
+        </span>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="hover:bg-accent-soft h-11 min-w-11 font-normal sm:h-8.5"
+            onClick={() => onRead(note)}
+          >
+            跳到原文
+          </Button>
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="hover:bg-accent-soft h-11 min-w-11 font-normal sm:h-8.5"
+            aria-haspopup="dialog"
+            onClick={(event) => onEdit({ note, trigger: event.currentTarget })}
+          >
+            编辑
+          </Button>
+        </div>
+      </div>
+      {range ? (
+        <blockquote className="border-brand-accent bg-background text-muted-foreground text-md rounded-r-sm border-l-3 px-3 py-2 leading-relaxed whitespace-pre-wrap">
+          {section.body.slice(range.start, range.end)}
+        </blockquote>
+      ) : null}
+      <p className="text-md leading-loose whitespace-pre-wrap">{content}</p>
+    </li>
+  );
+}
+
+type EmptyProps = Pick<NotesPanelProps, "onEdit" | "onReturn"> & { unit: "节" | "页" };
+
+function EmptyNotes({ unit, onEdit, onReturn }: EmptyProps) {
+  return (
+    <div className={`${studyEmpty} text-center`}>
+      <Icon name="pencil-line" size="xl" />
+      <p>还没有读书笔记</p>
+      <p className="text-xs font-normal">
+        {onReturn ? "回到教材后，选中原文即可添加批注。" : "选中教材文字即可添加批注。"}
+      </p>
+      <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+        <Button
+          type="button"
+          shape="pill"
+          aria-haspopup="dialog"
+          onClick={(event) => onEdit({ range: null, trigger: event.currentTarget })}
+        >
+          记本{unit}笔记
+        </Button>
+        {onReturn ? (
+          <Button type="button" variant="link" onClick={onReturn}>
+            回到教材
+          </Button>
+        ) : null}
+      </div>
+    </div>
   );
 }

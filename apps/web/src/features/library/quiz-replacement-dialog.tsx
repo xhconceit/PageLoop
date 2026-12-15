@@ -9,8 +9,8 @@ import {
   DialogTitle,
 } from "@pageloop/ui/components/dialog";
 import type { ImportedQuiz } from "../import/prepare-import";
-import { hasDraft } from "../practice/practice-session";
 import type { LibraryMaterial } from "../reader/reader-store";
+import { replacementCounts } from "./quiz-replacement";
 
 type Props = {
   material: LibraryMaterial;
@@ -29,16 +29,7 @@ export function QuizReplacementDialog({
   onConfirm,
   restoreFocus,
 }: Props) {
-  const { quiz, practice } = material;
-  const drafts = Object.values(practice.answers).filter(hasDraft).length;
-  const assessed =
-    quiz?.questions.filter((question) => {
-      if ("answer" in question) {
-        return false;
-      }
-      const answer = practice.answers[question.number];
-      return answer?.result != null || answer?.history?.some((attempt) => attempt.result !== null);
-    }).length ?? 0;
+  const { drafts, assessed } = replacementCounts(material);
 
   return (
     <Dialog
@@ -65,7 +56,7 @@ export function QuizReplacementDialog({
         <dl className="bg-practice-surface grid gap-2 rounded-md p-3 text-xs">
           <div className="flex gap-3">
             <dt className="text-muted-foreground shrink-0">原题库</dt>
-            <dd>{quiz?.fileName}</dd>
+            <dd>{material.quiz?.fileName}</dd>
           </div>
           <div className="flex gap-3">
             <dt className="text-muted-foreground shrink-0">新题库</dt>

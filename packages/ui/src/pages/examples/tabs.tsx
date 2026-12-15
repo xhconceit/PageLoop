@@ -53,7 +53,7 @@ const tabsRootProps: readonly PropRow[] = [
   {
     name: "onValueChange",
     type: "(value: string) => void",
-    required: "否",
+    required: "受控时必填",
     description: "选中标签变更时的回调",
   },
   {
@@ -91,7 +91,7 @@ const tabsRootProps: readonly PropRow[] = [
   {
     name: "children",
     type: "ReactNode",
-    required: "否",
+    required: "asChild 时必填",
     description: (
       <>
         包含 <code>TabsList</code> 与对应的 <code>TabsContent</code>
@@ -157,7 +157,7 @@ const tabsListProps: readonly PropRow[] = [
   {
     name: "children",
     type: "ReactNode",
-    required: "否",
+    required: "asChild 时必填",
     description: (
       <>
         一组 <code>TabsTrigger</code>
@@ -188,7 +188,8 @@ const tabsTriggerProps: readonly PropRow[] = [
     type: "boolean",
     required: "否",
     defaultValue: <code>false</code>,
-    description: "禁用该标签；禁用后不可点击且方向键导航跳过",
+    description:
+      "禁用标签或其子元素后，方向键跳过该项。给 Tabs 或 TabsList 设置 aria-disabled 可禁用整组",
   },
   {
     name: "asChild",
@@ -200,8 +201,8 @@ const tabsTriggerProps: readonly PropRow[] = [
   {
     name: "children",
     type: "ReactNode",
-    required: "否",
-    description: "标签按钮展示文案或图标",
+    required: "是",
+    description: "标签按钮展示文案或图标。asChild 时传入单个元素",
   },
   {
     name: "className",
@@ -238,7 +239,7 @@ const tabsContentProps: readonly PropRow[] = [
   {
     name: "children",
     type: "ReactNode",
-    required: "否",
+    required: "asChild 时必填",
     description: "当前标签对应展示的内容",
   },
   {

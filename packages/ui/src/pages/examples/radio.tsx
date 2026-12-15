@@ -17,7 +17,7 @@ const radioProps: readonly PropRow[] = [
   },
   {
     name: "value",
-    type: "string",
+    type: "string | number",
     required: "否",
     description: "当前单选项代表的表单提交值",
   },
@@ -25,18 +25,18 @@ const radioProps: readonly PropRow[] = [
     name: "checked",
     type: "boolean",
     required: "否",
-    description: "受控模式下的选中状态",
+    description: "受控模式下的选中状态。重置表单时保留当前值",
   },
   {
     name: "defaultChecked",
     type: "boolean",
     required: "否",
-    description: "非受控模式下的初始选中状态",
+    description: "非受控模式下的初始选中状态，不能与 checked 同时使用",
   },
   {
     name: "onChange",
     type: "ChangeEventHandler<HTMLInputElement>",
-    required: "否",
+    required: "可编辑且受控时必填",
     description: "选中该单选项时的回调",
   },
   {
@@ -46,7 +46,8 @@ const radioProps: readonly PropRow[] = [
     defaultValue: <code>false</code>,
     description: (
       <>
-        禁用当前单选框（也可配合外层 <code>&lt;fieldset disabled&gt;</code> 整组禁用）
+        设置 disabled 或 aria-disabled 后，浏览器会跳过该单选框的聚焦和提交。可用{" "}
+        <code>&lt;fieldset disabled&gt;</code> 整组禁用
       </>
     ),
   },
@@ -125,8 +126,7 @@ export function RadioExamples() {
         rows={radioProps}
         note={
           <>
-            其余原生 <code>&lt;input&gt;</code> 属性（不含 <code>type</code> 与{" "}
-            <code>children</code>）透传至单选框元素。
+            其余原生 <code>&lt;input&gt;</code> 属性透传至单选框元素。
           </>
         }
       />

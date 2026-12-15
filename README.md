@@ -67,6 +67,8 @@ pnpm dev
 
 ## 代码结构
 
+开发页面、组件、Hook 和共享状态时遵循 [React 开发规范](docs/react.md)。提交前按[合并前检查](docs/react.md#合并前检查)核对自动检查和交互行为。
+
 首页和导入弹窗分别位于 `apps/web/src/features/library/` 和 `apps/web/src/features/import/`。阅读、答题和数据存储分别有自己的包目录：
 
 - `packages/reader/` 解析 PDF、DOCX、EPUB 和 TXT，提供 PDF 原页和可选文字的布局信息。
@@ -78,6 +80,7 @@ pnpm dev
 
 在仓库根目录按需运行：
 
+- `pnpm check` 运行 Biome 和 React Hooks 官方推荐规则，出现警告也会失败。只检查 Hooks 时运行 `pnpm check:hooks`。
 - `pnpm typecheck` 检查 TypeScript 类型，适合在修改代码时运行。
 - `pnpm build` 先检查类型，再构建 Web 应用，适合在提交前确认项目能生成生产版本
 

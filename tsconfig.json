@@ -37,6 +37,7 @@
     "apps/web/vite.config.ts",
     "apps/web/playwright.config.ts",
     "packages/*/src",
+    "tests/**/*.test.ts",
     "vitest.config.ts",
     "vitest.setup.ts"
   ]

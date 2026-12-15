@@ -3,30 +3,30 @@ import { Icon } from "@pageloop/ui/components/icon";
 import { Select } from "@pageloop/ui/components/select";
 import { type ReactNode, useId, useRef } from "react";
 import { ImportFileInput } from "./import-file-input";
-import type { FileChoice, ImportKind, SavedFile } from "./prepare-import";
+import type { FileChoice, ImportKind, ImportSource, SavedFile } from "./prepare-import";
 
 const labels = { book: "教材文件", quiz: "配套题库" };
 
-type ChoiceProps<T> = {
-  kind: ImportKind;
-  file: FileChoice<T> | null;
-  saved: SavedFile<T>[];
-  onSelect: (file: FileChoice<T> | null) => void;
+type ChoiceProps<K extends ImportKind> = {
+  kind: K;
+  file: FileChoice<ImportSource[K]> | null;
+  saved: SavedFile<ImportSource[K]>[];
+  onSelect: (file: FileChoice<ImportSource[K]> | null) => void;
 };
 
-type FilePickerProps<T> = ChoiceProps<T> & {
+type FilePickerProps<K extends ImportKind> = ChoiceProps<K> & {
   hint: ReactNode;
   error?: ReactNode;
   children?: ReactNode;
 };
 
-function SavedFileSelect<T>({
+function SavedFileSelect<K extends ImportKind>({
   kind,
   file,
   saved,
   onSelect,
   hintId,
-}: ChoiceProps<T> & { hintId: string }) {
+}: ChoiceProps<K> & { hintId: string }) {
   const reuse = kind === "book" ? "选择已有教材" : "选择已有题库";
   const selected = file && "source" in file ? file : null;
   return (
@@ -38,8 +38,8 @@ function SavedFileSelect<T>({
         title={file?.name}
         value={selected?.id ?? ""}
         onChange={(event) => {
-          const id = Number(event.currentTarget.value);
-          onSelect(saved.find((item) => item.id === id) ?? null);
+          const id = event.currentTarget.value;
+          onSelect(saved.find((item) => String(item.id) === id) ?? null);
         }}
       >
         <option value="">{selected ? `移除${labels[kind]}` : (file?.name ?? reuse)}</option>
@@ -53,9 +53,15 @@ function SavedFileSelect<T>({
   );
 }
 
-export function FilePicker<T>({ hint, error, children, ...choice }: FilePickerProps<T>) {
+export function FilePicker<K extends ImportKind>({
+  hint,
+  error,
+  children,
+  ...choice
+}: FilePickerProps<K>) {
   const { kind, file, saved, onSelect } = choice;
   const input = useRef<HTMLInputElement>(null);
+  const choose = useRef<HTMLButtonElement>(null);
   const hintId = useId();
   const label = labels[kind];
 
@@ -84,13 +90,18 @@ export function FilePicker<T>({ hint, error, children, ...choice }: FilePickerPr
               size="sm"
               className="text-muted-foreground font-normal"
               aria-label={`移除${label}`}
-              onClick={() => onSelect(null)}
+              onClick={() => {
+                // 移除按钮会随文件消失，先把焦点交给同一行的选择按钮。
+                choose.current?.focus({ preventScroll: true });
+                onSelect(null);
+              }}
             >
               <Icon name="x" size="sm" />
               <span className="xs:hidden">移除</span>
             </Button>
           ) : null}
           <Button
+            ref={choose}
             type="button"
             variant="secondary"
             aria-label={`${file ? "重新选择" : "选择"}${label}`}

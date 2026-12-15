@@ -3,59 +3,26 @@ import { Icon } from "@pageloop/ui/components/icon";
 import { Input } from "@pageloop/ui/components/input";
 import { Progress } from "@pageloop/ui/components/progress";
 import { Select } from "@pageloop/ui/components/select";
-import { type KeyboardEvent, useMemo, useState } from "react";
+import { type KeyboardEvent, useMemo } from "react";
 import { useNavigate } from "react-router";
 import { ImportDialog } from "../import/import-dialog";
 import { bookDescription } from "../import/prepare-import";
-import { practiceSummary } from "../practice/practice-session";
 import { type LibraryMaterial, useReaderStore } from "../reader/reader-store";
 import { BookCover } from "./book-cover";
-import { CurrentMaterial, QuickActions, readingPosition } from "./current-material";
-import { materialLabels } from "./material-label";
+import {
+  type CatalogEntry,
+  type CatalogQuery,
+  catalogEntries,
+  readingPosition,
+  recentSort,
+  type Sort,
+} from "./catalog-entries";
+import { CurrentMaterial, QuickActions } from "./current-material";
 import { practiceTarget } from "./practice-target";
-import { recent as recentSort, type Sort, useCatalogView } from "./use-catalog-view";
+import { useCatalogView } from "./use-catalog-view";
 
 const catalogColumns =
   "grid grid-cols-4 items-center gap-x-1.25 px-1.5 xs:grid-cols-5 sm:gap-x-2.5 sm:px-3 [&>:first-child]:col-span-2 xs:[&>:first-child]:col-span-3";
-
-const names = new Intl.Collator("zh-CN", { numeric: true });
-
-function normalize(text: string) {
-  return text.normalize("NFKC").toLocaleLowerCase();
-}
-
-function catalogEntry(material: LibraryMaterial, label: string) {
-  const { book, bookFileName, quiz } = material;
-  const total = quiz?.questions.length ?? 0;
-  const progress = practiceSummary(material.practice, total);
-  return {
-    material,
-    label,
-    progress,
-    ratio: total ? progress.mastered / total : 0,
-    text: normalize([label, book.title, book.author, bookFileName, quiz?.fileName].join("\n")),
-  };
-}
-
-type CatalogEntry = ReturnType<typeof catalogEntry>;
-
-function visibleEntries(entries: CatalogEntry[], search: string, filter: string, sort: Sort) {
-  const words = normalize(search).trim().split(/\s+/).filter(Boolean);
-  const visible = entries.filter(({ progress, text }) => {
-    // 未添加题库的教材尚未完成练习，掌握比例按零处理。
-    const matches = filter === "all" || progress.finished === (filter === "complete");
-    return matches && words.every((word) => text.includes(word));
-  });
-  if (sort.key === "recent") {
-    return visible;
-  }
-  return visible.sort((a, b) => {
-    const byName = names.compare(a.material.materialName, b.material.materialName);
-    return sort.key === "title"
-      ? byName * sort.direction
-      : (a.ratio - b.ratio) * sort.direction || byName;
-  });
-}
 
 type SortButtonProps = {
   field: "title" | "progress";
@@ -68,6 +35,7 @@ function SortButton({ field, sort, onSort }: SortButtonProps) {
   const active = sort.key === field;
   const ascending = active ? sort.direction === -1 : field === "title";
   const direction = sort.direction === 1 ? "升序" : "降序";
+  const arrow = sort.direction === 1 ? "↑" : "↓";
   return (
     <Button
       type="button"
@@ -80,7 +48,7 @@ function SortButton({ field, sort, onSort }: SortButtonProps) {
       onClick={() => onSort({ key: field, direction: ascending ? 1 : -1 })}
     >
       {label}
-      <span aria-hidden="true">{active ? (sort.direction === 1 ? "↑" : "↓") : "↕"}</span>
+      <span aria-hidden="true">{active ? arrow : "↕"}</span>
     </Button>
   );
 }
@@ -129,18 +97,14 @@ function NoResults({
   clear,
 }: {
   search: string;
-  filter: string;
+  filter: CatalogQuery["filter"];
   clear: () => void;
 }) {
+  const noMatches = filter === "complete" ? "还没有全部掌握的资料" : "没有仍需练习的资料";
+  const message = search ? "没有找到匹配的教材或题库" : noMatches;
   return (
     <div className="text-muted-foreground py-8 text-center text-sm wrap-anywhere">
-      <p>
-        {search
-          ? "没有找到匹配的教材或题库"
-          : filter === "complete"
-            ? "还没有全部掌握的资料"
-            : "没有仍需练习的资料"}
-      </p>
+      <p>{message}</p>
       {search ? <p>搜索词「{search}」</p> : null}
       <Button type="button" variant="link" onClick={clear}>
         {filter === "all" ? "清空搜索" : "清除筛选"}
@@ -150,31 +114,12 @@ function NoResults({
 }
 
 export default function MaterialCatalog({ materials }: { materials: LibraryMaterial[] }) {
-  const {
-    scroll,
-    input,
-    results,
-    watchCard,
-    compact,
-    search,
-    setSearch,
-    filter,
-    setFilter,
-    sort,
-    setSort,
-  } = useCatalogView();
-  const [choice, setChoice] = useState<number | null>(null);
   const navigate = useNavigate();
-  const entries = useMemo(() => {
-    const labelFor = materialLabels(materials);
-    return materials.map((material) => catalogEntry(material, labelFor(material)));
-  }, [materials]);
+  // 输入搜索词和切换排序都可复用各本教材的统计与检索文本。
+  const entries = useMemo(() => catalogEntries(materials), [materials]);
+  const view = useCatalogView(entries);
+  const { selected, compact, scroll, watchCard } = view;
   const multiple = entries.length > 1;
-  const visible = multiple ? visibleEntries(entries, search, filter, sort) : entries;
-  const selected =
-    visible.find(({ material }) => material.id === choice) ??
-    visible.find(({ material }) => material === materials[0]) ??
-    visible[0];
 
   function resume({ material, progress }: CatalogEntry) {
     const { openMaterial, jumpToQuestion } = useReaderStore.getState();
@@ -185,42 +130,6 @@ export default function MaterialCatalog({ materials }: { materials: LibraryMater
       jumpToQuestion(pending.number);
     }
     void navigate("/reader", { state: pending ? { practiceFor: material.id } : null });
-  }
-
-  function onSearchKey(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
-      return;
-    }
-    if (event.key === "Escape" && search) {
-      event.preventDefault();
-      setSearch("");
-    }
-    if (event.key === "ArrowDown" && selected) {
-      event.preventDefault();
-      results.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
-    }
-    if (event.key === "Enter" && selected && !event.repeat) {
-      event.preventDefault();
-      resume(selected);
-    }
-  }
-
-  function onRowKey(event: KeyboardEvent<HTMLButtonElement>, entry: CatalogEntry, index: number) {
-    if (event.nativeEvent.isComposing) {
-      return;
-    }
-    if (event.key === "Enter") {
-      event.preventDefault();
-      if (!event.repeat) {
-        resume(entry);
-      }
-      return;
-    }
-    const next = nextRow(event.key, index, visible.length);
-    if (next !== undefined) {
-      event.preventDefault();
-      results.current?.querySelectorAll<HTMLButtonElement>('[role="option"]')[next]?.focus();
-    }
   }
 
   return (
@@ -241,103 +150,177 @@ export default function MaterialCatalog({ materials }: { materials: LibraryMater
           ) : null}
           {multiple ? (
             <section aria-labelledby="catalog-title">
-              <div className="text-muted-foreground text-xxs mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-2 font-normal">
-                <h2 id="catalog-title" className="font-display text-foreground text-xl">
-                  全部资料
-                </h2>
-                <span role="status">
-                  {visible.length === entries.length
-                    ? entries.length
-                    : `${visible.length} / ${entries.length}`}{" "}
-                  本教材
-                </span>
-                <Button
-                  type="button"
-                  variant="link"
-                  size="xs"
-                  shape="pill"
-                  className="text-muted-foreground aria-pressed:text-brand-accent aria-pressed:bg-accent-soft px-2 font-medium"
-                  aria-pressed={sort.key === "recent"}
-                  title="按最近打开的顺序排列"
-                  onClick={() => setSort(recentSort)}
-                >
-                  最近学习优先
-                </Button>
-                <span
-                  id="catalog-tip"
-                  className="text-muted-foreground text-xxs md-plus:inline hidden font-normal"
-                >
-                  单击选择，双击打开
-                </span>
-                <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-80 md:w-96">
-                  <Input
-                    id="catalog-search"
-                    ref={input}
-                    className="flex-1"
-                    type="search"
-                    aria-label="搜索书名或题库"
-                    aria-keyshortcuts="Control+F Meta+F"
-                    title="查找资料（Ctrl+F / ⌘F）"
-                    placeholder="搜索书名或题库…"
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    onKeyDown={onSearchKey}
-                  />
-                  <Select
-                    aria-label="筛选掌握进度"
-                    title="全部答对且没有重答草稿时计为全部掌握"
-                    className="w-26"
-                    value={filter}
-                    onChange={(event) => setFilter(event.currentTarget.value)}
-                  >
-                    <option value="all">全部进度</option>
-                    <option value="incomplete">仍需练习</option>
-                    <option value="complete">全部掌握</option>
-                  </Select>
-                </div>
-              </div>
-              <div
-                className={`${catalogColumns} border-control-border text-muted-foreground text-xxs min-h-8 border-b`}
-              >
-                <SortButton field="title" sort={sort} onSort={setSort} />
-                <SortButton field="progress" sort={sort} onSort={setSort} />
-                <span>阅读位置</span>
-              </div>
-              {visible.length ? (
-                <div
-                  ref={results}
-                  role="listbox"
-                  aria-label="学习资料列表"
-                  aria-describedby="catalog-tip"
-                >
-                  {visible.map((entry, index) => (
-                    <MaterialRow
-                      key={entry.material.id}
-                      entry={entry}
-                      recent={entry === entries[0]}
-                      selected={entry === selected}
-                      onSelect={() => setChoice(entry.material.id)}
-                      onOpen={() => resume(entry)}
-                      onKeyDown={(event) => onRowKey(event, entry, index)}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <NoResults
-                  search={search.trim()}
-                  filter={filter}
-                  clear={() => {
-                    setSearch("");
-                    setFilter("all");
-                    input.current?.focus();
-                  }}
-                />
-              )}
+              <CatalogControls
+                view={view}
+                count={view.visible.length}
+                total={entries.length}
+                onOpen={resume}
+              />
+              <CatalogResults view={view} recent={entries[0]} onOpen={resume} />
             </section>
           ) : null}
         </div>
       </div>
     </>
+  );
+}
+
+type CatalogView = ReturnType<typeof useCatalogView>;
+type OpenEntry = (entry: CatalogEntry) => void;
+
+type ControlsProps = {
+  view: Pick<CatalogView, "input" | "results" | "query" | "changeQuery" | "selected">;
+  count: number;
+  total: number;
+  onOpen: OpenEntry;
+};
+
+function CatalogControls({ view, count, total, onOpen }: ControlsProps) {
+  const { input, results, query, changeQuery, selected } = view;
+  const { search, filter, sort } = query;
+
+  function onSearchKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
+      return;
+    }
+    if (event.key === "Escape" && search) {
+      event.preventDefault();
+      changeQuery({ search: "" });
+    }
+    if (event.key === "ArrowDown" && selected) {
+      event.preventDefault();
+      results.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+    }
+    if (event.key === "Enter" && selected && !event.repeat) {
+      event.preventDefault();
+      onOpen(selected);
+    }
+  }
+
+  return (
+    <>
+      <div className="text-muted-foreground text-xxs mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-2 font-normal">
+        <h2 id="catalog-title" className="font-display text-foreground text-xl">
+          全部资料
+        </h2>
+        <span role="status">{count === total ? total : `${count} / ${total}`} 本教材</span>
+        <Button
+          type="button"
+          variant="link"
+          size="xs"
+          shape="pill"
+          className="text-muted-foreground aria-pressed:text-brand-accent aria-pressed:bg-accent-soft px-2 font-medium"
+          aria-pressed={sort.key === "recent"}
+          title="按最近打开的顺序排列"
+          onClick={() => changeQuery({ sort: recentSort })}
+        >
+          最近学习优先
+        </Button>
+        <span
+          id="catalog-tip"
+          className="text-muted-foreground text-xxs md-plus:inline hidden font-normal"
+        >
+          单击选择，双击打开
+        </span>
+        <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-80 md:w-96">
+          <Input
+            id="catalog-search"
+            ref={input}
+            className="flex-1"
+            type="search"
+            aria-label="搜索书名或题库"
+            aria-keyshortcuts="Control+F Meta+F"
+            title="查找资料（Ctrl+F / ⌘F）"
+            placeholder="搜索书名或题库…"
+            value={search}
+            onChange={(event) => changeQuery({ search: event.currentTarget.value })}
+            onKeyDown={onSearchKey}
+          />
+          <Select
+            aria-label="筛选掌握进度"
+            title="全部答对且没有重答草稿时计为全部掌握"
+            className="w-26"
+            value={filter}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              if (value === "all" || value === "complete" || value === "incomplete") {
+                changeQuery({ filter: value });
+              }
+            }}
+          >
+            <option value="all">全部进度</option>
+            <option value="incomplete">仍需练习</option>
+            <option value="complete">全部掌握</option>
+          </Select>
+        </div>
+      </div>
+      <div
+        className={`${catalogColumns} border-control-border text-muted-foreground text-xxs min-h-8 border-b`}
+      >
+        <SortButton field="title" sort={sort} onSort={(next) => changeQuery({ sort: next })} />
+        <SortButton field="progress" sort={sort} onSort={(next) => changeQuery({ sort: next })} />
+        <span>阅读位置</span>
+      </div>
+    </>
+  );
+}
+
+type ResultsProps = {
+  view: Pick<
+    CatalogView,
+    "input" | "results" | "query" | "changeQuery" | "visible" | "selected" | "setChoice"
+  >;
+  recent: CatalogEntry | undefined;
+  onOpen: OpenEntry;
+};
+
+function CatalogResults({ view, recent, onOpen }: ResultsProps) {
+  const { input, results, query, changeQuery, visible, selected, setChoice } = view;
+  if (!visible.length) {
+    return (
+      <NoResults
+        search={query.search.trim()}
+        filter={query.filter}
+        clear={() => {
+          changeQuery({ search: "", filter: "all" });
+          input.current?.focus();
+        }}
+      />
+    );
+  }
+
+  function onRowKey(event: KeyboardEvent<HTMLButtonElement>, entry: CatalogEntry, index: number) {
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (!event.repeat) {
+        onOpen(entry);
+      }
+      return;
+    }
+    const next = nextRow(event.key, index, visible.length);
+    if (next !== undefined) {
+      event.preventDefault();
+      results.current?.querySelectorAll<HTMLButtonElement>('[role="option"]')[next]?.focus();
+    }
+  }
+
+  return (
+    <div ref={results} role="listbox" aria-label="学习资料列表" aria-describedby="catalog-tip">
+      {visible.map((entry, index) => (
+        <MaterialRow
+          key={entry.material.id}
+          entry={entry}
+          recent={entry === recent}
+          selected={entry === selected}
+          onSelect={() => setChoice(entry.material.id)}
+          onOpen={() => onOpen(entry)}
+          onKeyDown={(event) => onRowKey(event, entry, index)}
+        />
+      ))}
+    </div>
   );
 }
 

@@ -75,7 +75,8 @@ export function ExpanderExamples() {
         rows={expanderProps}
         note={
           <>
-            其余原生 <code>&lt;div&gt;</code> 属性（不含 <code>children</code> 与 <code>role</code>
+            设置 <code>aria-disabled</code> 后按钮仍可聚焦，无法收起和恢复栏位。其余原生{" "}
+            <code>&lt;div&gt;</code> 属性（不含 <code>children</code> 与 <code>role</code>
             ）透传至外层分组容器，容器固定设置 <code>role="group"</code>。
           </>
         }

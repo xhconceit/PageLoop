@@ -12,7 +12,7 @@ PageLoop 的 Web 和桌面端共用 `apps/web` 的 React 界面，公共组件�
 | 页面路由     | React Router（声明式路由）                       | 已接入。`apps/web/src/App.tsx` 配置页面入口和未知地址回退。                                                                               |
 | 桌面运行环境 | Tauri 3（Alpha）+ Rust                           | 已配置桌面工程骨架。窗口、开发地址和前端构建产物目录在 `src-tauri/tauri.conf.json` 中配置。[桌面端技术选型](decisions/desktop-runtime.md) |
 | 桌面持久化   | SQLite + 应用本地文件目录，由 Rust 层读写        | 已初始化数据库并实现教材保存。Tauri 命令与前端存取接口尚待接入。                                                                          |
-| 代码规范     | Biome                                            | 已配置。运行 `pnpm check` 检查格式和代码规范。                                                                                            |
+| 代码规范     | Biome、ESLint                                    | 运行 `pnpm check` 检查格式、代码规范和 React Hooks 官方推荐规则。[合并前检查](react.md#合并前检查)                                        |
 | 自动化测试   | Vitest、Testing Library、Playwright              | 已配置。`pnpm test` 运行单元和组件测试，`pnpm test:e2e` 运行浏览器测试。[测试规范](testing.md)                                            |
 
 ## 界面与数据接入

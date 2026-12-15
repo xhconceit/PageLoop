@@ -4,6 +4,23 @@ import { describe, expect, it, vi } from "vitest";
 import { Button } from "./button";
 
 describe("Button", () => {
+  it("aria-disabled 拦截激活键，但仍将 Escape 交给调用方的捕获回调", async () => {
+    const user = userEvent.setup();
+    const keys: string[] = [];
+    render(
+      <Button
+        aria-disabled
+        onKeyDownCapture={(event) => keys.push(`down:${event.key}`)}
+        onKeyUpCapture={(event) => keys.push(`up:${event.key}`)}
+      >
+        确定
+      </Button>,
+    );
+    await user.tab();
+    await user.keyboard("{Enter}{ }{Escape}");
+    expect(keys).toEqual(["up:Tab", "down:Escape", "up:Escape"]);
+  });
+
   it("默认输出 primary/md/rect 属性，支持鼠标点击和键盘激活", async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();

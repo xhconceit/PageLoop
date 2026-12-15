@@ -5,7 +5,6 @@ import { Icon } from "@pageloop/ui/components/icon";
 import { Pager } from "@pageloop/ui/components/pager";
 import { type Ref, useCallback, useImperativeHandle, useRef, useState } from "react";
 import type { NoteRequest } from "../notes/note-dialog";
-import { usePdfPage } from "./pdf-page";
 import { questionSource } from "./question-source";
 import {
   currentNote,
@@ -20,6 +19,7 @@ import { initialSize, ReadingToolbar } from "./reading-toolbar";
 import { retainScrollPosition } from "./retain-scroll-position";
 import { readingGutter, studyScroll } from "./study-styles";
 import type { TextRange } from "./text-marks";
+import { usePdfPage } from "./use-pdf-page";
 
 export type ReadingHandle = {
   focus: () => void;
@@ -28,7 +28,7 @@ export type ReadingHandle = {
 };
 
 type ReadingProps = {
-  material: LibraryMaterial;
+  material: Pick<LibraryMaterial, "book" | "selectedSectionIndex">;
   section: Textbook["sections"][number];
   ref: Ref<ReadingHandle>;
   question: QuizQuestion | undefined;
@@ -51,6 +51,9 @@ export function ReadingPane({
   onOpenNote,
 }: ReadingProps) {
   const { book, selectedSectionIndex: index } = material;
+  const notes = useReaderStore((state) => state.materials[0]?.notes);
+  const marks = useReaderStore((state) => state.materials[0]?.marks[index] ?? emptyMarks);
+  const noteSource = { notes: notes ?? [], selectedSectionIndex: index };
   const pdf = book.format === "PDF";
   const pageView = usePdfPage(book.originalPdf, index + 1);
   const unit = pdf ? "页" : "节";
@@ -109,10 +112,15 @@ export function ReadingPane({
   );
 
   function openNote(range: TextRange | null) {
-    const note = currentNote(material, range);
+    const note = currentNote(noteSource, range);
     const trigger = range ? textRef.current : noteButton.current;
     onOpenNote(note ? { note, trigger } : { range, trigger });
   }
+
+  const showNotice =
+    returnNumber !== null &&
+    question?.number === returnNumber &&
+    section.startLine === question.sectionStartLine;
 
   return (
     <section
@@ -156,8 +164,8 @@ export function ReadingPane({
           <ReadingText
             pdf={pageView}
             body={section.body}
-            marks={material.marks[index] ?? emptyMarks}
-            material={material}
+            marks={marks}
+            material={noteSource}
             onEditNote={editNote}
             scrollRef={textRef}
             size={size}
@@ -166,10 +174,7 @@ export function ReadingPane({
           />
         </article>
       </section>
-      {returnNumber &&
-      notice &&
-      question?.number === returnNumber &&
-      section.startLine === question.sectionStartLine ? (
+      {showNotice && notice ? (
         <p
           role="status"
           className={`${readingGutter} text-muted-foreground pb-2 text-xs font-normal`}
@@ -190,7 +195,7 @@ export function ReadingPane({
             onClick={() => openNote(null)}
           >
             <Icon name="pencil-line" size="sm" className="@max-xs:hidden" />
-            {currentNote(material, null) ? "编辑笔记" : "记笔记"}
+            {currentNote(noteSource, null) ? "编辑笔记" : "记笔记"}
           </Button>
         </div>
         <Pager
@@ -206,34 +211,54 @@ export function ReadingPane({
           }}
         />
         <div className="flex flex-1 justify-end">
-          {returnNumber ? (
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              className="h-11 px-1 @max-xs:px-0"
-              onClick={() => onReturn(returnNumber)}
-            >
-              <span>
-                回第 {returnNumber} 题<span className="@max-sm:hidden">重答</span>
-              </span>
-            </Button>
-          ) : question ? (
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              aria-label="定位到当前题目出处"
-              className="dark:text-muted-foreground dark:hover:text-foreground h-11 px-1 font-normal @max-xs:px-0"
-              onClick={onLocate}
-            >
-              <span>
-                定位<span className="@max-sm:hidden">到当前题目</span>出处
-              </span>
-            </Button>
-          ) : null}
+          <QuestionLink
+            question={question}
+            returnNumber={returnNumber}
+            onReturn={onReturn}
+            onLocate={onLocate}
+          />
         </div>
       </footer>
     </section>
+  );
+}
+
+function QuestionLink({
+  question,
+  returnNumber,
+  onReturn,
+  onLocate,
+}: Pick<ReadingProps, "question" | "returnNumber" | "onReturn" | "onLocate">) {
+  if (returnNumber !== null) {
+    return (
+      <Button
+        type="button"
+        variant="link"
+        size="sm"
+        className="h-11 px-1 @max-xs:px-0"
+        onClick={() => onReturn(returnNumber)}
+      >
+        <span>
+          回第 {returnNumber} 题<span className="@max-sm:hidden">重答</span>
+        </span>
+      </Button>
+    );
+  }
+  if (!question) {
+    return null;
+  }
+  return (
+    <Button
+      type="button"
+      variant="link"
+      size="sm"
+      aria-label="定位到当前题目出处"
+      className="dark:text-muted-foreground dark:hover:text-foreground h-11 px-1 font-normal @max-xs:px-0"
+      onClick={onLocate}
+    >
+      <span>
+        定位<span className="@max-sm:hidden">到当前题目</span>出处
+      </span>
+    </Button>
   );
 }

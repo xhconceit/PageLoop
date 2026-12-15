@@ -32,6 +32,7 @@
 ### 仓库位置与命令
 
 - **单元与组件测试**：放在各包及应用的 `src/**/*.test.{ts,tsx}`，运行 `pnpm test`。
+- 仓库工具的回归用例放在 `tests/**/*.test.ts`，随 `pnpm test` 一起运行。调整 React 检查规则或诊断展示时，运行 `pnpm test tests/` 验证原始诊断、终端输出、编辑器提示和快速修复。
 - **浏览器集成测试**：放在 `apps/web/e2e/*.spec.ts`，运行 `pnpm test:e2e`。
 - 从仓库根目录运行验证命令。新增或修改 TypeScript 测试时，运行 `pnpm typecheck` 检查生产源码和测试代码的类型。`pnpm build` 检查生产源码类型并构建 Web 应用，`pnpm check` 检查格式与代码规范。
 

@@ -2,18 +2,15 @@ import { Expander, type ExpanderSide } from "@pageloop/ui/components/expander";
 import { cn } from "@pageloop/ui/lib/utils";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router";
+import { useShallow } from "zustand/react/shallow";
 import { NoteDialog, type NoteRequest } from "../notes/note-dialog";
-import type { ReviewControls, ReviewPage } from "../practice/mistake-review";
-import type { PracticeAnswer } from "../practice/practice-session";
-import {
-  activeQuestion,
-  type LibraryMaterial,
-  type ReadingNote,
-  useReaderStore,
-} from "./reader-store";
-import { type ReadingHandle, ReadingPane } from "./reading-pane";
+import { questionInProgress } from "../practice/practice-navigation";
+import { type LibraryMaterial, type ReadingNote, useReaderStore } from "./reader-store";
+import { ReadingPane } from "./reading-pane";
 import { StudyPanels } from "./study-panels";
-import { StudyBar, StudyDrawer, StudyRail, type StudyTool, useStudyDrawer } from "./study-tools";
+import { StudyBar, StudyDrawer, StudyRail, type StudyTool } from "./study-tools";
+import { useReadingNavigation } from "./use-reading-navigation";
+import { useStudyDrawer } from "./use-study-drawer";
 
 // 全宽时保留完整点击区域。支持悬停的设备在鼠标移开且没有键盘焦点时只显示小轮廓。
 const restoreHandle = cn(
@@ -47,65 +44,76 @@ function toggleTool(view: Layout, tool: StudyTool): Layout {
 }
 
 export default function ReaderPage() {
-  const current = useReaderStore((state) => state.materials[0]);
+  // 输入草稿只更新练习面板。阅读区仅在换书、换节、换题或题库更新时需要新的上下文。
+  const current = useReaderStore(
+    useShallow((state) => {
+      const material = state.materials[0];
+      if (!material) {
+        return;
+      }
+      const { id, book, quiz, selectedSectionIndex, practice } = material;
+      return { id, book, quiz, selectedSectionIndex, pages: practice.pages };
+    }),
+  );
   const section = current?.book.sections[current.selectedSectionIndex];
   if (!current || !section) {
     return <Navigate to="/" replace />;
   }
 
-  return <StudyWorkspace key={current.id} material={current} section={section} />;
+  const question = current.quiz
+    ? questionInProgress(current.quiz.questions, section.startLine, current.pages)
+    : undefined;
+  return (
+    <StudyWorkspace key={current.id} material={current} section={section} question={question} />
+  );
 }
 
 type StudyProps = {
-  material: LibraryMaterial;
+  material: Pick<LibraryMaterial, "id" | "book" | "selectedSectionIndex" | "quiz">;
+  question: ReturnType<typeof questionInProgress>;
   section: LibraryMaterial["book"]["sections"][number];
 };
 
-function StudyWorkspace({ material, section }: StudyProps) {
-  const { state: entry } = useLocation();
-  const fromNotes = entry?.notesFor === material.id;
-  const fromMistakes = entry?.mistakesFor === material.id;
-  const fromPractice = entry?.practiceFor === material.id;
-  const [reviewPage, setReviewPage] = useState<ReviewPage>(fromMistakes ? "list" : null);
-  const [source, setSource] = useState<{ number: number; answer: PracticeAnswer } | null>(null);
+function studyEntry(entry: unknown, id: number) {
+  if (!entry || typeof entry !== "object") {
+    return;
+  }
+  if ("notesFor" in entry && entry.notesFor === id) {
+    return "notes";
+  }
+  if ("mistakesFor" in entry && entry.mistakesFor === id) {
+    return "mistakes";
+  }
+  if ("practiceFor" in entry && entry.practiceFor === id) {
+    return "practice";
+  }
+}
+
+function StudyWorkspace({ material, section, question }: StudyProps) {
+  const entry = studyEntry(useLocation().state, material.id);
   const [view, setView] = useState<Layout>({
-    tool: fromNotes ? "notes" : "practice",
+    tool: entry === "notes" ? "notes" : "practice",
     collapsed: null,
     beforeNotes: null,
   });
-  const drawer = useStudyDrawer(fromNotes || fromMistakes || fromPractice);
+  const { bar, ...drawer } = useStudyDrawer(entry !== undefined);
   const [noteDraft, setNoteDraft] = useState<NoteRequest | null>(null);
-  const reader = useRef<ReadingHandle>(null);
   const rail = useRef<HTMLElement>(null);
-  const visitNote = useReaderStore((state) => state.visitNote);
   const resumePractice = useReaderStore((state) => state.resumePractice);
-  const jumpToQuestion = useReaderStore((state) => state.jumpToQuestion);
-  const retryAnswer = useReaderStore((state) => state.retryAnswer);
   const { collapsed } = view;
-  const question = activeQuestion(material);
-  const reviewing = reviewPage === "list" ? null : reviewPage;
-  const review: ReviewControls = {
-    page: reviewPage,
-    show(page) {
-      setReviewPage(page);
-      setSource(null);
-      requestAnimationFrame(() => {
-        const heading = document.getElementById(page ? "review-heading" : "practice-prompt");
-        heading?.focus({ preventScroll: true });
-      });
-    },
-    retry(number) {
-      jumpToQuestion(number);
-      retryAnswer(number);
+  const { reader, review, target, locateSource, pendingReturn } = useReadingNavigation({
+    quiz: material.quiz,
+    question,
+    initialReview: entry === "mistakes",
+    openPractice() {
       setView({
         tool: "practice",
         collapsed: collapsed === "left" ? "left" : null,
         beforeNotes: null,
       });
-      drawer.requestOpen();
-      review.show(null);
+      return drawer.openForRetry();
     },
-  };
+  });
 
   function showPanel(next: Layout) {
     if (next.tool === "practice" && next.collapsed !== "right") {
@@ -140,34 +148,12 @@ function StudyWorkspace({ material, section }: StudyProps) {
     if (collapsed === "left") {
       setView({ ...view, collapsed: null });
     }
-    if (note === "current") {
-      requestAnimationFrame(() => reader.current?.focus());
-      return;
-    }
-    if (note) {
-      visitNote(note);
-      requestAnimationFrame(() => reader.current?.locate(note.range));
-      return;
-    }
-    const target = reviewing ?? question;
-    if (target) {
-      if (reviewing) {
-        jumpToQuestion(target.number);
-      }
-      const answer = material.practice.answers[target.number];
-      setSource(answer?.result === "incorrect" ? { number: target.number, answer } : null);
-      requestAnimationFrame(() => reader.current?.locateQuestion(target));
-    }
+    locateSource(note);
   }
-
-  // 翻阅其他小节时保留返回入口。原题开始重答或改评后，上次回看的入口随之失效。
-  const pendingReturn =
-    source && material.practice.answers[source.number] === source.answer ? source.number : null;
 
   const panels = (
     <StudyPanels
       review={review}
-      material={material}
       tool={view.tool}
       readerVisible={!drawer.active && collapsed !== "left"}
       onRead={drawer.active ? (note) => drawer.close(() => returnToText(note)) : returnToText}
@@ -187,7 +173,7 @@ function StudyWorkspace({ material, section }: StudyProps) {
           material={material}
           section={section}
           ref={reader}
-          question={reviewing ?? question}
+          question={target}
           onLocate={() => returnToText()}
           returnNumber={pendingReturn}
           onReturn={review.retry}
@@ -212,6 +198,7 @@ function StudyWorkspace({ material, section }: StudyProps) {
         {drawer.active ? (
           <StudyDrawer
             open={drawer.open}
+            focusPrompt={drawer.focusPrompt}
             onClose={() => drawer.close()}
             onClosed={drawer.finishClose}
             tool={view.tool}
@@ -232,7 +219,7 @@ function StudyWorkspace({ material, section }: StudyProps) {
         )}
       </div>
       <StudyBar
-        ref={drawer.bar}
+        ref={bar}
         active={drawer.active ? view.tool : null}
         onSelect={(tool, button) => {
           showPanel({ tool, collapsed: null, beforeNotes: null });

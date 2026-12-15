@@ -127,15 +127,15 @@ const buttonProps: readonly PropRow[] = [
   },
   {
     name: "onClick",
-    type: "MouseEventHandler<HTMLButtonElement>",
+    type: "MouseEventHandler<HTMLButtonElement> | MouseEventHandler<HTMLElement>",
     required: "否",
-    description: "点击或键盘激活按钮时的回调",
+    description: "点击或键盘激活时触发。asChild 模式下事件来自子元素",
   },
   {
     name: "children",
     type: "ReactNode",
-    required: "否",
-    description: "按钮文案或图标内容",
+    required: "asChild 时必填",
+    description: "按钮文案或图标内容。asChild 时传入单个元素",
   },
   {
     name: "className",

@@ -1,9 +1,17 @@
 import { Dialog as Primitive } from "radix-ui";
 import type { ComponentProps, ReactNode } from "react";
+import type { WithSlot } from "../lib/slot-props";
 import { cn } from "../lib/utils";
+import { Action, type NativeActionProps, type SlottedActionProps } from "./internal/action";
 
 type WithChildren<Props> = Props & { children: ReactNode };
-type DialogProps = WithChildren<Omit<ComponentProps<typeof Primitive.Root>, "modal">>;
+type DialogProps = WithChildren<
+  Omit<ComponentProps<typeof Primitive.Root>, "modal" | "open" | "defaultOpen"> &
+    (
+      | { open: boolean; defaultOpen?: never; onOpenChange: (open: boolean) => void }
+      | { open?: never; defaultOpen?: boolean }
+    )
+>;
 type DialogContentProps = WithChildren<
   Omit<ComponentProps<typeof Primitive.Content>, "forceMount" | "asChild">
 > & {
@@ -14,12 +22,22 @@ function Dialog(props: DialogProps) {
   return <Primitive.Root {...props} modal />;
 }
 
-function DialogTrigger(props: WithChildren<ComponentProps<typeof Primitive.Trigger>>) {
-  return <Primitive.Trigger {...props} />;
+type DialogActionProps = WithChildren<NativeActionProps | SlottedActionProps>;
+
+function DialogTrigger(props: DialogActionProps) {
+  return (
+    <Primitive.Trigger asChild>
+      <Action {...props} />
+    </Primitive.Trigger>
+  );
 }
 
-function DialogClose(props: WithChildren<ComponentProps<typeof Primitive.Close>>) {
-  return <Primitive.Close {...props} />;
+function DialogClose(props: DialogActionProps) {
+  return (
+    <Primitive.Close asChild>
+      <Action {...props} />
+    </Primitive.Close>
+  );
 }
 
 function DialogContent({ size = "md", className, ...props }: DialogContentProps) {
@@ -58,7 +76,7 @@ function DialogHeader({ className, ...props }: WithChildren<ComponentProps<"div"
 function DialogTitle({
   className,
   ...props
-}: WithChildren<ComponentProps<typeof Primitive.Title>>) {
+}: WithChildren<WithSlot<ComponentProps<typeof Primitive.Title>>>) {
   return (
     <Primitive.Title {...props} data-slot="dialog-title" className={cn("text-lg", className)} />
   );
@@ -67,7 +85,7 @@ function DialogTitle({
 function DialogDescription({
   className,
   ...props
-}: WithChildren<ComponentProps<typeof Primitive.Description>>) {
+}: WithChildren<WithSlot<ComponentProps<typeof Primitive.Description>>>) {
   return (
     <Primitive.Description
       {...props}

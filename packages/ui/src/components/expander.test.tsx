@@ -1,6 +1,8 @@
 import { Expander } from "@pageloop/ui/components/expander";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 function buttons(markup: string) {
   const container = markup.match(/<button[^>]*>/g) ?? [];
@@ -13,6 +15,22 @@ function buttons(markup: string) {
 
 describe("Expander controls", () => {
   const controls = { left: "reader-panel", right: "practice-panel" };
+
+  it("禁用分栏控件后，按钮仍可聚焦，但点击和空格不能收起栏位", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <Expander collapsed={null} aria-disabled onCollapsedChange={onChange} />,
+    );
+    const left = screen.getByRole("button", { name: "向左收起" });
+    await user.click(left);
+    expect(left).toHaveFocus();
+    await user.keyboard("{ }");
+    expect(onChange).not.toHaveBeenCalled();
+    rerender(<Expander collapsed={null} onCollapsedChange={onChange} />);
+    await user.keyboard("{ }");
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("left");
+  });
 
   it("两栏都显示时，两个收起按钮分别关联左栏和右栏", () => {
     const markup = renderToStaticMarkup(

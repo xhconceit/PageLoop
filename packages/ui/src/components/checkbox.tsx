@@ -1,38 +1,23 @@
-import { type ComponentProps, useCallback, useLayoutEffect, useRef } from "react";
+import { useChoiceField } from "../hooks/use-choice-field";
+import { isFieldDisabled } from "../lib/disabled";
+import type { ChoiceProps } from "../lib/field-props";
 import { choiceControlStyles } from "../lib/field-styles";
-import { withPointerFocus } from "../lib/pointer-focus";
+import { pointerFocusEvents } from "../lib/pointer-focus";
 import { cn } from "../lib/utils";
 
-type CheckboxProps = Omit<ComponentProps<"input">, "type" | "children"> & {
+type CheckboxProps = ChoiceProps & {
   indeterminate?: boolean;
 };
 
 function Checkbox({ className, indeterminate = false, onChange, ref, ...props }: CheckboxProps) {
-  const input = useRef<HTMLInputElement>(null);
-  // 部分选中是原生 DOM 属性，由页面根据子项的勾选情况计算。
-  useLayoutEffect(() => {
-    if (input.current) {
-      input.current.indeterminate = indeterminate;
-    }
-  }, [indeterminate]);
-  const assignRef = useCallback(
-    (node: HTMLInputElement | null) => {
-      input.current = node;
-      if (typeof ref === "function") {
-        return ref(node);
-      }
-      if (ref) {
-        ref.current = node;
-      }
-    },
-    [ref],
-  );
+  const input = useChoiceField(ref, props.checked, indeterminate);
 
   return (
     <input
       {...props}
-      onPointerDown={withPointerFocus(props.onPointerDown)}
-      ref={assignRef}
+      {...pointerFocusEvents(props)}
+      ref={input}
+      disabled={isFieldDisabled(props)}
       type="checkbox"
       data-slot="checkbox"
       onChange={(event) => {

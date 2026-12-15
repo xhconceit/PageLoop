@@ -1,6 +1,7 @@
 import type { Textbook } from "@pageloop/reader";
 import { create } from "zustand";
 import type { ImportedQuiz } from "../import/prepare-import";
+import { questionInProgress, questionsInSection } from "../practice/practice-navigation";
 import {
   type AnswerAction,
   createPracticeSession,
@@ -40,9 +41,7 @@ export function activeQuestion({ book, quiz, selectedSectionIndex, practice }: L
   if (!quiz || line === undefined) {
     return;
   }
-  return quiz.questions.filter((question) => question.sectionStartLine === line)[
-    (practice.pages[line] ?? 1) - 1
-  ];
+  return questionInProgress(quiz.questions, line, practice.pages);
 }
 
 export function sourceLabel(book: Textbook, index: number) {
@@ -55,7 +54,9 @@ export function sourceLabel(book: Textbook, index: number) {
   return `第 ${book.sections[index]?.startLine} 行`;
 }
 
-export function currentNote(material: LibraryMaterial, range: TextRange | null) {
+export type NoteSource = Pick<LibraryMaterial, "notes" | "selectedSectionIndex">;
+
+export function currentNote(material: NoteSource, range: TextRange | null) {
   return material.notes.find(
     (note) =>
       note.sectionIndex === material.selectedSectionIndex &&
@@ -208,9 +209,8 @@ export const useReaderStore = create<ReaderState>()((set) => ({
   jumpToQuestion: (number) =>
     set((state) => {
       const [current, ...others] = state.materials;
-      const questions = current?.quiz?.questions;
-      const target = questions?.find((item) => item.number === number);
-      if (!current || !questions || !target) {
+      const target = current?.quiz?.questions.find((item) => item.number === number);
+      if (!current?.quiz || !target) {
         return state;
       }
       const line = target.sectionStartLine;
@@ -218,7 +218,7 @@ export const useReaderStore = create<ReaderState>()((set) => ({
       if (index < 0) {
         return state;
       }
-      const page = questions.filter((item) => item.sectionStartLine === line).indexOf(target) + 1;
+      const page = questionsInSection(current.quiz.questions, line).indexOf(target) + 1;
       const pages = { ...current.practice.pages, [line]: page };
       return {
         materials: [
@@ -236,9 +236,7 @@ export const useReaderStore = create<ReaderState>()((set) => ({
         return state;
       }
       const { practice } = current;
-      const questions = current.quiz.questions.filter(
-        (q) => q.sectionStartLine === section.startLine,
-      );
+      const questions = questionsInSection(current.quiz.questions, section.startLine);
       if (
         !questions[page - 1] ||
         (practice.pages[section.startLine] === page && state.practiceReturnIndex === null)

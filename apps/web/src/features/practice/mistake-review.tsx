@@ -4,9 +4,10 @@ import { Icon } from "@pageloop/ui/components/icon";
 import { studyEmpty, studyScroll } from "../reader/study-styles";
 import { referenceText } from "./answer-feedback";
 import { QuestionPrompt } from "./practice-question";
-import type { PracticeAnswer } from "./practice-session";
+import { isMistake, type PracticeAnswer } from "./practice-session";
 
-export type ReviewPage = "list" | QuizQuestion | null;
+// 只记录原题号。题干、解析和批改结果始终从当前教材读取。
+export type ReviewPage = "list" | number | null;
 export type ReviewControls = {
   page: ReviewPage;
   show: (page: ReviewPage) => void;
@@ -22,8 +23,7 @@ type ReviewProps = {
 
 export function MistakeReview({ questions, answers, review, onRead }: ReviewProps) {
   const { page, show, retry } = review;
-  const mistakes = questions.filter(({ number }) => answers[number]?.result === "incorrect");
-  const question = page === "list" ? null : page;
+  const question = questions.find((item) => item.number === page);
   const answer = question && answers[question.number];
   return (
     <section
@@ -32,79 +32,100 @@ export function MistakeReview({ questions, answers, review, onRead }: ReviewProp
       className={`${studyScroll} min-h-0 flex-1 overflow-y-auto overscroll-contain pt-2 pb-5`}
     >
       <div className="mx-auto w-full max-w-180">
-        {question && answer ? (
-          <>
-            <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs font-normal">
-              <Button
-                type="button"
-                size="sm"
-                variant="link"
-                className="pl-0"
-                onClick={() => show("list")}
-              >
-                <Icon name="chevron-left" size="sm" />
-                错题列表
-              </Button>
-              <span>
-                第 {question.number} 题 · {questionTypeLabel(question)}
-              </span>
-              <span className="truncate" title={question.section}>
-                {question.section}
-              </span>
-            </div>
-            <QuestionPrompt id="review-heading">{question.prompt}</QuestionPrompt>
-            <AnswerRecord question={question} answer={answer} />
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <Button type="button" shape="pill" onClick={() => retry(question.number)}>
-                {answer.retrying ? "继续作答" : "重新作答"}
-              </Button>
-              <Button type="button" variant="link" onClick={onRead}>
-                <Icon name="book" size="sm" />
-                回看原文
-              </Button>
-            </div>
-          </>
+        {question && answer && isMistake(answer) ? (
+          <MistakeDetail
+            question={question}
+            answer={answer}
+            onBack={() => show("list")}
+            onRetry={() => retry(question.number)}
+            onRead={onRead}
+          />
         ) : (
-          <>
-            <h3
-              id="review-heading"
-              tabIndex={-1}
-              className="mb-3 text-sm font-semibold outline-none"
-            >
-              错题列表 · {mistakes.length} 题待订正
-            </h3>
-            {mistakes.length ? (
-              <ul className="space-y-2.5">
-                {mistakes.map((item) => (
-                  <li key={item.number}>
-                    <button
-                      type="button"
-                      className="bg-background border-control-border hover:border-brand-accent focus-visible:outline-brand-accent flex w-full cursor-pointer items-center gap-3 rounded-md border px-3.5 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2"
-                      onClick={() => show(item)}
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="text-muted-foreground block truncate text-xs font-normal">
-                          第 {item.number} 题 · {questionTypeLabel(item)} · {item.section}
-                        </span>
-                        <span className="text-md mt-1.5 line-clamp-3 wrap-anywhere">
-                          {item.prompt}
-                        </span>
-                      </span>
-                      <Icon name="chevron-right" size="sm" className="text-muted-foreground" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className={studyEmpty}>
-                <Icon name="square-check" size="xl" />
-                <p>暂无错题</p>
-              </div>
-            )}
-          </>
+          <MistakeList
+            mistakes={questions.filter(({ number }) => isMistake(answers[number]))}
+            onSelect={show}
+          />
         )}
       </div>
     </section>
+  );
+}
+
+type MistakeListProps = {
+  mistakes: QuizQuestion[];
+  onSelect: (number: number) => void;
+};
+
+function MistakeList({ mistakes, onSelect }: MistakeListProps) {
+  return (
+    <>
+      <h3 id="review-heading" tabIndex={-1} className="mb-3 text-sm font-semibold outline-none">
+        错题列表 · {mistakes.length} 题待订正
+      </h3>
+      {mistakes.length ? (
+        <ul className="space-y-2.5">
+          {mistakes.map((item) => (
+            <li key={item.number}>
+              <button
+                type="button"
+                className="bg-background border-control-border hover:border-brand-accent focus-visible:outline-brand-accent flex w-full cursor-pointer items-center gap-3 rounded-md border px-3.5 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2"
+                onClick={() => onSelect(item.number)}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="text-muted-foreground block truncate text-xs font-normal">
+                    第 {item.number} 题 · {questionTypeLabel(item)} · {item.section}
+                  </span>
+                  <span className="text-md mt-1.5 line-clamp-3 wrap-anywhere">{item.prompt}</span>
+                </span>
+                <Icon name="chevron-right" size="sm" className="text-muted-foreground" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className={studyEmpty}>
+          <Icon name="square-check" size="xl" />
+          <p>暂无错题</p>
+        </div>
+      )}
+    </>
+  );
+}
+
+type RecordProps = { question: QuizQuestion; answer: PracticeAnswer };
+type DetailProps = RecordProps & {
+  onBack: () => void;
+  onRetry: () => void;
+  onRead: () => void;
+};
+
+function MistakeDetail({ question, answer, onBack, onRetry, onRead }: DetailProps) {
+  return (
+    <>
+      <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs font-normal">
+        <Button type="button" size="sm" variant="link" className="pl-0" onClick={onBack}>
+          <Icon name="chevron-left" size="sm" />
+          错题列表
+        </Button>
+        <span>
+          第 {question.number} 题 · {questionTypeLabel(question)}
+        </span>
+        <span className="truncate" title={question.section}>
+          {question.section}
+        </span>
+      </div>
+      <QuestionPrompt id="review-heading">{question.prompt}</QuestionPrompt>
+      <AnswerRecord question={question} answer={answer} />
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <Button type="button" shape="pill" onClick={onRetry}>
+          {answer.retrying ? "继续作答" : "重新作答"}
+        </Button>
+        <Button type="button" variant="link" onClick={onRead}>
+          <Icon name="book" size="sm" />
+          回看原文
+        </Button>
+      </div>
+    </>
   );
 }
 
@@ -118,7 +139,9 @@ function submittedText(question: QuizQuestion, value: string | string[]) {
   return value.map((text, index) => `第 ${index + 1} 空　${text}`).join("\n");
 }
 
-function AnswerRecord({ question, answer }: { question: QuizQuestion; answer: PracticeAnswer }) {
+const resultLabels = { correct: "答对", incorrect: "答错" };
+
+function AnswerRecord({ question, answer }: RecordProps) {
   const { submitted, history } = answer;
   if (submitted === null) {
     return null;
@@ -147,19 +170,13 @@ function AnswerRecord({ question, answer }: { question: QuizQuestion; answer: Pr
             历史作答（{history.length} 次）
           </summary>
           <ol className="space-y-3 pt-2">
-            {history.map((attempt, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: 轮次即本题历史作答的标识。
-              <li key={index}>
+            {history.map(({ round, submitted: previous, result }) => (
+              <li key={round}>
                 <p className="text-xs">
-                  第 {index + 1} 次 ·{" "}
-                  {attempt.result === null
-                    ? "未自评"
-                    : attempt.result === "correct"
-                      ? "答对"
-                      : "答错"}
+                  第 {round} 次 · {result ? resultLabels[result] : "未自评"}
                 </p>
                 <p className="text-foreground mt-1 wrap-anywhere whitespace-pre-wrap">
-                  {submittedText(question, attempt.submitted)}
+                  {submittedText(question, previous)}
                 </p>
               </li>
             ))}

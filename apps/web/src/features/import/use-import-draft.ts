@@ -1,125 +1,127 @@
-import { bookExtensions, type Textbook } from "@pageloop/reader";
-import { useEffect, useRef, useState } from "react";
+import type { Textbook } from "@pageloop/reader";
+import { useRef, useState } from "react";
 import {
+  classifyFiles,
   type FileChoice,
   type ImportedQuiz,
+  type ImportFiles,
   type ImportKind,
   importErrorMessage,
   readBook,
   readQuiz,
 } from "./prepare-import";
+import { useImportTask } from "./use-import-task";
 
-type Files = { book: FileChoice<Textbook> | null; quiz: FileChoice<string> | null };
-type BookTask = { file: File; controller: AbortController; result: Promise<Textbook> };
+type BookTask = { file: File; signal: AbortSignal; result: Promise<Textbook> };
 type ImportIssue = { field: ImportKind | "selection"; message: string };
 
-function classify(files: File[]) {
-  const selection: Partial<Files> = {};
-  for (const file of files) {
-    const name = file.name.toLowerCase();
-    let kind: ImportKind;
-    if (bookExtensions.some((extension) => name.endsWith(extension))) {
-      kind = "book";
-    } else if (name.endsWith(".json")) {
-      kind = "quiz";
-    } else {
-      throw new Error(
-        `无法使用「${file.name}」。教材支持文字版 PDF、DOCX、EPUB、TXT，题库支持 JSON。`,
-      );
-    }
-    if (selection[kind]) {
-      throw new Error(`一次只能放入一份${kind === "book" ? "教材" : "题库"}，请重新选择。`);
-    }
-    selection[kind] = file;
-  }
-  return selection;
-}
+type Validation =
+  | { status: "waiting"; book: null; quiz: null }
+  | { status: "pending"; book: Textbook | null; quiz: null }
+  | { status: "ready"; book: Textbook; quiz: ImportedQuiz | null }
+  | { status: "error"; book: Textbook | null; quiz: ImportedQuiz | null; issue: ImportIssue };
 
-// 文件和解析结果只在本次弹窗内有效，提交前不修改阅读状态。
-export function useImportDraft() {
-  const [files, setFiles] = useState<Files>({ book: null, quiz: null });
-  const [book, setBook] = useState<Textbook | null>(null);
-  const [quiz, setQuiz] = useState<ImportedQuiz | null>(null);
-  const [customName, setName] = useState<string | null>(null);
-  const [issue, setIssue] = useState<ImportIssue | null>(null);
-  const [pending, setPending] = useState(false);
-  const latest = useRef(0);
+// 补选题库时复用同一份正在读取或已就绪的教材，更换教材和关闭弹窗时取消。
+function useBookReader(open: boolean) {
   const reading = useRef<BookTask | null>(null);
-  useEffect(() => () => reading.current?.controller.abort(), []);
+  const task = useImportTask(open);
 
-  function loadBook(file: FileChoice<Textbook>) {
+  function clear() {
+    task.cancel();
+    reading.current = null;
+  }
+
+  function load(file: FileChoice<Textbook>) {
     if ("source" in file) {
-      reading.current?.controller.abort();
-      reading.current = null;
+      clear();
       return file.source;
     }
-    if (reading.current?.file === file) {
+    if (reading.current?.file === file && !reading.current.signal.aborted) {
       return reading.current.result;
     }
-    reading.current?.controller.abort();
-    const controller = new AbortController();
-    const result = readBook(file, controller.signal);
-    reading.current = { file, controller, result };
+    const signal = task.start();
+    const result = readBook(file, signal);
+    reading.current = { file, signal, result };
     return result;
   }
 
-  async function select(patch: Partial<Files>) {
-    const request = ++latest.current;
+  return { load, clear };
+}
+
+// 文件和解析结果只在本次弹窗内有效，提交前不修改阅读状态。
+export function useImportDraft(open = true) {
+  const [files, setFiles] = useState<ImportFiles>({ book: null, quiz: null });
+  const [customName, setName] = useState<string | null>(null);
+  const [validation, setValidation] = useState<Validation>({
+    status: "waiting",
+    book: null,
+    quiz: null,
+  });
+  const reader = useBookReader(open);
+  const task = useImportTask(open);
+
+  async function select(patch: Partial<ImportFiles>) {
+    if (!open) {
+      return;
+    }
     const next = { ...files, ...patch };
     setFiles(next);
-    setIssue(null);
-    setQuiz(null);
-    if (next.book !== files.book) {
-      setBook(null);
-    }
     if (!next.book) {
-      reading.current?.controller.abort();
-      reading.current = null;
-      setPending(false);
+      task.cancel();
+      reader.clear();
+      setValidation({ status: "waiting", book: null, quiz: null });
       return;
     }
 
-    await validate(next.book, next.quiz, request);
+    setValidation({
+      status: "pending",
+      book: next.book === files.book ? validation.book : null,
+      quiz: null,
+    });
+    await validate(next.book, next.quiz, task.start());
   }
 
   async function validate(
     bookFile: FileChoice<Textbook>,
-    quizFile: Files["quiz"],
-    request: number,
+    quizFile: ImportFiles["quiz"],
+    signal: AbortSignal,
   ) {
-    setPending(true);
-    let field: ImportKind = "book";
+    let book: Textbook | null = null;
     try {
-      const textbook = await loadBook(bookFile);
-      if (request !== latest.current) {
+      book = await reader.load(bookFile);
+      signal.throwIfAborted();
+      let quiz: ImportedQuiz | null = null;
+      if (quizFile) {
+        setValidation({ status: "pending", book, quiz: null });
+        quiz = await readQuiz(quizFile, book, signal);
+        signal.throwIfAborted();
+      }
+      setValidation({ status: "ready", book, quiz });
+    } catch (cause) {
+      if (signal.aborted) {
         return;
       }
-      setBook(textbook);
-      if (quizFile) {
-        field = "quiz";
-        const imported = await readQuiz(quizFile, textbook);
-        if (request === latest.current) {
-          setQuiz(imported);
-        }
+      if (!book) {
+        reader.clear();
       }
-    } catch (cause) {
-      if (request === latest.current) {
-        setIssue({ field, message: importErrorMessage(cause) });
-      }
-    } finally {
-      if (request === latest.current) {
-        setPending(false);
-      }
+      setValidation({
+        status: "error",
+        book,
+        quiz: null,
+        issue: { field: book ? "quiz" : "book", message: importErrorMessage(cause) },
+      });
     }
   }
 
   function rejectFiles(message: string) {
-    // 新文件未通过批量检查时，旧文件的解析结果也不应覆盖这次提示。
-    latest.current++;
-    reading.current?.controller.abort();
-    reading.current = null;
-    setPending(false);
-    setIssue({ field: "selection", message });
+    task.cancel();
+    reader.clear();
+    setValidation((previous) => ({
+      status: "error",
+      book: previous.book,
+      quiz: previous.quiz,
+      issue: { field: "selection", message },
+    }));
   }
 
   function selectMultiple(list: ArrayLike<File>) {
@@ -127,24 +129,23 @@ export function useImportDraft() {
       return;
     }
     try {
-      return select(classify(Array.from(list)));
+      return select(classifyFiles(Array.from(list)));
     } catch (cause) {
       rejectFiles(importErrorMessage(cause));
     }
   }
 
-  const name = customName ?? book?.title ?? "";
-  const ready = Boolean(book && (!files.quiz || quiz) && !pending && !issue);
+  const issue = validation.status === "error" ? validation.issue : undefined;
   return {
     files,
-    book,
-    quiz,
-    name,
+    book: validation.book,
+    quiz: validation.quiz,
+    name: customName ?? validation.book?.title ?? "",
     setName,
     error: issue?.message ?? "",
     errorField: issue?.field,
-    pending,
-    ready,
+    pending: validation.status === "pending",
+    ready: validation.status === "ready",
     select,
     selectMultiple,
     rejectFiles,

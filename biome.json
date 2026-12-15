@@ -47,13 +47,18 @@
         "noExcessiveCognitiveComplexity": "error",
         "noExcessiveNestedTestSuites": "error"
       },
+      "correctness": {
+        "noReactPropAssignments": "error"
+      },
       "performance": {
         "noAwaitInLoops": "error",
         "noReExportAll": "error"
       },
       "suspicious": {
         "noConsole": "error",
+        "noDuplicatedSpreadProps": "error",
         "noImportCycles": "error",
+        "noReactForwardRef": "error",
         "noShadow": "error",
         "noLeakedRender": "error",
         "noConditionalExpect": "error"
@@ -61,6 +66,7 @@
       "style": {
         "noNonNullAssertion": "error",
         "useBlockStatements": "error",
+        "useReactFunctionComponents": "error",
         "useConsistentTypeDefinitions": {
           "level": "error",
           "options": {
@@ -96,6 +102,9 @@
       },
       "nursery": {
         "noFloatingPromises": "error",
+        "noInvalidRemoveEventListener": "error",
+        "noLateCurrentTargetAccess": "error",
+        "noLateEventControl": "error",
         "noMisusedPromises": "error",
         "noUnsafeReturn": "error",
         "useAwaitThenable": "error",
@@ -128,6 +137,21 @@
   },
 
   "overrides": [
+    {
+      "includes": ["apps/web/src/**", "packages/ui/src/**", "!**/*.test.ts", "!**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUndeclaredDependencies": {
+              "level": "error",
+              "options": {
+                "devDependencies": false
+              }
+            }
+          }
+        }
+      }
+    },
     {
       "includes": ["apps/web/src/App.tsx"],
       "linter": {

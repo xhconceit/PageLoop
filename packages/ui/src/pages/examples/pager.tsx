@@ -111,7 +111,8 @@ export function PagerExamples() {
         rows={pagerProps}
         note={
           <>
-            其余原生 <code>&lt;nav&gt;</code> 属性（不含 <code>children</code>）透传至分页导航容器。
+            设置 <code>aria-disabled</code> 后无法翻页，原可用的按钮仍可聚焦。其余原生{" "}
+            <code>&lt;nav&gt;</code> 属性（不含 <code>children</code>）透传至分页导航容器。
           </>
         }
       />

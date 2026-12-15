@@ -4,6 +4,24 @@ import { describe, expect, it, vi } from "vitest";
 import { Pager } from "./pager";
 
 describe("Pager", () => {
+  it("禁用整组后保留可翻页按钮的焦点，但点击和回车均不能翻页", async () => {
+    const user = userEvent.setup();
+    const onPageChange = vi.fn();
+    const { rerender } = render(
+      <Pager page={1} total={3} aria-disabled="true" onPageChange={onPageChange} />,
+    );
+    const next = screen.getByRole("button", { name: "下一页" });
+    expect(screen.getByRole("button", { name: "上一页" })).toBeDisabled();
+    await user.tab();
+    expect(next).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await user.click(next);
+    expect(onPageChange).not.toHaveBeenCalled();
+    rerender(<Pager page={1} total={3} aria-disabled="false" onPageChange={onPageChange} />);
+    await user.keyboard("{Enter}");
+    expect(onPageChange).toHaveBeenCalledExactlyOnceWith(2);
+  });
+
   it("首页禁用上一页，末页禁用下一页，点击触发 onPageChange", async () => {
     const user = userEvent.setup();
     const onPageChange = vi.fn();

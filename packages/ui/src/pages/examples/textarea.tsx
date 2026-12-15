@@ -82,12 +82,12 @@ const textareaProps: readonly PropRow[] = [
     name: "defaultValue",
     type: "string",
     required: "否",
-    description: "非受控模式下的初始文本内容",
+    description: "非受控模式下的初始文本内容，不能与 value 同时使用",
   },
   {
     name: "onChange",
     type: "ChangeEventHandler<HTMLTextAreaElement>",
-    required: "否",
+    required: "可编辑且受控时必填",
     description: "文本内容变化时的回调",
   },
   {
@@ -108,7 +108,7 @@ const textareaProps: readonly PropRow[] = [
     type: "boolean",
     required: "否",
     defaultValue: <code>false</code>,
-    description: "禁用状态（灰底灰字，不可聚焦或提交）",
+    description: "设置 disabled 或 aria-disabled 后禁用字段，跳过键盘聚焦和表单提交",
   },
   {
     name: "required",

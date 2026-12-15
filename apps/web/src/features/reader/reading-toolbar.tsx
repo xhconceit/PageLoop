@@ -60,7 +60,7 @@ function browseDirectory(event: KeyboardEvent<HTMLElement>) {
 }
 
 type ToolbarProps = {
-  material: LibraryMaterial;
+  material: Pick<LibraryMaterial, "book" | "selectedSectionIndex">;
   size: string;
   onSizeChange: (value: string) => void;
   onSectionStart: () => void;
@@ -80,27 +80,9 @@ const directoryIndent = ["ps-0", "ps-3", "ps-6", "ps-9", "ps-12"];
 export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }: ToolbarProps) {
   const { book, selectedSectionIndex: index } = material;
   const pdf = book.format === "PDF";
-  const sizeLabel = pdf ? "PDF 缩放" : "正文字号";
   const section = book.sections[index]?.title;
   const page = pdf ? sourceLabel(book, index) : null;
   const title = page && section && page !== section ? `${page} · ${section}` : section;
-  const selectSection = useReaderStore((state) => state.selectSection);
-  const directory = useRef<HTMLElement>(null);
-  const fontMenu = useRef<HTMLDivElement>(null);
-  const fontButton = useRef<HTMLButtonElement>(null);
-  const directoryButton = useRef<HTMLButtonElement>(null);
-
-  function chooseSize(label: string) {
-    onSizeChange(label);
-    fontMenu.current?.hidePopover();
-    fontButton.current?.focus();
-    try {
-      localStorage.setItem(pdf ? zoomKey : sizeKey, label);
-    } catch {
-      // 存储不可用不影响本次阅读。
-    }
-  }
-
   return (
     <header
       className={`${readingGutter} border-control-border @container flex h-12.5 shrink-0 items-center gap-1 border-b`}
@@ -109,6 +91,42 @@ export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }:
       <span className="md-plus:text-md min-w-0 flex-1 truncate text-sm font-semibold" title={title}>
         {title}
       </span>
+      <SizeMenu pdf={pdf} size={size} onSizeChange={onSizeChange} />
+      <SectionDirectory material={material} onSectionStart={onSectionStart} />
+    </header>
+  );
+}
+
+function SizeMenu({
+  pdf,
+  size,
+  onSizeChange,
+}: Pick<ToolbarProps, "size" | "onSizeChange"> & { pdf: boolean }) {
+  const sizeLabel = pdf ? "PDF 缩放" : "正文字号";
+  const options = pdf ? zooms : sizes;
+  const fontMenu = useRef<HTMLDivElement>(null);
+  const fontButton = useRef<HTMLButtonElement>(null);
+
+  function closeMenu() {
+    fontMenu.current?.hidePopover();
+    fontButton.current?.focus();
+  }
+
+  function chooseSize(label: string) {
+    if (!options.includes(label)) {
+      return;
+    }
+    onSizeChange(label);
+    closeMenu();
+    try {
+      localStorage.setItem(pdf ? zoomKey : sizeKey, label);
+    } catch {
+      // 存储不可用不影响本次阅读。
+    }
+  }
+
+  return (
+    <>
       <Button
         ref={fontButton}
         type="button"
@@ -135,11 +153,12 @@ export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }:
           variant="elevated"
           shape="rect"
           value={size}
+          onValueChange={chooseSize}
           role="group"
           aria-label={sizeLabel}
           className="flex justify-between border-0 bg-transparent p-0 shadow-none dark:bg-transparent"
         >
-          {(pdf ? zooms : sizes).map((value) => {
+          {options.map((value) => {
             const label = value === "100%" ? "适宽" : value;
             return (
               <Segment
@@ -147,7 +166,7 @@ export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }:
                 value={value}
                 className="text-foreground h-11 flex-1 px-1 text-sm font-normal"
                 title={value === "100%" ? "适宽（100%）" : undefined}
-                onClick={() => chooseSize(value)}
+                onClick={value === size ? closeMenu : undefined}
               >
                 {label}
               </Segment>
@@ -155,6 +174,32 @@ export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }:
           })}
         </Segments>
       </div>
+    </>
+  );
+}
+
+function SectionDirectory({
+  material,
+  onSectionStart,
+}: Pick<ToolbarProps, "material" | "onSectionStart">) {
+  const { book, selectedSectionIndex: index } = material;
+  const pdf = book.format === "PDF";
+  const selectSection = useReaderStore((state) => state.selectSection);
+  const directory = useRef<HTMLElement>(null);
+  const directoryButton = useRef<HTMLButtonElement>(null);
+
+  function chooseSection(target: number) {
+    if (target === index) {
+      onSectionStart();
+    } else {
+      selectSection(target);
+    }
+    directory.current?.hidePopover();
+    directoryButton.current?.focus();
+  }
+
+  return (
+    <>
       <Button
         ref={directoryButton}
         type="button"
@@ -189,15 +234,7 @@ export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }:
                   type="button"
                   aria-current={i === index ? "location" : undefined}
                   className="hover:bg-practice-surface aria-[current=location]:bg-accent-soft aria-[current=location]:text-brand-accent focus-visible:outline-brand-accent flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left text-sm wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2 aria-[current=location]:font-medium"
-                  onClick={() => {
-                    if (i === index) {
-                      onSectionStart();
-                    } else {
-                      selectSection(i);
-                    }
-                    directory.current?.hidePopover();
-                    directoryButton.current?.focus();
-                  }}
+                  onClick={() => chooseSection(i)}
                 >
                   <span
                     className={
@@ -215,6 +252,6 @@ export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }:
           })}
         </ol>
       </nav>
-    </header>
+    </>
   );
 }

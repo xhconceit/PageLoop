@@ -6,9 +6,9 @@ import { Radio } from "@pageloop/ui/components/radio";
 import { cn } from "@pageloop/ui/lib/utils";
 import { useLayoutEffect, useRef } from "react";
 import { useReaderStore } from "../reader/reader-store";
-import { AnswerActions, AnswerFeedback } from "./answer-feedback";
-import type { AnswerProps } from "./practice-question";
-import { canSubmit, checkBlanks } from "./practice-session";
+import { AnswerActions, AnswerFeedback, CancelRetry } from "./answer-feedback";
+import type { Advance, AnswerProps } from "./practice-question";
+import { canSubmit, checkBlanks, isReviewing, lockCorrectBlanks } from "./practice-session";
 
 export function ObjectiveAnswer({
   question,
@@ -20,12 +20,10 @@ export function ObjectiveAnswer({
   const { number } = question;
   const updateDraft = useReaderStore((state) => state.updateDraft);
   const submit = useReaderStore((state) => state.submitAnswer);
-  const retry = useReaderStore((state) => state.retryAnswer);
-  const cancel = useReaderStore((state) => state.cancelRetry);
   const form = useRef<HTMLFormElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
   const submitted = Array.isArray(answer?.submitted) ? answer.submitted : null;
-  const reviewing = submitted !== null && !answer?.retrying;
+  const reviewing = submitted !== null && isReviewing(answer);
   const wasReviewing = useRef(reviewing);
   const correct = answer?.result === "correct";
   const draft = Array.isArray(answer?.draft) ? answer.draft : [];
@@ -71,7 +69,7 @@ export function ObjectiveAnswer({
             onChange={edit}
             marks={marks}
             reviewing={reviewing}
-            lockCorrect={answer?.retrying && !correct}
+            lockCorrect={lockCorrectBlanks(answer)}
           />
         ) : (
           <Choices question={question} values={values} onChange={edit} />
@@ -92,29 +90,33 @@ export function ObjectiveAnswer({
         ) : null}
         <div className="mt-4.75 flex flex-wrap items-center gap-2.5">
           {reviewing ? (
-            correct ? (
-              <AnswerActions advance={advance} onRetry={() => retry(number)} />
-            ) : (
-              <Button type="button" shape="pill" onClick={() => retry(number)}>
-                重新作答
-              </Button>
-            )
+            <GradedActions number={number} correct={correct} advance={advance} />
           ) : (
             <>
               <Button type="submit" shape="pill" disabled={!submitEnabled}>
                 提交答案
               </Button>
-              {answer?.retrying ? (
-                <Button type="button" variant="link" size="sm" onClick={() => cancel(number)}>
-                  取消重答
-                </Button>
-              ) : null}
+              {answer?.retrying ? <CancelRetry number={number} /> : null}
             </>
           )}
           {read}
         </div>
       </div>
     </form>
+  );
+}
+
+type GradedProps = { number: number; correct: boolean; advance: Advance | undefined };
+
+function GradedActions({ number, correct, advance }: GradedProps) {
+  const retry = useReaderStore((state) => state.retryAnswer);
+  if (correct) {
+    return <AnswerActions advance={advance} onRetry={() => retry(number)} />;
+  }
+  return (
+    <Button type="button" shape="pill" onClick={() => retry(number)}>
+      重新作答
+    </Button>
   );
 }
 
@@ -173,7 +175,7 @@ function Choices({ question, values, onChange }: FieldProps<ChoiceQuestion>) {
 type BlankProps = FieldProps<FillBlankQuestion> & {
   marks: boolean[];
   reviewing: boolean;
-  lockCorrect: boolean | undefined;
+  lockCorrect: boolean;
 };
 
 function Blanks({ question, values, onChange, marks, reviewing, lockCorrect }: BlankProps) {

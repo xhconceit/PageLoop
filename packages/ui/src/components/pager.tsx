@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import { isAriaDisabled } from "../lib/disabled";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { Icon } from "./icon";
@@ -23,6 +24,7 @@ function defaultStatus(page: number, total: number) {
 }
 
 function Pager({ page, total, onPageChange, labels = {}, className, ...props }: PagerProps) {
+  const disabled = isAriaDisabled(props["aria-disabled"]);
   const count = Number.isSafeInteger(total) && total > 0 ? total : 0;
   const current = Math.min(count, Math.max(1, Number.isFinite(page) ? Math.trunc(page) : 1));
   const {
@@ -50,6 +52,7 @@ function Pager({ page, total, onPageChange, labels = {}, className, ...props }: 
         size="xs"
         className={arrowStyles}
         aria-label={previous}
+        aria-disabled={disabled || undefined}
         disabled={current <= 1}
         onClick={() => onPageChange(current - 1)}
       >
@@ -73,6 +76,7 @@ function Pager({ page, total, onPageChange, labels = {}, className, ...props }: 
         size="xs"
         className={arrowStyles}
         aria-label={next}
+        aria-disabled={disabled || undefined}
         disabled={current >= count}
         onClick={() => onPageChange(current + 1)}
       >

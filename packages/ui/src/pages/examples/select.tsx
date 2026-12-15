@@ -29,40 +29,54 @@ const selectProps: readonly PropRow[] = [
     name: "size",
     type: "number",
     required: "否",
-    description: (
-      <>
-        列表可见行数；<code>&gt; 1</code> 时渲染为原生列表框，否则为 Radix 下拉浮层菜单
-      </>
-    ),
+    description: <>可见行数。大于 1 时显示原生列表框，单行单选使用 Radix 下拉菜单</>,
   },
   {
     name: "value",
-    type: "string | readonly string[]",
+    type: "string | number | readonly string[]",
     required: "否",
-    description: "受控模式下的当前选中值（多选传字符串数组）",
+    description: "受控模式的当前值。单选传字符串或数字，多选传字符串数组",
   },
   {
     name: "defaultValue",
-    type: "string | readonly string[]",
+    type: "string | number | readonly string[]",
     required: "否",
-    description: "非受控模式下的初始选中值",
+    description: "非受控模式的初始值，不能与 value 同时传入",
   },
   {
     name: "onChange",
     type: "ChangeEventHandler<HTMLSelectElement>",
-    required: "否",
+    required: "受控时必填",
     description: (
       <>
-        选中项变更时触发的原生表单 <code>change</code> 回调
+        通过 <code>event.currentTarget</code> 读取原生选择框。受控时以调用方传回的值为准
       </>
     ),
+  },
+  {
+    name: "onFocus",
+    type: "FocusEventHandler<HTMLButtonElement | HTMLSelectElement>",
+    required: "否",
+    description: "下拉触发按钮或原生列表框获得焦点时调用",
+  },
+  {
+    name: "onBlur",
+    type: "FocusEventHandler<HTMLButtonElement | HTMLSelectElement>",
+    required: "否",
+    description: "下拉触发按钮或原生列表框失去焦点时调用",
+  },
+  {
+    name: "onKeyDown",
+    type: "KeyboardEventHandler<HTMLButtonElement | HTMLSelectElement>",
+    required: "否",
+    description: "在可见控件上按键时调用，可通过 preventDefault() 取消菜单的默认按键操作",
   },
   {
     name: "disabled",
     type: "boolean",
     required: "否",
     defaultValue: <code>false</code>,
-    description: "禁用整个选择器",
+    description: "禁用整个选择器。aria-disabled 为真时同样跳过键盘聚焦和表单提交",
   },
   {
     name: "required",
@@ -72,14 +86,16 @@ const selectProps: readonly PropRow[] = [
     description: "原生必填校验标记",
   },
   {
+    name: "name",
+    type: "string",
+    required: "否",
+    description: "表单提交时使用的字段名",
+  },
+  {
     name: "form",
     type: "string",
     required: "否",
-    description: (
-      <>
-        关联所属 <code>&lt;form&gt;</code> 的 ID，并在表单 <code>reset</code> 时同步恢复可见选项
-      </>
-    ),
+    description: <>关联表单的 ID。重置当前表单时，非受控选择恢复默认项，受控选择保留调用方的值</>,
   },
   {
     name: "dir",
@@ -210,10 +226,9 @@ export function SelectExamples() {
         ]}
         note={
           <>
-            其余原生 <code>&lt;select&gt;</code> 属性透传至底层 <code>&lt;select&gt;</code> 元素；
-            <code>hidden</code>、<code>style</code>、<code>title</code>、<code>tabIndex</code>、
-            <code>autoFocus</code> 会同步至下拉触发按钮。放在 <code>Dialog</code>{" "}
-            中时，菜单随弹窗显示在遮罩上方。
+            下拉模式下，原生 <code>&lt;select&gt;</code> 负责表单提交、校验和输入事件。
+            样式、无障碍属性、焦点、键盘和指针事件作用于可见触发按钮。放在 <code>Dialog</code>{" "}
+            中时，菜单显示在弹窗遮罩上方。
           </>
         }
       />

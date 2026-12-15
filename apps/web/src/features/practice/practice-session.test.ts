@@ -89,13 +89,13 @@ describe("作答历史和完成状态", () => {
     });
     expect(updateAnswer(multiple, change, { type: "cancel" })).toEqual(first);
     const second = updateAnswer(multiple, change, { type: "submit" });
-    expect(second?.history).toEqual([{ submitted: ["B"], result: "incorrect" }]);
+    expect(second?.history).toEqual([{ round: 1, submitted: ["B"], result: "incorrect" }]);
     const editing = updateAnswer(multiple, second, { type: "retry" });
     const corrected = updateAnswer(multiple, editing, { type: "edit", draft: ["A", "C"] });
     const final = updateAnswer(multiple, corrected, { type: "submit" });
     expect(final?.history).toEqual([
-      { submitted: ["B"], result: "incorrect" },
-      { submitted: ["A"], result: "incorrect" },
+      { round: 1, submitted: ["B"], result: "incorrect" },
+      { round: 2, submitted: ["A"], result: "incorrect" },
     ]);
     expect(summary(final)).toEqual({
       completed: 1,

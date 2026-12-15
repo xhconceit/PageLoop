@@ -1,12 +1,10 @@
-import { useState } from "react";
+import { useDarkMode } from "@pageloop/ui/hooks/use-dark-mode";
 
 export function useTheme() {
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
+  const dark = useDarkMode();
 
   function toggleTheme() {
     const nextDark = document.documentElement.classList.toggle("dark");
-
-    setDark(nextDark);
 
     try {
       localStorage.setItem("pageloop-theme", nextDark ? "dark" : "light");

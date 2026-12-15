@@ -62,13 +62,13 @@ const segmentsProps: readonly PropRow[] = [
     name: "defaultValue",
     type: "string",
     required: "否",
-    description: "非受控模式下初始选中的分段值；省略时初始没有选中项",
+    description: "非受控模式下的初值，不能与 value 同时使用。省略时初始没有选中项",
   },
   {
     name: "onValueChange",
     type: "(value: string) => void",
-    required: "否",
-    description: "点击或用键盘激活另一个分段项时传入它的 value；再次激活当前项不会触发",
+    required: "受控时必填",
+    description: "激活其他分段项时传入对应的 value。再次激活当前项不会触发",
   },
   {
     name: "variant",
@@ -109,7 +109,7 @@ const segmentsProps: readonly PropRow[] = [
     defaultValue: <code>false</code>,
     description: (
       <>
-        禁用整组分段控件，组内所有 <code>Segment</code> 均不可操作
+        禁用组内所有 <code>Segment</code>。设置 <code>aria-disabled</code> 也可禁用整组
       </>
     ),
   },
@@ -159,7 +159,7 @@ const segmentsProps: readonly PropRow[] = [
   {
     name: "children",
     type: "ReactNode",
-    required: "否",
+    required: "asChild 时必填",
     description: (
       <>
         分段按钮项（通常为一组 <code>Segment</code>）
@@ -202,7 +202,7 @@ const segmentItemProps: readonly PropRow[] = [
     type: "boolean",
     required: "否",
     defaultValue: <code>false</code>,
-    description: "禁用该分段项",
+    description: "禁用分段项并阻止子链接跳转。仅使用 aria-disabled 时仍可聚焦",
   },
   {
     name: "value",
@@ -217,15 +217,15 @@ const segmentItemProps: readonly PropRow[] = [
   },
   {
     name: "onClick",
-    type: "MouseEventHandler<HTMLButtonElement>",
+    type: "MouseEventHandler<HTMLButtonElement> | MouseEventHandler<HTMLElement>",
     required: "否",
-    description: "点击或键盘激活该分段项时的回调",
+    description: "在分段选择前触发，可用 preventDefault() 取消选择。asChild 模式下事件来自子元素",
   },
   {
     name: "children",
     type: "ReactNode",
-    required: "否",
-    description: "分段项展示文案或图标",
+    required: "asChild 时必填",
+    description: "分段项展示文案或图标。asChild 时传入单个元素",
   },
   {
     name: "className",

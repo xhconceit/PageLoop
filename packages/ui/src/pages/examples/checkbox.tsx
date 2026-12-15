@@ -20,18 +20,18 @@ const checkboxProps: readonly PropRow[] = [
     name: "checked",
     type: "boolean",
     required: "否",
-    description: "受控模式下是否勾选",
+    description: "受控模式下是否勾选。重置表单时保留当前值",
   },
   {
     name: "defaultChecked",
     type: "boolean",
     required: "否",
-    description: "非受控模式下初始是否勾选",
+    description: "非受控模式下初始是否勾选，不能与 checked 同时使用",
   },
   {
     name: "onChange",
     type: "ChangeEventHandler<HTMLInputElement>",
-    required: "否",
+    required: "可编辑且受控时必填",
     description: "勾选状态变化时的回调",
   },
   {
@@ -41,7 +41,8 @@ const checkboxProps: readonly PropRow[] = [
     defaultValue: <code>false</code>,
     description: (
       <>
-        禁用当前多选框（也可配合外层 <code>&lt;fieldset disabled&gt;</code> 整组禁用）
+        设置 disabled 或 aria-disabled 后，浏览器会跳过该多选框的聚焦和提交。可用{" "}
+        <code>&lt;fieldset disabled&gt;</code> 整组禁用
       </>
     ),
   },
@@ -53,7 +54,7 @@ const checkboxProps: readonly PropRow[] = [
   },
   {
     name: "value",
-    type: "string",
+    type: "string | number",
     required: "否",
     description: "表单提交时该选项对应的值",
   },
@@ -151,8 +152,7 @@ export function CheckboxExamples() {
         rows={checkboxProps}
         note={
           <>
-            其余原生 <code>&lt;input&gt;</code> 属性（不含 <code>type</code> 与{" "}
-            <code>children</code>）透传至复选框元素。
+            其余原生 <code>&lt;input&gt;</code> 属性透传至复选框元素。
           </>
         }
       />

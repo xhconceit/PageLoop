@@ -2,7 +2,8 @@ import type { ObjectiveQuestion } from "@pageloop/quiz";
 import { Banner } from "@pageloop/ui/components/banner";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
-import type { RefObject } from "react";
+import type { Ref } from "react";
+import { useReaderStore } from "../reader/reader-store";
 import type { Advance } from "./practice-question";
 
 export function referenceText(question: ObjectiveQuestion) {
@@ -89,10 +90,19 @@ export function AnswerFeedback({ question, submitted, correct, marks, finished }
   );
 }
 
+export function CancelRetry({ number }: { number: number }) {
+  const cancel = useReaderStore((state) => state.cancelRetry);
+  return (
+    <Button type="button" variant="link" size="sm" onClick={() => cancel(number)}>
+      取消重答
+    </Button>
+  );
+}
+
 type ActionProps = {
   advance: Advance | undefined;
   onRetry: () => void;
-  ref?: RefObject<HTMLButtonElement | null>;
+  ref?: Ref<HTMLButtonElement>;
 };
 
 export function AnswerActions({ advance, onRetry, ref }: ActionProps) {

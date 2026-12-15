@@ -36,6 +36,7 @@ PageLoop 面向边读教材、边做配套练习的学习场景。教材区使�
 - **按钮字号**　`xs`、`sm` 按钮用 `text-xxs`（11.5px），`md` 和小号文字链接用 `text-xs`（13px），`lg` 用 `text-sm`（14px）。
 - **标准按钮**　默认尺寸的矩形主按钮和导入按钮左右内边距各 14px，使用 `rounded-sm`（8px）和 `font-semibold`（600）。
 - **输入与选择**　单行 `Input` 和 `Select` 共用字段样式，浅色模式下高 35px、圆角用 `rounded-md`（10px），深色模式下高 33px、圆角用 `dark:rounded-sm`（8px）。搜索使用 `type="search"`，输入内容与左边缘相距 30px。下拉选择器显示当前选择和下拉箭头，展开时在等宽浮层中列出其余选项。
+- **选择器交互**　练习页按原题号跳题，导入弹窗按教材 ID 选取资料。两处都用 [React 原生 select](https://zh-hans.react.dev/reference/react-dom/components/select) 的 `onChange` 读取选项值，保留表单提交和重置行为。单行选择用 [Radix Select](https://www.radix-ui.com/primitives/docs/components/select) 管理菜单键盘导航和焦点，聚焦和按键回调交给可见按钮。多选和多行列表使用原生控件。
 - **单选框**　`Radio` 用同一个 `name` 将互斥选项分组，用各自的 `value` 标识选项。练习设置可以用 `defaultChecked` 设置初始值，答题时用 `checked` 和 `onChange` 记录答案。选中时显示朱砂色外圈和中心圆点。把文字与控件放进同一个 `label`，整行都可以点选。[Radix Themes Radio](https://www.radix-ui.com/themes/docs/components/radio)
 - **多选框**　`Checkbox` 使用微圆角方框，每个选项都可以独立勾选或取消。同一题的选项共用 `name`，通过各自的 `value` 提交答案。选中时显示勾号。「全选」可用 `indeterminate` 显示横线，表示部分可用项已选。多选题的「至少选一项」由页面按整组答案校验。[React Aria Checkbox](https://react-aria.adobe.com/Checkbox)
 - **多行文本域**　`Textarea` 圆角 10px，默认最小高度 76px，可纵向拖动，原生 `rows` 指定初始行数。学习笔记使用 `minRows={3}` 和 `maxRows={6}`，高度随内容在 3–6 行之间调整，超过 6 行时在文本域内滚动。

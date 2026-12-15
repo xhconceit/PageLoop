@@ -4,11 +4,11 @@ import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Textarea } from "@pageloop/ui/components/textarea";
 import { cn } from "@pageloop/ui/lib/utils";
-import { useLayoutEffect, useRef } from "react";
+import { type Ref, useLayoutEffect, useRef } from "react";
 import { useReaderStore } from "../reader/reader-store";
-import { AnswerActions } from "./answer-feedback";
+import { AnswerActions, CancelRetry } from "./answer-feedback";
 import type { Advance, AnswerProps } from "./practice-question";
-import type { PracticeAnswer } from "./practice-session";
+import { canSubmit, isReviewing, type PracticeAnswer } from "./practice-session";
 
 // 按练习区可用高度调整输入框，矮且足够宽的抽屉将提交按钮放在右侧。
 const essayLayout = {
@@ -35,19 +35,12 @@ export function WrittenAnswer({
   read,
 }: AnswerProps<WrittenQuestion>) {
   const { number, referenceAnswer } = question;
-  const essay = question.type === "essay";
-  const layout = essay ? essayLayout : undefined;
-  const comparing = answer?.submitted != null && !answer.retrying;
+  const comparing = isReviewing(answer) && typeof answer.submitted === "string";
   const wasComparing = useRef(comparing);
   const input = useRef<HTMLTextAreaElement>(null);
   const comparison = useRef<HTMLDListElement>(null);
 
-  const updateDraft = useReaderStore((state) => state.updateDraft);
-  const submit = useReaderStore((state) => state.submitAnswer);
-  const retry = useReaderStore((state) => state.retryAnswer);
-  const cancel = useReaderStore((state) => state.cancelRetry);
-  const draft = typeof answer?.draft === "string" ? answer.draft : "";
-
+  // 提交和重答会替换控件，先把焦点和滚动位置移到新内容，避免绘制后跳动。
   useLayoutEffect(() => {
     if (wasComparing.current !== comparing) {
       wasComparing.current = comparing;
@@ -58,7 +51,10 @@ export function WrittenAnswer({
     }
   }, [comparing]);
 
-  return comparing ? (
+  if (!comparing) {
+    return <WrittenDraft ref={input} question={question} answer={answer} read={read} />;
+  }
+  return (
     <>
       <dl
         ref={comparison}
@@ -76,27 +72,39 @@ export function WrittenAnswer({
         <dd className="whitespace-pre-wrap">{referenceAnswer}</dd>
       </dl>
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Assessment
-          number={number}
-          result={answer.result}
-          advance={advance}
-          finished={finished}
-          onRetry={() => retry(number)}
-        />
+        <Assessment number={number} result={answer.result} advance={advance} finished={finished} />
         {read}
       </div>
     </>
-  ) : (
+  );
+}
+
+type DraftProps = Pick<AnswerProps<WrittenQuestion>, "question" | "answer" | "read"> & {
+  ref: Ref<HTMLTextAreaElement>;
+};
+
+function WrittenDraft({ ref, question, answer, read }: DraftProps) {
+  const { number } = question;
+  const essay = question.type === "essay";
+  const layout = essay ? essayLayout : undefined;
+  const updateDraft = useReaderStore((state) => state.updateDraft);
+  const submit = useReaderStore((state) => state.submitAnswer);
+  const draft = typeof answer?.draft === "string" ? answer.draft : "";
+  const submitEnabled = canSubmit(question, draft);
+
+  return (
     <form
       className={layout?.form}
       onSubmit={(event) => {
         event.preventDefault();
-        submit(number);
+        if (submitEnabled) {
+          submit(number);
+        }
       }}
     >
       <Textarea
         aria-label="我的作答"
-        ref={input}
+        ref={ref}
         {...(essay ? { rows: 7 } : { minRows: 5, maxRows: 10 })}
         className={layout?.input ?? "text-md leading-relaxed"}
         value={draft}
@@ -113,18 +121,14 @@ export function WrittenAnswer({
           layout?.draft,
         )}
       >
-        <span>{draft.trim() ? "草稿已保留在本次会话" : ""}</span>
+        <span>{submitEnabled ? "草稿已保留在本次会话" : ""}</span>
         <span className="tabular-nums">{Array.from(draft.trim()).length} 字</span>
       </div>
       <div className={cn("mt-4 flex flex-wrap items-center gap-2", layout?.actions)}>
-        <Button type="submit" shape="pill" disabled={!draft.trim()}>
+        <Button type="submit" shape="pill" disabled={!submitEnabled}>
           提交并对照参考答案
         </Button>
-        {answer?.retrying ? (
-          <Button type="button" variant="link" size="sm" onClick={() => cancel(number)}>
-            取消重答
-          </Button>
-        ) : null}
+        {answer?.retrying ? <CancelRetry number={number} /> : null}
         {read}
       </div>
     </form>
@@ -136,21 +140,31 @@ type AssessmentProps = {
   result: PracticeAnswer["result"];
   advance: Advance | undefined;
   finished: boolean;
-  onRetry: () => void;
 };
 
-function Assessment({ number, result, advance, finished, onRetry }: AssessmentProps) {
+function Assessment({ number, result, advance, finished }: AssessmentProps) {
   const assess = useReaderStore((state) => state.assessAnswer);
-  const primary = useRef<HTMLButtonElement>(null);
+  const retry = useReaderStore((state) => state.retryAnswer);
+  const focusAfterAssessment = useRef(false);
   const autoAdvance = advance && !advance.resume;
 
   function evaluate(correct: boolean) {
+    focusAfterAssessment.current = !(correct && autoAdvance);
     assess(number, correct ? "correct" : "incorrect");
     if (correct && autoAdvance) {
       advance.go();
-    } else {
-      requestAnimationFrame(() => primary.current?.focus());
     }
+  }
+
+  function attachPrimary(button: HTMLButtonElement | null) {
+    if (button && focusAfterAssessment.current) {
+      focusAfterAssessment.current = false;
+      button.focus();
+    }
+  }
+
+  function onRetry() {
+    retry(number);
   }
 
   if (result) {
@@ -166,7 +180,11 @@ function Assessment({ number, result, advance, finished, onRetry }: AssessmentPr
             本组练习已完成
           </span>
         ) : null}
-        <AnswerActions ref={primary} advance={correct ? advance : undefined} onRetry={onRetry} />
+        <AnswerActions
+          ref={attachPrimary}
+          advance={correct ? advance : undefined}
+          onRetry={onRetry}
+        />
         <Button
           type="button"
           variant="link"

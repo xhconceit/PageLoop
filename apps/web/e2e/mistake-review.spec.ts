@@ -122,6 +122,7 @@ test("窄屏回看简答错题，没有摘录时定位小节，返回重答可�
   await expect(page.getByText("本题未提供原文摘录。已定位到本节开头。")).toBeVisible();
   await page.getByRole("button", { name: /回第 2 题/ }).click();
   await expect(answer).toHaveValue("选 /16，因为它覆盖的地址更多。");
+  await expect(content.getByRole("heading")).toBeFocused();
   await answer.fill("改写中");
   await practice.getByRole("button", { name: /错题回看/ }).click();
   await review.getByRole("button", { name: /第 2 题/ }).click();

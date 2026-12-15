@@ -45,6 +45,15 @@ test("必选颜色菜单排除当前项，支持禁用选项、清空校验与�
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(color).toBeFocused();
+  await expect(color).toHaveText("红色");
+
+  await color.press("ArrowDown");
+  await expect(menu.getByRole("option", { name: "选择颜色" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("option", { name: "绿色" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(color).toHaveText("绿色");
+  await expect(color).toBeFocused();
 
   await expect(disabledSelect).toBeDisabled();
 

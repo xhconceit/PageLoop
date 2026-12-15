@@ -1,27 +1,57 @@
 import { Tabs as TabsPrimitive } from "radix-ui";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, createContext, type ReactNode, useContext, useState } from "react";
+import { isAriaDisabled, isFieldDisabled, isSlotDisabled } from "../lib/disabled";
+import type { SingleSelection } from "../lib/field-props";
+import type { WithSlot } from "../lib/slot-props";
 import { cn } from "../lib/utils";
 import { Segment, Segments, type SegmentsProps } from "./segments";
 
-type TabsProps = ComponentProps<typeof TabsPrimitive.Root> &
+type TabsProps = WithSlot<
+  Omit<ComponentProps<typeof TabsPrimitive.Root>, "value" | "defaultValue" | "onValueChange">
+> &
+  SingleSelection &
   ({ defaultValue: string } | { value: string });
-type TabsListProps = ComponentProps<typeof TabsPrimitive.List> &
+type TabsListProps = WithSlot<ComponentProps<typeof TabsPrimitive.List>> &
   Pick<SegmentsProps, "variant" | "size" | "shape"> &
   ({ "aria-label": string } | { "aria-labelledby": string });
 
+const TabsDisabled = createContext(false);
+
 function Tabs({ className, ...props }: TabsProps) {
-  return <TabsPrimitive.Root {...props} data-slot="tabs" className={cn("min-w-0", className)} />;
+  const disabled =
+    isAriaDisabled(props["aria-disabled"]) || isSlotDisabled(props.asChild, props.children);
+  return (
+    <TabsDisabled value={disabled}>
+      <TabsPrimitive.Root {...props} data-slot="tabs" className={cn("min-w-0", className)} />
+    </TabsDisabled>
+  );
 }
 
 function TabsList({ asChild, variant, size, shape, children, ...props }: TabsListProps) {
+  const content = asChild ? { asChild, children } : { children };
+  const disabled =
+    useContext(TabsDisabled) ||
+    isAriaDisabled(props["aria-disabled"]) ||
+    isSlotDisabled(asChild, children);
   return (
-    <TabsPrimitive.List {...props} asChild>
-      <Segments asChild={asChild} data-slot="tabs-list" variant={variant} size={size} shape={shape}>
-        {children}
-      </Segments>
-    </TabsPrimitive.List>
+    <TabsDisabled value={disabled}>
+      <TabsPrimitive.List {...props} asChild>
+        <Segments
+          {...content}
+          disabled={disabled}
+          data-slot="tabs-list"
+          variant={variant}
+          size={size}
+          shape={shape}
+        />
+      </TabsPrimitive.List>
+    </TabsDisabled>
   );
 }
+
+type TabsTriggerProps = WithSlot<ComponentProps<typeof TabsPrimitive.Trigger>> & {
+  children: ReactNode;
+};
 
 function TabsTrigger({
   asChild,
@@ -31,12 +61,17 @@ function TabsTrigger({
   onKeyDown,
   onBlur,
   ...props
-}: ComponentProps<typeof TabsPrimitive.Trigger>) {
+}: TabsTriggerProps) {
   const [pointerFocused, setPointerFocused] = useState(false);
+  const content = asChild ? { asChild, children } : { children };
+  // Radix 在 mousedown 和方向键移动焦点时就会选中标签，必须先把子元素的禁用状态传给它。
+  const disabled =
+    useContext(TabsDisabled) || isFieldDisabled(props) || isSlotDisabled(asChild, children);
 
   return (
     <TabsPrimitive.Trigger
       {...props}
+      disabled={disabled}
       asChild
       onMouseDown={(event) => {
         onMouseDown?.(event);
@@ -55,17 +90,18 @@ function TabsTrigger({
       }}
     >
       <Segment
-        asChild={asChild}
+        {...content}
         data-slot="tabs-trigger"
         className={cn(pointerFocused && "focus-visible:outline-none", className)}
-      >
-        {children}
-      </Segment>
+      />
     </TabsPrimitive.Trigger>
   );
 }
 
-function TabsContent({ className, ...props }: ComponentProps<typeof TabsPrimitive.Content>) {
+function TabsContent({
+  className,
+  ...props
+}: WithSlot<ComponentProps<typeof TabsPrimitive.Content>>) {
   return (
     <TabsPrimitive.Content
       {...props}

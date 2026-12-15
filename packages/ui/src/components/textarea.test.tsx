@@ -11,6 +11,21 @@ vi.mock("react-textarea-autosize", async (importOriginal) => {
 });
 
 describe("Textarea", () => {
+  it("切换高度模式和卸载时分别执行函数 ref 返回的清理函数", () => {
+    const detachNative = vi.fn();
+    const detachAuto = vi.fn();
+    const { rerender, unmount } = render(
+      <Textarea aria-label="备注" ref={(node) => (node ? detachNative : undefined)} />,
+    );
+    rerender(
+      <Textarea aria-label="备注" minRows={2} ref={(node) => (node ? detachAuto : undefined)} />,
+    );
+    expect(detachNative).toHaveBeenCalledTimes(1);
+    expect(detachAuto).not.toHaveBeenCalled();
+    unmount();
+    expect(detachAuto).toHaveBeenCalledTimes(1);
+  });
+
   it("默认模式与自适应模式均支持编辑，并正确转发对象 ref 与函数 ref", async () => {
     const user = userEvent.setup();
     const nativeRef = createRef<HTMLTextAreaElement>();

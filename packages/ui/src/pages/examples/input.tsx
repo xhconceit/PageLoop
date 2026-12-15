@@ -17,20 +17,20 @@ const inputProps: readonly PropRow[] = [
   },
   {
     name: "value",
-    type: "string | number | readonly string[]",
+    type: "string | number",
     required: "否",
     description: "受控模式下的输入值",
   },
   {
     name: "defaultValue",
-    type: "string | number | readonly string[]",
+    type: "string | number",
     required: "否",
-    description: "非受控模式下的初始输入值",
+    description: "非受控模式下的初始输入值，不能与 value 同时使用",
   },
   {
     name: "onChange",
     type: "ChangeEventHandler<HTMLInputElement>",
-    required: "否",
+    required: "可编辑且受控时必填",
     description: "输入内容变更时的回调",
   },
   {
@@ -61,7 +61,8 @@ const inputProps: readonly PropRow[] = [
     type: "boolean",
     required: "否",
     defaultValue: <code>false</code>,
-    description: "禁用状态（灰底灰字，搜索图标同步变灰）",
+    description:
+      "设置 disabled 或 aria-disabled 后禁用字段，跳过键盘聚焦和表单提交，搜索图标同步变灰",
   },
   {
     name: "hidden",

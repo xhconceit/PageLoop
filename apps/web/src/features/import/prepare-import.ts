@@ -1,6 +1,9 @@
 import { parseQuiz, type QuizQuestion, questionTypeLabel } from "@pageloop/quiz";
 import { bookExtensions, type Textbook } from "@pageloop/reader";
 
+import { materialLabels } from "../library/material-label";
+import type { LibraryMaterial } from "../reader/reader-store";
+
 export { parseBookFile as readBook } from "@pageloop/reader";
 
 export type ImportedQuiz = { fileName: string; questions: QuizQuestion[]; source?: string };
@@ -20,6 +23,46 @@ export const fileAccept = {
 };
 
 export type ImportKind = keyof typeof fileAccept;
+
+export type ImportSource = { book: Textbook; quiz: string };
+export type ImportFiles = { [K in ImportKind]: FileChoice<ImportSource[K]> | null };
+
+export function savedFiles(materials: LibraryMaterial[]) {
+  const labelFor = materialLabels(materials);
+  const savedBooks: SavedFile<Textbook>[] = [];
+  const savedQuizzes: SavedFile<string>[] = [];
+  for (const material of materials) {
+    const { id, bookFileName, book, quiz } = material;
+    const materialName = labelFor(material);
+    savedBooks.push({ id, materialName, name: bookFileName || book.title, source: book });
+    if (quiz?.source) {
+      savedQuizzes.push({ id, materialName, name: quiz.fileName, source: quiz.source });
+    }
+  }
+  return { savedBooks, savedQuizzes };
+}
+
+export function classifyFiles(files: File[]) {
+  const selection: Partial<ImportFiles> = {};
+  for (const file of files) {
+    const name = file.name.toLowerCase();
+    let kind: ImportKind;
+    if (bookExtensions.some((extension) => name.endsWith(extension))) {
+      kind = "book";
+    } else if (name.endsWith(".json")) {
+      kind = "quiz";
+    } else {
+      throw new Error(
+        `无法使用「${file.name}」。教材支持文字版 PDF、DOCX、EPUB、TXT，题库支持 JSON。`,
+      );
+    }
+    if (selection[kind]) {
+      throw new Error(`一次只能放入一份${kind === "book" ? "教材" : "题库"}，请重新选择。`);
+    }
+    selection[kind] = file;
+  }
+  return selection;
+}
 
 export function bookLength(book: Textbook) {
   return `${book.sections.length} ${book.format === "PDF" ? "页" : "个小节"}`;
@@ -48,11 +91,16 @@ async function decodeQuiz(file: File) {
   }
 }
 
-export async function readQuiz(file: FileChoice<string>, book: Textbook): Promise<ImportedQuiz> {
+export async function readQuiz(
+  file: FileChoice<string>,
+  book: Textbook,
+  signal?: AbortSignal,
+): Promise<ImportedQuiz> {
   if (!file.name.toLowerCase().endsWith(".json")) {
     throw new Error("请选择扩展名为 .json 的题库文件。");
   }
   // 文件可能在首次导入后被修改或删除，复用时按快照重新匹配目标教材。
   const source = "source" in file ? file.source : await decodeQuiz(file);
+  signal?.throwIfAborted();
   return { fileName: file.name, questions: parseQuiz(source, book.sections), source };
 }

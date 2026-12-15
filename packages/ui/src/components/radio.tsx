@@ -1,15 +1,18 @@
-import type { ComponentProps } from "react";
+import { useChoiceField } from "../hooks/use-choice-field";
+import { isFieldDisabled } from "../lib/disabled";
+import type { ChoiceProps } from "../lib/field-props";
 import { choiceControlStyles } from "../lib/field-styles";
-import { withPointerFocus } from "../lib/pointer-focus";
+import { pointerFocusEvents } from "../lib/pointer-focus";
 import { cn } from "../lib/utils";
 
-type RadioProps = Omit<ComponentProps<"input">, "type" | "children">;
-
-function Radio({ className, ...props }: RadioProps) {
+function Radio({ className, ref, ...props }: ChoiceProps) {
+  const input = useChoiceField(ref, props.checked);
   return (
     <input
       {...props}
-      onPointerDown={withPointerFocus(props.onPointerDown)}
+      ref={input}
+      disabled={isFieldDisabled(props)}
+      {...pointerFocusEvents(props)}
       type="radio"
       data-slot="radio"
       className={cn(

@@ -3,12 +3,17 @@ import { Slot } from "radix-ui";
 import {
   type ComponentProps,
   createContext,
+  type MouseEventHandler,
   useContext,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import { isAriaDisabled, isSlotDisabled } from "../lib/disabled";
+import type { SingleSelection } from "../lib/field-props";
+import type { WithSlot } from "../lib/slot-props";
 import { cn } from "../lib/utils";
+import { Action, type NativeActionProps, type SlottedActionProps } from "./internal/action";
 
 const trackVariants = cva(
   "relative isolate inline-flex max-w-full items-stretch overflow-x-auto overflow-y-hidden align-middle data-[orientation=vertical]:flex-col data-[orientation=vertical]:overflow-x-hidden data-[orientation=vertical]:overflow-y-auto",
@@ -56,7 +61,7 @@ const indicatorVariants = cva(
 );
 
 const accentItemStyles =
-  "enabled:hover:text-brand-accent aria-pressed:text-brand-accent aria-selected:text-brand-accent data-highlighted:text-brand-accent";
+  "enabled:not-aria-disabled:hover:text-brand-accent aria-pressed:text-brand-accent aria-selected:text-brand-accent data-highlighted:text-brand-accent";
 
 const segmentItemVariants = cva(
   [
@@ -66,12 +71,14 @@ const segmentItemVariants = cva(
     "focus-visible:outline-brand-accent focus-visible:outline-2 focus-visible:-outline-offset-2",
     "disabled:text-field-disabled-foreground disabled:cursor-not-allowed dark:disabled:opacity-60",
     "disabled:aria-pressed:text-field-disabled-foreground disabled:aria-selected:text-field-disabled-foreground disabled:data-highlighted:text-field-disabled-foreground",
+    "aria-disabled:text-field-disabled-foreground aria-disabled:cursor-not-allowed dark:aria-disabled:opacity-60",
+    "aria-disabled:aria-pressed:text-field-disabled-foreground aria-disabled:aria-selected:text-field-disabled-foreground aria-disabled:data-highlighted:text-field-disabled-foreground",
   ],
   {
     variants: {
       variant: {
         solid:
-          "enabled:hover:text-foreground aria-pressed:text-foreground aria-selected:text-foreground data-highlighted:text-foreground",
+          "enabled:not-aria-disabled:hover:text-foreground aria-pressed:text-foreground aria-selected:text-foreground data-highlighted:text-foreground",
         outline: accentItemStyles,
         elevated: accentItemStyles,
       },
@@ -190,20 +197,16 @@ function Indicator({
   return <span data-slot={slot} ref={ref} aria-hidden="true" hidden className={className} />;
 }
 
-type SegmentsProps = Omit<ComponentProps<"div">, "defaultValue"> & {
-  asChild?: boolean | undefined;
-  variant?: SegmentVariant | undefined;
-  size?: SegmentSize | undefined;
-  shape?: SegmentShape | undefined;
-  orientation?: "horizontal" | "vertical" | undefined;
-  /** 禁用整组分段控件，组内所有 Segment 均不可操作。 */
-  disabled?: boolean | undefined;
-  /** 受控模式下当前选中的分段值。 */
-  value?: string | undefined;
-  /** 非受控模式下初始选中的分段值。 */
-  defaultValue?: string | undefined;
-  onValueChange?: ((value: string) => void) | undefined;
-};
+type SegmentsProps = WithSlot<Omit<ComponentProps<"div">, "defaultValue">> &
+  SingleSelection & {
+    variant?: SegmentVariant | undefined;
+    size?: SegmentSize | undefined;
+    shape?: SegmentShape | undefined;
+    orientation?: "horizontal" | "vertical" | undefined;
+    /** 禁用整组分段控件，组内所有 Segment 均不可操作。 */
+    disabled?: boolean | undefined;
+    "data-slot"?: string;
+  };
 
 function Segments({
   asChild,
@@ -211,7 +214,7 @@ function Segments({
   size = "md",
   shape = "pill",
   orientation,
-  disabled = false,
+  disabled: disabledProp,
   value,
   defaultValue,
   onValueChange,
@@ -220,11 +223,10 @@ function Segments({
   ...props
 }: SegmentsProps) {
   const Track = asChild ? Slot.Root : "div";
+  const disabled =
+    disabledProp || isAriaDisabled(props["aria-disabled"]) || isSlotDisabled(asChild, children);
   const direction = orientation ?? props["aria-orientation"] ?? "horizontal";
-  const indicatorSlot =
-    (props as { "data-slot"?: string })["data-slot"] === "tabs-list"
-      ? "tabs-indicator"
-      : "indicator";
+  const indicatorSlot = props["data-slot"] === "tabs-list" ? "tabs-indicator" : "indicator";
   const [uncontrolled, setUncontrolled] = useState(defaultValue);
   const current = value !== undefined ? value : uncontrolled;
   function select(next: string) {
@@ -260,30 +262,26 @@ function Segments({
   );
 }
 
-type SegmentProps = Omit<ComponentProps<"button">, "value"> & {
-  asChild?: boolean | undefined;
-  /** 分段值。传入后由 Segments 管理选中状态和 aria-pressed。 */
-  value?: string | undefined;
-};
+type SegmentProps = (Omit<NativeActionProps, "value"> | SlottedActionProps) &
+  ({ value: string; "aria-pressed"?: never } | { value?: never });
 
-function Segment({ asChild, value, disabled, className, onClick, ...props }: SegmentProps) {
-  const Item = asChild ? Slot.Root : "button";
+function Segment({ value, disabled, className, onClick, ...props }: SegmentProps) {
   const group = useContext(SegmentsContext);
   const managed = value !== undefined;
   const itemDisabled = group.disabled || disabled;
+  const activate: MouseEventHandler<HTMLButtonElement> = (event) => {
+    onClick?.(event);
+    if (managed && !itemDisabled && !event.defaultPrevented) {
+      group.select(value);
+    }
+  };
   return (
-    <Item
-      type="button"
+    <Action
       data-slot="segment"
-      {...props}
+      {...(props.asChild ? props : { type: "button", ...props })}
       disabled={itemDisabled}
       aria-pressed={managed ? group.value === value : props["aria-pressed"]}
-      onClick={(event) => {
-        onClick?.(event);
-        if (managed && !itemDisabled && !event.defaultPrevented) {
-          group.select(value);
-        }
-      }}
+      onClick={activate}
       className={cn(
         segmentItemVariants({ variant: group.variant, size: group.size, shape: group.shape }),
         className,

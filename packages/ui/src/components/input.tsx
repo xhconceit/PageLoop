@@ -1,4 +1,6 @@
 import type { ComponentProps, MouseEvent } from "react";
+import { isFieldDisabled } from "../lib/disabled";
+import type { TextValueProps } from "../lib/field-props";
 import {
   fieldSurfaceStyles,
   singleLineFieldSizeStyles,
@@ -32,13 +34,21 @@ function focusSearchInput(event: MouseEvent<HTMLSpanElement>) {
   field.focus();
 }
 
-function Input({ type = "text", className, style, ...props }: ComponentProps<"input">) {
+type InputProps = Omit<
+  ComponentProps<"input">,
+  "children" | "dangerouslySetInnerHTML" | "checked" | "defaultChecked" | "value" | "defaultValue"
+> &
+  TextValueProps<HTMLInputElement, string | number>;
+
+function Input({ type = "text", className, style, ...props }: InputProps) {
   const isSearch = type === "search";
+  const disabled = isFieldDisabled(props);
   if (!isSearch || props.hidden) {
     return (
       <input
         {...props}
         type={type}
+        disabled={disabled}
         style={style}
         data-slot="input"
         className={cn(singleLineFieldStyles, textEntryStateStyles, className)}
@@ -57,6 +67,7 @@ function Input({ type = "text", className, style, ...props }: ComponentProps<"in
       <input
         {...props}
         type={type}
+        disabled={disabled}
         className="peer placeholder:text-muted-foreground disabled:placeholder:text-field-disabled-foreground h-full w-full min-w-0 bg-transparent text-inherit outline-hidden disabled:cursor-not-allowed"
       />
       <Icon

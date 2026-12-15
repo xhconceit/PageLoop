@@ -2,20 +2,27 @@ import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Pager } from "@pageloop/ui/components/pager";
 import { Select } from "@pageloop/ui/components/select";
-import { memo, useMemo, useRef } from "react";
+import { memo, useCallback, useMemo, useRef } from "react";
 import { Link } from "react-router";
 import { type LibraryMaterial, sourceLabel, useReaderStore } from "../reader/reader-store";
 import { retainScrollPosition } from "../reader/retain-scroll-position";
 import { studyEmpty, studyPanel, studyScroll } from "../reader/study-styles";
 import { MistakeReview, type ReviewControls } from "./mistake-review";
+import {
+  nextPracticeStep,
+  practiceSections,
+  questionsInSection,
+  type SectionLink,
+  sectionPage,
+} from "./practice-navigation";
 import { PracticeQuestion } from "./practice-question";
-import { isFinished, practiceSummary } from "./practice-session";
+import { practiceSummary } from "./practice-session";
 
 const pagerStyles =
   "text-muted-foreground gap-0.5 [&>button]:h-8.5 [&>button]:w-7.5 [&>button]:border-0 [&>button]:bg-transparent [&>button]:pointer-coarse:size-10 [&>button:enabled:hover]:bg-control-border [&>button:enabled:hover]:text-foreground";
 
 type PanelProps = {
-  material: LibraryMaterial;
+  material: Pick<LibraryMaterial, "book" | "selectedSectionIndex" | "quiz" | "practice">;
   hidden: boolean;
   onRead: () => void;
   review: ReviewControls;
@@ -24,6 +31,7 @@ type PanelProps = {
 export function PracticePanel({ material, hidden, onRead, review }: PanelProps) {
   const { quiz, practice } = material;
   const summary = practiceSummary(practice, quiz?.questions.length ?? 0);
+  const reviewing = review.page !== null;
   return (
     <section id="practice" aria-label="配套练习" hidden={hidden} className={studyPanel}>
       {/* 抽屉的顶部已有练习切换按钮，错题入口与它同排。 */}
@@ -38,96 +46,98 @@ export function PracticePanel({ material, hidden, onRead, review }: PanelProps) 
             size="sm"
             variant="link"
             className={
-              review.page || summary.mistakes
+              reviewing || summary.mistakes
                 ? "font-normal"
                 : "dark:text-muted-foreground dark:hover:text-foreground font-normal"
             }
-            onClick={() => review.show(review.page ? null : "list")}
+            onClick={() => review.show(reviewing ? null : "list")}
           >
-            {review.page ? "返回练习" : `错题回看（${summary.mistakes}）`}
+            {reviewing ? "返回练习" : `错题回看（${summary.mistakes}）`}
           </Button>
         ) : null}
       </div>
-      {!quiz ? (
-        <div className={studyEmpty}>
-          <Icon name="square-check" size="xl" />
-          <p>尚未添加配套题库</p>
-          <Button asChild variant="link" size="sm">
-            <Link to="/">前往资料库添加题库</Link>
-          </Button>
-        </div>
-      ) : review.page ? (
-        <MistakeReview
-          questions={quiz.questions}
-          answers={practice.answers}
-          review={review}
-          onRead={onRead}
-        />
-      ) : (
-        <PracticeQuestions material={material} quiz={quiz} summary={summary} onRead={onRead} />
-      )}
+      <PracticeBody material={material} review={review} onRead={onRead} summary={summary} />
     </section>
   );
 }
 
-type QuestionsProps = {
-  material: LibraryMaterial;
-  quiz: NonNullable<LibraryMaterial["quiz"]>;
+type ContentProps = Omit<PanelProps, "hidden"> & {
   summary: ReturnType<typeof practiceSummary>;
-  onRead: () => void;
+};
+
+function PracticeBody({ material, summary, review, onRead }: ContentProps) {
+  const { quiz, practice } = material;
+  if (!quiz) {
+    return (
+      <div className={studyEmpty}>
+        <Icon name="square-check" size="xl" />
+        <p>尚未添加配套题库</p>
+        <Button asChild variant="link" size="sm">
+          <Link to="/">前往资料库添加题库</Link>
+        </Button>
+      </div>
+    );
+  }
+  if (review.page !== null) {
+    return (
+      <MistakeReview
+        questions={quiz.questions}
+        answers={practice.answers}
+        review={review}
+        onRead={onRead}
+      />
+    );
+  }
+  return <PracticeQuestions material={material} quiz={quiz} summary={summary} onRead={onRead} />;
+}
+
+type QuestionsProps = Pick<ContentProps, "onRead" | "summary"> & {
+  material: Pick<LibraryMaterial, "book" | "selectedSectionIndex" | "practice">;
+  quiz: NonNullable<LibraryMaterial["quiz"]>;
 };
 
 function PracticeQuestions({ material, quiz, summary, onRead }: QuestionsProps) {
   const { book, practice, selectedSectionIndex: index } = material;
   const pdf = book.format === "PDF";
   const unit = pdf ? "页" : "节";
-  const selectSection = useReaderStore((state) => state.selectSection);
   const selectQuestion = useReaderStore((state) => state.selectQuestion);
   const jumpToQuestion = useReaderStore((state) => state.jumpToQuestion);
-  const heading = useRef<HTMLHeadingElement>(null);
+  // 只在主动跳题或继续作答后聚焦新挂载的题干，翻页和初次打开保留原焦点。
+  const focusNextPrompt = useRef(false);
+  const attachHeading = useCallback((node: HTMLHeadingElement | null) => {
+    if (node && focusNextPrompt.current) {
+      focusNextPrompt.current = false;
+      node.focus({ preventScroll: true });
+    }
+  }, []);
 
-  // 按教材顺序浏览有题的小节，节内题序沿用题库。仍允许从教材进入无题小节。
-  const sections = useMemo(() => {
-    const lines = new Set(quiz.questions.map((item) => item.sectionStartLine));
-    return book.sections.flatMap(({ title, startLine }, i) =>
-      lines.has(startLine) ? [{ title, index: i }] : [],
-    );
-  }, [book, quiz]);
+  const sections = useMemo(() => practiceSections(book, quiz.questions), [book, quiz]);
   const section = book.sections[index];
   const questions = useMemo(
-    () => quiz.questions.filter((item) => item.sectionStartLine === section?.startLine),
+    () => (section ? questionsInSection(quiz.questions, section.startLine) : []),
     [quiz, section],
   );
   if (!section) {
     return null;
   }
-  const page = practice.pages[section.startLine] ?? 1;
+  const page = sectionPage(practice.pages, section.startLine);
   const question = questions[page - 1];
   const previous = sections.findLast((item) => item.index < index);
   const next = sections.find((item) => item.index > index);
 
   const { mastered, finished } = summary;
-  // 末题可能在别的小节之前出现在文件中。按教材顺序判断末题，按题库原题号补做。
-  const pending = quiz.questions.find(
-    (item) => item.number !== question?.number && !isFinished(practice.answers[item.number]),
-  );
-  const last = page === questions.length && !next;
+  const step =
+    question &&
+    nextPracticeStep(
+      quiz.questions,
+      practice.answers,
+      question.number,
+      questions[page]?.number ?? next?.firstNumber,
+    );
 
-  function jump(target: number) {
-    selectQuestion(target);
-    requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
-  }
-
-  function advance() {
-    if (page < questions.length) {
-      jump(page + 1);
-    } else if (next) {
-      selectSection(next.index);
-      jump(1);
-    } else if (pending) {
-      jumpToQuestion(pending.number);
-      requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
-    }
+  function jump(questionNumber: number) {
+    focusNextPrompt.current = true;
+    jumpToQuestion(questionNumber);
   }
 
   return (
@@ -166,12 +176,12 @@ function PracticeQuestions({ material, quiz, summary, onRead }: QuestionsProps) 
         >
           <PracticeQuestion
             location={sourceLabel(book, index)}
-            heading={heading}
+            heading={attachHeading}
             question={question}
             questions={questions}
             answers={practice.answers}
             onJump={jump}
-            advance={pending || (finished && !last) ? { resume: last, go: advance } : undefined}
+            advance={step ? { resume: step.resume, go: () => jump(step.number) } : undefined}
             finished={finished}
             onRead={onRead}
           />
@@ -190,9 +200,7 @@ function PracticeQuestions({ material, quiz, summary, onRead }: QuestionsProps) 
   );
 }
 
-type SectionLink = { title: string; index: number };
-
-type PickerProps = SectionLink & {
+type PickerProps = Pick<SectionLink, "title" | "index"> & {
   pdf: boolean;
   sections: SectionLink[];
   hasQuestions: boolean;
@@ -224,7 +232,7 @@ const SectionPicker = memo(function SectionMenu({
       >
         {!hasQuestions ? <option value={index}>{title}</option> : null}
         {sections.map((item) => (
-          <option key={item.index} value={item.index}>
+          <option key={item.startLine} value={item.index}>
             {item.title}
           </option>
         ))}

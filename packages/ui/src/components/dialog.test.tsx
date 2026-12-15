@@ -12,6 +12,32 @@ import {
 } from "./dialog";
 
 describe("Dialog", () => {
+  it("禁用的弹窗操作不会通过键盘或子链接触发", async () => {
+    const user = userEvent.setup();
+    const example = (disabled: boolean) => (
+      <Dialog>
+        <DialogTrigger aria-disabled={disabled}>编辑</DialogTrigger>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>资料</DialogTitle>
+          <DialogClose disabled asChild>
+            <a href="#library">返回</a>
+          </DialogClose>
+        </DialogContent>
+      </Dialog>
+    );
+    const { rerender } = render(example(true));
+    await user.tab();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    rerender(example(false));
+    await user.click(screen.getByRole("button", { name: "编辑" }));
+    await user.click(screen.getByRole("link", { name: "返回" }));
+    expect(screen.getByRole("dialog", { name: "资料" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("通过组合按钮打开默认弹窗，关联标题和描述，点击关闭后移除弹窗", async () => {
     const user = userEvent.setup();
     render(

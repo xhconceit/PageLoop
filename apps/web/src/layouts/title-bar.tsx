@@ -39,7 +39,8 @@ export function TitleBar({ title, showBack }: TitleBarProps) {
               <span className="hidden sm:inline">资料库</span>
             </Link>
           </Button>
-        ) : isMacOSDesktop ? (
+        ) : null}
+        {!showBack && isMacOSDesktop ? (
           <span className="text-muted-foreground text-xxs hidden items-center gap-1 px-1.5 font-normal sm:inline-flex">
             <Icon name="panel-left" />
             资料库
