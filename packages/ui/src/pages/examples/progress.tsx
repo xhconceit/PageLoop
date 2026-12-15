@@ -70,10 +70,7 @@ const progressProps: readonly PropRow[] = [
 
 export function ProgressExamples() {
   return (
-    <section aria-labelledby="progress-title" className="mb-8">
-      <h2 id="progress-title" className="text-lg">
-        Progress 进度条
-      </h2>
+    <>
       <ExampleTable
         label="进度条读数"
         columns={["value", "showPercentage", { label: "size", values: ["sm", "md"] }]}
@@ -123,6 +120,6 @@ export function ProgressExamples() {
           </>
         }
       />
-    </section>
+    </>
   );
 }

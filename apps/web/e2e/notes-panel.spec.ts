@@ -303,8 +303,11 @@ test("双栏添加笔记时缩窄窗口，保存后可从底部笔记按钮继�
 test("编辑笔记时从抽屉切到双栏，输入的草稿可以继续保存到原摘录", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 730 });
   const { notesButton, notes, text } = await openStudyWithExcerpt(page);
+  await page.getByRole("button", { name: "记笔记", exact: true }).click();
+  await saveNewNote(page, "这条较新的笔记排在首位");
   await notesButton.click();
-  await notes.getByRole("button", { name: "编辑" }).click();
+  const edited = notes.getByRole("listitem").filter({ hasText: excerpt });
+  await edited.getByRole("button", { name: "编辑" }).press("Enter");
   const dialog = page.getByRole("dialog", { name: "编辑笔记" });
   const input = dialog.getByRole("textbox", { name: "笔记内容" });
   await input.fill("保留这条跨栏编辑的记录");
@@ -314,7 +317,9 @@ test("编辑笔记时从抽屉切到双栏，输入的草稿可以继续保存�
   ).toBeVisible();
   await expect(input).toHaveValue("保留这条跨栏编辑的记录");
   await dialog.getByRole("button", { name: "保存笔记" }).click();
-  await expect(notes.getByRole("listitem")).toHaveCount(1);
-  await expect(notes).toContainText("保留这条跨栏编辑的记录");
+  await expect(notes.getByRole("listitem")).toHaveCount(2);
+  await expect(notes.getByRole("listitem").first()).toContainText("这条较新的笔记排在首位");
+  await expect(edited).toContainText("保留这条跨栏编辑的记录");
+  await expect(edited.getByRole("button", { name: "编辑" })).toBeFocused();
   await expect(text.getByRole("heading")).toHaveText(current);
 });

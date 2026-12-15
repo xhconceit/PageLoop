@@ -4,11 +4,13 @@ import { Checkbox } from "@pageloop/ui/components/checkbox";
 import { Input } from "@pageloop/ui/components/input";
 import { Radio } from "@pageloop/ui/components/radio";
 import { cn } from "@pageloop/ui/lib/utils";
-import { useLayoutEffect, useRef } from "react";
+import type { Ref } from "react";
 import { useReaderStore } from "../reader/reader-store";
+import { studyFocus } from "../reader/study-styles";
 import { AnswerActions, AnswerFeedback, CancelRetry } from "./answer-feedback";
 import type { Advance, AnswerProps } from "./practice-question";
 import { canSubmit, checkBlanks, isReviewing, lockCorrectBlanks } from "./practice-session";
+import { useAnswerFocus } from "./use-answer-focus";
 
 export function ObjectiveAnswer({
   question,
@@ -20,11 +22,9 @@ export function ObjectiveAnswer({
   const { number } = question;
   const updateDraft = useReaderStore((state) => state.updateDraft);
   const submit = useReaderStore((state) => state.submitAnswer);
-  const form = useRef<HTMLFormElement>(null);
-  const feedback = useRef<HTMLDivElement>(null);
   const submitted = Array.isArray(answer?.submitted) ? answer.submitted : null;
   const reviewing = submitted !== null && isReviewing(answer);
-  const wasReviewing = useRef(reviewing);
+  const { input, feedback } = useAnswerFocus<HTMLInputElement, HTMLDivElement>(reviewing);
   const correct = answer?.result === "correct";
   const draft = Array.isArray(answer?.draft) ? answer.draft : [];
   const values = reviewing ? submitted : draft;
@@ -35,25 +35,8 @@ export function ObjectiveAnswer({
     updateDraft(number, next);
   }
 
-  // 仅在当前题的作答、反馈状态切换时移动焦点，在下一次键盘操作前完成。
-  useLayoutEffect(() => {
-    if (wasReviewing.current === reviewing) {
-      return;
-    }
-    wasReviewing.current = reviewing;
-    if (reviewing) {
-      feedback.current?.focus({ preventScroll: true });
-      // 窄屏尽量同时露出反馈和下方的重答或下一题按钮，长解析从头阅读。
-      feedback.current?.scrollIntoView({ block: "start" });
-    } else {
-      const checked = form.current?.querySelector<HTMLInputElement>("input:checked");
-      (checked ?? form.current?.querySelector<HTMLInputElement>("input:enabled"))?.focus();
-    }
-  }, [reviewing]);
-
   return (
     <form
-      ref={form}
       onSubmit={(event) => {
         event.preventDefault();
         if (submitEnabled) {
@@ -64,6 +47,7 @@ export function ObjectiveAnswer({
       <fieldset disabled={reviewing} aria-labelledby="practice-prompt" className="min-w-0">
         {question.type === "fill_blank" ? (
           <Blanks
+            ref={input}
             question={question}
             values={values}
             onChange={edit}
@@ -72,13 +56,13 @@ export function ObjectiveAnswer({
             lockCorrect={lockCorrectBlanks(answer)}
           />
         ) : (
-          <Choices question={question} values={values} onChange={edit} />
+          <Choices ref={input} question={question} values={values} onChange={edit} />
         )}
       </fieldset>
       {/* 多选判错时给反馈留出滚动空间，较矮的抽屉由内容自然撑开。 */}
       <div className="max-md-plus:has-data-choice-summary:[@container(height>=24rem)]:min-h-104">
         {reviewing ? (
-          <div ref={feedback} tabIndex={-1} className="mt-3 outline-none">
+          <div ref={feedback} tabIndex={-1} className={`${studyFocus} mt-3`}>
             <AnswerFeedback
               question={question}
               submitted={submitted}
@@ -121,14 +105,16 @@ function GradedActions({ number, correct, advance }: GradedProps) {
 }
 
 type FieldProps<T> = {
+  ref: Ref<HTMLInputElement>;
   question: T;
   values: string[];
   onChange: (values: string[]) => void;
 };
 
-function Choices({ question, values, onChange }: FieldProps<ChoiceQuestion>) {
+function Choices({ question, values, onChange, ref }: FieldProps<ChoiceQuestion>) {
   const single = question.type === "single_choice";
   const Control = single ? Radio : Checkbox;
+  const firstChecked = Object.keys(question.options).find((key) => values.includes(key));
   return (
     <div className={single ? undefined : "grid gap-1.5"}>
       {Object.entries(question.options).map(([key, label], index) => {
@@ -152,6 +138,7 @@ function Choices({ question, values, onChange }: FieldProps<ChoiceQuestion>) {
             </span>
             <span className="min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap">{label}</span>
             <Control
+              ref={key === firstChecked ? ref : null}
               id={id}
               name={`question-${question.number}`}
               value={key}
@@ -178,7 +165,8 @@ type BlankProps = FieldProps<FillBlankQuestion> & {
   lockCorrect: boolean;
 };
 
-function Blanks({ question, values, onChange, marks, reviewing, lockCorrect }: BlankProps) {
+function Blanks({ question, values, onChange, marks, reviewing, lockCorrect, ref }: BlankProps) {
+  const firstEditable = lockCorrect ? marks.indexOf(false) : 0;
   return (
     <div className="grid gap-2">
       {question.answer.map((_, index) => {
@@ -197,6 +185,7 @@ function Blanks({ question, values, onChange, marks, reviewing, lockCorrect }: B
               {locked ? <span className="text-success"> · 已答对</span> : null}
             </span>
             <Input
+              ref={firstEditable === index ? ref : null}
               id={id}
               autoComplete="off"
               value={values[index] ?? ""}

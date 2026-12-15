@@ -3,9 +3,8 @@ import type { Textbook } from "@pageloop/reader";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Pager } from "@pageloop/ui/components/pager";
-import { type Ref, useCallback, useImperativeHandle, useRef, useState } from "react";
+import { type FocusEventHandler, type Ref, useCallback, useRef, useState } from "react";
 import type { NoteRequest } from "../notes/note-dialog";
-import { questionSource } from "./question-source";
 import {
   currentNote,
   emptyMarks,
@@ -13,24 +12,18 @@ import {
   type ReadingNote,
   useReaderStore,
 } from "./reader-store";
-import { locateSource } from "./reading-source";
 import { ReadingText } from "./reading-text";
 import { initialSize, ReadingToolbar } from "./reading-toolbar";
-import { retainScrollPosition } from "./retain-scroll-position";
 import { readingGutter, studyScroll } from "./study-styles";
 import type { TextRange } from "./text-marks";
 import { usePdfPage } from "./use-pdf-page";
-
-export type ReadingHandle = {
-  focus: () => void;
-  locate: (range?: TextRange | null) => void;
-  locateQuestion: (question: QuizQuestion) => void;
-};
+import { type ReadingHandle, useReadingSource } from "./use-reading-source";
 
 type ReadingProps = {
   material: Pick<LibraryMaterial, "book" | "selectedSectionIndex">;
   section: Textbook["sections"][number];
   ref: Ref<ReadingHandle>;
+  onBlur: FocusEventHandler<HTMLElement>;
   question: QuizQuestion | undefined;
   onLocate: () => void;
   returnNumber: number | null;
@@ -43,6 +36,7 @@ export function ReadingPane({
   material,
   section,
   ref,
+  onBlur,
   question,
   onLocate,
   returnNumber,
@@ -66,42 +60,10 @@ export function ReadingPane({
   const selectSection = useReaderStore((state) => state.selectSection);
   const [size, setSize] = useState(() => initialSize(pdf));
   const noteButton = useRef<HTMLButtonElement>(null);
-  const textRef = useRef<HTMLElement | null>(null);
-  const position = useRef({ top: 0 });
-  const [notice, setNotice] = useState<string | null>(null);
-  const clearSource = useRef<(() => void) | undefined>(undefined);
-  const connectText = useCallback((element: HTMLElement | null) => {
-    textRef.current = element;
-    const release = retainScrollPosition(element, position.current);
-    return () => {
-      clearSource.current?.();
-      clearSource.current = undefined;
-      release?.();
-      textRef.current = null;
-    };
-  }, []);
-
-  const locate = useCallback((range?: TextRange | null) => {
-    clearSource.current?.();
-    setNotice(null);
-    if (textRef.current) {
-      clearSource.current = locateSource(textRef.current, position.current, range);
-    }
-  }, []);
-  useImperativeHandle(
+  const { connectText, textRef, passage, notice, locate } = useReadingSource(
     ref,
-    () => ({
-      focus: () => textRef.current?.focus({ preventScroll: true }),
-      locate,
-      locateQuestion(target) {
-        const source = questionSource(section.body, target.quote);
-        locate(source.range);
-        if (source.notice) {
-          setNotice(source.notice);
-        }
-      },
-    }),
-    [locate, section.body],
+    section.body,
+    pageView,
   );
 
   const editNote = useCallback(
@@ -125,6 +87,7 @@ export function ReadingPane({
   return (
     <section
       id="reading-pane"
+      onBlur={onBlur}
       aria-label="教材阅读"
       className="bg-background md-plus:w-51/100 md-plus:group-data-[collapsed=right]/panes:w-full md-plus:group-data-[collapsed=left]/panes:invisible md-plus:motion-safe:transition-[width] md-plus:motion-safe:duration-210 md-plus:motion-safe:ease-layout absolute inset-y-0 left-0 flex min-h-0 w-full min-w-0 flex-col"
     >
@@ -168,6 +131,7 @@ export function ReadingPane({
             material={noteSource}
             onEditNote={editNote}
             scrollRef={textRef}
+            passage={passage}
             size={size}
             enabled={!editingNote}
             onNote={openNote}
@@ -200,7 +164,7 @@ export function ReadingPane({
         </div>
         <Pager
           aria-label={pdf ? "教材页码" : "教材小节"}
-          className="[&>button]:bg-practice-surface text-md shrink-0 @max-sm:gap-1 @max-sm:text-xs @max-sm:leading-loose @max-sm:font-normal [&>button]:size-8.5 @max-sm:[&>button]:size-7"
+          className="**:data-[slot=button]:bg-practice-surface text-md shrink-0 **:data-[slot=button]:size-8.5 @max-sm:gap-1 @max-sm:text-xs @max-sm:leading-loose @max-sm:font-normal @max-sm:**:data-[slot=button]:size-7"
           page={index + 1}
           total={book.sections.length}
           onPageChange={(page) => selectSection(page - 1)}

@@ -2,6 +2,7 @@ import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Pager } from "@pageloop/ui/components/pager";
 import { Select } from "@pageloop/ui/components/select";
+import { cn } from "@pageloop/ui/lib/utils";
 import { memo, useCallback, useMemo, useRef } from "react";
 import { Link } from "react-router";
 import { type LibraryMaterial, sourceLabel, useReaderStore } from "../reader/reader-store";
@@ -18,8 +19,12 @@ import {
 import { PracticeQuestion } from "./practice-question";
 import { practiceSummary } from "./practice-session";
 
-const pagerStyles =
-  "text-muted-foreground gap-0.5 [&>button]:h-8.5 [&>button]:w-7.5 [&>button]:border-0 [&>button]:bg-transparent [&>button]:pointer-coarse:size-10 [&>button:enabled:hover]:bg-control-border [&>button:enabled:hover]:text-foreground";
+const pagerStyles = cn(
+  "text-muted-foreground gap-0.5",
+  "**:data-[slot=button]:h-8.5 **:data-[slot=button]:w-7.5 **:data-[slot=button]:pointer-coarse:size-10",
+  "**:data-[slot=button]:border-0 **:data-[slot=button]:bg-transparent",
+  "**:data-[slot=button]:enabled:not-aria-disabled:hover:bg-control-border **:data-[slot=button]:enabled:not-aria-disabled:hover:text-foreground",
+);
 
 type PanelProps = {
   material: Pick<LibraryMaterial, "book" | "selectedSectionIndex" | "quiz" | "practice">;
@@ -88,28 +93,56 @@ function PracticeBody({ material, summary, review, onRead }: ContentProps) {
       />
     );
   }
-  return <PracticeQuestions material={material} quiz={quiz} summary={summary} onRead={onRead} />;
+  return (
+    <PracticeQuestions
+      material={material}
+      quiz={quiz}
+      summary={summary}
+      onRead={onRead}
+      heading={review.heading}
+    />
+  );
 }
 
-type QuestionsProps = Pick<ContentProps, "onRead" | "summary"> & {
-  material: Pick<LibraryMaterial, "book" | "selectedSectionIndex" | "practice">;
-  quiz: NonNullable<LibraryMaterial["quiz"]>;
-};
+type QuestionsProps = Pick<ContentProps, "onRead" | "summary"> &
+  Pick<ReviewControls, "heading"> & {
+    material: Pick<LibraryMaterial, "book" | "selectedSectionIndex" | "practice">;
+    quiz: NonNullable<LibraryMaterial["quiz"]>;
+  };
 
-function PracticeQuestions({ material, quiz, summary, onRead }: QuestionsProps) {
+function PracticeQuestions({
+  material,
+  quiz,
+  summary,
+  onRead,
+  heading: headingRef,
+}: QuestionsProps) {
   const { book, practice, selectedSectionIndex: index } = material;
   const pdf = book.format === "PDF";
   const unit = pdf ? "页" : "节";
   const selectQuestion = useReaderStore((state) => state.selectQuestion);
   const jumpToQuestion = useReaderStore((state) => state.jumpToQuestion);
+  const selectSection = useReaderStore((state) => state.selectSection);
   // 只在主动跳题或继续作答后聚焦新挂载的题干，翻页和初次打开保留原焦点。
   const focusNextPrompt = useRef(false);
-  const attachHeading = useCallback((node: HTMLHeadingElement | null) => {
-    if (node && focusNextPrompt.current) {
-      focusNextPrompt.current = false;
-      node.focus({ preventScroll: true });
-    }
-  }, []);
+  const attachHeading = useCallback(
+    (node: HTMLHeadingElement | null) => {
+      headingRef.current = node;
+      if (node && focusNextPrompt.current) {
+        focusNextPrompt.current = false;
+        node.focus({ preventScroll: true });
+      }
+    },
+    [headingRef],
+  );
+  // 从无题小节进入后，空状态按钮和只有一个目标的章节选择器都会消失。
+  const enterSection = useCallback(
+    (target: number) => {
+      focusNextPrompt.current = true;
+      selectSection(target);
+    },
+    [selectSection],
+  );
 
   const sections = useMemo(() => practiceSections(book, quiz.questions), [book, quiz]);
   const section = book.sections[index];
@@ -149,6 +182,7 @@ function PracticeQuestions({ material, quiz, summary, onRead }: QuestionsProps) 
           index={index}
           sections={sections}
           hasQuestions={Boolean(question)}
+          onSelect={sections.length === 1 ? enterSection : selectSection}
         />
         {question ? (
           <Pager
@@ -156,7 +190,11 @@ function PracticeQuestions({ material, quiz, summary, onRead }: QuestionsProps) 
             page={page}
             total={questions.length}
             onPageChange={selectQuestion}
-            className={`${pagerStyles} [&>span]:text-xxs shrink-0 [&>span]:-order-1 [&>span]:font-normal`}
+            className={cn(
+              pagerStyles,
+              "shrink-0 **:data-[slot=pager-status]:-order-1",
+              "**:data-[slot=pager-status]:text-xxs **:data-[slot=pager-status]:font-normal",
+            )}
             labels={{
               previous: "上一题",
               next: "下一题",
@@ -187,12 +225,13 @@ function PracticeQuestions({ material, quiz, summary, onRead }: QuestionsProps) 
           />
         </section>
       ) : (
-        <NoQuestions unit={unit} next={next} previous={previous} />
+        <NoQuestions unit={unit} next={next} previous={previous} onSelect={enterSection} />
       )}
       <PracticeFooter
         unit={unit}
         previous={previous}
         next={next}
+        onSelect={selectSection}
         mastered={mastered}
         total={quiz.questions.length}
       />
@@ -204,6 +243,7 @@ type PickerProps = Pick<SectionLink, "title" | "index"> & {
   pdf: boolean;
   sections: SectionLink[];
   hasQuestions: boolean;
+  onSelect: (index: number) => void;
 };
 
 const SectionPicker = memo(function SectionMenu({
@@ -212,8 +252,8 @@ const SectionPicker = memo(function SectionMenu({
   index,
   sections,
   hasQuestions,
+  onSelect,
 }: PickerProps) {
-  const selectSection = useReaderStore((state) => state.selectSection);
   if (hasQuestions && sections.length === 1) {
     return (
       <span className="truncate" title={title}>
@@ -227,7 +267,7 @@ const SectionPicker = memo(function SectionMenu({
         aria-label={pdf ? "选择页码" : "选择章节"}
         title={title}
         value={String(index)}
-        onChange={(event) => selectSection(Number(event.currentTarget.value))}
+        onChange={(event) => onSelect(Number(event.currentTarget.value))}
         className="text-muted-foreground hover:text-foreground h-8 justify-start gap-1 border-0 bg-transparent px-0 focus:ring-0 focus-visible:ring-2"
       >
         {!hasQuestions ? <option value={index}>{title}</option> : null}
@@ -241,15 +281,21 @@ const SectionPicker = memo(function SectionMenu({
   );
 });
 
-function NoQuestions({ unit, previous, next }: Pick<FooterProps, "unit" | "previous" | "next">) {
-  const selectSection = useReaderStore((state) => state.selectSection);
+type SectionProps = {
+  unit: string;
+  previous: SectionLink | undefined;
+  next: SectionLink | undefined;
+  onSelect: (index: number) => void;
+};
+
+function NoQuestions({ unit, previous, next, onSelect }: SectionProps) {
   const nearest = next ?? previous;
   return (
     <div className={`${studyEmpty} flex-1`}>
       <Icon name="square-check" size="xl" />
       <p>本{unit}暂无练习</p>
       {nearest ? (
-        <Button type="button" variant="link" onClick={() => selectSection(nearest.index)}>
+        <Button type="button" variant="link" onClick={() => onSelect(nearest.index)}>
           前往{next ? "下一" : "上一"}个有练习的{unit === "页" ? "页面" : "小节"}
         </Button>
       ) : null}
@@ -257,16 +303,16 @@ function NoQuestions({ unit, previous, next }: Pick<FooterProps, "unit" | "previ
   );
 }
 
-type FooterProps = {
-  unit: string;
-  previous: SectionLink | undefined;
-  next: SectionLink | undefined;
+type FooterProps = SectionProps & {
   mastered: number;
   total: number;
 };
 
-function PracticeFooter({ previous, next, mastered, total, unit }: FooterProps) {
-  const selectSection = useReaderStore((state) => state.selectSection);
+function PracticeFooter({ previous, next, mastered, total, unit, onSelect }: FooterProps) {
+  const directions = [
+    { label: `上一${unit}练习`, icon: "chevron-left", target: previous },
+    { label: `下一${unit}练习`, icon: "chevron-right", target: next },
+  ] as const;
   return (
     <footer className="text-muted-foreground md-plus:min-h-12 flex min-h-10 shrink-0 items-center justify-between gap-2 text-xs font-normal">
       <span role="status" className="tabular-nums">
@@ -276,30 +322,23 @@ function PracticeFooter({ previous, next, mastered, total, unit }: FooterProps) 
         aria-label={unit === "页" ? "练习页码" : "练习章节"}
         className={`${pagerStyles} flex items-center`}
       >
-        <Button
-          type="button"
-          aria-label={`上一${unit}练习`}
-          title={previous?.title ?? `上一${unit}练习`}
-          variant="tool"
-          shape="circle"
-          size="sm"
-          disabled={!previous}
-          onClick={() => previous && selectSection(previous.index)}
-        >
-          <Icon name="chevron-left" size="sm" />
-        </Button>
-        <Button
-          type="button"
-          aria-label={`下一${unit}练习`}
-          title={next?.title ?? `下一${unit}练习`}
-          variant="tool"
-          shape="circle"
-          size="sm"
-          disabled={!next}
-          onClick={() => next && selectSection(next.index)}
-        >
-          <Icon name="chevron-right" size="sm" />
-        </Button>
+        {/* 到达首尾后保留当前焦点，后续 Tab 跳过不可用的方向。 */}
+        {directions.map(({ label, icon, target }) => (
+          <Button
+            key={icon}
+            type="button"
+            aria-label={label}
+            title={target?.title ?? label}
+            variant="tool"
+            shape="circle"
+            size="sm"
+            aria-disabled={!target}
+            tabIndex={target ? undefined : -1}
+            onClick={() => target && onSelect(target.index)}
+          >
+            <Icon name={icon} size="sm" />
+          </Button>
+        ))}
       </nav>
     </footer>
   );

@@ -28,6 +28,9 @@ test("窄屏分段对照表先展示完整示例，键盘可浏览配置、尺�
   await expect(right).toBeDisabled();
   await expect(right).toBeFocused();
   await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(table).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(sample.getByRole("button", { name: "日" })).toBeFocused();
   const month = table
     .getByRole("group", { name: "solid 横排 pill md" })
     .getByRole("button", { name: "月" });

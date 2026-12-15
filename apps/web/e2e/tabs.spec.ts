@@ -56,10 +56,8 @@ test("标签页表中 24 组按外观、方向、形状与尺寸对照，并可�
     ] as const) {
       for (const shape of ["pill", "rect"] as const) {
         for (const size of ["sm", "md"] as const) {
-          const list = body.getByRole("tablist", {
-            name: `${variant} ${direction} ${shape} ${size}`,
-            exact: true,
-          });
+          const name = `${variant} ${direction} ${shape} ${size}`;
+          const list = body.getByRole("tablist", { name, exact: true });
           await expect(list).toHaveAttribute("data-variant", variant);
           await expect(list).toHaveAttribute("aria-orientation", orientation);
           await expect(list).toHaveAttribute("data-shape", shape);
@@ -72,6 +70,16 @@ test("标签页表中 24 组按外观、方向、形状与尺寸对照，并可�
           await target.click();
           await expect(target).toHaveAttribute("aria-selected", "true");
           await expect(list.locator('[aria-selected="true"]')).toHaveCount(1);
+          const cell = body.getByRole("cell").filter({
+            has: page.getByRole("tablist", { name, exact: true }),
+          });
+          const panel = cell.getByRole("tabpanel", { name: "隐私" });
+          await expect(panel).toBeVisible();
+          const id = await panel.getAttribute("id");
+          if (!id) {
+            throw new Error("对照表中的隐私面板缺少 id");
+          }
+          await expect(target).toHaveAttribute("aria-controls", id);
         }
       }
     }

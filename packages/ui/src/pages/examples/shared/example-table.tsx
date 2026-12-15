@@ -1,6 +1,8 @@
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../../components/button";
 import { Icon } from "../../../components/icon";
+import { focusOnHide } from "../../../lib/focus-on-hide";
+import { cn } from "../../../lib/utils";
 
 type ExampleColumn = string | { label: string; values: readonly string[] };
 
@@ -13,12 +15,6 @@ type ExampleTableProps = {
   | { children: ReactNode; groups?: never }
   | { groups: readonly { key: string; rows: ReactNode }[]; children?: never }
 );
-
-function TableFrame({ children }: { children: ReactNode }) {
-  return (
-    <div className="border-control-border mt-3 overflow-x-auto rounded-md border">{children}</div>
-  );
-}
 
 function scrollEdge(view: HTMLElement) {
   if (view.scrollLeft <= 1) {
@@ -40,7 +36,19 @@ function revealFocusedCell(view: HTMLElement) {
 }
 
 // 分组对照表的首行先列出配置（th），每个实例（td）占一列。
-function SampleColumns({ label, children }: { label: string; children: ReactNode }) {
+function sampleCells(table: HTMLTableElement) {
+  return Array.from(table.tBodies[0]?.rows[0]?.cells ?? []).filter((cell) => cell.tagName === "TD");
+}
+
+function SampleColumns({
+  label,
+  tableRef,
+  children,
+}: {
+  label: string;
+  tableRef: RefObject<HTMLTableElement | null>;
+  children: ReactNode;
+}) {
   const id = useId();
   const controls = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
@@ -49,7 +57,8 @@ function SampleColumns({ label, children }: { label: string; children: ReactNode
   useLayoutEffect(() => {
     const view = viewport.current;
     const bar = controls.current;
-    if (!view || !bar) {
+    const table = tableRef.current;
+    if (!view || !bar || !table) {
       return;
     }
     let compact = false;
@@ -57,7 +66,7 @@ function SampleColumns({ label, children }: { label: string; children: ReactNode
       const visible = bar.clientWidth > 0;
       // 仅在切换布局时重置起点。调整窗口时，已聚焦的实例比默认列优先。
       if (visible !== compact) {
-        view.scrollLeft = visible ? (view.querySelector("td")?.offsetLeft ?? 0) : 0;
+        view.scrollLeft = visible ? (sampleCells(table)[0]?.offsetLeft ?? 0) : 0;
       }
       revealFocusedCell(view);
       compact = visible;
@@ -67,17 +76,15 @@ function SampleColumns({ label, children }: { label: string; children: ReactNode
     const observer = new ResizeObserver(resize);
     observer.observe(view);
     return () => observer.disconnect();
-  }, []);
+  }, [tableRef]);
 
   function move(direction: "left" | "right") {
     const view = viewport.current;
-    if (!view) {
+    const table = tableRef.current;
+    if (!view || !table) {
       return;
     }
-    const samples = view.querySelectorAll<HTMLTableCellElement>(
-      "tbody:first-of-type tr:first-child td",
-    );
-    const stops = Array.from(samples, (cell) => cell.offsetLeft);
+    const stops = sampleCells(table).map((cell) => cell.offsetLeft);
     view.scrollLeft =
       direction === "right"
         ? (stops.find((x) => x > view.scrollLeft + 1) ?? view.scrollWidth)
@@ -98,6 +105,7 @@ function SampleColumns({ label, children }: { label: string; children: ReactNode
             aria-label={`${direction === "left" ? "向左" : "向右"}浏览 ${label}`}
             aria-controls={id}
             aria-disabled={edge === direction}
+            onBlur={(event) => focusOnHide(event, tableRef.current)}
             onClick={() => move(direction)}
           >
             <Icon name={`chevron-${direction}`} />
@@ -119,7 +127,7 @@ function SampleColumns({ label, children }: { label: string; children: ReactNode
 export function ExampleTable({
   label,
   columns,
-  className = "",
+  className,
   samplesFirst,
   children,
   groups,
@@ -127,58 +135,73 @@ export function ExampleTable({
   const bodies = groups ?? [{ key: "examples", rows: children }];
   const columnGroups = columns.filter((column) => typeof column !== "string");
   const hasColumnGroups = columnGroups.length > 0;
-  const Frame = samplesFirst ? SampleColumns : TableFrame;
-  return (
-    <Frame label={label}>
-      <table aria-label={label} className={`w-full text-left text-xs ${className}`}>
-        {hasColumnGroups &&
-          columns.map((column) =>
+  const tableRef = useRef<HTMLTableElement>(null);
+  const table = (
+    <table
+      ref={samplesFirst ? tableRef : undefined}
+      aria-label={label}
+      tabIndex={samplesFirst ? -1 : undefined}
+      className={cn(
+        "w-full text-left text-xs",
+        samplesFirst &&
+          "focus-visible:outline-brand-accent focus-visible:outline-2 focus-visible:-outline-offset-2",
+        className,
+      )}
+    >
+      {hasColumnGroups &&
+        columns.map((column) =>
+          typeof column === "string" ? (
+            <colgroup key={column} span={1} />
+          ) : (
+            <colgroup key={column.label} span={column.values.length} />
+          ),
+        )}
+      <thead className="bg-practice-surface text-muted-foreground [&_th]:px-3 [&_th]:py-2 [&_th]:whitespace-nowrap">
+        <tr>
+          {columns.map((column) =>
             typeof column === "string" ? (
-              <colgroup key={column} span={1} />
+              <th key={column} scope="col" rowSpan={hasColumnGroups ? 2 : undefined}>
+                {column}
+              </th>
             ) : (
-              <colgroup key={column.label} span={column.values.length} />
+              <th
+                key={column.label}
+                scope="colgroup"
+                colSpan={column.values.length}
+                className="border-control-border border-b text-center"
+              >
+                {column.label}
+              </th>
             ),
           )}
-        <thead className="bg-practice-surface text-muted-foreground [&_th]:px-3 [&_th]:py-2 [&_th]:whitespace-nowrap">
+        </tr>
+        {hasColumnGroups && (
           <tr>
-            {columns.map((column) =>
-              typeof column === "string" ? (
-                <th key={column} scope="col" rowSpan={hasColumnGroups ? 2 : undefined}>
-                  {column}
+            {columnGroups.flatMap(({ label: groupLabel, values }) =>
+              values.map((value) => (
+                <th key={`${groupLabel}:${value}`} scope="col">
+                  {value}
                 </th>
-              ) : (
-                <th
-                  key={column.label}
-                  scope="colgroup"
-                  colSpan={column.values.length}
-                  className="border-control-border border-b text-center"
-                >
-                  {column.label}
-                </th>
-              ),
+              )),
             )}
           </tr>
-          {hasColumnGroups && (
-            <tr>
-              {columnGroups.flatMap(({ label: groupLabel, values }) =>
-                values.map((value) => (
-                  <th key={`${groupLabel}:${value}`} scope="col">
-                    {value}
-                  </th>
-                )),
-              )}
-            </tr>
-          )}
-        </thead>
-        {bodies.map(({ key, rows }) => (
-          <tbody
-            key={key}
-            className="divide-control-border border-control-border divide-y [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2 [&_th]:font-medium [&+tbody]:border-t"
-          >
-            {rows}
-          </tbody>
-        ))}
-      </table>
-    </Frame>
+        )}
+      </thead>
+      {bodies.map(({ key, rows }) => (
+        <tbody
+          key={key}
+          className="divide-control-border border-control-border divide-y [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2 [&_th]:font-medium [&+tbody]:border-t"
+        >
+          {rows}
+        </tbody>
+      ))}
+    </table>
+  );
+  return samplesFirst ? (
+    <SampleColumns label={label} tableRef={tableRef}>
+      {table}
+    </SampleColumns>
+  ) : (
+    <div className="border-control-border mt-3 overflow-x-auto rounded-md border">{table}</div>
   );
 }

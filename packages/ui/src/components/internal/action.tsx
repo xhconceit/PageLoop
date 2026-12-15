@@ -18,7 +18,7 @@ export type SlottedActionProps = ComponentProps<typeof Slot.Root> & {
   disabled?: boolean | undefined;
 };
 
-function stopActivation(event: SyntheticEvent) {
+export function stopActivation(event: SyntheticEvent) {
   event.preventDefault();
   event.stopPropagation();
 }

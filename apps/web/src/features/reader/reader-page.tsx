@@ -1,26 +1,28 @@
 import { Expander, type ExpanderSide } from "@pageloop/ui/components/expander";
+import { focusOnHide } from "@pageloop/ui/lib/focus-on-hide";
 import { cn } from "@pageloop/ui/lib/utils";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router";
 import { useShallow } from "zustand/react/shallow";
 import { NoteDialog, type NoteRequest } from "../notes/note-dialog";
+import type { NotesHandle } from "../notes/notes-panel";
 import { questionInProgress } from "../practice/practice-navigation";
 import { type LibraryMaterial, type ReadingNote, useReaderStore } from "./reader-store";
 import { ReadingPane } from "./reading-pane";
 import { StudyPanels } from "./study-panels";
-import { StudyBar, StudyDrawer, StudyRail, type StudyTool } from "./study-tools";
+import { StudyBar, StudyDrawer, StudyRail, type StudyTool, useStudyButtons } from "./study-tools";
 import { useReadingNavigation } from "./use-reading-navigation";
 import { useStudyDrawer } from "./use-study-drawer";
 
 // 全宽时保留完整点击区域。支持悬停的设备在鼠标移开且没有键盘焦点时只显示小轮廓。
 const restoreHandle = cn(
-  "[&_button]:after:-inset-1.25",
+  "**:data-[slot=button]:after:-inset-1.25",
   "before:border-control-border before:bg-control before:absolute before:inset-2.75 before:hidden before:rounded-full before:border before:shadow-xs",
   "[@media(hover)]:[&:not(:hover,:has(:focus-visible))]:before:block",
   "[@media(hover)]:[&:not(:hover,:has(:focus-visible))]:border-transparent",
   "[@media(hover)]:[&:not(:hover,:has(:focus-visible))]:bg-transparent",
   "[@media(hover)]:[&:not(:hover,:has(:focus-visible))]:shadow-none",
-  "[@media(hover)]:[&:not(:hover,:has(:focus-visible))_button]:bg-transparent",
+  "[@media(hover)]:[&:not(:hover,:has(:focus-visible))]:**:data-[slot=button]:bg-transparent",
 );
 
 type Layout = {
@@ -96,9 +98,14 @@ function StudyWorkspace({ material, section, question }: StudyProps) {
     collapsed: null,
     beforeNotes: null,
   });
-  const { bar, ...drawer } = useStudyDrawer(entry !== undefined);
   const [noteDraft, setNoteDraft] = useState<NoteRequest | null>(null);
-  const rail = useRef<HTMLElement>(null);
+  const notesRef = useRef<NotesHandle>(null);
+  const rail = useStudyButtons();
+  const buttons = useStudyButtons();
+  const { bar, ...drawer } = useStudyDrawer(
+    entry !== undefined,
+    noteDraft ? undefined : rail[view.tool],
+  );
   const resumePractice = useReaderStore((state) => state.resumePractice);
   const { collapsed } = view;
   const { reader, review, target, locateSource, pendingReturn } = useReadingNavigation({
@@ -123,8 +130,22 @@ function StudyWorkspace({ material, section, question }: StudyProps) {
   }
 
   function closePanel() {
-    rail.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
+    rail[view.tool].current?.focus();
     showPanel(toggleTool(view, view.tool));
+  }
+
+  function closeNote() {
+    if (!noteDraft) {
+      return;
+    }
+    setNoteDraft(null);
+    const { trigger, note } = noteDraft;
+    trigger?.focus({ preventScroll: true });
+    if (trigger === document.activeElement || notesRef.current?.focusEditor(note)) {
+      return;
+    }
+    // 编辑期间切到窄屏，原列表可能已隐藏。
+    buttons.notes.current?.focus({ preventScroll: true });
   }
 
   function handleEscape(event: KeyboardEvent) {
@@ -153,6 +174,7 @@ function StudyWorkspace({ material, section, question }: StudyProps) {
 
   const panels = (
     <StudyPanels
+      notesRef={notesRef}
       review={review}
       tool={view.tool}
       readerVisible={!drawer.active && collapsed !== "left"}
@@ -170,6 +192,7 @@ function StudyWorkspace({ material, section, question }: StudyProps) {
         data-collapsed={collapsed}
       >
         <ReadingPane
+          onBlur={(event) => focusOnHide(event, rail[view.tool].current)}
           material={material}
           section={section}
           ref={reader}
@@ -182,6 +205,7 @@ function StudyWorkspace({ material, section, question }: StudyProps) {
         />
         <div className="motion-safe:ease-layout md-plus:flex absolute top-1/2 right-47/100 z-1 hidden translate-x-1/2 -translate-y-1/2 group-data-[collapsed=left]/panes:right-full group-data-[collapsed=left]/panes:-mr-5 group-data-[collapsed=right]/panes:right-5 motion-safe:transition-[right,margin-right] motion-safe:duration-210">
           <Expander
+            onBlur={(event) => focusOnHide(event, buttons[view.tool].current)}
             className={collapsed ? restoreHandle : undefined}
             collapsed={collapsed}
             controls={{ left: "reading-pane", right: "study-panel" }}
@@ -190,7 +214,8 @@ function StudyWorkspace({ material, section, question }: StudyProps) {
           />
         </div>
         <StudyRail
-          ref={rail}
+          buttons={rail}
+          alternate={buttons}
           active={collapsed === "right" ? null : view.tool}
           onSelect={(tool) => showPanel(toggleTool(view, tool))}
           onKeyDown={handleEscape}
@@ -198,9 +223,9 @@ function StudyWorkspace({ material, section, question }: StudyProps) {
         {drawer.active ? (
           <StudyDrawer
             open={drawer.open}
-            focusPrompt={drawer.focusPrompt}
+            initialFocus={drawer.focusPrompt ? review.heading : undefined}
             onClose={() => drawer.close()}
-            onClosed={drawer.finishClose}
+            onClosed={() => drawer.finishClose(buttons[view.tool].current)}
             tool={view.tool}
             onSelect={(tool) => showPanel({ tool, collapsed: null, beforeNotes: null })}
           >
@@ -209,6 +234,7 @@ function StudyWorkspace({ material, section, question }: StudyProps) {
         ) : (
           <aside
             id="study-panel"
+            onBlur={(event) => focusOnHide(event, buttons[view.tool].current)}
             aria-label="学习面板"
             className="bg-practice-surface motion-safe:ease-layout md-plus:block absolute inset-y-3 right-0 hidden w-47/100 overflow-hidden rounded-xl group-data-[collapsed=left]/panes:w-full inert:invisible motion-safe:transition-[width] motion-safe:duration-210"
             inert={collapsed === "right"}
@@ -220,6 +246,8 @@ function StudyWorkspace({ material, section, question }: StudyProps) {
       </div>
       <StudyBar
         ref={bar}
+        buttons={buttons}
+        alternate={rail}
         active={drawer.active ? view.tool : null}
         onSelect={(tool, button) => {
           showPanel({ tool, collapsed: null, beforeNotes: null });
@@ -227,7 +255,7 @@ function StudyWorkspace({ material, section, question }: StudyProps) {
         }}
       />
       {noteDraft ? (
-        <NoteDialog material={material} request={noteDraft} onClose={() => setNoteDraft(null)} />
+        <NoteDialog material={material} request={noteDraft} onClose={closeNote} />
       ) : null}
     </main>
   );

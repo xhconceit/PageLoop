@@ -9,7 +9,6 @@ import {
   type RefObject,
   useCallback,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { pdfNoteMargin } from "./pdf-note-margin";
@@ -139,6 +138,7 @@ type ReadingProps = {
   size: string;
   pdf: PageView | undefined;
   scrollRef: RefObject<HTMLElement | null>;
+  passage: RefObject<HTMLDivElement | null>;
   onNote: (range: TextRange) => void;
   enabled: boolean;
 };
@@ -171,7 +171,6 @@ function TextPassage({
       ) : null}
       <div
         ref={ref}
-        data-passage="text"
         className={cn(
           "text-md selection:bg-brand-accent/18 font-serif leading-loose font-normal tracking-wide selection:text-inherit",
           "data-[size=大]:text-lg data-[size=小]:text-sm data-[size=特大]:text-xl",
@@ -212,7 +211,6 @@ function PdfPassage({
     >
       <div
         ref={ref}
-        data-passage="pdf"
         className={cn(
           "selection:bg-brand-accent/30 absolute inset-0 leading-none text-transparent selection:text-transparent",
           "[&_::highlight(note-source)]:bg-brand-accent/30 [&_::highlight(note-source)]:text-transparent",
@@ -225,14 +223,13 @@ function PdfPassage({
   );
 }
 
-export function ReadingText({ pdf, enabled, scrollRef, onNote, ...props }: ReadingProps) {
-  const passage = useRef<HTMLDivElement>(null);
+export function ReadingText({ pdf, enabled, scrollRef, passage, onNote, ...props }: ReadingProps) {
   const [renderFailed, setRenderFailed] = useState(false);
   // 传给画布的错误处理函数保持稳定，打开侧栏时无需取消正在进行的绘制。
   const fallback = useCallback(() => setRenderFailed(true), []);
   if (pdf === "pending") {
     return (
-      <p role="status" data-pdf-loading className="text-muted-foreground text-sm">
+      <p role="status" className="text-muted-foreground text-sm">
         正在打开 PDF 原页…
       </p>
     );

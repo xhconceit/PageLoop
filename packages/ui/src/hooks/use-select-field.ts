@@ -1,4 +1,11 @@
-import { type Ref, useCallback, useImperativeHandle, useRef, useState } from "react";
+import {
+  type Ref,
+  useCallback,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 export type SelectOption = {
   id: string;
@@ -50,6 +57,7 @@ function observeOptions(select: HTMLSelectElement, update: (options: SelectOptio
 
 type FieldOptions = {
   controlled: boolean;
+  fallbackIndex?: number | undefined;
   onReset?: (index: number) => void;
   observe?: (node: HTMLSelectElement) => () => void;
 };
@@ -77,10 +85,9 @@ function listenForReset(
       return;
     }
     clearTimeout(timer);
+    // 默认重置发生在事件之后。即使期间更换所属表单或取消重置，也以字段的实际选择为准。
     timer = setTimeout(() => {
-      if (!event.defaultPrevented && event.target === select.form) {
-        onReset?.(select.selectedIndex);
-      }
+      onReset?.(select.selectedIndex);
     }, 0);
   };
   root.addEventListener("reset", reset, true);
@@ -93,9 +100,10 @@ function listenForReset(
 // 订阅跟随原生节点的挂载和移除，React 19 在替换节点时先执行回调 ref 的清理函数。
 export function useSelectField(
   ref: Ref<HTMLSelectElement> | undefined,
-  { controlled, onReset, observe }: FieldOptions,
+  { controlled, fallbackIndex, onReset, observe }: FieldOptions,
 ) {
   const field = useRef<HTMLSelectElement>(null);
+  const committedFallback = useRef<number | undefined>(undefined);
   const attach = useCallback(
     (select: HTMLSelectElement) => {
       field.current = select;
@@ -109,6 +117,15 @@ export function useSelectField(
     },
     [controlled, onReset, observe],
   );
+  // React 按值恢复选择，相同的值可能命中禁用分组里的另一项。后备项要按位置同步。
+  useLayoutEffect(() => {
+    committedFallback.current = fallbackIndex;
+    const select = field.current;
+    if (fallbackIndex === undefined || !select) {
+      return;
+    }
+    select.selectedIndex = fallbackIndex;
+  });
   useImperativeHandle<HTMLSelectElement | null, HTMLSelectElement | null>(
     ref,
     () => field.current,
@@ -133,7 +150,16 @@ export function useSelectField(
     select.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
-  return { attach, chooseIndex };
+  function restoreFallback(select: HTMLSelectElement) {
+    // React 在最外层事件结束时按值回滚，届时读取最新的后备项，避免覆盖调用方刚接受的新值。
+    queueMicrotask(() => {
+      if (field.current === select && committedFallback.current !== undefined) {
+        select.selectedIndex = committedFallback.current;
+      }
+    });
+  }
+
+  return { attach, chooseIndex, restoreFallback };
 }
 
 export function useDropdown(
@@ -143,12 +169,10 @@ export function useDropdown(
   const [options, setOptions] = useState<SelectOption[]>([]);
   const [nativeIndex, setNativeIndex] = useState(-1);
   const controlled = value !== undefined;
-  const [portal, setPortal] = useState<HTMLElement | null>(null);
 
-  // 普通重渲染保留同一份选项订阅。初次拿到节点时就读出默认项和弹窗容器。
+  // 普通重渲染保留同一份选项订阅。初次拿到节点时就读出默认项。
   const observe = useCallback(
     (select: HTMLSelectElement) => {
-      setPortal(select.closest<HTMLElement>('[data-slot="dialog-overlay"]'));
       return observeOptions(select, (items) => {
         setOptions(items);
         if (!controlled) {
@@ -158,21 +182,34 @@ export function useDropdown(
     },
     [controlled],
   );
-  const { attach, chooseIndex } = useSelectField(ref, {
+  const match =
+    value === undefined
+      ? options[nativeIndex]
+      : options.find((item) => item.value === String(value));
+  const fallbackIndex =
+    controlled && !match && options.length
+      ? options.findIndex((item) => !item.disabled)
+      : undefined;
+  const selected = fallbackIndex === undefined ? match : options[fallbackIndex];
+
+  const { attach, chooseIndex, restoreFallback } = useSelectField(ref, {
     controlled,
+    fallbackIndex,
     onReset: setNativeIndex,
     observe,
   });
-
-  const selected =
-    value === undefined
-      ? options[nativeIndex]
-      : (options.find((option) => option.value === String(value)) ??
-        options.find((option) => !option.disabled));
 
   function choose(id: string) {
     chooseIndex(options.findIndex((item) => item.id === id));
   }
 
-  return { attach, options, selected, portal, choose, setNativeIndex };
+  function handleChange(select: HTMLSelectElement) {
+    if (controlled) {
+      restoreFallback(select);
+    } else {
+      setNativeIndex(select.selectedIndex);
+    }
+  }
+
+  return { attach, options, selected, choose, handleChange };
 }

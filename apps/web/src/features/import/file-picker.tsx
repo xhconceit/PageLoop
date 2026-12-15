@@ -1,7 +1,8 @@
+import { Banner } from "@pageloop/ui/components/banner";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Select } from "@pageloop/ui/components/select";
-import { type ReactNode, useId, useRef } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 import { ImportFileInput } from "./import-file-input";
 import type { FileChoice, ImportKind, ImportSource, SavedFile } from "./prepare-import";
 
@@ -16,25 +17,81 @@ type ChoiceProps<K extends ImportKind> = {
 
 type FilePickerProps<K extends ImportKind> = ChoiceProps<K> & {
   hint: ReactNode;
-  error?: ReactNode;
+  error?: string | undefined;
   children?: ReactNode;
 };
+
+function ImportError({ id, message }: { id: string; message: string }) {
+  const banner = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (message) {
+      banner.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [message]);
+
+  return (
+    <Banner
+      id={id}
+      variant="error"
+      ref={banner}
+      className="mt-2 scroll-mt-20 scroll-mb-2 items-start whitespace-pre-wrap"
+    >
+      {message}
+    </Banner>
+  );
+}
+
+type BatchProps = {
+  dragging: boolean;
+  onSelect: (files: File[]) => void;
+  error: string | undefined;
+};
+
+export function BatchPicker({ dragging, onSelect, error }: BatchProps) {
+  const picker = useRef<HTMLInputElement>(null);
+  const errorId = useId();
+  return (
+    <div className="xs:px-5.5 xs:pt-3.5 px-4 pt-3">
+      <ImportFileInput kind="batch" ref={picker} label="同时选择教材和题库" onPick={onSelect} />
+      <Button
+        type="button"
+        variant="secondary"
+        className="bg-practice-surface text-muted-foreground hover:bg-accent-soft data-[dragging=true]:border-brand-accent data-[dragging=true]:bg-accent-soft h-auto w-full border-dashed p-3 text-sm font-normal whitespace-normal"
+        data-dragging={dragging}
+        aria-describedby={error ? errorId : undefined}
+        onClick={() => picker.current?.click()}
+      >
+        {dragging ? (
+          "松开以选用文件"
+        ) : (
+          <span>
+            点击选择或拖放教材<span className="max-sm:hidden">（PDF/DOCX/EPUB/TXT）</span>和 JSON
+            题库
+          </span>
+        )}
+      </Button>
+      {error ? <ImportError id={errorId} message={error} /> : null}
+    </div>
+  );
+}
 
 function SavedFileSelect<K extends ImportKind>({
   kind,
   file,
   saved,
   onSelect,
-  hintId,
-}: ChoiceProps<K> & { hintId: string }) {
+  description,
+  invalid,
+}: ChoiceProps<K> & { description: string; invalid: boolean }) {
   const reuse = kind === "book" ? "选择已有教材" : "选择已有题库";
   const selected = file && "source" in file ? file : null;
   return (
     <div className="min-w-0 flex-1">
       <Select
         aria-label={reuse}
-        aria-describedby={hintId}
-        className="h-auto min-h-8.75 py-1.5 dark:h-auto [&>span]:wrap-anywhere [&>span]:whitespace-normal"
+        aria-describedby={description}
+        aria-invalid={invalid}
+        className="h-auto min-h-8.75 py-1.5 **:data-[slot=select-value]:wrap-anywhere **:data-[slot=select-value]:whitespace-normal dark:h-auto"
         title={file?.name}
         value={selected?.id ?? ""}
         onChange={(event) => {
@@ -63,6 +120,8 @@ export function FilePicker<K extends ImportKind>({
   const input = useRef<HTMLInputElement>(null);
   const choose = useRef<HTMLButtonElement>(null);
   const hintId = useId();
+  const errorId = useId();
+  const description = error ? `${errorId} ${hintId}` : hintId;
   const label = labels[kind];
 
   return (
@@ -73,7 +132,7 @@ export function FilePicker<K extends ImportKind>({
         <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5">
           <div className={file ? "max-xs:basis-full min-w-0 flex-1" : "min-w-0 flex-1"}>
             {saved.length ? (
-              <SavedFileSelect {...choice} hintId={hintId} />
+              <SavedFileSelect {...choice} description={description} invalid={Boolean(error)} />
             ) : (
               <div
                 className="border-control-border bg-practice-surface flex min-h-8.5 items-center rounded-sm border px-2.5 py-1.5 text-xs font-normal wrap-anywhere"
@@ -105,13 +164,13 @@ export function FilePicker<K extends ImportKind>({
             type="button"
             variant="secondary"
             aria-label={`${file ? "重新选择" : "选择"}${label}`}
-            aria-describedby={hintId}
+            aria-describedby={description}
             onClick={() => input.current?.click()}
           >
             {file ? "重新选择" : "选择文件"}
           </Button>
         </div>
-        {error}
+        {error ? <ImportError id={errorId} message={error} /> : null}
         <div className="text-muted-foreground text-xxs mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 font-normal">
           <span id={hintId} aria-live="polite">
             {hint}

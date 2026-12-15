@@ -1,9 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useLayoutEffect, useRef, useState } from "react";
+import { observeVisibility } from "../../hooks/observe-visibility";
 
 type CloseRequest = { read: (() => void) | undefined };
 type DrawerState = "closed" | "requested" | "open" | "retry" | CloseRequest;
 
-export function useStudyDrawer(initialRequest: boolean) {
+export function useStudyDrawer(
+  initialRequest: boolean,
+  railButton?: RefObject<HTMLButtonElement | null>,
+) {
   const [state, setState] = useState<DrawerState>(initialRequest ? "requested" : "closed");
   const bar = useRef<HTMLElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -20,29 +24,29 @@ export function useStudyDrawer(initialRequest: boolean) {
 
   // 仅在直达或打开抽屉期间关注实际入口。工具栏隐藏时解除模态，之后重新出现也不重开。
   const open = state === "open" || state === "retry";
+  // 窗口拉宽时抽屉直接卸载。普通关闭先进入退场状态，由 finishClose 恢复焦点。
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (wasOpen.current && state === "closed") {
+      railButton?.current?.focus({ preventScroll: true });
+    }
+    wasOpen.current = open;
+  }, [open, railButton, state]);
+
   const watchBar = state === "requested" || open;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const toolbar = bar.current;
     if (!watchBar || !toolbar) {
       return;
     }
-    let active = true;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!active) {
-        return;
-      }
-      if (!entry?.isIntersecting) {
+    return observeVisibility(toolbar, (visible) => {
+      if (!visible) {
         opener.current = null;
         setState("closed");
       } else {
         setState((current) => (current === "requested" ? "open" : current));
       }
     });
-    observer.observe(toolbar);
-    return () => {
-      active = false;
-      observer.disconnect();
-    };
   }, [watchBar]);
 
   return {
@@ -65,7 +69,7 @@ export function useStudyDrawer(initialRequest: boolean) {
     close(read?: () => void) {
       setState({ read });
     },
-    finishClose() {
+    finishClose(fallback?: HTMLButtonElement | null) {
       if (!closing || pending.current !== closing) {
         return;
       }
@@ -74,9 +78,11 @@ export function useStudyDrawer(initialRequest: boolean) {
       // 等抽屉解除焦点限制，再定位正文或返回打开它的按钮。
       if (closing.read) {
         closing.read();
+      } else if (!bar.current?.getClientRects().length) {
+        // 退场动画期间也可能切到双栏，原按钮虽未卸载，却已无法聚焦。
+        railButton?.current?.focus({ preventScroll: true });
       } else {
-        const button =
-          opener.current ?? bar.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]');
+        const button = opener.current?.isConnected ? opener.current : fallback;
         button?.focus({ preventScroll: true });
       }
       opener.current = null;

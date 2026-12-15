@@ -1,5 +1,5 @@
 import { Button } from "@pageloop/ui/components/button";
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type Ref, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { currentNote, type NoteSource, useReaderStore } from "./reader-store";
 import { isMarked, type MarkKind, type TextMarks, type TextRange } from "./text-marks";
 
@@ -29,6 +29,7 @@ function selectedText(element: HTMLElement) {
 }
 
 type SelectionProps = {
+  ref: Ref<HTMLButtonElement>;
   material: NoteSource;
   marks: TextMarks;
   range: TextRange;
@@ -38,10 +39,11 @@ type SelectionProps = {
 const selectionButton =
   "border-0 bg-transparent px-2 font-normal not-disabled:not-aria-disabled:hover:bg-accent-soft not-disabled:not-aria-disabled:hover:text-brand-accent";
 
-function SelectionActions({ material, marks, range, onApply }: SelectionProps) {
+function SelectionActions({ ref, material, marks, range, onApply }: SelectionProps) {
   return (
     <>
       <Button
+        ref={ref}
         type="button"
         variant="tool"
         className={selectionButton}
@@ -150,6 +152,7 @@ function useTextSelection(
 
 export function SelectionTools({ passage, scrollRef, material, marks, onNote }: ToolsProps) {
   const toolbar = useRef<HTMLFieldSetElement>(null);
+  const firstAction = useRef<HTMLButtonElement>(null);
   const { selected, setSelected } = useTextSelection(passage, toolbar);
   const toggle = useReaderStore((state) => state.toggleTextMark);
 
@@ -195,7 +198,7 @@ export function SelectionTools({ passage, scrollRef, material, marks, onNote }: 
         (document.activeElement === document.body || document.activeElement === scroll)
       ) {
         event.preventDefault();
-        menu?.querySelector("button")?.focus({ preventScroll: true });
+        firstAction.current?.focus({ preventScroll: true });
       }
       if (event.key === "Escape") {
         event.preventDefault();
@@ -243,7 +246,13 @@ export function SelectionTools({ passage, scrollRef, material, marks, onNote }: 
         }
       }}
     >
-      <SelectionActions material={material} marks={marks} range={selected} onApply={apply} />
+      <SelectionActions
+        ref={firstAction}
+        material={material}
+        marks={marks}
+        range={selected}
+        onApply={apply}
+      />
     </fieldset>
   );
 }

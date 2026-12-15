@@ -2,7 +2,8 @@ import { Button } from "@pageloop/ui/components/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@pageloop/ui/components/dialog";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Segment, Segments } from "@pageloop/ui/components/segments";
-import type { KeyboardEventHandler, ReactNode, Ref } from "react";
+import { focusOnHide } from "@pageloop/ui/lib/focus-on-hide";
+import { type KeyboardEventHandler, type ReactNode, type Ref, type RefObject, useRef } from "react";
 import type { ReadingNote } from "./reader-store";
 
 const tools = [
@@ -13,17 +14,26 @@ const tools = [
 export type StudyTool = (typeof tools)[number]["id"];
 export type ReadSource = (source?: ReadingNote | "current") => void;
 
-type RailProps = {
-  ref: Ref<HTMLElement>;
+export function useStudyButtons() {
+  const practice = useRef<HTMLButtonElement>(null);
+  const notes = useRef<HTMLButtonElement>(null);
+  return { practice, notes };
+}
+
+type ToolProps = {
+  buttons: ReturnType<typeof useStudyButtons>;
+  alternate: ReturnType<typeof useStudyButtons>;
   active: StudyTool | null;
+};
+
+type RailProps = ToolProps & {
   onSelect: (tool: StudyTool) => void;
   onKeyDown: KeyboardEventHandler<HTMLElement>;
 };
 
-export function StudyRail({ ref, active, onSelect, onKeyDown }: RailProps) {
+export function StudyRail({ buttons, alternate, active, onSelect, onKeyDown }: RailProps) {
   return (
     <nav
-      ref={ref}
       aria-label="学习工具"
       onKeyDown={onKeyDown}
       className="border-control-border bg-practice-surface/65 md-plus:flex absolute inset-y-0 left-full ml-3 hidden w-11.5 justify-center border-l py-3"
@@ -38,6 +48,8 @@ export function StudyRail({ ref, active, onSelect, onKeyDown }: RailProps) {
         {tools.map(({ id, label, icon }) => (
           <Segment
             key={id}
+            ref={buttons[id]}
+            onBlur={(event) => focusOnHide(event, alternate[id].current)}
             className="h-11.5 w-9 flex-col gap-1 px-0"
             aria-expanded={active === id}
             aria-pressed={active === id}
@@ -46,14 +58,16 @@ export function StudyRail({ ref, active, onSelect, onKeyDown }: RailProps) {
             title={`${active === id ? "关闭" : "打开"}${label}`}
             onClick={() => onSelect(id)}
             onKeyDown={(event) => {
-              if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+              if (
+                event.defaultPrevented ||
+                event.nativeEvent.isComposing ||
+                (event.key !== "ArrowDown" && event.key !== "ArrowUp")
+              ) {
                 return;
               }
               event.preventDefault();
               const next = id === "practice" ? "notes" : "practice";
-              event.currentTarget.parentElement
-                ?.querySelector<HTMLButtonElement>(`[aria-controls="${next}"]`)
-                ?.focus();
+              buttons[next].current?.focus();
               if (active !== next) {
                 onSelect(next);
               }
@@ -68,13 +82,12 @@ export function StudyRail({ ref, active, onSelect, onKeyDown }: RailProps) {
   );
 }
 
-type BarProps = {
+type BarProps = ToolProps & {
   ref: Ref<HTMLElement>;
-  active: StudyTool | null;
   onSelect: (tool: StudyTool, button: HTMLButtonElement) => void;
 };
 
-export function StudyBar({ ref, active, onSelect }: BarProps) {
+export function StudyBar({ ref, buttons, alternate, active, onSelect }: BarProps) {
   return (
     <nav
       ref={ref}
@@ -84,6 +97,8 @@ export function StudyBar({ ref, active, onSelect }: BarProps) {
       {tools.map(({ id, label, icon }) => (
         <Button
           key={id}
+          ref={buttons[id]}
+          onBlur={(event) => focusOnHide(event, alternate[id].current)}
           type="button"
           variant="tool"
           className="h-10 w-2/5 border-0 bg-transparent"
@@ -102,7 +117,7 @@ export function StudyBar({ ref, active, onSelect }: BarProps) {
 
 type DrawerProps = {
   open: boolean;
-  focusPrompt: boolean;
+  initialFocus: RefObject<HTMLHeadingElement | null> | undefined;
   onClose: () => void;
   onClosed: () => void;
   tool: StudyTool;
@@ -112,7 +127,7 @@ type DrawerProps = {
 
 export function StudyDrawer({
   open,
-  focusPrompt,
+  initialFocus,
   onClose,
   onClosed,
   tool,
@@ -125,12 +140,9 @@ export function StudyDrawer({
         aria-describedby={undefined}
         className="bg-practice-surface slide-in-from-right slide-out-to-right zoom-in-100 zoom-out-100 absolute inset-y-0 right-0 h-full gap-0 overflow-hidden rounded-none border-0 p-0 sm:p-0"
         onOpenAutoFocus={(event) => {
-          if (focusPrompt && event.target instanceof HTMLElement) {
-            const prompt = event.target.querySelector<HTMLElement>("#practice-prompt");
-            if (prompt) {
-              event.preventDefault();
-              prompt.focus({ preventScroll: true });
-            }
+          if (initialFocus?.current) {
+            event.preventDefault();
+            initialFocus.current.focus({ preventScroll: true });
           }
         }}
         onCloseAutoFocus={(event) => {

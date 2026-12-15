@@ -84,6 +84,12 @@ const componentExamples = [
   { name: "Button", label: "按钮", category: "操作", id: "button-title", Example: ButtonExamples },
 ] as const;
 
+// 保留改名前的书签，目录链接和示例标题统一使用当前的 ID。
+const legacySections: Record<string, string | undefined> = {
+  "expander-title": "split-handle-title",
+  "segments-title": "segmented-group-title",
+};
+
 const orderedComponentExamples = componentCategories.flatMap((category) =>
   componentExamples.filter((entry) => entry.category === category),
 );
@@ -131,8 +137,27 @@ export default function ComponentExamplesPage() {
         <div className="flex flex-col gap-3 md:flex-row md:gap-6 lg:gap-8">
           <ComponentExamplesNavigation entries={orderedComponentExamples} />
           <div className="min-w-0 md:flex-1 max-md:[&_:is(h2,:focus-visible)]:scroll-mt-14 [&>section:last-child]:min-h-dvh">
-            {orderedComponentExamples.map(({ id, Example }) => (
-              <Example key={id} />
+            {orderedComponentExamples.map(({ id, name, label, Example }) => (
+              <section
+                key={id}
+                id={legacySections[id]}
+                aria-labelledby={id}
+                className="mb-8 scroll-mt-14 last:mb-0 md:scroll-mt-0"
+              >
+                <h2
+                  id={id}
+                  tabIndex={-1}
+                  className="focus-visible:outline-brand-accent text-lg focus-visible:outline-2 focus-visible:-outline-offset-2"
+                >
+                  <span
+                    id={id === "expander-title" ? "split-view-controls-title" : undefined}
+                    className="scroll-mt-14 md:scroll-mt-0"
+                  >
+                    {name} {label}
+                  </span>
+                </h2>
+                <Example />
+              </section>
             ))}
           </div>
         </div>

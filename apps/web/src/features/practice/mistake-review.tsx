@@ -1,7 +1,8 @@
 import { type QuizQuestion, questionTypeLabel } from "@pageloop/quiz";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
-import { studyEmpty, studyScroll } from "../reader/study-styles";
+import type { RefObject } from "react";
+import { studyEmpty, studyFocus, studyScroll } from "../reader/study-styles";
 import { referenceText } from "./answer-feedback";
 import { QuestionPrompt } from "./practice-question";
 import { isMistake, type PracticeAnswer } from "./practice-session";
@@ -9,6 +10,7 @@ import { isMistake, type PracticeAnswer } from "./practice-session";
 // 只记录原题号。题干、解析和批改结果始终从当前教材读取。
 export type ReviewPage = "list" | number | null;
 export type ReviewControls = {
+  heading: RefObject<HTMLHeadingElement | null>;
   page: ReviewPage;
   show: (page: ReviewPage) => void;
   retry: (number: number) => void;
@@ -22,7 +24,7 @@ type ReviewProps = {
 };
 
 export function MistakeReview({ questions, answers, review, onRead }: ReviewProps) {
-  const { page, show, retry } = review;
+  const { page, show, retry, heading } = review;
   const question = questions.find((item) => item.number === page);
   const answer = question && answers[question.number];
   return (
@@ -34,6 +36,7 @@ export function MistakeReview({ questions, answers, review, onRead }: ReviewProp
       <div className="mx-auto w-full max-w-180">
         {question && answer && isMistake(answer) ? (
           <MistakeDetail
+            heading={heading}
             question={question}
             answer={answer}
             onBack={() => show("list")}
@@ -42,6 +45,7 @@ export function MistakeReview({ questions, answers, review, onRead }: ReviewProp
           />
         ) : (
           <MistakeList
+            heading={heading}
             mistakes={questions.filter(({ number }) => isMistake(answers[number]))}
             onSelect={show}
           />
@@ -51,15 +55,15 @@ export function MistakeReview({ questions, answers, review, onRead }: ReviewProp
   );
 }
 
-type MistakeListProps = {
+type MistakeListProps = Pick<ReviewControls, "heading"> & {
   mistakes: QuizQuestion[];
   onSelect: (number: number) => void;
 };
 
-function MistakeList({ mistakes, onSelect }: MistakeListProps) {
+function MistakeList({ mistakes, onSelect, heading }: MistakeListProps) {
   return (
     <>
-      <h3 id="review-heading" tabIndex={-1} className="mb-3 text-sm font-semibold outline-none">
+      <h3 ref={heading} tabIndex={-1} className={`${studyFocus} mb-3 text-sm font-semibold`}>
         错题列表 · {mistakes.length} 题待订正
       </h3>
       {mistakes.length ? (
@@ -93,13 +97,14 @@ function MistakeList({ mistakes, onSelect }: MistakeListProps) {
 }
 
 type RecordProps = { question: QuizQuestion; answer: PracticeAnswer };
-type DetailProps = RecordProps & {
-  onBack: () => void;
-  onRetry: () => void;
-  onRead: () => void;
-};
+type DetailProps = RecordProps &
+  Pick<ReviewControls, "heading"> & {
+    onBack: () => void;
+    onRetry: () => void;
+    onRead: () => void;
+  };
 
-function MistakeDetail({ question, answer, onBack, onRetry, onRead }: DetailProps) {
+function MistakeDetail({ question, answer, onBack, onRetry, onRead, heading }: DetailProps) {
   return (
     <>
       <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs font-normal">
@@ -114,7 +119,7 @@ function MistakeDetail({ question, answer, onBack, onRetry, onRead }: DetailProp
           {question.section}
         </span>
       </div>
-      <QuestionPrompt id="review-heading">{question.prompt}</QuestionPrompt>
+      <QuestionPrompt ref={heading}>{question.prompt}</QuestionPrompt>
       <AnswerRecord question={question} answer={answer} />
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button type="button" shape="pill" onClick={onRetry}>

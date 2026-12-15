@@ -309,6 +309,26 @@ test("工具栏通过方向键切换面板，Tab 进入当前面板，Escape 关
   await expect(practiceButton).toBeFocused();
 });
 
+test("窗口宽窄切换时，隐藏面板和工具栏的焦点移到对应入口，正文焦点不变", async ({ page }) => {
+  const { practice, practiceButton, notesButton, text } = await openStudy(page, 960);
+  const narrow = { width: 959, height: 720 };
+  const wide = { width: 960, height: 720 };
+  await practice.getByRole("button", { name: /错题回看/ }).focus();
+  await page.setViewportSize(narrow);
+  await expect(practice).toBeHidden();
+  await expect(practiceButton).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(notesButton).toBeFocused();
+  await page.setViewportSize(wide);
+  await expect(notesButton).toBeFocused();
+  await page.setViewportSize(narrow);
+  await expect(notesButton).toBeFocused();
+  await text.focus();
+  await page.setViewportSize(wide);
+  await expect(practice).toBeVisible();
+  await expect(text).toBeFocused();
+});
+
 test("959px 时通过抽屉切换练习和笔记，关闭后恢复焦点与教材滚动位置", async ({ page }) => {
   const { reader, text, practice, practiceButton, notesButton } = await openStudy(page, 959);
   await expect(reader).toBeVisible();
@@ -347,9 +367,16 @@ test("全宽练习缩窄后可标注教材，键盘开关练习抽屉后拉宽�
 
   await page.setViewportSize({ width: 375, height: 720 });
   await expect(reader).toBeVisible();
+  await expect(practiceButton).toBeFocused();
   await text.getByText(body, { exact: true }).selectText();
   await reader.getByRole("button", { name: "高亮", exact: true }).click();
   await expect(text).toBeFocused();
+
+  await page.setViewportSize({ width: 960, height: 720 });
+  await expect(reader).toBeHidden();
+  await expect(practiceButton).toBeFocused();
+  await page.setViewportSize({ width: 375, height: 720 });
+  await expect(practiceButton).toBeFocused();
 
   await practiceButton.press("Enter");
   const drawer = page.getByRole("dialog", { name: "学习工具" });
@@ -361,6 +388,17 @@ test("全宽练习缩窄后可标注教材，键盘开关练习抽屉后拉宽�
   await expect(reader).toBeVisible();
   await practice.getByRole("button", { name: "下一题" }).press("Enter");
   await expect(practice).toContainText(secondPrompt);
+});
+
+test("关闭学习抽屉时拉宽窗口，原入口隐藏后焦点回到侧栏", async ({ page }) => {
+  const { practice, practiceButton } = await openStudy(page, 375);
+  await practiceButton.press("Enter");
+  const drawer = page.getByRole("dialog", { name: "学习工具" });
+  await drawer.getByRole("button", { name: "关闭", exact: true }).press("Escape");
+  await page.setViewportSize({ width: 960, height: 720 });
+  await expect(drawer).toBeHidden();
+  await expect(practice).toBeVisible();
+  await expect(practiceButton).toBeFocused();
 });
 
 test("深色窄屏展开抽屉后拉宽窗口，双栏仍显示原题并可继续操作", async ({ page }) => {
@@ -377,6 +415,7 @@ test("深色窄屏展开抽屉后拉宽窗口，双栏仍显示原题并可继�
   await expect(drawer).toBeHidden();
   await expect(reader).toBeVisible();
   await expect(practice).toContainText(secondPrompt);
+  await expect(practiceButton).toBeFocused();
   await practice.getByRole("button", { name: "上一题" }).click();
   await expect(practice).toContainText(firstPrompt);
   await page.setViewportSize({ width: 375, height: 720 });

@@ -62,6 +62,9 @@ test("更换题库失败时报告未匹配题目的序号与小节，保留原�
   const error = page.getByRole("alert");
   await expect(error).toContainText(/第\s*2\s*题/);
   await expect(error).toContainText(wrongSection);
+  const change = page.getByRole("button", { name: "更换题库" });
+  await expect(change).toHaveAccessibleDescription(/第\s*2\s*题.*最短前缀匹配/);
+  await expect(change).toBeFocused();
   await page.getByRole("button", { name: /路由选择入门\.json/ }).click();
   const table = page.getByRole("table", { name: "题目与教材小节" });
   await expect(table).toContainText(defaultPrompt);
@@ -140,5 +143,6 @@ test("重选原题库或文件无效时不要求确认，保留已有作答", as
   await page.getByRole("button", { name: "关闭题库错误提示" }).press("Enter");
   await expect(change).toBeFocused();
   await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(change).not.toHaveAttribute("aria-describedby");
   await expect(page.getByRole("region", { name: "最近学习" })).toContainText("已作答 1 / 2 题");
 });

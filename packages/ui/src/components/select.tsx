@@ -1,10 +1,11 @@
 import { Select as Menu } from "radix-ui";
-import { type ComponentProps, type SelectHTMLAttributes, useRef } from "react";
+import { type ComponentProps, type SelectHTMLAttributes, useContext, useRef } from "react";
 import { type SelectOption, useDropdown, useSelectField } from "../hooks/use-select-field";
 import { isFieldDisabled } from "../lib/disabled";
 import { singleLineFieldStyles } from "../lib/field-styles";
 import { cn } from "../lib/utils";
 import { Icon } from "./icon";
+import { OverlayContainer } from "./internal/overlay-container";
 
 type NativeProps = ComponentProps<"select">;
 type Selection<Value> =
@@ -96,15 +97,18 @@ function Dropdown({
     disabled: disabledProp,
     "aria-disabled": triggerProps["aria-disabled"],
   });
-  const { attach, options, selected, portal, choose, setNativeIndex } = useDropdown(ref, value);
+  const portal = useContext(OverlayContainer);
+  const { attach, options, selected, choose, handleChange } = useDropdown(ref, value);
   const choices = options.filter((item) => !item.hidden && item.id !== selected?.id);
+  // 受控值暂时不在选项中时，原生字段和触发器共用同一个后备项，跳过整个禁用分组。
+  const fieldValue = value === undefined ? undefined : (selected?.value ?? value);
   const { dir } = triggerProps;
 
   return (
     <span hidden={hidden} className="relative block min-w-0">
-      {/* 禁用时销毁打开的菜单和焦点限制，原生字段保持挂载以保留非受控值。 */}
+      {/* 隐藏或禁用时销毁打开的菜单和焦点限制，原生字段保持挂载以保留非受控值。 */}
       <Menu.unstable_Provider
-        key={disabled ? "disabled" : "enabled"}
+        key={disabled || hidden ? "inactive" : "active"}
         value=""
         onValueChange={choose}
         disabled={disabled}
@@ -122,7 +126,9 @@ function Dropdown({
             className,
           )}
         >
-          <span className="truncate">{selected?.label}</span>
+          <span data-slot="select-value" className="truncate">
+            {selected?.label}
+          </span>
           <Menu.Icon asChild>
             <Icon name="chevron-down" className="text-muted-foreground" />
           </Menu.Icon>
@@ -150,16 +156,14 @@ function Dropdown({
         required={required}
         multiple={multiple}
         size={size}
-        value={value}
+        value={fieldValue}
         defaultValue={defaultValue}
         aria-hidden="true"
         tabIndex={-1}
         className="pointer-events-none sr-only"
         onFocus={() => trigger.current?.focus()}
         onChange={(event) => {
-          if (value === undefined) {
-            setNativeIndex(event.currentTarget.selectedIndex);
-          }
+          handleChange(event.currentTarget);
           onChange?.(event);
         }}
         onInput={onInput}

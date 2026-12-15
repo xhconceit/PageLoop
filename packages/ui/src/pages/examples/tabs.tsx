@@ -1,24 +1,11 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/tabs";
-import { ExampleTable } from "./shared/example-table";
-import {
-  segmentedDirections,
-  segmentedShapes,
-  segmentedSizes,
-  segmentedVariants,
-} from "./shared/navigation";
+import { type NavigationSample, NavigationTable } from "./shared/navigation-table";
 import { type PropRow, PropsTable } from "./shared/props-table";
 
 const previewLabels = ["常规", "通知", "隐私"] as const;
 const tabLabels = ["基本信息", "详情", "预览", "禁用"] as const;
 
-type TabsSampleProps = {
-  variant: (typeof segmentedVariants)[number];
-  direction: (typeof segmentedDirections)[number];
-  shape?: (typeof segmentedShapes)[number];
-  size?: (typeof segmentedSizes)[number];
-};
-
-function TabsSample({ variant, direction, shape = "pill", size = "md" }: TabsSampleProps) {
+function TabsSample({ variant, direction, shape, size }: NavigationSample) {
   return (
     <Tabs defaultValue={previewLabels[0]} orientation={direction.orientation}>
       <TabsList
@@ -33,6 +20,16 @@ function TabsSample({ variant, direction, shape = "pill", size = "md" }: TabsSam
           </TabsTrigger>
         ))}
       </TabsList>
+      {previewLabels.map((label) => (
+        <TabsContent
+          key={label}
+          value={label}
+          tabIndex={-1}
+          className="text-xxs text-muted-foreground mt-1"
+        >
+          {label}面板
+        </TabsContent>
+      ))}
     </Tabs>
   );
 }
@@ -251,12 +248,8 @@ const tabsContentProps: readonly PropRow[] = [
 ];
 
 export function TabsExamples() {
-  const rowsPerVariant = segmentedDirections.length * segmentedShapes.length;
   return (
-    <section aria-labelledby="tabs-title" className="mb-8">
-      <h2 id="tabs-title" className="text-lg">
-        Tabs 标签页
-      </h2>
+    <>
       <Tabs defaultValue={tabLabels[0]} className="mt-3 text-sm">
         <TabsList aria-label="标签页示例">
           {tabLabels.map((label) => (
@@ -271,38 +264,9 @@ export function TabsExamples() {
           </TabsContent>
         ))}
       </Tabs>
-      <ExampleTable
-        samplesFirst
+      <NavigationTable
         label="Tabs 标签页类型对照"
-        columns={["variant", "orientation", "shape", { label: "size", values: segmentedSizes }]}
-        className="[&_td]:whitespace-nowrap [&_th]:whitespace-nowrap"
-        groups={segmentedVariants.map((variant) => ({
-          key: variant,
-          rows: segmentedDirections.flatMap((direction, directionIndex) =>
-            segmentedShapes.map((shape, shapeIndex) => (
-              <tr key={`${direction.orientation}:${shape}`}>
-                {directionIndex === 0 && shapeIndex === 0 && (
-                  <th scope="rowgroup" rowSpan={rowsPerVariant} className="align-top">
-                    <code>{variant}</code>
-                  </th>
-                )}
-                {shapeIndex === 0 && (
-                  <th scope="row" rowSpan={segmentedShapes.length} className="align-top">
-                    <code>{direction.orientation}</code>
-                  </th>
-                )}
-                <th scope="row" className="font-normal">
-                  <code>{shape}</code>
-                </th>
-                {segmentedSizes.map((size) => (
-                  <td key={size}>
-                    <TabsSample variant={variant} direction={direction} shape={shape} size={size} />
-                  </td>
-                ))}
-              </tr>
-            )),
-          ),
-        }))}
+        renderSample={(props) => <TabsSample {...props} />}
       />
       <PropsTable
         label="Tabs Props"
@@ -319,6 +283,6 @@ export function TabsExamples() {
           </>
         }
       />
-    </section>
+    </>
   );
 }

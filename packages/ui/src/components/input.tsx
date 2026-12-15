@@ -43,7 +43,7 @@ type InputProps = Omit<
 function Input({ type = "text", className, style, ...props }: InputProps) {
   const isSearch = type === "search";
   const disabled = isFieldDisabled(props);
-  if (!isSearch || props.hidden) {
+  if (!isSearch) {
     return (
       <input
         {...props}
@@ -60,6 +60,7 @@ function Input({ type = "text", className, style, ...props }: InputProps) {
     // biome-ignore lint/a11y/noStaticElementInteractions: 外层容器仅用于点击图标或留白时将焦点转发至内部 input
     <span
       data-slot="input"
+      hidden={props.hidden}
       style={style}
       onMouseDown={focusSearchInput}
       className={cn(searchContainerStyles, className)}
@@ -70,11 +71,13 @@ function Input({ type = "text", className, style, ...props }: InputProps) {
         disabled={disabled}
         className="peer placeholder:text-muted-foreground disabled:placeholder:text-field-disabled-foreground h-full w-full min-w-0 bg-transparent text-inherit outline-hidden disabled:cursor-not-allowed"
       />
-      <Icon
-        name="search"
-        size="sm"
-        className="text-muted-foreground peer-disabled:text-field-disabled-foreground pointer-events-none order-first"
-      />
+      {!props.hidden && (
+        <Icon
+          name="search"
+          size="sm"
+          className="text-muted-foreground peer-disabled:text-field-disabled-foreground pointer-events-none order-first"
+        />
+      )}
     </span>
   );
 }

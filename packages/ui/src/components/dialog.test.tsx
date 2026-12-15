@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Button } from "./button";
@@ -10,8 +10,42 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "./dialog";
+import { Select } from "./select";
 
 describe("Dialog", () => {
+  it("弹窗内按 Escape 先取消下拉选择并恢复焦点，再次按键才关闭弹窗", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <Dialog>
+        <DialogTrigger>打开设置</DialogTrigger>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>设置</DialogTitle>
+          <Select aria-label="配色" onChange={onChange}>
+            <option value="light">浅色</option>
+            <option value="dark">深色</option>
+          </Select>
+        </DialogContent>
+      </Dialog>,
+    );
+    const open = screen.getByRole("button", { name: "打开设置" });
+    await user.tab();
+    await user.keyboard("{Enter}");
+    const trigger = screen.getByRole("combobox", { name: "配色" });
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(screen.getByRole("option", { name: "深色" })).toHaveFocus());
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(trigger).toHaveTextContent("浅色");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(open).toHaveFocus());
+  });
+
   it("禁用的弹窗操作不会通过键盘或子链接触发", async () => {
     const user = userEvent.setup();
     const example = (disabled: boolean) => (

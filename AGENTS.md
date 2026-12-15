@@ -2,7 +2,7 @@
 
 ## 编写 React 代码
 
-- 新增或修改页面、组件、自定义 Hook 或 Zustand 状态时，先读 [React 开发规范](docs/react.md)。先确定状态归属、组件对外行为和副作用的清理方式。
+- 新增或修改页面、组件、自定义 Hook 或 Zustand 状态时，先读 [React 开发规范](docs/react.md)和[组件开发规范](docs/component-architecture.md)。从实际调用确定组件职责、状态归属、可复用的实现、交互结果和副作用的清理方式。
 - 交付前按[合并前检查](docs/react.md#合并前检查)逐项核对本次改动。禁止通过忽略诊断、放宽类型或削弱测试绕过检查。
 
 ## 编写界面样式
@@ -11,7 +11,7 @@
 
 ## 开发公共组件
 
-- 新增或修改公共组件时，先读 `docs/ui-components.md`。从一个实际的页面调用推导 props，组件放在 `packages/ui/src/components/`。
+- 新增或修改公共组件时，先读[公共组件规范](docs/ui-components.md)。从一个实际的页面调用推导 props，组件放在 `packages/ui/src/components/`。
 - 在 `packages/ui/src/pages/examples/` 为每个组件单独编写默认调用和典型用法，由 `packages/ui/src/pages/component-examples.tsx` 统一引用。涉及键盘操作的组件，用键盘完成一次主要操作。
 - 调整组件配色时，先在 `packages/ui/src/styles/theme.css` 找用途相同的颜色，再对照 `DESIGN.md` 检查浅色和深色效果。
 

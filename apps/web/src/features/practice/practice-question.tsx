@@ -2,6 +2,7 @@ import { type QuizQuestion, questionTypeLabel } from "@pageloop/quiz";
 import { Button } from "@pageloop/ui/components/button";
 import { Select } from "@pageloop/ui/components/select";
 import type { ReactNode, Ref } from "react";
+import { studyFocus } from "../reader/study-styles";
 import { ObjectiveAnswer } from "./objective-answer";
 import { isFinished, isMistake, isReviewing, type PracticeAnswer } from "./practice-session";
 import { WrittenAnswer } from "./written-answer";
@@ -9,8 +10,8 @@ import { WrittenAnswer } from "./written-answer";
 export type Advance = { resume: boolean; go: () => void };
 
 type PromptProps = {
-  id: string;
-  ref?: Ref<HTMLHeadingElement>;
+  id?: string;
+  ref: Ref<HTMLHeadingElement>;
   children: string;
 };
 
@@ -20,7 +21,7 @@ export function QuestionPrompt({ id, ref, children }: PromptProps) {
       id={id}
       ref={ref}
       tabIndex={-1}
-      className="text-md mt-1 mb-3.75 leading-relaxed font-semibold text-pretty wrap-anywhere whitespace-pre-wrap outline-none sm:text-lg sm:leading-relaxed"
+      className={`${studyFocus} text-md mt-1 mb-3.75 leading-relaxed font-semibold text-pretty wrap-anywhere whitespace-pre-wrap sm:text-lg sm:leading-relaxed`}
     >
       {children}
     </h3>

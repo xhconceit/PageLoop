@@ -271,6 +271,21 @@ test("导入快捷键更新窗口标题，移除确认期间不再打开导入�
   await expect(dialog).toBeVisible();
 });
 
+test("在确认移除按钮上按 Escape 取消，退场中的回车不会删除教材", async ({ page }) => {
+  await page.goto("/");
+  await importBook(page, "网络基础", []);
+  await page.getByRole("link", { name: "首页" }).click();
+  const remove = page.getByRole("button", { name: "移除教材" });
+  await remove.press("Enter");
+  await expect(page.getByRole("button", { name: "取消" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "确认移除" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "最近学习" })).toContainText("网络基础");
+  await expect(remove).toBeFocused();
+});
+
 test("筛选中移除预览的同名教材，保留另一本的记录并可再次导入", async ({ page }) => {
   await page.goto("/");
   const home = page.getByRole("link", { name: "首页" });
@@ -337,6 +352,74 @@ test("移除最后一本教材返回空资料库，再次导入从头开始", as
   await expect(page.getByRole("button", { name: "导入学习资料" })).toBeFocused();
   await importBook(page, "网络基础", [defaultRoute]);
   await expect(page.getByRole("textbox", { name: "我的作答" })).toHaveValue("");
+});
+
+test("通过配套文件卡片添加题库后，焦点保留在可继续操作的更换按钮", async ({ page }) => {
+  await page.goto("/");
+  await importBook(page, "网络基础", []);
+  await page.getByRole("link", { name: "首页" }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: /添加配套题库/ }).press("Enter");
+  await (await chooser).setFiles({
+    name: "新版练习.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ questions: [hostRoute] })),
+  });
+  await expect(page.getByRole("button", { name: /新版练习\.json/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "更换题库" })).toBeFocused();
+});
+
+test("单本教材用键盘再次阅读后，返回资料库时聚焦继续阅读入口", async ({ page }) => {
+  await page.goto("/");
+  await importBook(page, "网络基础", []);
+  const home = page.getByRole("link", { name: "首页" });
+  await home.click();
+  const resume = page.getByRole("link", { name: "继续阅读", exact: true });
+  await resume.press("Enter");
+  await home.press("Enter");
+  await expect(resume).toBeFocused();
+});
+
+test("更换未作答的题库后原资料不再匹配搜索，焦点回到搜索框", async ({ page }) => {
+  await page.goto("/");
+  const home = page.getByRole("link", { name: "首页" });
+  await importBook(page, "其他教材", []);
+  await home.click();
+  await importBook(page, "网络基础", [defaultRoute]);
+  await home.click();
+  const search = page.getByRole("searchbox");
+  await search.fill("前缀集训");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "更换题库" }).press("Enter");
+  await (await chooser).setFiles({
+    name: "新版练习.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ questions: [hostRoute] })),
+  });
+  await expect(page.getByText("没有找到匹配的教材或题库")).toBeVisible();
+  await expect(search).toBeFocused();
+});
+
+test("确认更换题库后原资料不再匹配搜索，焦点回到搜索框", async ({ page }) => {
+  await page.goto("/");
+  const home = page.getByRole("link", { name: "首页" });
+  await importBook(page, "其他教材", []);
+  await home.click();
+  await importBook(page, "网络基础", [defaultRoute]);
+  await page.getByRole("textbox", { name: "我的作答" }).fill("有草稿");
+  await home.click();
+  const search = page.getByRole("searchbox");
+  await search.fill("前缀集训");
+  await page.getByLabel("选择 JSON 题库").setInputFiles({
+    name: "新版练习.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ questions: [hostRoute] })),
+  });
+  await page.getByRole("button", { name: "确认更换" }).press("Enter");
+  await expect(page.getByText("没有找到匹配的教材或题库")).toBeVisible();
+  await expect(search).toBeFocused();
+  await search.press("Escape");
+  await expect(page.getByRole("button", { name: /新版练习\.json/ })).toBeVisible();
 });
 
 test("长列表选书后就地打开，返回保持搜索、排序、筛选和滚动位置", async ({ page }) => {

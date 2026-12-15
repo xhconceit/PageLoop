@@ -6,6 +6,27 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 describe("Segments", () => {
+  it("单击受控标签时只请求一次切换，调用方拒绝后可用键盘再次请求", async () => {
+    const user = userEvent.setup();
+    const select = vi.fn();
+    render(
+      <Tabs value="日" onValueChange={select}>
+        <TabsList aria-label="周期">
+          <TabsTrigger value="日">日</TabsTrigger>
+          <TabsTrigger value="周">周</TabsTrigger>
+        </TabsList>
+      </Tabs>,
+    );
+    const week = screen.getByRole("tab", { name: "周" });
+    await user.click(week);
+    expect(week).toHaveFocus();
+    expect(select).toHaveBeenCalledExactlyOnceWith("周");
+    expect(screen.getByRole("tab", { selected: true })).toHaveAccessibleName("日");
+    select.mockClear();
+    await user.keyboard("{Enter}");
+    expect(select).toHaveBeenCalledExactlyOnceWith("周");
+  });
+
   it("整组标签禁用时，鼠标和键盘都不会切换到其他标签", async () => {
     const user = userEvent.setup();
     const select = vi.fn();

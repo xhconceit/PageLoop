@@ -3,27 +3,34 @@ import { fileAccept, type ImportKind } from "./prepare-import";
 
 type ImportFileInputProps = {
   ref: Ref<HTMLInputElement>;
-  kind: ImportKind;
   label: string;
   disabled?: boolean;
-  onPick: (file: File) => void;
-};
+} & (
+  | { kind: ImportKind; onPick: (file: File) => void }
+  | { kind: "batch"; onPick: (files: File[]) => void }
+);
 
 export function ImportFileInput({ ref, kind, label, disabled, onPick }: ImportFileInputProps) {
   return (
     <input
       ref={ref}
       type="file"
-      accept={fileAccept[kind]}
+      accept={kind === "batch" ? `${fileAccept.book},${fileAccept.quiz}` : fileAccept[kind]}
+      multiple={kind === "batch"}
       aria-label={label}
       disabled={disabled}
       hidden
       onChange={(event) => {
-        const file = event.currentTarget.files?.[0];
-        // 清空原生选择，允许修改文件后再次选择同一路径。
+        // 先复制文件再清空原生选择，允许修改文件后再次选择同一路径。
+        const files = Array.from(event.currentTarget.files ?? []);
         event.currentTarget.value = "";
-        if (file) {
-          onPick(file);
+        if (!files[0]) {
+          return;
+        }
+        if (kind === "batch") {
+          onPick(files);
+        } else {
+          onPick(files[0]);
         }
       }}
     />

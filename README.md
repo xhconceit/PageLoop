@@ -67,7 +67,7 @@ pnpm dev
 
 ## 代码结构
 
-开发页面、组件、Hook 和共享状态时遵循 [React 开发规范](docs/react.md)。提交前按[合并前检查](docs/react.md#合并前检查)核对自动检查和交互行为。
+开发页面和组件时，先按[组件开发规范](docs/component-architecture.md)划分职责、确定状态归属、选择复用方式并明确交互行为。组件、Hook 和共享状态的实现遵循 [React 开发规范](docs/react.md)。提交前按[合并前检查](docs/react.md#合并前检查)逐项核对。
 
 首页和导入弹窗分别位于 `apps/web/src/features/library/` 和 `apps/web/src/features/import/`。阅读、答题和数据存储分别有自己的包目录：
 

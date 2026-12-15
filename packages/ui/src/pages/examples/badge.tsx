@@ -30,10 +30,7 @@ const badgeProps: readonly PropRow[] = [
 
 export function BadgeExamples() {
   return (
-    <section aria-labelledby="badge-title" className="mb-8">
-      <h2 id="badge-title" className="text-lg">
-        Badge 徽标
-      </h2>
+    <>
       <ExampleTable label="徽标外观" columns={["variant", "示例"]}>
         <tr>
           <th scope="row">
@@ -77,6 +74,6 @@ export function BadgeExamples() {
           </>
         }
       />
-    </section>
+    </>
   );
 }

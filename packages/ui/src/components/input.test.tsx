@@ -1,9 +1,27 @@
 import { Input } from "@pageloop/ui/components/input";
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 describe("Input", () => {
+  it("隐藏再显示非受控搜索框时，保留已输入的值和表单内容", async () => {
+    const user = userEvent.setup();
+    const field = (hidden: boolean) => (
+      <form aria-label="资料库">
+        <Input name="query" type="search" hidden={hidden} aria-label="搜索" />
+      </form>
+    );
+    const { rerender } = render(field(false));
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "资料库" });
+    await user.type(screen.getByRole("searchbox", { name: "搜索" }), "路由");
+    rerender(field(true));
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(new FormData(form).get("query")).toBe("路由");
+    rerender(field(false));
+    expect(screen.getByRole("searchbox", { name: "搜索" })).toHaveValue("路由");
+  });
+
   it("普通输入框将 className 和 style 直接作用在 input 上", () => {
     const markup = renderToStaticMarkup(
       <Input className="mt-3 w-64" style={{ maxWidth: "12rem" }} aria-label="姓名" />,
@@ -45,8 +63,9 @@ describe("Input", () => {
     expect(outerTag).not.toMatch(/\bflex\b/);
 
     const byProp = renderToStaticMarkup(<Input type="search" hidden aria-label="搜索" />);
-    expect(byProp).toMatch(/^<input\b/);
-    expect(byProp).toContain("hidden");
+    expect(byProp).toMatch(/^<span\b[^>]* hidden=""/);
+    expect(byProp).toMatch(/<input\b[^>]* hidden=""/);
+    expect(byProp).not.toContain("<svg");
   });
 
   it("点击搜索框外层容器或图标时将焦点转发至内部输入框，禁用时不转发焦点", () => {

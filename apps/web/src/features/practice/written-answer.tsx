@@ -4,11 +4,13 @@ import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Textarea } from "@pageloop/ui/components/textarea";
 import { cn } from "@pageloop/ui/lib/utils";
-import { type Ref, useLayoutEffect, useRef } from "react";
+import { type Ref, useRef } from "react";
 import { useReaderStore } from "../reader/reader-store";
+import { studyFocus } from "../reader/study-styles";
 import { AnswerActions, CancelRetry } from "./answer-feedback";
 import type { Advance, AnswerProps } from "./practice-question";
 import { canSubmit, isReviewing, type PracticeAnswer } from "./practice-session";
+import { useAnswerFocus } from "./use-answer-focus";
 
 // 按练习区可用高度调整输入框，矮且足够宽的抽屉将提交按钮放在右侧。
 const essayLayout = {
@@ -36,20 +38,7 @@ export function WrittenAnswer({
 }: AnswerProps<WrittenQuestion>) {
   const { number, referenceAnswer } = question;
   const comparing = isReviewing(answer) && typeof answer.submitted === "string";
-  const wasComparing = useRef(comparing);
-  const input = useRef<HTMLTextAreaElement>(null);
-  const comparison = useRef<HTMLDListElement>(null);
-
-  // 提交和重答会替换控件，先把焦点和滚动位置移到新内容，避免绘制后跳动。
-  useLayoutEffect(() => {
-    if (wasComparing.current !== comparing) {
-      wasComparing.current = comparing;
-      const target = comparing ? comparison.current : input.current;
-      target?.focus({ preventScroll: true });
-      // 对照时从作答开头读起，短答案下方留出自评按钮的位置。
-      target?.scrollIntoView({ block: comparing ? "start" : "nearest" });
-    }
-  }, [comparing]);
+  const { input, feedback } = useAnswerFocus<HTMLTextAreaElement, HTMLDListElement>(comparing);
 
   if (!comparing) {
     return <WrittenDraft ref={input} question={question} answer={answer} read={read} />;
@@ -57,10 +46,10 @@ export function WrittenAnswer({
   return (
     <>
       <dl
-        ref={comparison}
+        ref={feedback}
         tabIndex={-1}
         aria-label="自评对照"
-        className="bg-background border-control-border focus-visible:outline-brand-accent text-md rounded-md border px-3.5 py-3 leading-relaxed wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2"
+        className={`${studyFocus} bg-background border-control-border text-md rounded-md border px-3.5 py-3 leading-relaxed wrap-anywhere`}
       >
         <dt className="text-muted-foreground mb-1 text-xs leading-normal font-semibold">
           我的作答

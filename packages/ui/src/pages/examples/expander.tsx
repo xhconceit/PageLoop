@@ -54,16 +54,7 @@ export function ExpanderExamples() {
   const [collapsed, setCollapsed] = useState<ExpanderSide | null>(null);
 
   return (
-    <section
-      id="split-handle-title"
-      aria-labelledby="expander-title"
-      className="mb-8 scroll-mt-14 md:scroll-mt-0"
-    >
-      <h2 id="expander-title" className="text-lg">
-        <span id="split-view-controls-title" className="scroll-mt-14 md:scroll-mt-0">
-          Expander 分栏显隐控件
-        </span>
-      </h2>
+    <>
       <div className="mt-3 flex items-center gap-4 text-xs">
         <Expander collapsed={collapsed} onCollapsedChange={setCollapsed} />
         <span className="text-muted-foreground">
@@ -81,6 +72,6 @@ export function ExpanderExamples() {
           </>
         }
       />
-    </section>
+    </>
   );
 }

@@ -163,10 +163,7 @@ export function TextareaExamples() {
     heightProps,
   );
   return (
-    <section aria-labelledby="textarea-title" className="mb-8">
-      <h2 id="textarea-title" className="text-lg">
-        Textarea 多行文本域
-      </h2>
+    <>
       <ExampleTable
         label="Textarea 多行文本域"
         columns={[...heightProps, "default", "readOnly", "disabled"]}
@@ -202,6 +199,6 @@ export function TextareaExamples() {
           </>
         }
       />
-    </section>
+    </>
   );
 }

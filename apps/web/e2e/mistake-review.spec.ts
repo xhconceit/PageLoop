@@ -81,6 +81,10 @@ test("全宽回看错题后重答仍只显示练习，主动回看原文时恢�
   await content.getByRole("button", { name: "提交答案" }).press("Enter");
   await mistakes.press("Enter");
   await expect(review.getByRole("heading", { name: /错题列表/ })).toBeFocused();
+  await expect(review.getByRole("heading", { name: /错题列表/ })).toHaveCSS(
+    "outline-style",
+    "solid",
+  );
   await review.getByRole("button", { name: /第 1 题/ }).press("Enter");
   await expect(review.getByRole("heading")).toBeFocused();
   await page.getByRole("button", { name: "向左收起" }).press("Enter");

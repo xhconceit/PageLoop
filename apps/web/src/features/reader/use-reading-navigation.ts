@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { ReviewControls, ReviewPage } from "../practice/mistake-review";
 import { isMistake, type PracticeAnswer } from "../practice/practice-session";
 import { type LibraryMaterial, type ReadingNote, useReaderStore } from "./reader-store";
-import type { ReadingHandle } from "./reading-pane";
+import type { ReadingHandle } from "./use-reading-source";
 
 // 先等切题、换节或抽屉关闭后的节点可用。只执行最新一次请求，避免把焦点带回旧位置。
 function useReaderFocus() {
@@ -54,6 +54,7 @@ export function useReadingNavigation({
   const [reviewPage, setReviewPage] = useState<ReviewPage>(initialReview ? "list" : null);
   const [source, setSource] = useState<{ number: number; answer: PracticeAnswer } | null>(null);
   const reader = useRef<ReadingHandle>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const visitNote = useReaderStore((state) => state.visitNote);
   const jumpToQuestion = useReaderStore((state) => state.jumpToQuestion);
   const retryAnswer = useReaderStore((state) => state.retryAnswer);
@@ -77,12 +78,12 @@ export function useReadingNavigation({
       return;
     }
     focusAfterNavigation(() => {
-      const heading = document.getElementById(page ? "review-heading" : "practice-prompt");
-      heading?.focus({ preventScroll: true });
+      heading.current?.focus({ preventScroll: true });
     });
   }
 
   const review: ReviewControls = {
+    heading,
     page: reviewPage,
     show: showReview,
     retry(number) {

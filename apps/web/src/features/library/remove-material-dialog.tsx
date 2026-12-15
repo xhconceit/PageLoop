@@ -17,9 +17,10 @@ type Props = {
   material: LibraryMaterial;
   label: string;
   disabled: boolean;
+  onRemoved: () => void;
 };
 
-export function RemoveMaterialDialog({ material, label, disabled }: Props) {
+export function RemoveMaterialDialog({ material, label, disabled, onRemoved }: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const removeMaterial = useReaderStore((state) => state.removeMaterial);
@@ -51,11 +52,7 @@ export function RemoveMaterialDialog({ material, label, disabled }: Props) {
           // 取消时由弹窗回焦原按钮。确认后原资料卡已卸载。
           if (!trigger.current) {
             event.preventDefault();
-            const next =
-              document.getElementById("library-open") ??
-              document.getElementById("catalog-search") ??
-              document.getElementById("library-import");
-            next?.focus();
+            onRemoved();
           }
         }}
       >

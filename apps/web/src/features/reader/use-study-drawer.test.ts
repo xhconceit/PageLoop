@@ -1,24 +1,29 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { createIntersectionStub } from "../../../test/stub-intersections";
 import { useStudyDrawer } from "./use-study-drawer";
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("拉宽窗口时，同批收到显示和隐藏通知后应解除抽屉", () => {
+  const { Observer, watches } = createIntersectionStub();
+  vi.stubGlobal("IntersectionObserver", Observer);
+  const { result } = renderHook(() => useStudyDrawer(false));
+  result.current.bar.current = document.createElement("nav");
+  act(() => result.current.openFrom(document.createElement("button")));
+  const [notify] = watches;
+  if (!notify) {
+    throw new Error("打开抽屉后应监听工具栏");
+  }
+  act(() => notify([{ isIntersecting: true }, { isIntersecting: false }]));
+  expect(result.current.active).toBe(false);
+});
+
 it("快速重新打开抽屉时，已解除订阅的工具栏回调不能关闭新抽屉", () => {
-  type Notify = (entries: { isIntersecting: boolean }[]) => void;
-  const watches: Notify[] = [];
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      constructor(notify: Notify) {
-        watches.push(notify);
-      }
-      observe() {}
-      disconnect() {}
-    },
-  );
+  const { Observer, watches } = createIntersectionStub();
+  vi.stubGlobal("IntersectionObserver", Observer);
   const { result } = renderHook(() => useStudyDrawer(false));
   result.current.bar.current = document.createElement("nav");
   const button = document.createElement("button");

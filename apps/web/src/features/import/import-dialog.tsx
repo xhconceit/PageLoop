@@ -1,4 +1,3 @@
-import { Banner } from "@pageloop/ui/components/banner";
 import { Button } from "@pageloop/ui/components/button";
 import {
   Dialog,
@@ -10,14 +9,14 @@ import {
   DialogTrigger,
 } from "@pageloop/ui/components/dialog";
 import { Input } from "@pageloop/ui/components/input";
-import { type ReactElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactElement, useEffect, useMemo, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router";
 import quizExample from "../../../../../examples/路由选择入门.json?raw";
 import quizTemplate from "../../../../../examples/路由选择入门-混合题库.json?url";
 import type { AppShellContext } from "../../layouts/app-shell";
 import { useReaderStore } from "../reader/reader-store";
-import { FilePicker } from "./file-picker";
-import { bookLength, fileAccept, quizTypeNames, savedFiles } from "./prepare-import";
+import { BatchPicker, FilePicker } from "./file-picker";
+import { bookLength, quizTypeNames, savedFiles } from "./prepare-import";
 import { useImportDraft } from "./use-import-draft";
 
 export function ImportDialog({ children }: { children: ReactElement }) {
@@ -28,7 +27,6 @@ export function ImportDialog({ children }: { children: ReactElement }) {
     <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
       <DialogTrigger
         asChild
-        id="library-import"
         aria-keyshortcuts="Control+O Meta+O"
         title="导入学习资料（Ctrl+O / ⌘O）"
       >
@@ -42,25 +40,6 @@ export function ImportDialog({ children }: { children: ReactElement }) {
 }
 
 type Draft = ReturnType<typeof useImportDraft>;
-
-function ImportError({ message }: { message: string }) {
-  const banner = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (message) {
-      banner.current?.scrollIntoView({ block: "nearest" });
-    }
-  }, [message]);
-
-  return (
-    <Banner
-      variant="error"
-      ref={banner}
-      className="mt-2 scroll-mt-20 scroll-mb-2 items-start whitespace-pre-wrap"
-    >
-      {message}
-    </Banner>
-  );
-}
 
 function importStatus({ error, pending, book }: Pick<Draft, "error" | "pending" | "book">) {
   if (error) {
@@ -84,7 +63,6 @@ function ImportForm({ open, onClose }: { open: boolean; onClose: () => void }) {
 
   return (
     <form
-      inert={!open}
       className="flex min-h-0 flex-col"
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes("Files")) {
@@ -128,7 +106,11 @@ function ImportForm({ open, onClose }: { open: boolean; onClose: () => void }) {
         <DialogTitle>导入学习资料</DialogTitle>
       </DialogHeader>
       <div className="min-h-0 overflow-y-auto overscroll-contain">
-        <BatchPicker dragging={dragging} draft={draft} />
+        <BatchPicker
+          dragging={dragging}
+          onSelect={(selection) => void draft.selectMultiple(selection)}
+          error={draft.errorField === "selection" ? draft.error : undefined}
+        />
         <div className="xs:gap-4.25 xs:px-5.5 xs:py-5 grid grid-cols-1 gap-4 p-4">
           <ImportPickers draft={draft} />
           <label className="xs:flex-row xs:items-center xs:gap-3 flex flex-col gap-1.25">
@@ -158,51 +140,6 @@ function ImportForm({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
-function BatchPicker({
-  dragging,
-  draft,
-}: {
-  dragging: boolean;
-  draft: Pick<Draft, "selectMultiple" | "errorField" | "error">;
-}) {
-  const picker = useRef<HTMLInputElement>(null);
-  return (
-    <div className="xs:px-5.5 xs:pt-3.5 px-4 pt-3">
-      <input
-        type="file"
-        accept={`${fileAccept.book},${fileAccept.quiz}`}
-        aria-label="同时选择教材和题库"
-        multiple
-        hidden
-        ref={picker}
-        onChange={(event) => {
-          if (event.currentTarget.files) {
-            void draft.selectMultiple(event.currentTarget.files);
-          }
-          event.currentTarget.value = "";
-        }}
-      />
-      <Button
-        type="button"
-        variant="secondary"
-        className="bg-practice-surface text-muted-foreground hover:bg-accent-soft data-[dragging=true]:border-brand-accent data-[dragging=true]:bg-accent-soft h-auto w-full border-dashed p-3 text-sm font-normal whitespace-normal"
-        data-dragging={dragging}
-        onClick={() => picker.current?.click()}
-      >
-        {dragging ? (
-          "松开以选用文件"
-        ) : (
-          <span>
-            点击选择或拖放教材<span className="max-sm:hidden">（PDF/DOCX/EPUB/TXT）</span>和 JSON
-            题库
-          </span>
-        )}
-      </Button>
-      {draft.errorField === "selection" ? <ImportError message={draft.error} /> : null}
-    </div>
-  );
-}
-
 function ImportPickers({
   draft,
 }: {
@@ -217,7 +154,7 @@ function ImportPickers({
     <>
       <FilePicker
         kind="book"
-        error={errorField === "book" ? <ImportError message={error} /> : null}
+        error={errorField === "book" ? error : undefined}
         file={files.book}
         saved={savedBooks}
         onSelect={(file) => void select({ book: file })}
@@ -227,7 +164,7 @@ function ImportPickers({
       />
       <FilePicker
         kind="quiz"
-        error={errorField === "quiz" ? <ImportError message={error} /> : null}
+        error={errorField === "quiz" ? error : undefined}
         file={files.quiz}
         saved={savedQuizzes}
         onSelect={(file) => void select({ quiz: file })}

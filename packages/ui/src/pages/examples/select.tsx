@@ -35,7 +35,8 @@ const selectProps: readonly PropRow[] = [
     name: "value",
     type: "string | number | readonly string[]",
     required: "否",
-    description: "受控模式的当前值。单选传字符串或数字，多选传字符串数组",
+    description:
+      "受控模式的当前值。单选传字符串或数字，多选传字符串数组。单行下拉缺少对应选项时，显示并提交首个可用项，选项恢复后沿用受控值",
   },
   {
     name: "defaultValue",
@@ -178,10 +179,7 @@ export function SelectExamples() {
   const missing = color === "";
 
   return (
-    <section aria-labelledby="select-title" className="mb-8">
-      <h2 id="select-title" className="text-lg">
-        Select 下拉选择器
-      </h2>
+    <>
       <div className="mt-3 flex flex-wrap items-start gap-6 text-xs">
         <div className="w-52">
           <label htmlFor="select-color" className="mb-1 block">
@@ -227,11 +225,12 @@ export function SelectExamples() {
         note={
           <>
             下拉模式下，原生 <code>&lt;select&gt;</code> 负责表单提交、校验和输入事件。
-            样式、无障碍属性、焦点、键盘和指针事件作用于可见触发按钮。放在 <code>Dialog</code>{" "}
+            样式、无障碍属性、焦点、键盘和指针事件作用于可见触发按钮。可用{" "}
+            <code>data-slot="select-value"</code> 调整选中文本的换行方式。放在 <code>Dialog</code>{" "}
             中时，菜单显示在弹窗遮罩上方。
           </>
         }
       />
-    </section>
+    </>
   );
 }

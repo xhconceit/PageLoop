@@ -1,12 +1,14 @@
+import type { Ref } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { NoteRequest } from "../notes/note-dialog";
-import { NotesPanel } from "../notes/notes-panel";
+import { type NotesHandle, NotesPanel } from "../notes/notes-panel";
 import type { ReviewControls } from "../practice/mistake-review";
 import { PracticePanel } from "../practice/practice-panel";
 import { useReaderStore } from "./reader-store";
 import type { ReadSource, StudyTool } from "./study-tools";
 
 type PanelProps = {
+  notesRef: Ref<NotesHandle>;
   tool: StudyTool;
   review: ReviewControls;
   readerVisible: boolean;
@@ -40,6 +42,7 @@ function PracticeContent({ tool, onRead, review }: Pick<PanelProps, "tool" | "on
 }
 
 export function StudyPanels({
+  notesRef,
   tool,
   review,
   readerVisible,
@@ -64,6 +67,7 @@ export function StudyPanels({
     <>
       <PracticeContent tool={tool} onRead={onRead} review={review} />
       <NotesPanel
+        ref={notesRef}
         material={material}
         hidden={tool !== "notes"}
         onRead={onRead}

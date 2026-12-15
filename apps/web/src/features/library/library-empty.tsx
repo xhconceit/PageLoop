@@ -1,9 +1,10 @@
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
+import type { Ref } from "react";
 import openBook from "../../assets/illustrations/open-book.svg";
 import { ImportDialog } from "../import/import-dialog";
 
-export function LibraryEmpty() {
+export function LibraryEmpty({ importButton }: { importButton: Ref<HTMLButtonElement> }) {
   return (
     <section
       aria-labelledby="library-empty-title"
@@ -26,7 +27,7 @@ export function LibraryEmpty() {
         </p>
 
         <ImportDialog>
-          <Button type="button" variant="ink" size="lg" className="mt-5 px-4">
+          <Button ref={importButton} type="button" variant="ink" size="lg" className="mt-5 px-4">
             <Icon name="plus" />
             导入学习资料
           </Button>

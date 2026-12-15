@@ -71,7 +71,8 @@ const pagerProps: readonly PropRow[] = [
     required: "否",
     description: (
       <>
-        附加到外层 <code>&lt;nav&gt;</code> 的样式类名
+        附加到外层 <code>&lt;nav&gt;</code> 的样式类名。可通过 <code>data-slot="button"</code> 和{" "}
+        <code>data-slot="pager-status"</code> 分别调整按钮和页码
       </>
     ),
   },
@@ -82,10 +83,7 @@ export function PagerExamples() {
   const [itemPage, setItemPage] = useState(1);
 
   return (
-    <section aria-labelledby="pager-title" className="mb-8">
-      <h2 id="pager-title" className="text-lg">
-        Pager 页码分页器
-      </h2>
+    <>
       <div className="mt-3 flex flex-wrap items-center gap-8 text-xs">
         <div className="flex flex-col gap-1.5">
           <span className="text-muted-foreground">默认文案</span>
@@ -111,11 +109,12 @@ export function PagerExamples() {
         rows={pagerProps}
         note={
           <>
-            设置 <code>aria-disabled</code> 后无法翻页，原可用的按钮仍可聚焦。其余原生{" "}
-            <code>&lt;nav&gt;</code> 属性（不含 <code>children</code>）透传至分页导航容器。
+            翻到首尾页时，若当前按钮被禁用，焦点会移到页码。设置 <code>aria-disabled</code>{" "}
+            后无法翻页，原可用的按钮仍可聚焦。其余原生 <code>&lt;nav&gt;</code> 属性（不含{" "}
+            <code>children</code>）透传至分页导航容器。
           </>
         }
       />
-    </section>
+    </>
   );
 }

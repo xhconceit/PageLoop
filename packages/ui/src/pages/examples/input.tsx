@@ -70,7 +70,7 @@ const inputProps: readonly PropRow[] = [
     required: "否",
     description: (
       <>
-        隐藏输入框；为 <code>true</code> 时直接隐藏，不渲染搜索图标包装容器
+        设为 <code>true</code> 时隐藏字段和搜索框容器，重新显示后保留已输入的内容
       </>
     ),
   },
@@ -109,10 +109,7 @@ export function InputExamples() {
   const invalid = !/^\d+$/.test(quantity) || Number(quantity) > 32;
 
   return (
-    <section aria-labelledby="input-title" className="mb-8">
-      <h2 id="input-title" className="text-lg">
-        Input 输入框
-      </h2>
+    <>
       <ExampleTable
         label="Input 输入框"
         columns={["type", "default", "readOnly", "disabled"]}
@@ -169,6 +166,6 @@ export function InputExamples() {
           </>
         }
       />
-    </section>
+    </>
   );
 }

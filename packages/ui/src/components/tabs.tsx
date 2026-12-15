@@ -1,5 +1,12 @@
 import { Tabs as TabsPrimitive } from "radix-ui";
-import { type ComponentProps, createContext, type ReactNode, useContext, useState } from "react";
+import {
+  type ComponentProps,
+  createContext,
+  type ReactNode,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 import { isAriaDisabled, isFieldDisabled, isSlotDisabled } from "../lib/disabled";
 import type { SingleSelection } from "../lib/field-props";
 import type { WithSlot } from "../lib/slot-props";
@@ -59,10 +66,12 @@ function TabsTrigger({
   children,
   onMouseDown,
   onKeyDown,
+  onFocus,
   onBlur,
   ...props
 }: TabsTriggerProps) {
   const [pointerFocused, setPointerFocused] = useState(false);
+  const pendingMouseFocus = useRef(false);
   const content = asChild ? { asChild, children } : { children };
   // Radix 在 mousedown 和方向键移动焦点时就会选中标签，必须先把子元素的禁用状态传给它。
   const disabled =
@@ -76,8 +85,18 @@ function TabsTrigger({
       onMouseDown={(event) => {
         onMouseDown?.(event);
         // Radix 会在主键按下时主动聚焦，浏览器可能因此匹配 :focus-visible。
-        if (!event.defaultPrevented && event.button === 0 && !event.ctrlKey) {
+        if (!disabled && !event.defaultPrevented && event.button === 0 && !event.ctrlKey) {
+          pendingMouseFocus.current =
+            event.currentTarget !== event.currentTarget.ownerDocument.activeElement;
           setPointerFocused(true);
+        }
+      }}
+      onFocus={(event) => {
+        onFocus?.(event);
+        // Radix 在 mousedown 里先聚焦再切换。仅跳过这次聚焦带来的第二次自动切换。
+        if (pendingMouseFocus.current) {
+          pendingMouseFocus.current = false;
+          event.preventDefault();
         }
       }}
       onKeyDown={(event) => {
@@ -85,6 +104,7 @@ function TabsTrigger({
         onKeyDown?.(event);
       }}
       onBlur={(event) => {
+        pendingMouseFocus.current = false;
         setPointerFocused(false);
         onBlur?.(event);
       }}

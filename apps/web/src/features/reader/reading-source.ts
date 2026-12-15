@@ -22,25 +22,9 @@ function findTextRange(passage: Element, { start, end }: TextRange) {
 export function locateSource(
   scroll: HTMLElement,
   position: { top: number },
+  passage: HTMLElement | null,
   excerpt?: TextRange | null,
 ) {
-  scroll.focus({ preventScroll: true });
-  if (excerpt && scroll.querySelector("[data-pdf-loading]")) {
-    // 翻到另一页后，等 PDF 的文字层或回退正文就绪，再按摘录的真实位置定位。
-    let clear: (() => void) | undefined;
-    const ready = new MutationObserver(() => {
-      if (scroll.querySelector("[data-passage]")) {
-        ready.disconnect();
-        clear = locateSource(scroll, position, excerpt);
-      }
-    });
-    ready.observe(scroll, { childList: true, subtree: true });
-    return () => {
-      ready.disconnect();
-      clear?.();
-    };
-  }
-  const passage = scroll.querySelector("[data-passage]");
   const range = excerpt && passage ? findTextRange(passage, excerpt) : null;
   if (!range) {
     position.top = 0;

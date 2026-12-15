@@ -24,13 +24,16 @@ function readingAnchor(scroll: HTMLElement, passage: Element) {
 }
 
 // 分栏加宽后文字可能只剩一屏。浏览器会截短滚动距离，收窄时仍需找回原位置。
-export function retainScrollPosition(element: HTMLElement | null, position = { top: 0 }) {
+export function retainScrollPosition(
+  element: HTMLElement | null,
+  position = { top: 0 },
+  passage: HTMLElement | null = null,
+) {
   if (!element) {
     return;
   }
   position.top = element.scrollTop;
   let applied = position.top;
-  const passage = element.querySelector('[data-passage="text"]');
   let anchor: ReturnType<typeof readingAnchor>;
   const remember = () => {
     // 动画的每一帧都可能触发上一次恢复位置产生的滚动事件。

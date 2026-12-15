@@ -1,6 +1,7 @@
-// 阅读正文、目录和学习面板共用滚动条与键盘焦点样式。
-export const studyScroll =
-  "scrollbar-thin scrollbar-thumb-control-border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-accent";
+export const studyFocus =
+  "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-accent";
+
+export const studyScroll = `scrollbar-thin scrollbar-thumb-control-border ${studyFocus}`;
 
 export const readingGutter = "px-4 md-plus:px-7 xl:px-8 2xl:px-9";
 

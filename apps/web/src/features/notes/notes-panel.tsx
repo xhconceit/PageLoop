@@ -1,11 +1,14 @@
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
+import { type Ref, useImperativeHandle } from "react";
+import { useListFocus } from "../../hooks/use-list-focus";
 import { type LibraryMaterial, type ReadingNote, sourceLabel } from "../reader/reader-store";
 import { retainScrollPosition } from "../reader/retain-scroll-position";
 import { studyEmpty, studyPanel, studyScroll } from "../reader/study-styles";
 import type { NoteRequest } from "./note-dialog";
 
 type NotesPanelProps = {
+  ref: Ref<NotesHandle>;
   material: Pick<LibraryMaterial, "book" | "materialName" | "notes">;
   hidden: boolean;
   onEdit: (request: NoteRequest) => void;
@@ -13,6 +16,14 @@ type NotesPanelProps = {
   onReturn: (() => void) | undefined;
   onClose: (() => void) | undefined;
 };
+
+export type NotesHandle = {
+  focusEditor: (note?: ReadingNote) => boolean;
+};
+
+function noteKey(note: ReadingNote) {
+  return `${note.sectionIndex}-${note.range?.start}-${note.range?.end}`;
+}
 
 function noteScope({ materialName, book, notes }: NotesPanelProps["material"]) {
   // 笔记始终来自整本教材。只有全部笔记同属一章时才显示章号。
@@ -28,6 +39,7 @@ function noteScope({ materialName, book, notes }: NotesPanelProps["material"]) {
 }
 
 export function NotesPanel({
+  ref,
   material,
   hidden,
   onRead,
@@ -36,6 +48,18 @@ export function NotesPanel({
   onClose,
 }: NotesPanelProps) {
   const { book, notes } = material;
+  const { register, focus } = useListFocus<string>();
+  // 布局切换会重建列表。编辑后按摘录位置找回原条目，首次新增后聚焦新笔记。
+  useImperativeHandle(
+    ref,
+    () => ({
+      focusEditor(note = notes[0]) {
+        const button = focus(note ? noteKey(note) : "new");
+        return button === document.activeElement;
+      },
+    }),
+    [focus, notes],
+  );
   const unit = book.format === "PDF" ? "页" : "节";
   return (
     <section id="notes" aria-label="笔记" hidden={hidden} className={studyPanel}>
@@ -69,7 +93,8 @@ export function NotesPanel({
           <ol className="divide-control-border mx-auto w-full max-w-180 divide-y">
             {notes.map((note) => (
               <NoteItem
-                key={`${note.sectionIndex}-${note.range?.start}-${note.range?.end}`}
+                key={noteKey(note)}
+                ref={(button) => register(noteKey(note), button)}
                 note={note}
                 book={book}
                 unit={unit}
@@ -80,19 +105,25 @@ export function NotesPanel({
           </ol>
         </div>
       ) : (
-        <EmptyNotes unit={unit} onEdit={onEdit} onReturn={onReturn} />
+        <EmptyNotes
+          ref={(button) => register("new", button)}
+          unit={unit}
+          onEdit={onEdit}
+          onReturn={onReturn}
+        />
       )}
     </section>
   );
 }
 
 type ItemProps = Pick<NotesPanelProps, "onRead" | "onEdit"> & {
+  ref: Ref<HTMLButtonElement>;
   book: LibraryMaterial["book"];
   note: ReadingNote;
   unit: "节" | "页";
 };
 
-function NoteItem({ book, note, unit, onRead, onEdit }: ItemProps) {
+function NoteItem({ ref, book, note, unit, onRead, onEdit }: ItemProps) {
   const { sectionIndex, range, content } = note;
   const section = book.sections[sectionIndex];
   if (!section) {
@@ -117,6 +148,7 @@ function NoteItem({ book, note, unit, onRead, onEdit }: ItemProps) {
             跳到原文
           </Button>
           <Button
+            ref={ref}
             type="button"
             variant="link"
             size="sm"
@@ -138,9 +170,12 @@ function NoteItem({ book, note, unit, onRead, onEdit }: ItemProps) {
   );
 }
 
-type EmptyProps = Pick<NotesPanelProps, "onEdit" | "onReturn"> & { unit: "节" | "页" };
+type EmptyProps = Pick<NotesPanelProps, "onEdit" | "onReturn"> & {
+  ref: Ref<HTMLButtonElement>;
+  unit: "节" | "页";
+};
 
-function EmptyNotes({ unit, onEdit, onReturn }: EmptyProps) {
+function EmptyNotes({ ref, unit, onEdit, onReturn }: EmptyProps) {
   return (
     <div className={`${studyEmpty} text-center`}>
       <Icon name="pencil-line" size="xl" />
@@ -150,6 +185,7 @@ function EmptyNotes({ unit, onEdit, onReturn }: EmptyProps) {
       </p>
       <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
         <Button
+          ref={ref}
           type="button"
           shape="pill"
           aria-haspopup="dialog"

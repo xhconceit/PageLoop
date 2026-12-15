@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../components/button";
 import { Icon } from "../components/icon";
+import { focusOnHide } from "../lib/focus-on-hide";
 
 export const componentCategories = ["导航", "反馈", "信息展示", "表单", "操作"] as const;
 
@@ -11,16 +12,8 @@ type ComponentExampleLink = {
   category: (typeof componentCategories)[number];
 };
 
-export function ComponentExamplesNavigation({
-  entries,
-}: {
-  entries: readonly ComponentExampleLink[];
-}) {
-  const [open, setOpen] = useState(false);
+function useCurrentHeading(entries: readonly ComponentExampleLink[]) {
   const [currentId, setCurrentId] = useState(entries[0]?.id);
-  const toggle = useRef<HTMLButtonElement>(null);
-  const links = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     const headings = entries
       .map(({ id }) => document.getElementById(id))
@@ -65,9 +58,23 @@ export function ComponentExamplesNavigation({
     };
   }, [entries]);
 
+  return currentId;
+}
+
+export function ComponentExamplesNavigation({
+  entries,
+}: {
+  entries: readonly ComponentExampleLink[];
+}) {
+  const [open, setOpen] = useState(false);
+  const currentId = useCurrentHeading(entries);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const links = useRef<HTMLDivElement>(null);
+  const anchors = useRef(new Map<string, HTMLAnchorElement>());
+
   useLayoutEffect(() => {
     const list = links.current;
-    const link = list?.querySelector(`a[href="#${currentId}"]`);
+    const link = currentId && anchors.current.get(currentId);
     if (!list || !link) {
       return;
     }
@@ -75,9 +82,10 @@ export function ComponentExamplesNavigation({
       if (!list.clientHeight) {
         return;
       }
-      // 只滚动目录本身，避免把已定位的正文一起滚走。
+      // 浏览目录时优先保留键盘焦点，只滚动目录本身，不移动正文。
+      const focused = list.ownerDocument.activeElement;
       const bounds = list.getBoundingClientRect();
-      const item = link.getBoundingClientRect();
+      const item = (focused && list.contains(focused) ? focused : link).getBoundingClientRect();
       if (item.top < bounds.top || item.bottom > bounds.bottom) {
         list.scrollTop += item.top - bounds.top - (bounds.height - item.height) / 2;
       }
@@ -98,9 +106,16 @@ export function ComponentExamplesNavigation({
         }
       }}
       onKeyDown={(event) => {
-        if (open && event.key === "Escape") {
+        if (
+          open &&
+          event.key === "Escape" &&
+          !event.defaultPrevented &&
+          !event.nativeEvent.isComposing &&
+          toggle.current?.getClientRects().length
+        ) {
+          event.preventDefault();
           setOpen(false);
-          toggle.current?.focus();
+          toggle.current.focus();
         }
       }}
     >
@@ -115,6 +130,9 @@ export function ComponentExamplesNavigation({
         className="gap-2 md:hidden"
         aria-expanded={open}
         aria-controls="component-examples-links"
+        onBlur={(event) =>
+          focusOnHide(event, currentId ? anchors.current.get(currentId) : undefined)
+        }
         onClick={() => setOpen(!open)}
       >
         组件目录 <Icon name="chevron-down" className={open ? "rotate-180" : undefined} />
@@ -135,8 +153,18 @@ export function ComponentExamplesNavigation({
                 .map(({ id, name, label }) => (
                   <li key={id}>
                     <a
+                      ref={(node) => {
+                        if (node) {
+                          const list = anchors.current;
+                          list.set(id, node);
+                          return () => {
+                            list.delete(id);
+                          };
+                        }
+                      }}
                       href={`#${id}`}
                       aria-current={currentId === id ? "location" : undefined}
+                      onBlur={(event) => focusOnHide(event, toggle.current)}
                       onClick={() => setOpen(false)}
                       className="text-muted-foreground hover:bg-practice-surface hover:text-foreground focus-visible:outline-brand-accent aria-[current=location]:bg-accent-soft aria-[current=location]:text-brand-accent flex flex-wrap items-baseline gap-x-2 rounded-sm px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 aria-[current=location]:font-semibold"
                     >

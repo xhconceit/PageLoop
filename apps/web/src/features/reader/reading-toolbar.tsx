@@ -2,7 +2,8 @@ import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Segment, Segments } from "@pageloop/ui/components/segments";
 import { cn } from "@pageloop/ui/lib/utils";
-import { type KeyboardEvent, type ToggleEvent, useRef } from "react";
+import { type KeyboardEvent, useRef } from "react";
+import { nextRow, useListFocus } from "../../hooks/use-list-focus";
 import { type LibraryMaterial, sourceLabel, useReaderStore } from "./reader-store";
 import { readingGutter, studyScroll } from "./study-styles";
 
@@ -21,42 +22,6 @@ export function initialSize(pdf: boolean) {
     // 不允许使用本地存储时沿用默认字号。
   }
   return pdf ? "100%" : "标准";
-}
-
-function focusCurrent(event: ToggleEvent<HTMLElement>) {
-  if (event.newState !== "open") {
-    return;
-  }
-  const active = event.currentTarget.querySelector<HTMLButtonElement>(
-    '[aria-current="location"], [aria-pressed="true"]',
-  );
-  active?.focus({ preventScroll: true });
-  active?.scrollIntoView({ block: "center", inline: "nearest" });
-}
-
-function browseDirectory(event: KeyboardEvent<HTMLElement>) {
-  if (
-    event.ctrlKey ||
-    event.metaKey ||
-    event.altKey ||
-    !(event.target instanceof HTMLButtonElement)
-  ) {
-    return;
-  }
-  const row = event.target.closest("li");
-  const destinations: Record<string, Element | null | undefined> = {
-    ArrowUp: row?.previousElementSibling,
-    ArrowDown: row?.nextElementSibling,
-    Home: row?.parentElement?.firstElementChild,
-    End: row?.parentElement?.lastElementChild,
-  };
-  if (!Object.hasOwn(destinations, event.key)) {
-    return;
-  }
-  event.preventDefault();
-  const target = destinations[event.key]?.querySelector("button");
-  target?.focus({ preventScroll: true });
-  target?.scrollIntoView({ block: "nearest" });
 }
 
 type ToolbarProps = {
@@ -106,6 +71,7 @@ function SizeMenu({
   const options = pdf ? zooms : sizes;
   const fontMenu = useRef<HTMLDivElement>(null);
   const fontButton = useRef<HTMLButtonElement>(null);
+  const activeSize = useRef<HTMLButtonElement>(null);
 
   function closeMenu() {
     fontMenu.current?.hidePopover();
@@ -146,7 +112,11 @@ function SizeMenu({
         id="reader-size"
         className={`${popoverStyle} w-57 pt-4`}
         popover="auto"
-        onToggle={focusCurrent}
+        onToggle={(event) => {
+          if (event.newState === "open") {
+            activeSize.current?.focus({ preventScroll: true });
+          }
+        }}
       >
         <p className="text-muted-foreground mb-2 px-2 text-xs font-semibold">{sizeLabel}</p>
         <Segments
@@ -163,6 +133,7 @@ function SizeMenu({
             return (
               <Segment
                 key={value}
+                ref={value === size ? activeSize : undefined}
                 value={value}
                 className="text-foreground h-11 flex-1 px-1 text-sm font-normal"
                 title={value === "100%" ? "适宽（100%）" : undefined}
@@ -187,6 +158,34 @@ function SectionDirectory({
   const selectSection = useReaderStore((state) => state.selectSection);
   const directory = useRef<HTMLElement>(null);
   const directoryButton = useRef<HTMLButtonElement>(null);
+  const { register, focus } = useListFocus<number>();
+
+  function focusSection(target: number, block: ScrollLogicalPosition) {
+    const section = book.sections[target];
+    if (section) {
+      focus(section.startLine, { preventScroll: true })?.scrollIntoView({
+        block,
+        inline: "nearest",
+      });
+    }
+  }
+
+  function browseDirectory(event: KeyboardEvent<HTMLButtonElement>, from: number) {
+    if (
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing
+    ) {
+      return;
+    }
+    const next = nextRow(event.key, from, book.sections.length);
+    if (next !== undefined) {
+      event.preventDefault();
+      focusSection(next, "nearest");
+    }
+  }
 
   function chooseSection(target: number) {
     if (target === index) {
@@ -216,8 +215,11 @@ function SectionDirectory({
         aria-label={pdf ? "页码目录" : "小节目录"}
         popover="auto"
         className={`${popoverStyle} ${studyScroll} w-72.5 scroll-pt-11.5 pt-0`}
-        onToggle={focusCurrent}
-        onKeyDown={browseDirectory}
+        onToggle={(event) => {
+          if (event.newState === "open") {
+            focusSection(index, "center");
+          }
+        }}
       >
         <h2 className="bg-background text-muted-foreground sticky top-0 flex justify-between px-2 pt-4 pb-2.5 text-xs font-semibold">
           目录导航
@@ -232,6 +234,8 @@ function SectionDirectory({
               <li key={item.startLine}>
                 <button
                   type="button"
+                  ref={(button) => register(item.startLine, button)}
+                  onKeyDown={(event) => browseDirectory(event, i)}
                   aria-current={i === index ? "location" : undefined}
                   className="hover:bg-practice-surface aria-[current=location]:bg-accent-soft aria-[current=location]:text-brand-accent focus-visible:outline-brand-accent flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left text-sm wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2 aria-[current=location]:font-medium"
                   onClick={() => chooseSection(i)}

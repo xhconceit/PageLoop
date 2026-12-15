@@ -111,10 +111,7 @@ export function CheckboxExamples() {
   }
 
   return (
-    <section aria-labelledby="checkbox-title" className="mb-8">
-      <h2 id="checkbox-title" className="text-lg">
-        Checkbox 多选框
-      </h2>
+    <>
       <div className="mt-3 flex flex-wrap items-start gap-8 text-xs">
         <div className="flex flex-col gap-2">
           <label className="inline-flex cursor-pointer items-center gap-2 font-medium">
@@ -156,6 +153,6 @@ export function CheckboxExamples() {
           </>
         }
       />
-    </section>
+    </>
   );
 }

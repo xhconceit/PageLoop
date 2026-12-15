@@ -27,6 +27,38 @@ test("在弹窗中循环切换焦点，用键盘保存并返回触发按钮", as
   await expect(trigger).toBeFocused();
 });
 
+test("重命名关联空白名称错误，纠正后解除提示且保存按钮保持原位", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/components#dialog-title");
+  const trigger = page.getByRole("button", { name: "重命名" });
+  const dialog = page.getByRole("dialog", { name: "重命名" });
+  const input = dialog.getByRole("textbox", { name: "名称" });
+  const save = dialog.getByRole("button", { name: "保存" });
+  for (const width of [1024, 320]) {
+    await page.setViewportSize({ width, height: 640 });
+    await trigger.press("Enter");
+    await expect(input).toHaveValue("阅读笔记");
+    await expect(input).toBeFocused();
+    const position = await save.boundingBox();
+    await input.fill("  ");
+    await input.press("Enter");
+    await expect(input).toBeFocused();
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    await expect(input).toHaveAccessibleDescription("请至少输入一个非空白字符。");
+    expect(await save.boundingBox()).toEqual(position);
+    await input.fill("新名称");
+    await expect(input).not.toHaveAttribute("aria-invalid", "true");
+    await expect(input).not.toHaveAttribute("aria-describedby");
+    expect(await save.boundingBox()).toEqual(position);
+    await input.clear();
+    await save.click();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveAccessibleDescription("请至少输入一个非空白字符。");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+  }
+});
+
 test("默认弹窗支持遮罩关闭，关闭后回焦到触发按钮", async ({ page }) => {
   await page.goto("/components#dialog-title");
   const trigger = page.getByRole("button", { name: "打开弹窗" });

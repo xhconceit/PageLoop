@@ -66,6 +66,28 @@ test("按节提交并自评，切换后保留每题作答，区分掌握题数�
   await expect(practice).toContainText(second);
 });
 
+test("键盘切换练习章节到首尾时保留焦点，禁用方向不可再激活", async ({ page }) => {
+  const { practice, article } = await openRoutingExample(page);
+  const previous = practice.getByRole("button", { name: "上一节练习" });
+  const next = practice.getByRole("button", { name: "下一节练习" });
+  await next.press("Enter");
+  await expect(article).toContainText("1.2 最长前缀匹配");
+  await expect(next).toBeDisabled();
+  await page.keyboard.press("Enter");
+  await expect(next).toBeFocused();
+  await expect(article).toContainText("1.2 最长前缀匹配");
+  await page.keyboard.press("Shift+Tab");
+  await expect(previous).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(article).toContainText("1.1 默认路由");
+  await expect(previous).toBeDisabled();
+  await page.keyboard.press("Space");
+  await expect(previous).toBeFocused();
+  await expect(article).toContainText("1.1 默认路由");
+  await page.keyboard.press("Tab");
+  await expect(next).toBeFocused();
+});
+
 test("在自评对照时选中教材文字，Escape 只收起划词工具并保留练习", async ({ page }) => {
   const { practice, answer, submit, article } = await openRoutingExample(page);
   await answer.fill("没有匹配到更具体的路由时");
@@ -236,6 +258,33 @@ test("按题库原题号跳转到本节练习，保留草稿并更新节内题�
   await picker.press("Enter");
   await page.getByRole("option", { name: "第 1 题" }).press("Enter");
   await expect(answer).toHaveValue("转发数据包");
+  const prompt = practice.getByRole("heading", { name: "默认路由的作用？" });
+  await expect(prompt).toBeFocused();
+  await expect(prompt).toHaveCSS("outline-style", "solid");
+});
+
+test("从空小节用键盘跳到唯一有题的小节，入口消失后焦点交给题干", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "导入学习资料" }).click();
+  const dialog = page.getByRole("dialog", { name: "导入学习资料" });
+  const questions = [
+    { section: "1.2 最长前缀匹配", prompt: "哪个前缀更长？", referenceAnswer: "/24。" },
+  ];
+  await dialog.getByLabel("教材文件", { exact: true }).setInputFiles(book);
+  await dialog.getByLabel("配套题库", { exact: true }).setInputFiles({
+    name: "第二节.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ questions })),
+  });
+  await dialog.getByRole("button", { name: "开始学习" }).click();
+  const practice = page.getByRole("region", { name: "配套练习" });
+  const prompt = practice.getByRole("heading", { name: "哪个前缀更长？" });
+  await practice.getByRole("button", { name: "前往下一个有练习的小节" }).press("Enter");
+  await expect(prompt).toBeFocused();
+  await page.getByRole("button", { name: "上一节", exact: true }).click();
+  await practice.getByRole("combobox", { name: "选择章节" }).press("ArrowDown");
+  await page.getByRole("option", { name: "1.2 最长前缀匹配" }).press("Enter");
+  await expect(prompt).toBeFocused();
 });
 
 test("窄屏抽屉切题保留各自草稿，章节选择和翻节跳过无题小节", async ({ page }) => {

@@ -107,6 +107,19 @@ test("空教材无法开始学习，重新选择有效教材后清除错误并�
   await expect(sections.last()).toHaveAccessibleName("1.2 帧转发");
 });
 
+test("批量选择出错后，入口关联原因，重新选择通过后清除提示", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "导入学习资料" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "导入学习资料" });
+  const file = dialog.getByLabel("同时选择教材和题库");
+  const button = dialog.getByRole("button", { name: /点击选择或拖放/ });
+  await file.setInputFiles([bookFile, bookFile]);
+  await expect(button).toHaveAccessibleDescription(/一次只能放入一份教材/);
+  await file.setInputFiles([bookFile, quizFile]);
+  await expect(dialog.getByRole("button", { name: "开始学习" })).toBeEnabled();
+  await expect(button).toHaveAccessibleDescription("");
+});
+
 test("导入表单在 441px 切换为横排，移除题库按钮保留可访问名称", async ({ page }) => {
   await page.setViewportSize({ width: 440, height: 812 });
   await page.goto("/");

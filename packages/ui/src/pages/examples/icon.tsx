@@ -79,10 +79,7 @@ const iconProps: readonly PropRow[] = [
 
 export function IconExamples() {
   return (
-    <section aria-labelledby="icon-title" className="mb-8">
-      <h2 id="icon-title" className="text-lg">
-        Icon 图标
-      </h2>
+    <>
       <ul aria-label="内置图标列表" className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {iconNames.map((name) => (
           <li
@@ -113,6 +110,6 @@ export function IconExamples() {
           </>
         }
       />
-    </section>
+    </>
   );
 }

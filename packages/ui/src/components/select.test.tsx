@@ -30,6 +30,135 @@ function ControlledColor({ onChoose }: { onChoose: (value: string) => void }) {
 }
 
 describe("Select", () => {
+  it("受控值缺失时，后备项与禁用项同值仍选中可提交的后备项", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const ref = createRef<HTMLSelectElement>();
+    render(
+      <form aria-label="调色">
+        <Select ref={ref} name="color" aria-label="颜色" value="blue" onChange={onChange}>
+          <optgroup label="未开放" disabled>
+            <option value="red">未开放的红色</option>
+          </optgroup>
+          <option value="red">红色</option>
+          <option value="green">绿色</option>
+        </Select>
+      </form>,
+    );
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "调色" });
+    const trigger = screen.getByRole("combobox", { name: "颜色" });
+    expect(trigger).toHaveTextContent(/^红色$/);
+    expect(ref.current?.selectedIndex).toBe(1);
+    await user.click(trigger);
+    await user.click(await screen.findByRole("option", { name: "绿色" }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(trigger).toHaveTextContent(/^红色$/);
+    expect(ref.current?.selectedIndex).toBe(1);
+    expect(new FormData(form).get("color")).toBe("red");
+    // 自动填充等操作直接从原生字段发出变更，也应按同一规则回滚。
+    const field = ref.current;
+    if (!field) {
+      throw new Error("未获得原生选择器");
+    }
+    await user.selectOptions(field, "green");
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(field.selectedIndex).toBe(1);
+    expect(new FormData(form).get("color")).toBe("red");
+  });
+
+  it("受控值没有匹配项且只剩下禁用分组时不提交分组内的值", () => {
+    const ref = createRef<HTMLSelectElement>();
+    render(
+      <form aria-label="设置">
+        <Select ref={ref} aria-label="颜色" name="color" value="blue" onChange={() => {}}>
+          <optgroup label="未开放" disabled>
+            <option value="green">绿色</option>
+          </optgroup>
+        </Select>
+      </form>,
+    );
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "设置" });
+    expect(screen.getByRole("combobox", { name: "颜色" })).not.toHaveTextContent("绿色");
+    expect(ref.current?.selectedIndex).toBe(-1);
+    expect(new FormData(form).has("color")).toBe(false);
+  });
+
+  it("受控选项被移除后跳过禁用分组，展示和提交同一个可用选项", async () => {
+    const onChange = vi.fn();
+    const field = (showCurrent: boolean) => (
+      <form aria-label="调色">
+        <Select aria-label="颜色" name="color" value="blue" onChange={onChange}>
+          <optgroup label="未开放" disabled>
+            <option value="green">绿色</option>
+          </optgroup>
+          <option value="red">红色</option>
+          {showCurrent ? <option value="blue">蓝色</option> : null}
+        </Select>
+      </form>
+    );
+    const { rerender } = render(field(true));
+    const trigger = screen.getByRole("combobox", { name: "颜色" });
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "调色" });
+    expect(trigger).toHaveTextContent("蓝色");
+    rerender(field(false));
+    await waitFor(() => expect(trigger).toHaveTextContent("红色"));
+    expect(new FormData(form).get("color")).toBe("red");
+    rerender(field(true));
+    await waitFor(() => expect(trigger).toHaveTextContent("蓝色"));
+    expect(new FormData(form).get("color")).toBe("blue");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("隐藏选择器时同步关闭弹出的菜单，恢复显示后不丢失先前的选择", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const view = (hidden: boolean) => (
+      <Select aria-label="主题" hidden={hidden} onChange={onChange}>
+        <option value="light">浅色</option>
+        <option value="dark">深色</option>
+      </Select>
+    );
+    const { rerender } = render(view(false));
+    await user.tab();
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(screen.getByRole("option", { name: "深色" })).toHaveFocus());
+    await user.keyboard("{Enter}");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(screen.getByRole("option", { name: "浅色" })).toHaveFocus());
+    rerender(view(true));
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    rerender(view(false));
+    expect(screen.getByRole("combobox", { name: "主题" })).toHaveTextContent("深色");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("表单重置后立即更换所属表单，触发器仍反映已重置的非受控值", async () => {
+    const user = userEvent.setup();
+    const fields = (owner: string) => (
+      <>
+        <form id="first" aria-label="原设置" />
+        <form id="second" aria-label="新设置" />
+        <Select name="theme" form={owner} aria-label="主题" defaultValue="light">
+          <option value="light">浅色</option>
+          <option value="dark">深色</option>
+        </Select>
+      </>
+    );
+    const { rerender } = render(fields("first"));
+    const trigger = screen.getByRole("combobox", { name: "主题" });
+    await user.click(trigger);
+    await user.click(await screen.findByRole("option", { name: "深色" }));
+    expect(trigger).toHaveTextContent("深色");
+    screen.getByRole<HTMLFormElement>("form", { name: "原设置" }).reset();
+    rerender(fields("second"));
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "新设置" });
+    expect(new FormData(form).get("theme")).toBe("light");
+    await waitFor(() => expect(trigger).toHaveTextContent("浅色"));
+  });
+
   it("aria-disabled 同时禁用菜单和表单字段，重新启用后能用键盘选择", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

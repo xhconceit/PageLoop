@@ -1,41 +1,54 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { useReaderStore } from "../reader/reader-store";
 import { LibraryEmpty } from "./library-empty";
 
 const MaterialCatalog = lazy(() => import("./material-catalog"));
 
-function onLibraryShortcut(event: KeyboardEvent) {
-  if (
-    !(event.ctrlKey || event.metaKey) ||
-    event.altKey ||
-    event.shiftKey ||
-    event.defaultPrevented ||
-    event.isComposing ||
-    document.querySelector('[role="dialog"], [role="combobox"][aria-expanded="true"]')
-  ) {
-    return;
-  }
-  const key = event.key.toLowerCase();
-  if (key === "o") {
-    event.preventDefault();
-    if (!event.repeat) {
-      document.getElementById("library-import")?.click();
-    }
-  } else if (key === "f") {
-    const field = document.getElementById("catalog-search");
-    if (field instanceof HTMLInputElement) {
-      event.preventDefault();
-      field.focus();
-      field.select();
-    }
-  }
+function isLibraryShortcut(event: KeyboardEvent) {
+  return (
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    !event.defaultPrevented &&
+    !event.isComposing &&
+    event.keyCode !== 229 &&
+    !document.querySelector('[role="dialog"], [role="combobox"][aria-expanded="true"]')
+  );
 }
 
-export function LibraryPage() {
+function useLibraryControls() {
+  const importButton = useRef<HTMLButtonElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
+    function onLibraryShortcut(event: KeyboardEvent) {
+      if (!isLibraryShortcut(event)) {
+        return;
+      }
+      const key = event.key.toLowerCase();
+      if (key === "o" && importButton.current) {
+        event.preventDefault();
+        if (!event.repeat) {
+          importButton.current.click();
+        }
+      } else if (key === "f" && search.current) {
+        event.preventDefault();
+        search.current.focus();
+        search.current.select();
+      }
+    }
+
     window.addEventListener("keydown", onLibraryShortcut);
     return () => window.removeEventListener("keydown", onLibraryShortcut);
   }, []);
+
+  return { importButton, search };
+}
+
+export type LibraryControls = ReturnType<typeof useLibraryControls>;
+
+export function LibraryPage() {
+  const controls = useLibraryControls();
   const materials = useReaderStore((state) => state.materials);
 
   return (
@@ -48,7 +61,7 @@ export function LibraryPage() {
             </p>
           }
         >
-          <MaterialCatalog materials={materials} />
+          <MaterialCatalog materials={materials} controls={controls} />
         </Suspense>
       ) : (
         <>
@@ -57,7 +70,7 @@ export function LibraryPage() {
               资料库
             </h1>
           </div>
-          <LibraryEmpty />
+          <LibraryEmpty importButton={controls.importButton} />
         </>
       )}
     </main>

@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { type ComponentProps, type FocusEvent, useRef } from "react";
 import { isAriaDisabled } from "../lib/disabled";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
@@ -34,6 +34,14 @@ function Pager({ page, total, onPageChange, labels = {}, className, ...props }: 
     status = defaultStatus,
   } = labels;
   const statusText = count > 0 ? status(current, count) : empty;
+  const readout = useRef<HTMLSpanElement>(null);
+
+  function retainFocus(event: FocusEvent<HTMLButtonElement>) {
+    // 到达边界时原生 disabled 会让焦点落到页面。停在读数，避免长按回车反向翻页。
+    if (event.currentTarget.disabled && event.relatedTarget === null) {
+      readout.current?.focus({ preventScroll: true });
+    }
+  }
 
   return (
     <nav
@@ -54,18 +62,28 @@ function Pager({ page, total, onPageChange, labels = {}, className, ...props }: 
         aria-label={previous}
         aria-disabled={disabled || undefined}
         disabled={current <= 1}
+        onBlur={retainFocus}
         onClick={() => onPageChange(current - 1)}
       >
         <Icon name="chevron-left" size="sm" className="rtl:rotate-180" />
       </Button>
-      <span className="inline-grid text-end whitespace-nowrap tabular-nums">
+      <span
+        data-slot="pager-status"
+        className="inline-grid text-end whitespace-nowrap tabular-nums"
+      >
         {/* 按末页读数预留宽度，翻到两位数时按钮仍在原位。 */}
         {count > 0 && (
           <span aria-hidden="true" className="invisible col-start-1 row-start-1">
             {status(count, count)}
           </span>
         )}
-        <span role="status" aria-atomic="true" className="col-start-1 row-start-1">
+        <span
+          ref={readout}
+          role="status"
+          aria-atomic="true"
+          tabIndex={-1}
+          className="focus-visible:outline-brand-accent col-start-1 row-start-1 rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
           {statusText}
         </span>
       </span>
@@ -78,6 +96,7 @@ function Pager({ page, total, onPageChange, labels = {}, className, ...props }: 
         aria-label={next}
         aria-disabled={disabled || undefined}
         disabled={current >= count}
+        onBlur={retainFocus}
         onClick={() => onPageChange(current + 1)}
       >
         <Icon name="chevron-right" size="sm" className="rtl:rotate-180" />

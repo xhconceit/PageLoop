@@ -1,5 +1,29 @@
 import { expect, test } from "@playwright/test";
 
+test("键盘翻至首尾时焦点停在页码，连续回车不会反向翻页", async ({ page }) => {
+  await page.goto("/components#pager-title");
+  const pager = page.getByRole("navigation", { name: "默认分页" });
+  const previous = pager.getByRole("button", { name: "上一页" });
+  const next = pager.getByRole("button", { name: "下一页" });
+  const status = pager.getByRole("status");
+  await next.press("Enter");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(status).toHaveText("5 / 5 页");
+  await expect(status).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(status).toHaveText("5 / 5 页");
+  await page.keyboard.press("Shift+Tab");
+  await expect(previous).toBeFocused();
+  for (let step = 0; step < 4; step++) {
+    await page.keyboard.press("Space");
+  }
+  await expect(status).toHaveText("1 / 5 页");
+  await expect(status).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(next).toBeFocused();
+});
+
 test("分页器展示默认文案、自定义文案与空状态，鼠标和键盘可翻页并在首尾禁用", async ({ page }) => {
   await page.goto("/components#pager-title");
   const section = page.getByRole("region", { name: "Pager 页码分页器" });

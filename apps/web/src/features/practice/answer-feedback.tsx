@@ -56,7 +56,7 @@ export function AnswerFeedback({ question, submitted, correct, marks, finished }
       <Banner
         id="answer-message"
         variant={correct ? "success" : "error"}
-        className="items-start gap-1.5 rounded-sm px-2.75 text-sm leading-normal whitespace-pre-wrap [&>svg]:mt-0.5"
+        className="items-start gap-1.5 rounded-sm px-2.75 text-sm leading-normal whitespace-pre-wrap **:data-[slot=icon]:mt-0.5"
       >
         {correct ? "回答正确！" : incorrectText(marks, comparison ? undefined : explanation)}
         {showExplanation ? referenceAnswer : null}

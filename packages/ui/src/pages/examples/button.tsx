@@ -147,10 +147,7 @@ const buttonProps: readonly PropRow[] = [
 
 export function ButtonExamples() {
   return (
-    <section aria-labelledby="button-title">
-      <h2 id="button-title" className="text-lg">
-        Button 按钮
-      </h2>
+    <>
       <div
         id="sizes"
         className="border-control-border mt-3 scroll-mt-14 overflow-x-auto rounded-md border md:scroll-mt-4"
@@ -230,6 +227,6 @@ export function ButtonExamples() {
           </>
         }
       />
-    </section>
+    </>
   );
 }

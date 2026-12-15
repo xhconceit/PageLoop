@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button } from "../../components/button";
 import {
   Dialog,
@@ -124,49 +124,82 @@ const groups = [
   { key: "DialogClose", rows: actionProps },
 ];
 
+function RenameForm({
+  initialName,
+  onSave,
+}: {
+  initialName: string;
+  onSave: (name: string) => void;
+}) {
+  const [draft, setDraft] = useState(initialName);
+  const input = useRef<HTMLInputElement>(null);
+  const errorId = useId();
+  const value = draft.trim();
+  const invalid = !value;
+  return (
+    <form
+      className="grid gap-5"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (invalid) {
+          input.current?.focus();
+          return;
+        }
+        onSave(value);
+      }}
+    >
+      <div className="text-xs">
+        <label className="grid gap-2">
+          名称
+          <Input
+            ref={input}
+            name="name"
+            required
+            value={draft}
+            onChange={(event) => setDraft(event.currentTarget.value)}
+            aria-invalid={invalid}
+            aria-describedby={invalid ? errorId : undefined}
+          />
+        </label>
+        <p id={errorId} className={invalid ? "text-error mt-1" : "invisible mt-1"}>
+          请至少输入一个非空白字符。
+        </p>
+      </div>
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button type="button" variant="secondary">
+            取消
+          </Button>
+        </DialogClose>
+        <Button type="submit">保存</Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
 function RenameExample() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("阅读笔记");
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="secondary">重命名</Button>
+        <Button type="button" variant="secondary">
+          重命名
+        </Button>
       </DialogTrigger>
       <DialogContent size="sm">
         <DialogHeader>
           <DialogTitle>重命名</DialogTitle>
           <DialogDescription>输入新名称，取消将保留原名称。</DialogDescription>
         </DialogHeader>
-        <form
-          className="grid gap-5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const value = String(new FormData(event.currentTarget).get("name")).trim();
-            if (value) {
-              setName(value);
-              setOpen(false);
-            }
+        <RenameForm
+          initialName={name}
+          onSave={(value) => {
+            setName(value);
+            setOpen(false);
           }}
-        >
-          <label className="grid gap-2 text-xs">
-            名称
-            <Input
-              name="name"
-              defaultValue={name}
-              required
-              pattern=".*\S.*"
-              title="请至少输入一个非空白字符"
-            />
-          </label>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="secondary">
-                取消
-              </Button>
-            </DialogClose>
-            <Button type="submit">保存</Button>
-          </DialogFooter>
-        </form>
+        />
       </DialogContent>
     </Dialog>
   );
@@ -174,14 +207,11 @@ function RenameExample() {
 
 export function DialogExamples() {
   return (
-    <section aria-labelledby="dialog-title" className="mb-8">
-      <h2 id="dialog-title" className="text-lg">
-        Dialog 弹窗
-      </h2>
+    <>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Dialog>
           <DialogTrigger asChild>
-            <Button>打开弹窗</Button>
+            <Button type="button">打开弹窗</Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
@@ -190,7 +220,7 @@ export function DialogExamples() {
             </DialogHeader>
             <DialogFooter>
               <DialogClose asChild>
-                <Button>知道了</Button>
+                <Button type="button">知道了</Button>
               </DialogClose>
             </DialogFooter>
           </DialogContent>
@@ -198,7 +228,9 @@ export function DialogExamples() {
         <RenameExample />
         <Dialog>
           <DialogTrigger disabled asChild>
-            <Button variant="secondary">已禁用</Button>
+            <Button type="button" variant="secondary">
+              已禁用
+            </Button>
           </DialogTrigger>
         </Dialog>
       </div>
@@ -207,6 +239,6 @@ export function DialogExamples() {
         groups={groups}
         note="Dialog 固定使用模态模式。DialogHeader 和 DialogFooter 透传 div 属性，其余子组件透传对应的 Radix Dialog 属性。DialogContent 内置传送门与遮罩，不开放 asChild 和 forceMount。每个弹窗都应包含 DialogTitle。"
       />
-    </section>
+    </>
   );
 }

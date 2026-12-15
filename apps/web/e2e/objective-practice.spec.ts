@@ -48,6 +48,7 @@ test("深色答对后保留选择和下一题的强调，辅助操作使用次�
   await answer.press("Space");
   await submit.press("Enter");
   await expect(content).toContainText("回答正确！");
+  await expect(content.locator(":focus-visible")).toHaveCSS("outline-style", "solid");
   const progress = practice.getByText(/已掌握 1 \/ 5 题/);
   const secondary = await progress.evaluate((el) => getComputedStyle(el).color);
   const next = content.getByRole("button", { name: "下一题", exact: true });
@@ -90,6 +91,7 @@ test("窄屏多选判错后同屏核对已选、漏选和参考答案，重答�
   const retry = content.getByRole("button", { name: "重新作答" });
   await expect(retry).toBeInViewport({ ratio: 1 });
   await retry.click();
+  await expect(content.getByRole("checkbox", { name: "A /24 的匹配前缀最长" })).toBeFocused();
   await content.getByText("应优先选择覆盖地址最多的 /8").click();
   await submit.click();
   await expect(feedback).toContainText("已选 A、B，漏选 C，多选 B");

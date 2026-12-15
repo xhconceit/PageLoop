@@ -82,10 +82,7 @@ export function RadioExamples() {
   const [selected, setSelected] = useState("B");
 
   return (
-    <section aria-labelledby="radio-title" className="mb-8">
-      <h2 id="radio-title" className="text-lg">
-        Radio 单选框
-      </h2>
+    <>
       <div className="mt-3 flex flex-wrap items-start gap-8 text-xs">
         <fieldset className="flex flex-col gap-1.5">
           <legend className="text-muted-foreground mb-1.5">单选组</legend>
@@ -130,6 +127,6 @@ export function RadioExamples() {
           </>
         }
       />
-    </section>
+    </>
   );
 }

@@ -49,8 +49,9 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          onClose();
-          restoreNoteFocus(request.trigger);
+          if (!open) {
+            onClose();
+          }
         }}
       >
         <DialogHeader className="shrink-0">
@@ -108,18 +109,6 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
       </DialogContent>
     </Dialog>
   );
-}
-
-function restoreNoteFocus(trigger: HTMLElement | null) {
-  // 保存首条笔记后，空状态入口已被列表替换。优先把焦点留在当前笔记面板。
-  const target = trigger?.isConnected
-    ? trigger
-    : document.querySelector<HTMLElement>('#notes:not([hidden]) [aria-haspopup="dialog"]');
-  target?.focus({ preventScroll: true });
-  // 编辑期间侧栏可能已收起，原按钮无法聚焦时回到底部入口。
-  if (document.activeElement !== target) {
-    document.getElementById("open-notes")?.focus({ preventScroll: true });
-  }
 }
 
 type FormProps = {
