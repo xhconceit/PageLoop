@@ -11,6 +11,7 @@ import { type LibraryMaterial, type ReadingNote, useReaderStore } from "./reader
 import { ReadingPane } from "./reading-pane";
 import { StudyPanels } from "./study-panels";
 import { StudyBar, StudyDrawer, StudyRail, type StudyTool, useStudyButtons } from "./study-tools";
+import { usePdfDisplay } from "./use-pdf-display";
 import { useReadingNavigation } from "./use-reading-navigation";
 import { useStudyDrawer } from "./use-study-drawer";
 
@@ -92,6 +93,7 @@ function studyEntry(entry: unknown, id: number) {
 }
 
 function StudyWorkspace({ material, section, question }: StudyProps) {
+  const pdfDisplay = usePdfDisplay();
   const entry = studyEntry(useLocation().state, material.id);
   const [view, setView] = useState<Layout>({
     tool: entry === "notes" ? "notes" : "practice",
@@ -166,6 +168,9 @@ function StudyWorkspace({ material, section, question }: StudyProps) {
   }
 
   function returnToText(note?: ReadingNote | "current") {
+    if (note && note !== "current" && note.area) {
+      pdfDisplay.revealArea();
+    }
     if (collapsed === "left") {
       setView({ ...view, collapsed: null });
     }
@@ -192,6 +197,7 @@ function StudyWorkspace({ material, section, question }: StudyProps) {
         data-collapsed={collapsed}
       >
         <ReadingPane
+          pdfDisplay={material.book.format === "PDF" ? pdfDisplay : undefined}
           onBlur={(event) => focusOnHide(event, rail[view.tool].current)}
           material={material}
           section={section}

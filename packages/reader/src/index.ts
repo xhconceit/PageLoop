@@ -1,12 +1,39 @@
 export const bookExtensions = [".pdf", ".docx", ".epub", ".txt"] as const;
 
+// 插图锚定在正文的 UTF-16 间隙，不占用字符。source 为包内路径或内联的静态 SVG。
+export type BookImage = { offset: number; source: string | Blob; alt: string; inline: boolean };
+
+// 同一阅读区的插图共用压缩包，切换小节后不再持有解压上下文。
+export function illustrationLoader(file: Blob) {
+  async function open() {
+    const { openImages } = await import("./illustrations");
+    return openImages(await file.arrayBuffer());
+  }
+  let archive: ReturnType<typeof open> | undefined;
+  return async (image: BookImage, signal: AbortSignal) => {
+    signal.throwIfAborted();
+    if (typeof image.source !== "string") {
+      return image.source;
+    }
+    archive ??= open();
+    const read = await archive;
+    return read(image.source, signal);
+  };
+}
+
 export type Textbook = {
   title: string;
   author?: string;
   format?: "PDF" | "DOCX" | "EPUB" | "TXT";
   originalFile?: Blob;
   // PDF 按原始页码定位，其他格式按提取的正文行号定位。
-  sections: { title: string; body: string; startLine: number; aliases?: string[] }[];
+  sections: {
+    title: string;
+    body: string;
+    startLine: number;
+    aliases?: string[];
+    images?: BookImage[];
+  }[];
 };
 
 // 格式解析器按需加载，打开资料库和阅读纯文本都不需要加载 PDF 或压缩包代码。
@@ -17,7 +44,7 @@ export async function parseBookFile(
 ): Promise<Textbook> {
   const extension = bookExtensions.find((suffix) => file.name.toLowerCase().endsWith(suffix));
   if (!extension) {
-    throw new Error("请选择文字版 PDF、DOCX、EPUB 或 TXT 教材。");
+    throw new Error("请选择 PDF、DOCX、EPUB 或 TXT 教材。");
   }
   if (!file.size) {
     throw new Error("教材文件为空，请选择包含正文的文件。");

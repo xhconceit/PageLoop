@@ -8,6 +8,7 @@ import {
   type PracticeSession,
   updateAnswer,
 } from "../practice/practice-session";
+import { isPdfArea, type NoteTarget, type PdfArea, targetKey } from "./pdf-area";
 import { type MarkKind, type TextMarks, type TextRange, toggleMark } from "./text-marks";
 
 type BookImport = {
@@ -18,9 +19,8 @@ type BookImport = {
 
 export type ReadingNote = {
   sectionIndex: number;
-  range: TextRange | null;
   content: string;
-};
+} & ({ range: TextRange | null; area?: never } | { range: null; area: PdfArea });
 
 export type LibraryMaterial = {
   id: number;
@@ -56,13 +56,34 @@ export function sourceLabel(book: Textbook, index: number) {
 
 export type NoteSource = Pick<LibraryMaterial, "notes" | "selectedSectionIndex">;
 
-export function currentNote(material: NoteSource, range: TextRange | null) {
+export function noteKey(note: ReadingNote) {
+  return `${note.sectionIndex}-${targetKey(note.area ?? note.range)}`;
+}
+
+export function currentNote(material: NoteSource, target: NoteTarget) {
+  const key = targetKey(target);
   return material.notes.find(
     (note) =>
       note.sectionIndex === material.selectedSectionIndex &&
-      note.range?.start === range?.start &&
-      note.range?.end === range?.end,
+      targetKey(note.area ?? note.range) === key,
   );
+}
+
+function makeNote(
+  current: LibraryMaterial,
+  target: NoteTarget,
+  content: string,
+): ReadingNote | undefined {
+  const base = { sectionIndex: current.selectedSectionIndex, content: content.trim() };
+  if (target && "left" in target) {
+    if (current.book.format === "PDF" && isPdfArea(target)) {
+      return { ...base, range: null, area: target };
+    }
+    return;
+  }
+  if (base.content) {
+    return { ...base, range: target };
+  }
 }
 
 type ReaderState = {
@@ -87,7 +108,7 @@ type ReaderState = {
   retryAnswer: (number: number) => void;
   cancelRetry: (number: number) => void;
   toggleTextMark: (kind: MarkKind, range: TextRange) => void;
-  saveNote: (range: TextRange | null, content: string) => void;
+  saveNote: (target: NoteTarget, content: string) => void;
   editNote: (note: ReadingNote, content: string) => void;
   visitNote: (note: ReadingNote) => void;
   resumePractice: () => void;
@@ -269,14 +290,17 @@ export const useReaderStore = create<ReaderState>()((set) => ({
       const marks = { ...current.marks, [index]: next };
       return { materials: [{ ...current, marks }, ...others] };
     }),
-  saveNote: (range, content) =>
+  saveNote: (target, content) =>
     set((state) => {
       const [current, ...others] = state.materials;
-      if (!current || !content.trim()) {
+      if (!current) {
         return state;
       }
-      const previous = currentNote(current, range);
-      const note = { sectionIndex: current.selectedSectionIndex, range, content: content.trim() };
+      const previous = currentNote(current, target);
+      const note = makeNote(current, target, content);
+      if (!note || previous?.content === note.content) {
+        return state;
+      }
       const notes = [note, ...current.notes.filter((item) => item !== previous)];
       return { materials: [{ ...current, notes }, ...others] };
     }),
@@ -285,7 +309,7 @@ export const useReaderStore = create<ReaderState>()((set) => ({
       const [current, ...others] = state.materials;
       const value = content.trim();
       // 只接受当前列表中的原笔记，避免过期弹窗误写另一份教材的相同位置。
-      if (!current?.notes.includes(note) || !value || value === note.content) {
+      if (!current?.notes.includes(note) || (!value && !note.area) || value === note.content) {
         return state;
       }
       const notes = current.notes.map((item) =>

@@ -1,11 +1,13 @@
 import { Button } from "@pageloop/ui/components/button";
+import { Checkbox } from "@pageloop/ui/components/checkbox";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Segment, Segments } from "@pageloop/ui/components/segments";
 import { cn } from "@pageloop/ui/lib/utils";
-import { type KeyboardEvent, useRef } from "react";
+import { type KeyboardEvent, type Ref, useRef } from "react";
 import { nextRow, useListFocus } from "../../hooks/use-list-focus";
 import { type LibraryMaterial, sourceLabel, useReaderStore } from "./reader-store";
 import { readingGutter, studyScroll } from "./study-styles";
+import type { PdfDisplay, PdfMode } from "./use-pdf-display";
 
 const sizes = ["小", "标准", "大", "特大"];
 const sizeKey = "pageloop-reading-size";
@@ -26,12 +28,14 @@ export function initialSize(pdf: boolean) {
 
 type ToolbarProps = {
   material: Pick<LibraryMaterial, "book" | "selectedSectionIndex">;
+  pdfDisplay: PdfDisplay | undefined;
   size: string;
+  pdfTools: Ref<HTMLSpanElement>;
   onSizeChange: (value: string) => void;
   onSectionStart: () => void;
 };
 
-// 原生浮层相对视口定位，两个菜单共用阅读工具栏的右边缘。
+// 原生浮层相对视口定位，各菜单共用阅读工具栏的右边缘。
 const popoverStyle = cn(
   "md-plus:right-49/100 md-plus:mr-13 md-plus:group-data-[collapsed=right]/panes:right-10 fixed inset-auto top-24 right-4 m-0",
   "border-control-border bg-background text-foreground max-h-[60dvh] max-w-9/10 overflow-auto overscroll-contain rounded-xl border p-2 shadow-md",
@@ -42,7 +46,14 @@ const toolStyle =
 
 const directoryIndent = ["ps-0", "ps-3", "ps-6", "ps-9", "ps-12"];
 
-export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }: ToolbarProps) {
+export function ReadingToolbar({
+  material,
+  size,
+  pdfDisplay,
+  pdfTools,
+  onSizeChange,
+  onSectionStart,
+}: ToolbarProps) {
   const { book, selectedSectionIndex: index } = material;
   const pdf = book.format === "PDF";
   const section = book.sections[index]?.title;
@@ -50,15 +61,140 @@ export function ReadingToolbar({ material, size, onSizeChange, onSectionStart }:
   const title = page && section && page !== section ? `${page} · ${section}` : section;
   return (
     <header
-      className={`${readingGutter} border-control-border @container flex h-12.5 shrink-0 items-center gap-1 border-b`}
+      className={`${readingGutter} border-control-border @container flex min-h-12.5 shrink-0 flex-wrap items-center gap-x-1 border-b`}
     >
       <Icon name="book" className="text-muted-foreground mr-1 @max-sm:hidden" />
       <span className="md-plus:text-md min-w-0 flex-1 truncate text-sm font-semibold" title={title}>
         {title}
       </span>
-      <SizeMenu pdf={pdf} size={size} onSizeChange={onSizeChange} />
+      {pdf ? <span ref={pdfTools} className="peer/tools contents" /> : null}
+      {pdfDisplay ? <DisplayMenu display={pdfDisplay} /> : null}
+      {pdfDisplay?.mode !== "fit" ? (
+        <SizeMenu pdf={pdfDisplay?.mode === "original"} size={size} onSizeChange={onSizeChange} />
+      ) : null}
       <SectionDirectory material={material} onSectionStart={onSectionStart} />
     </header>
+  );
+}
+
+const displayOptions = [
+  {
+    mode: "original",
+    label: "原版阅读",
+    short: "原版",
+    hint: "保留原图和排版，自由缩放",
+    icon: "file",
+  },
+  {
+    mode: "fit",
+    label: "适合整页",
+    short: "整页",
+    hint: "完整显示一页，随窗口调整大小",
+    icon: "panel-left",
+  },
+  {
+    mode: "text",
+    label: "文字重排",
+    short: "文字",
+    hint: "可调字号，扫描页在本机识别",
+    icon: "book",
+  },
+] as const;
+
+function DisplayMenu({ display }: { display: PdfDisplay }) {
+  const menu = useRef<HTMLFieldSetElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const { register, focus } = useListFocus<PdfMode>();
+  const current = displayOptions.find((option) => option.mode === display.mode);
+
+  function browse(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    ) {
+      return;
+    }
+    const next = nextRow(event.key, index, displayOptions.length);
+    const option = next === undefined ? undefined : displayOptions[next];
+    if (option) {
+      event.preventDefault();
+      focus(option.mode);
+    }
+  }
+
+  return (
+    <>
+      <Button
+        ref={trigger}
+        type="button"
+        variant="tool"
+        shape="pill"
+        className={cn(toolStyle, "gap-1 px-2 text-sm @max-sm:peer-has-aria-pressed/tools:hidden")}
+        popoverTarget="pdf-display"
+        aria-label="PDF 显示方式"
+        title={`PDF 显示方式 · ${current?.label}`}
+      >
+        {current?.short}
+        <Icon name="chevron-down" size="sm" />
+      </Button>
+      <fieldset
+        ref={menu}
+        id="pdf-display"
+        popover="auto"
+        aria-label="PDF 显示方式"
+        className={cn(popoverStyle, "w-66 min-w-0")}
+        onToggle={(event) => {
+          if (event.newState === "open") {
+            focus(display.mode);
+          }
+        }}
+      >
+        <p className="text-muted-foreground px-2.5 py-2 text-xs font-semibold">显示方式</p>
+        {displayOptions.map(({ mode, label, hint, icon }, index) => (
+          <Button
+            key={mode}
+            ref={(node) => register(mode, node)}
+            type="button"
+            variant="tool"
+            aria-label={label}
+            aria-pressed={display.mode === mode}
+            aria-describedby={`pdf-display-${mode}`}
+            className="text-foreground hover:bg-practice-surface aria-pressed:bg-accent-soft aria-pressed:text-brand-accent h-auto w-full justify-start gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-2.5 text-left whitespace-normal"
+            onKeyDown={(event) => browse(event, index)}
+            onClick={() => {
+              display.changeMode(mode);
+              menu.current?.hidePopover();
+              trigger.current?.focus();
+            }}
+          >
+            <Icon name={icon} size="lg" />
+            <span className="flex flex-1 flex-col gap-1">
+              <span className="text-sm font-medium">{label}</span>
+              <span
+                id={`pdf-display-${mode}`}
+                className="text-muted-foreground text-xs font-normal"
+              >
+                {hint}
+              </span>
+            </span>
+            {display.mode === mode ? <Icon name="check" /> : null}
+          </Button>
+        ))}
+        {display.mode !== "text" ? (
+          <label className="border-control-border mt-2 flex min-h-11 cursor-pointer items-center gap-2.5 border-t px-2.5 pt-2 text-sm">
+            <Icon name="moon" size="lg" />
+            <span className="flex-1">夜间纸张</span>
+            <Checkbox
+              checked={display.night}
+              onChange={(event) => display.changeNight(event.currentTarget.checked)}
+            />
+          </label>
+        ) : null}
+      </fieldset>
+    </>
   );
 }
 

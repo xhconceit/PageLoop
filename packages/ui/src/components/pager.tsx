@@ -3,11 +3,13 @@ import { isAriaDisabled } from "../lib/disabled";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { Icon } from "./icon";
+import { usePressRepeat } from "./internal/use-press-repeat";
 
 type PagerProps = Omit<ComponentProps<"nav">, "children"> & {
   page: number;
   total: number;
   onPageChange: (page: number) => void;
+  repeatOnHold?: boolean;
   labels?: {
     previous?: string;
     next?: string;
@@ -23,7 +25,15 @@ function defaultStatus(page: number, total: number) {
   return `${page} / ${total} 页`;
 }
 
-function Pager({ page, total, onPageChange, labels = {}, className, ...props }: PagerProps) {
+function Pager({
+  page,
+  total,
+  onPageChange,
+  repeatOnHold = false,
+  labels = {},
+  className,
+  ...props
+}: PagerProps) {
   const disabled = isAriaDisabled(props["aria-disabled"]);
   const count = Number.isSafeInteger(total) && total > 0 ? total : 0;
   const current = Math.min(count, Math.max(1, Number.isFinite(page) ? Math.trunc(page) : 1));
@@ -35,6 +45,10 @@ function Pager({ page, total, onPageChange, labels = {}, className, ...props }: 
   } = labels;
   const statusText = count > 0 ? status(current, count) : empty;
   const readout = useRef<HTMLSpanElement>(null);
+  const repeat = repeatOnHold && !disabled;
+  const backward = usePressRepeat(repeat && current > 1, () => onPageChange(current - 1));
+  const forward = usePressRepeat(repeat && current < count, () => onPageChange(current + 1));
+  const arrowClass = cn(arrowStyles, repeatOnHold && "touch-none select-none");
 
   function retainFocus(event: FocusEvent<HTMLButtonElement>) {
     // 到达边界时原生 disabled 会让焦点落到页面。停在读数，避免长按回车反向翻页。
@@ -58,12 +72,16 @@ function Pager({ page, total, onPageChange, labels = {}, className, ...props }: 
         variant="tool"
         shape="circle"
         size="xs"
-        className={arrowStyles}
+        className={arrowClass}
         aria-label={previous}
+        title={repeatOnHold ? `${previous}（按住连续翻页）` : undefined}
         aria-disabled={disabled || undefined}
         disabled={current <= 1}
-        onBlur={retainFocus}
-        onClick={() => onPageChange(current - 1)}
+        {...backward}
+        onBlur={(event) => {
+          backward.onBlur();
+          retainFocus(event);
+        }}
       >
         <Icon name="chevron-left" size="sm" className="rtl:rotate-180" />
       </Button>
@@ -92,12 +110,16 @@ function Pager({ page, total, onPageChange, labels = {}, className, ...props }: 
         variant="tool"
         shape="circle"
         size="xs"
-        className={arrowStyles}
+        className={arrowClass}
         aria-label={next}
+        title={repeatOnHold ? `${next}（按住连续翻页）` : undefined}
         aria-disabled={disabled || undefined}
         disabled={current >= count}
-        onBlur={retainFocus}
-        onClick={() => onPageChange(current + 1)}
+        {...forward}
+        onBlur={(event) => {
+          forward.onBlur();
+          retainFocus(event);
+        }}
       >
         <Icon name="chevron-right" size="sm" className="rtl:rotate-180" />
       </Button>

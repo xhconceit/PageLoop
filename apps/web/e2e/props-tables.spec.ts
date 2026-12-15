@@ -75,6 +75,7 @@ const expectedComponentProps = [
       "page",
       "total",
       "onPageChange",
+      "repeatOnHold",
       "labels",
       "aria-label",
       "aria-labelledby",

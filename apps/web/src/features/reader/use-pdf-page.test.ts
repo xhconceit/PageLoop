@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { acquirePdf } from "./pdf-document";
 import { usePdfPage } from "./use-pdf-page";
 
 const { openPdf, pdfPageLayout } = vi.hoisted(() => ({
@@ -111,6 +112,26 @@ it("关闭再重新打开同一个 PDF 时使用新文档，不再访问已销�
   expect((await previous.promise).getPage).toHaveBeenCalledTimes(1);
 });
 
+it("阅读区、摘录预览和文字识别共用文档，最后一处退出才销毁", async () => {
+  const task = documentTask("图文教材");
+  openPdf.mockReturnValue(task);
+  pdfPageLayout.mockResolvedValue({ width: 640 });
+  const file = new Blob(["PDF"]);
+  const preview = new AbortController();
+  const recognition = new AbortController();
+  const { result, unmount } = renderHook(() => usePdfPage(file, 1));
+  await waitFor(() => expect(result.current).toMatchObject({ width: 640 }));
+  const source = await acquirePdf(file, preview.signal);
+  expect(await acquirePdf(file, recognition.signal)).toBe(source);
+  expect(openPdf).toHaveBeenCalledTimes(1);
+
+  preview.abort();
+  unmount();
+  expect(task.destroy).not.toHaveBeenCalled();
+  recognition.abort();
+  expect(task.destroy).toHaveBeenCalledTimes(1);
+});
+
 it("严格模式下只打开一份有效文档，重渲染不重复读取同一页", async () => {
   const task = documentTask("教材");
   openPdf.mockReturnValue(task);
@@ -125,6 +146,27 @@ it("严格模式下只打开一份有效文档，重渲染不重复读取同一�
   expect(openPdf).toHaveBeenCalledTimes(1);
   expect(pdfPageLayout).toHaveBeenCalledTimes(1);
   expect(task.destroy).not.toHaveBeenCalled();
+  unmount();
+  expect(task.destroy).toHaveBeenCalledTimes(1);
+});
+
+it("文字重排保留本书的 PDF 文档，跳过原版文字层，切回时复用同一个 worker", async () => {
+  const task = documentTask("图文教材");
+  openPdf.mockReturnValue(task);
+  pdfPageLayout.mockResolvedValue({ width: 640 });
+  const file = new Blob(["PDF"]);
+  const { result, rerender, unmount } = renderHook(
+    (page: number | undefined) => usePdfPage(file, page),
+    { initialProps: 1 },
+  );
+  await waitFor(() => expect(result.current).toMatchObject({ width: 640 }));
+  rerender(undefined);
+  expect(result.current).toBeUndefined();
+  expect(task.destroy).not.toHaveBeenCalled();
+  rerender(3);
+  await waitFor(() => expect(result.current).toMatchObject({ width: 640 }));
+  expect(openPdf).toHaveBeenCalledTimes(1);
+  expect((await task.promise).getPage.mock.calls).toEqual([[1], [3]]);
   unmount();
   expect(task.destroy).toHaveBeenCalledTimes(1);
 });

@@ -50,6 +50,8 @@ Prop 名称和取值应描述组件自身的内容、状态和操作。调用方
 
 例如，[练习面板](../apps/web/src/features/practice/practice-panel.tsx)把当前小节（PDF 为当前页）内的题目位置和题目数传给 `Pager` 的 `page` 和 `total`，在 `onPageChange` 中按这个范围切题。题库原题号只用于识别题目。分页器根据页码和总数决定首尾按钮是否禁用。练习面板通过 `labels` 提供「上一题」「下一题」和进度文案，[阅读区](../apps/web/src/features/reader/reading-pane.tsx)通过 `aria-label` 指定「教材页码」或「教材小节」。两个场景共用同一套 props。[Pager 调用示例](../packages/ui/src/pages/examples/pager.tsx)
 
+教材阅读需要按住箭头连续翻页，练习区保留逐题确认。参考 [Chakra UI 的 spinOnPress](https://chakra-ui.com/docs/components/number-input) 和 [Mantine 的长按步进](https://mantine.dev/core/number-input/#incrementdecrement-on-hold)，`Pager` 用可选布尔属性 `repeatOnHold` 控制是否连翻，默认关闭。组件统一管理起始延迟和重复间隔，调用方仍通过 `page` 确认当前页码。
+
 ### 常用 Prop 与取值命名规范
 
 设计组件接口时，把能独立变化的视觉与布局维度拆到固定 prop 上，全仓库共用同一套词表，不把形状、尺寸、方向或页面位置混写进 `variant`。

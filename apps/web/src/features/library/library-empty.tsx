@@ -34,7 +34,7 @@ export function LibraryEmpty({ importButton }: { importButton: Ref<HTMLButtonEle
         </ImportDialog>
 
         <p className="text-muted-foreground text-xxs mt-3 leading-relaxed font-normal">
-          教材支持文字版 PDF、DOCX、EPUB 和 TXT
+          教材支持 PDF（含扫描版）、DOCX、EPUB 和 TXT
         </p>
       </div>
     </section>

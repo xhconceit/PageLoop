@@ -142,6 +142,111 @@ fn draft(storage: &Storage) -> Value {
 }
 
 #[test]
+fn pdf_area_and_text_notes_survive_export_edit_and_two_rollbacks() {
+    use crate::storage::{
+        assets,
+        publication::{Backups, Choice},
+    };
+
+    const PDF: &[u8] = include_bytes!("../../../../examples/路由选择入门.pdf");
+    let output = tempdir().unwrap();
+    let (snapshot, archive) = {
+        let source = tempdir().unwrap();
+        let storage = Storage::managed(&source.path().join("active")).unwrap();
+        let mut request = initial();
+        let digest = assets::hash(PDF);
+        request["assets"][0] = json!({"digest":digest,"base64":BASE64_STANDARD.encode(PDF)});
+        for item in request["upserts"].as_array_mut().unwrap() {
+            item["book"] = json!({"fileName":"路由选择入门.pdf","digest":digest});
+        }
+        request["upserts"][0]["progress"] = json!({
+            "version":2,"selectedSectionIndex":1,
+            "marks":{"1":{"highlight":[{"start":4,"end":10}],"underline":[]}},
+            "notes":[
+                {"sectionIndex":1,"range":null,"content":"整页笔记"},
+                {"sectionIndex":1,"range":{"start":4,"end":10},"content":"最长前缀匹配"},
+                {"sectionIndex":1,"range":null,"area":{"left":0,"top":100,"right":3400,"bottom":4000},"content":"图示"}
+            ],
+            "practice":{"pages":{},"answers":{
+                "1":{"draft":"","submitted":"没有更具体的路由匹配目的地址时","result":"correct","retrying":false},
+                "2":{"draft":"","submitted":"选 /16，因为它覆盖的地址更多","result":"incorrect","retrying":false}
+            }}
+        });
+        request["upserts"][1]["progress"]["practice"]["answers"]["1"] =
+            json!({"draft":"另一份草稿","submitted":null,"result":null,"retrying":false});
+        assert_eq!(save(&storage, &request), Ok(1));
+        let snapshot = storage.load_library().unwrap();
+        let jobs = Backups::default();
+        let Some(Choice::Operation(id)) = jobs
+            .choose(&storage, || Some(output.path().to_owned()))
+            .unwrap()
+        else {
+            panic!("未取得导出授权");
+        };
+        let preview = jobs
+            .prepare(&storage, &id, &snapshot.generation, 1)
+            .unwrap();
+        assert_eq!(jobs.library(&id).unwrap(), json!(snapshot));
+        for digest in snapshot.referenced_digests() {
+            let bytes = BASE64_STANDARD
+                .decode(jobs.asset(&id, digest).unwrap())
+                .unwrap();
+            assert_eq!(assets::hash(&bytes), digest);
+        }
+        assert_eq!(jobs.publish(&storage, &id), Ok(preview.clone()));
+        let metadata = json!(preview);
+        assert_eq!(metadata["objectCount"], 2);
+        let archive = output.path().join(metadata["fileName"].as_str().unwrap());
+        (snapshot, archive)
+    };
+    // 恢复只可使用库外的 ZIP。源库的目录、连接和原件此时均已释放。
+    let bytes = fs::read(&archive).unwrap();
+    let target = tempdir().unwrap();
+    let path = target.path().join("active");
+    let empty = Storage::managed(&path).unwrap().load_library().unwrap();
+    let old_db = fs::read(path.join("pageloop.db")).unwrap();
+    let mut app = Maintenance::default();
+    let id = app
+        .choose(&path, || Some(archive.clone()))
+        .unwrap()
+        .unwrap();
+    let preview = review(&mut app, &path, &id);
+    assert_eq!(preview.source.sha256, assets::hash(&bytes));
+    assert_ne!(preview.generation, snapshot.generation);
+    let receipt = switch(&mut app, &path, &id, &preview).unwrap();
+    let restored = acknowledge(&path, &receipt);
+    assert_eq!(
+        restored.load_library().unwrap().materials,
+        snapshot.materials
+    );
+    let mut edit = draft(&restored);
+    edit["upserts"] = json!(snapshot.materials);
+    edit["upserts"][1]["progress"]["notes"][2]["content"] = json!("编辑后的图示");
+    assert_eq!(save(&restored, &edit), Ok(1));
+    drop(restored);
+    let edited = Storage::managed(&path).unwrap().load_library().unwrap();
+    assert_eq!(edited.generation, receipt.generation);
+    assert_eq!(edited.revision, 1);
+    assert_eq!(json!(edited.materials), edit["upserts"]);
+
+    // 先回到空库，再从保留的已编辑版本重建，旧代及备份都不应被修改。
+    for prior in [&empty, &edited] {
+        let id = app.rollback(&path, &prior.generation).unwrap();
+        let review = review(&mut app, &path, &id);
+        let rollback = switch(&mut app, &path, &id, &review).unwrap();
+        assert_ne!(rollback.generation, prior.generation);
+        drop(acknowledge(&path, &rollback));
+        let reopened = Storage::managed(&path).unwrap().load_library().unwrap();
+        assert_eq!(reopened.generation, rollback.generation);
+        assert_eq!(reopened.revision, 0);
+        assert_eq!(reopened.next_material_id, 3);
+        assert_eq!(reopened.materials, prior.materials);
+    }
+    assert_eq!(fs::read(path.join("pageloop.db")).unwrap(), old_db);
+    assert_eq!(fs::read(archive).unwrap(), bytes);
+}
+
+#[test]
 fn restore_edit_replay_and_rollback_always_fork_a_new_generation() {
     let (_dir, path) = setup();
     let old = Storage::managed(&path).unwrap();

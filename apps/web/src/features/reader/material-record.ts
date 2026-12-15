@@ -1,6 +1,6 @@
 import type { StoredFile, StoredMaterial } from "@pageloop/storage";
 import { type ImportedQuiz, readBook, readQuiz } from "../import/prepare-import";
-import { readProgress } from "./material-progress";
+import { progressVersion, readProgress } from "./material-progress";
 import type { LibraryMaterial } from "./reader-store";
 
 type Previous = { material: LibraryMaterial; record: StoredMaterial };
@@ -42,7 +42,13 @@ export async function encodeMaterial(
     throw new Error("教材原件缺失，请重新导入教材。");
   }
   // 与恢复使用同一套校验，避免用下次启动无法读取的记录替换有效版本。
-  const progress = { version: 1, selectedSectionIndex, practice, marks, notes };
+  const progress = {
+    version: progressVersion(notes),
+    selectedSectionIndex,
+    practice,
+    marks,
+    notes,
+  };
   readProgress(progress, book, quiz?.questions ?? []);
   // 阅读、作答和写笔记不会更改原件。恢复后直接复用已校验的摘要，避免重新读取整个文件。
   const saved = previous?.material.id === id && previous.record.id === id ? previous : undefined;

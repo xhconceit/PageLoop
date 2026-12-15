@@ -9,11 +9,21 @@ import {
 } from "@pageloop/ui/components/dialog";
 import { Icon } from "@pageloop/ui/components/icon";
 import { useRef } from "react";
+import { PdfClip } from "../notes/pdf-clip";
+import { pageUnits, targetKey } from "./pdf-area";
+import type { Clip } from "./pdf-document";
 import type { ReadingNote } from "./reader-store";
-import type { TextRange } from "./text-marks";
 
 type EditNote = (note: ReadingNote, trigger: HTMLButtonElement) => void;
-type Entry = { note: ReadingNote; quote: string; range: TextRange; y: number; key: string };
+type Entry = {
+  note: ReadingNote;
+  clip?: Clip | undefined;
+  quote: string;
+  start: number;
+  end: number;
+  y: number;
+  key: string;
+};
 type Group = { top: number; entries: [Entry, ...Entry[]] };
 
 // 只缩放摘录落点。缩小原页时，相邻行放不下两个按钮也共用同一个入口。
@@ -37,10 +47,27 @@ export function pdfNoteMargin(
   notes: ReadingNote[],
   sectionIndex: number,
   edit: EditNote,
+  file: Blob | undefined,
 ) {
   const entries: Entry[] = [];
   for (const note of notes) {
-    if (note.sectionIndex !== sectionIndex || !note.range) {
+    if (note.sectionIndex !== sectionIndex) {
+      continue;
+    }
+    if (note.area) {
+      const { top, bottom } = note.area;
+      entries.push({
+        note,
+        quote: "图片摘录",
+        clip: file ? { file, pageNumber: sectionIndex + 1, area: note.area } : undefined,
+        start: top,
+        end: bottom,
+        y: ((top + bottom) * layout.height) / (2 * pageUnits),
+        key: targetKey(note.area),
+      });
+      continue;
+    }
+    if (!note.range) {
       continue;
     }
     const { start, end } = note.range;
@@ -50,7 +77,8 @@ export function pdfNoteMargin(
       entries.push({
         note,
         quote: body.slice(start, end),
-        range: note.range,
+        start,
+        end,
         y,
         key: `${start}-${end}`,
       });
@@ -97,7 +125,8 @@ function MarginButton({ top, entries, edit }: Group & { edit: EditNote }) {
     return button;
   }
   const ordered = entries.toSorted(
-    ({ range: a }, { range: b }) => a.start - b.start || a.end - b.end,
+    (a, b) =>
+      a.start - b.start || (a.note.area?.left ?? 0) - (b.note.area?.left ?? 0) || a.end - b.end,
   );
   return (
     <Dialog>
@@ -117,7 +146,7 @@ function MarginButton({ top, entries, edit }: Group & { edit: EditNote }) {
       >
         <DialogTitle>选择摘录笔记</DialogTitle>
         <ol className="space-y-2">
-          {ordered.map(({ key, quote, note }) => (
+          {ordered.map(({ key, quote, note, clip }, index) => (
             <li key={key}>
               <DialogClose asChild>
                 <Button
@@ -130,8 +159,12 @@ function MarginButton({ top, entries, edit }: Group & { edit: EditNote }) {
                 >
                   <span className="border-brand-accent text-muted-foreground line-clamp-2 border-l-2 pl-2">
                     {quote}
+                    {clip ? ` ${index + 1}` : null}
                   </span>
-                  <span className="line-clamp-2 text-sm">{note.content}</span>
+                  {clip ? <PdfClip clip={clip} /> : null}
+                  {note.content ? (
+                    <span className="line-clamp-2 text-sm">{note.content}</span>
+                  ) : null}
                 </Button>
               </DialogClose>
             </li>

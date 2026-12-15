@@ -76,10 +76,35 @@ struct Marks {
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Note {
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::unwrap_or_skip"
+    )]
+    area: Option<PdfArea>,
     content: String,
     #[serde(deserialize_with = "Option::deserialize")]
     range: Option<TextRange>,
     section_index: i64,
+}
+
+// 使用旋转后页面的万分比，避免缩放和平台浮点舍入改变笔记位置及保存指纹。
+#[derive(Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+struct PdfArea {
+    bottom: u16,
+    left: u16,
+    right: u16,
+    top: u16,
+}
+
+impl PdfArea {
+    fn valid(&self) -> bool {
+        self.left < self.right
+            && self.right <= 10_000
+            && self.top < self.bottom
+            && self.bottom <= 10_000
+    }
 }
 
 #[derive(Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
@@ -157,7 +182,11 @@ impl Progress {
 
     // 教材长度、题号对应的题型及各轮判分由前端使用正式解析结果核对。
     pub(super) fn supported(&self) -> bool {
-        self.version == VERSION
+        self.version == if self.has_areas() { 2 } else { VERSION }
+    }
+
+    pub(super) fn has_areas(&self) -> bool {
+        self.notes.iter().any(|note| note.area.is_some())
     }
 
     pub(super) fn validate(&self, has_quiz: bool) -> Result<(), String> {
@@ -189,8 +218,11 @@ impl Progress {
         for note in &self.notes {
             if !(0..=MAX_SAFE_INTEGER).contains(&note.section_index)
                 || !note.range.as_ref().is_none_or(TextRange::valid)
-                || is_blank(&note.content)
-                || !positions.insert((note.section_index, &note.range))
+                || match &note.area {
+                    Some(area) => !area.valid() || note.range.is_some(),
+                    None => is_blank(&note.content),
+                }
+                || !positions.insert((note.section_index, &note.range, &note.area))
             {
                 return Err("笔记内容或位置无效，请检查资料库。".into());
             }
@@ -226,6 +258,37 @@ mod tests {
         assert_eq!(
             serde_json::to_vec(&progress).unwrap(),
             serde_json::to_vec(&raw).unwrap()
+        );
+    }
+
+    #[test]
+    fn area_notes_have_separate_positions_and_require_version_two() {
+        let area = json!({"left":0,"top":20,"right":9000,"bottom":10000});
+        let clip = json!({"sectionIndex":0,"range":null,"area":area,"content":""});
+        let mut progress = Progress::initial(0);
+        let notes = json!([clip, {"sectionIndex":0,"range":null,"content":"整页"}]);
+        progress.notes = serde_json::from_value(notes.clone()).unwrap();
+        assert!(progress.validate(false).is_err());
+        progress.version = 2;
+        assert_eq!(progress.validate(false), Ok(()));
+        assert_eq!(
+            serde_json::to_vec(&progress.notes).unwrap(),
+            serde_json::to_vec(&notes).unwrap()
+        );
+        for invalid in [
+            json!([clip, clip]),
+            json!([{"sectionIndex":0,"range":{"start":0,"end":1},"area":area,"content":"两个位置"}]),
+            json!([{"sectionIndex":0,"range":null,"area":{"left":0,"top":1,"right":0,"bottom":2},"content":""}]),
+            json!([{"sectionIndex":0,"range":null,"area":{"left":0,"top":1,"right":10,"bottom":10001},"content":""}]),
+        ] {
+            progress.notes = serde_json::from_value(invalid).unwrap();
+            assert!(progress.validate(false).is_err());
+        }
+        assert!(
+            serde_json::from_value::<Note>(
+                json!({"sectionIndex":0,"range":null,"area":null,"content":"整页"})
+            )
+            .is_err()
         );
     }
 

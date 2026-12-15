@@ -7,6 +7,7 @@ import {
   type PracticeSession,
   updateAnswer,
 } from "../practice/practice-session";
+import { isPdfArea, targetKey } from "./pdf-area";
 import type { LibraryMaterial, ReadingNote } from "./reader-store";
 import type { TextMarks, TextRange } from "./text-marks";
 
@@ -193,39 +194,62 @@ function readMarks(value: unknown, book: Textbook) {
   });
 }
 
+function readNote(note: unknown, book: Textbook): ReadingNote {
+  if (
+    !isRecord(note, ["sectionIndex", "range", "content", "area"]) ||
+    !isIndex(note.sectionIndex)
+  ) {
+    invalid("笔记位置");
+  }
+  const { sectionIndex, range, content, area } = note;
+  const section = book.sections[sectionIndex];
+  if (
+    !section ||
+    (range !== null && !isRange(range, section.body)) ||
+    typeof content !== "string" ||
+    (!("area" in note) && !content.trim())
+  ) {
+    invalid("笔记内容或摘录位置");
+  }
+
+  if ("area" in note) {
+    if (book.format !== "PDF" || range !== null || !isPdfArea(area)) {
+      invalid("图片摘录位置");
+    }
+    return { sectionIndex, range: null, area, content };
+  }
+  return { sectionIndex, range, content };
+}
+
 function readNotes(value: unknown, book: Textbook): ReadingNote[] {
   if (!Array.isArray(value)) {
     invalid("笔记");
   }
   const positions = new Set<string>();
   return value.map((note: unknown) => {
-    if (!isRecord(note, ["sectionIndex", "range", "content"]) || !isIndex(note.sectionIndex)) {
-      invalid("笔记位置");
-    }
-    const { sectionIndex, range, content } = note;
-    const section = book.sections[sectionIndex];
-    if (
-      !section ||
-      (range !== null && !isRange(range, section.body)) ||
-      typeof content !== "string" ||
-      !content.trim()
-    ) {
-      invalid("笔记内容或摘录位置");
-    }
-    const key = `${sectionIndex}:${range?.start}:${range?.end}`;
+    const result = readNote(note, book);
+    const key = `${result.sectionIndex}:${targetKey(result.area ?? result.range)}`;
     if (positions.has(key)) {
       invalid("重复笔记");
     }
     positions.add(key);
-    return { sectionIndex, range, content };
+    return result;
   });
+}
+
+export function progressVersion(notes: ReadingNote[]) {
+  return notes.some((note) => note.area) ? 2 : 1;
 }
 
 export function readProgress(value: unknown, book: Textbook, questions: QuizQuestion[]): Progress {
   if (
     !isRecord(value, ["version", "selectedSectionIndex", "practice", "marks", "notes"]) ||
-    value.version !== 1
+    (value.version !== 1 && value.version !== 2)
   ) {
+    invalid("版本");
+  }
+  const notes = readNotes(value.notes, book);
+  if (value.version !== progressVersion(notes)) {
     invalid("版本");
   }
   const { selectedSectionIndex } = value;
@@ -236,6 +260,6 @@ export function readProgress(value: unknown, book: Textbook, questions: QuizQues
     selectedSectionIndex,
     practice: readPractice(value.practice, questions),
     marks: readMarks(value.marks, book),
-    notes: readNotes(value.notes, book),
+    notes,
   };
 }

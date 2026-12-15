@@ -101,7 +101,7 @@ export function useReadingNavigation({
     }
     if (note) {
       visitNote(note);
-      focusAfterNavigation(() => reader.current?.locate(note.range));
+      focusAfterNavigation(() => reader.current?.locate(note.area ?? note.range));
       return;
     }
     if (target) {

@@ -2,10 +2,16 @@ import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { type Ref, useImperativeHandle } from "react";
 import { useListFocus } from "../../hooks/use-list-focus";
-import { type LibraryMaterial, type ReadingNote, sourceLabel } from "../reader/reader-store";
+import {
+  type LibraryMaterial,
+  noteKey,
+  type ReadingNote,
+  sourceLabel,
+} from "../reader/reader-store";
 import { retainScrollPosition } from "../reader/retain-scroll-position";
 import { studyEmpty, studyPanel, studyScroll } from "../reader/study-styles";
 import type { NoteRequest } from "./note-dialog";
+import { PdfClip } from "./pdf-clip";
 
 type NotesPanelProps = {
   ref: Ref<NotesHandle>;
@@ -20,10 +26,6 @@ type NotesPanelProps = {
 export type NotesHandle = {
   focusEditor: (note?: ReadingNote) => boolean;
 };
-
-function noteKey(note: ReadingNote) {
-  return `${note.sectionIndex}-${note.range?.start}-${note.range?.end}`;
-}
 
 function noteScope({ materialName, book, notes }: NotesPanelProps["material"]) {
   // 笔记始终来自整本教材。只有全部笔记同属一章时才显示章号。
@@ -130,10 +132,12 @@ function NoteItem({ ref, book, note, unit, onRead, onEdit }: ItemProps) {
     return null;
   }
   const location = sourceLabel(book, sectionIndex);
+  const kind = range ? "原文批注" : `整${unit}笔记`;
+  const label = note.area ? "图片摘录" : kind;
   return (
     <li className="space-y-2 py-3.5 wrap-anywhere">
       <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-x-2 text-xs font-normal">
-        <span className="font-medium sm:hidden">{range ? "原文批注" : `整${unit}笔记`}</span>
+        <span className="font-medium sm:hidden">{label}</span>
         <span className="order-last w-full sm:order-none sm:w-auto sm:min-w-0 sm:flex-1">
           {location === section.title ? location : `${location} · ${section.title}`}
         </span>
@@ -165,7 +169,12 @@ function NoteItem({ ref, book, note, unit, onRead, onEdit }: ItemProps) {
           {section.body.slice(range.start, range.end)}
         </blockquote>
       ) : null}
-      <p className="text-md leading-loose whitespace-pre-wrap">{content}</p>
+      {note.area && book.originalFile ? (
+        <PdfClip
+          clip={{ file: book.originalFile, area: note.area, pageNumber: sectionIndex + 1 }}
+        />
+      ) : null}
+      {content ? <p className="text-md leading-loose whitespace-pre-wrap">{content}</p> : null}
     </li>
   );
 }
@@ -176,13 +185,13 @@ type EmptyProps = Pick<NotesPanelProps, "onEdit" | "onReturn"> & {
 };
 
 function EmptyNotes({ ref, unit, onEdit, onReturn }: EmptyProps) {
+  const textHelp = onReturn ? "回到教材后，选中原文即可添加批注。" : "选中教材文字即可添加批注。";
+  const help = unit === "页" ? "可用「框选」摘录图片，或选中文字添加批注。" : textHelp;
   return (
     <div className={`${studyEmpty} text-center`}>
       <Icon name="pencil-line" size="xl" />
       <p>还没有读书笔记</p>
-      <p className="text-xs font-normal">
-        {onReturn ? "回到教材后，选中原文即可添加批注。" : "选中教材文字即可添加批注。"}
-      </p>
+      <p className="text-xs font-normal">{help}</p>
       <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
         <Button
           ref={ref}

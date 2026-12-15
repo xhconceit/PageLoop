@@ -3,8 +3,10 @@ import type { Textbook } from "@pageloop/reader";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Pager } from "@pageloop/ui/components/pager";
+import { cn } from "@pageloop/ui/lib/utils";
 import { type FocusEventHandler, type Ref, useCallback, useRef, useState } from "react";
 import type { NoteRequest } from "../notes/note-dialog";
+import { PdfAreas } from "./pdf-areas";
 import {
   currentNote,
   emptyMarks,
@@ -16,10 +18,13 @@ import { ReadingText } from "./reading-text";
 import { initialSize, ReadingToolbar } from "./reading-toolbar";
 import { readingGutter, studyScroll } from "./study-styles";
 import type { TextRange } from "./text-marks";
+import { usePageSwipe } from "./use-page-swipe";
+import type { PdfDisplay } from "./use-pdf-display";
 import { usePdfPage } from "./use-pdf-page";
 import { type ReadingHandle, useReadingSource } from "./use-reading-source";
 
 type ReadingProps = {
+  pdfDisplay: PdfDisplay | undefined;
   material: Pick<LibraryMaterial, "book" | "selectedSectionIndex">;
   section: Textbook["sections"][number];
   ref: Ref<ReadingHandle>;
@@ -32,7 +37,27 @@ type ReadingProps = {
   onOpenNote: (request: NoteRequest) => void;
 };
 
+function useReadingView(
+  { book, selectedSectionIndex }: ReadingProps["material"],
+  display: PdfDisplay | undefined,
+) {
+  const original = display !== undefined && display.mode !== "text";
+  const pageView = usePdfPage(
+    display ? book.originalFile : undefined,
+    original ? selectedSectionIndex + 1 : undefined,
+  );
+  const [font, setFont] = useState(() => initialSize(false));
+  const [zoom, setZoom] = useState(() => initialSize(true));
+  return {
+    original,
+    pageView,
+    size: original ? zoom : font,
+    onSizeChange: original ? setZoom : setFont,
+  };
+}
+
 export function ReadingPane({
+  pdfDisplay,
   material,
   section,
   ref,
@@ -48,23 +73,26 @@ export function ReadingPane({
   const notes = useReaderStore((state) => state.materials[0]?.notes);
   const marks = useReaderStore((state) => state.materials[0]?.marks[index] ?? emptyMarks);
   const noteSource = { notes: notes ?? [], selectedSectionIndex: index };
-  const pdf = book.format === "PDF";
-  const pageView = usePdfPage(pdf ? book.originalFile : undefined, index + 1);
+  const pdf = Boolean(pdfDisplay);
+  const { original, pageView, size, onSizeChange } = useReadingView(material, pdfDisplay);
+  const fullPage = pdfDisplay?.mode === "fit";
   const unit = pdf ? "页" : "节";
-  const parentNumber = section.title.match(/^(\d+(?:\.\d+)+)\.\d+\s/)?.[1];
-  const parent = parentNumber
-    ? book.sections.findLast(
-        (item, i) => i < index && item.title.split(/\s/, 1)[0] === parentNumber,
-      )
-    : undefined;
   const selectSection = useReaderStore((state) => state.selectSection);
-  const [size, setSize] = useState(() => initialSize(pdf));
+  const [pdfTools, setPdfTools] = useState<HTMLSpanElement | null>(null);
   const noteButton = useRef<HTMLButtonElement>(null);
   const { connectText, textRef, passage, notice, locate } = useReadingSource(
     ref,
     section.body,
     pageView,
   );
+  const swipe = usePageSwipe(textRef, {
+    mode: pdfDisplay?.mode,
+    size,
+    editingNote,
+    index,
+    total: book.sections.length,
+    selectSection,
+  });
 
   const editNote = useCallback(
     (note: ReadingNote, trigger: HTMLButtonElement) => {
@@ -93,40 +121,44 @@ export function ReadingPane({
     >
       <ReadingToolbar
         material={material}
+        pdfDisplay={pdfDisplay}
         size={size}
-        onSizeChange={setSize}
+        onSizeChange={onSizeChange}
+        pdfTools={setPdfTools}
         onSectionStart={() => locate()}
       />
       <section
-        key={section.startLine}
+        key={`${section.startLine}-${original ? "page" : "text"}`}
         ref={connectText}
         aria-label="教材正文"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: 教材独立滚动，需要允许键盘聚焦后翻阅。
         tabIndex={0}
-        className={`${studyScroll} ${readingGutter} relative min-h-0 flex-1 overflow-y-auto overscroll-contain has-data-pdf-margin:pe-10`}
+        className={cn(
+          studyScroll,
+          readingGutter,
+          "relative min-h-0 flex-1 overflow-y-auto overscroll-contain has-data-pdf-margin:pe-10",
+          swipe && "touch-pan-y touch-pinch-zoom",
+        )}
       >
         <article
           aria-labelledby="section-title"
-          className={pdf ? "py-4" : "mx-auto max-w-2xl pt-5 pb-8 wrap-anywhere"}
+          className={cn(
+            original ? "py-4" : "mx-auto max-w-2xl pt-5 pb-8 wrap-anywhere",
+            fullPage && "h-full",
+          )}
         >
-          {!pdf ? (
-            <p className="text-muted-foreground text-xs font-normal tabular-nums">
-              {parent?.title ?? `第 ${index + 1} 节`}
-            </p>
-          ) : null}
-          <h1
-            id="section-title"
-            className={
-              pdf
-                ? "sr-only"
-                : "mt-1.5 mb-2.5 font-serif text-2xl leading-snug font-semibold tracking-wide text-balance"
-            }
-          >
-            {section.title}
-          </h1>
+          <ReadingHeading material={material} section={section} />
           <ReadingText
             pdf={pageView}
+            pdfDisplay={pdfDisplay}
             body={section.body}
+            images={section.images}
+            originalFile={book.originalFile}
+            pdfOverlay={
+              original && pdfTools ? (
+                <PdfAreas toolbar={pdfTools} material={noteSource} onOpenNote={onOpenNote} />
+              ) : null
+            }
             marks={marks}
             material={noteSource}
             onEditNote={editNote}
@@ -163,6 +195,7 @@ export function ReadingPane({
           </Button>
         </div>
         <Pager
+          repeatOnHold
           aria-label={pdf ? "教材页码" : "教材小节"}
           className="**:data-[slot=button]:bg-practice-surface text-md shrink-0 **:data-[slot=button]:size-8.5 @max-sm:gap-1 @max-sm:text-xs @max-sm:leading-loose @max-sm:font-normal @max-sm:**:data-[slot=button]:size-7"
           page={index + 1}
@@ -184,6 +217,36 @@ export function ReadingPane({
         </div>
       </footer>
     </section>
+  );
+}
+
+function ReadingHeading({ material, section }: Pick<ReadingProps, "material" | "section">) {
+  const { book, selectedSectionIndex: index } = material;
+  const pdf = book.format === "PDF";
+  const parentNumber = section.title.match(/^(\d+(?:\.\d+)+)\.\d+\s/)?.[1];
+  const parent = parentNumber
+    ? book.sections.findLast(
+        (item, i) => i < index && item.title.split(/\s/, 1)[0] === parentNumber,
+      )
+    : undefined;
+  return (
+    <>
+      {!pdf ? (
+        <p className="text-muted-foreground text-xs font-normal tabular-nums">
+          {parent?.title ?? `第 ${index + 1} 节`}
+        </p>
+      ) : null}
+      <h1
+        id="section-title"
+        className={
+          pdf
+            ? "sr-only"
+            : "mt-1.5 mb-2.5 font-serif text-2xl leading-snug font-semibold tracking-wide text-balance"
+        }
+      >
+        {section.title}
+      </h1>
+    </>
   );
 }
 

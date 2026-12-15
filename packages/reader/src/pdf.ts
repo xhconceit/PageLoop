@@ -52,10 +52,35 @@ function pageText(content: Content) {
   return body;
 }
 
-async function readPage(pdf: PDFDocumentProxy, number: number) {
+async function textLayer(page: PDFPageProxy) {
+  try {
+    return await page.getTextContent();
+  } catch (cause) {
+    if (
+      cause instanceof Error &&
+      ["PasswordException", "InvalidPDFException", "AbortException"].includes(cause.name)
+    ) {
+      throw cause;
+    }
+    return null;
+  }
+}
+
+async function readPage(pdf: PDFDocumentProxy, number: number, signal?: AbortSignal) {
   const page = await pdf.getPage(number);
-  const body = pageText(await page.getTextContent());
-  page.cleanup();
+  let body = "";
+  try {
+    const content = await textLayer(page);
+    if (content) {
+      body = pageText(content);
+    } else {
+      // 仅在文字提取报错时检查原页绘制指令，正常的扫描页无需在导入时解码图片。
+      signal?.throwIfAborted();
+      await page.getOperatorList();
+    }
+  } finally {
+    page.cleanup();
+  }
   const label = `第 ${number} 页`;
   const headings = body
     .split("\n")
@@ -94,7 +119,7 @@ export async function parsePdf(
     for (let number = 1; number <= pdf.numPages; number++) {
       signal?.throwIfAborted();
       // biome-ignore lint/performance/noAwaitInLoops: 逐页释放资源，避免同时解码整本教材的字体、图像和正文。
-      sections.push(await readPage(pdf, number));
+      sections.push(await readPage(pdf, number, signal));
     }
   } catch (cause) {
     signal?.throwIfAborted();
@@ -105,15 +130,20 @@ export async function parsePdf(
   } finally {
     await task.destroy();
   }
-  if (!sections.some(({ body }) => body.trim())) {
-    throw new Error("PDF 中没有可提取的文字，请导入文字版 PDF。");
+  signal?.throwIfAborted();
+  if (!sections.length) {
+    throw new Error("PDF 中没有页面，请选择包含页面的文件。");
   }
   return { title, ...(author ? { author } : {}), sections };
 }
 
 export async function pdfPageLayout(page: PDFPageProxy) {
   const viewport = page.getViewport({ scale: 1 });
-  const content = await page.getTextContent();
+  const content = await textLayer(page);
+  const sheet = { page, width: viewport.width, height: viewport.height };
+  if (!content?.items.length) {
+    return { ...sheet, runs: [] };
+  }
   const context = document.createElement("canvas").getContext("2d");
   if (!context) {
     throw new Error("当前环境不支持绘制 PDF。");
@@ -156,7 +186,7 @@ export async function pdfPageLayout(page: PDFPageProxy) {
       },
     });
   }
-  return { page, width: viewport.width, height: viewport.height, runs };
+  return { ...sheet, runs };
 }
 
 export type PdfLayout = Awaited<ReturnType<typeof pdfPageLayout>>;

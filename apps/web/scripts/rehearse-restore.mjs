@@ -24,16 +24,16 @@ async function pack(sourceRevision, nextMaterialId, books = []) {
     objects.set(key, bytes);
     return { fileName, digest: key };
   }
-  const materials = books.map(({ id, format, quiz, index, answers = {} }) => ({
+  const materials = books.map(({ id, format, quiz, index, answers = {}, notes = [] }) => ({
     id,
     materialName: "路由选择入门",
     book: source(format),
     quiz: quiz ? source("json") : null,
     progress: {
-      version: 1,
+      version: notes.some((note) => note.area) ? 2 : 1,
       selectedSectionIndex: index,
       marks: {},
-      notes: [],
+      notes,
       practice: { answers, pages: {} },
     },
   }));
@@ -212,6 +212,21 @@ const formats = [
   },
 ];
 await accept("四种格式、共享题库和多轮作答", await pack(20, 11, formats));
+const clip = {
+  sectionIndex: 1,
+  range: null,
+  area: { left: 0, top: 900, right: 10000, bottom: 8500 },
+  content: "",
+};
+const illustrated = {
+  ...formats[3],
+  notes: [clip, { sectionIndex: 1, range: null, content: "整页" }],
+};
+await accept("PDF 图片摘录和整页笔记", await pack(21, 11, formats.with(3, illustrated)));
+await reject(
+  "图片摘录页码越界",
+  await pack(22, 11, [{ ...illustrated, notes: [{ ...clip, sectionIndex: 2 }] }]),
+);
 const shared = fixture("valid");
 await accept("同名书共享教材和题库", shared);
 await accept("重复选择同一备份", shared);

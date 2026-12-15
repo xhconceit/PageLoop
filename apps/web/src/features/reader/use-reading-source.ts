@@ -7,15 +7,15 @@ import {
   useRef,
   useState,
 } from "react";
+import type { NoteTarget } from "./pdf-area";
 import { questionSource } from "./question-source";
 import { locateSource } from "./reading-source";
 import { retainScrollPosition } from "./retain-scroll-position";
-import type { TextRange } from "./text-marks";
 import type { PageView } from "./use-pdf-page";
 
 export type ReadingHandle = {
   focus: () => void;
-  locate: (range?: TextRange | null) => void;
+  locate: (range?: NoteTarget) => void;
   locateQuestion: (question: QuizQuestion) => void;
 };
 
@@ -27,7 +27,7 @@ export function useReadingSource(
   const pdf = page !== undefined;
   const passage = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLElement>(null);
-  const pending = useRef<TextRange | null>(null);
+  const pending = useRef<NoteTarget>(null);
   const position = useRef({ top: 0 });
   const [notice, setNotice] = useState<string | null>(null);
   const clearSource = useRef<(() => void) | undefined>(undefined);
@@ -46,7 +46,7 @@ export function useReadingSource(
     [pdf],
   );
 
-  const locate = useCallback((range?: TextRange | null) => {
+  const locate = useCallback((range?: NoteTarget) => {
     clearSource.current?.();
     setNotice(null);
     const scroll = textRef.current;

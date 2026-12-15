@@ -166,6 +166,9 @@ impl StoredMaterial {
         if let Some(quiz) = &self.quiz {
             quiz.validate(&["json"])?;
         }
+        if self.progress.has_areas() {
+            self.book.validate(&["pdf"])?;
+        }
         self.progress.validate(self.quiz.is_some())
     }
 

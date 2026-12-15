@@ -34,7 +34,14 @@ const pagerProps: readonly PropRow[] = [
     name: "onPageChange",
     type: "(page: number) => void",
     required: "是",
-    description: "点击上一页或下一页按钮时的回调，传入目标页码",
+    description: "请求翻页时的回调，每次传入目标页码",
+  },
+  {
+    name: "repeatOnHold",
+    type: "boolean",
+    required: "否",
+    defaultValue: <code>false</code>,
+    description: "按住箭头连续翻页，松开、移出或到达首尾时停止。单击仍翻一页。",
   },
   {
     name: "labels",
@@ -90,9 +97,10 @@ export function PagerExamples() {
           <Pager aria-label="默认分页" page={page} total={5} onPageChange={setPage} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <span className="text-muted-foreground">自定义文案</span>
+          <span className="text-muted-foreground">自定义文案 · 按住连翻</span>
           <Pager
             aria-label="自定义文案分页"
+            repeatOnHold
             page={itemPage}
             total={5}
             labels={itemLabels}

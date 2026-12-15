@@ -12,14 +12,18 @@ import { Icon } from "@pageloop/ui/components/icon";
 import { Textarea } from "@pageloop/ui/components/textarea";
 import { cn } from "@pageloop/ui/lib/utils";
 import { type Ref, useId, useRef, useState } from "react";
+import type { PdfArea } from "../reader/pdf-area";
+import type { Clip } from "../reader/pdf-document";
 import { useStorageState } from "../reader/persistence";
 import { type LibraryMaterial, type ReadingNote, useReaderStore } from "../reader/reader-store";
 import { studyScroll } from "../reader/study-styles";
 import type { TextRange } from "../reader/text-marks";
+import { PdfClip, RecognizeClip } from "./pdf-clip";
 
 export type NoteRequest = { trigger: HTMLElement | null } & (
-  | { note: ReadingNote; range?: never }
-  | { range: TextRange | null; note?: never }
+  | { note: ReadingNote; range?: never; area?: never }
+  | { note?: never; range: null; area: PdfArea }
+  | { range: TextRange | null; note?: never; area?: never }
 );
 
 type NoteDialogProps = {
@@ -28,12 +32,22 @@ type NoteDialogProps = {
   onClose: () => void;
 };
 
-export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
+function noteSource(material: NoteDialogProps["material"], request: NoteRequest) {
   const { note } = request;
   const range = note ? note.range : request.range;
-  const source = material.book.sections[note?.sectionIndex ?? material.selectedSectionIndex];
+  const index = note?.sectionIndex ?? material.selectedSectionIndex;
+  const area = note?.area ?? request.area;
+  const file = material.book.originalFile;
+  const clip = area && file ? { file, area, pageNumber: index + 1 } : undefined;
+  const source = material.book.sections[index];
   const title = source?.title;
   const quote = range && source?.body.slice(range.start, range.end);
+  const heading = note ? "编辑笔记" : "添加笔记";
+  return { clip, title, quote, heading: clip ? "图片摘录" : heading };
+}
+
+export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
+  const { clip, title, quote, heading } = noteSource(material, request);
   const quoteId = useId();
   const [expanded, setExpanded] = useState(true);
   const [open, setOpen] = useState(true);
@@ -57,7 +71,7 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
       >
         <DialogHeader className="shrink-0">
           <div className="flex items-center gap-2">
-            <DialogTitle className="mr-auto text-xl">{note ? "编辑笔记" : "添加笔记"}</DialogTitle>
+            <DialogTitle className="mr-auto text-xl">{heading}</DialogTitle>
             {quote ? (
               <Button
                 type="button"
@@ -106,30 +120,38 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
             {quote}
           </blockquote>
         ) : null}
-        <NoteForm ref={input} open={open} request={request} onSave={() => setOpen(false)} />
+        {clip ? <PdfClip clip={clip} /> : null}
+        <NoteForm
+          clip={clip}
+          ref={input}
+          open={open}
+          request={request}
+          onSave={() => setOpen(false)}
+        />
       </DialogContent>
     </Dialog>
   );
 }
 
 type FormProps = {
+  clip: Clip | undefined;
   ref: Ref<HTMLTextAreaElement>;
   open: boolean;
   request: NoteRequest;
   onSave: () => void;
 };
 
-function NoteForm({ ref, open, request, onSave }: FormProps) {
+function NoteForm({ ref, open, request, onSave, clip }: FormProps) {
   const browserOnly = useStorageState((state) => state.status.phase === "browser");
   const editNote = useReaderStore((state) => state.editNote);
   const saveNote = useReaderStore((state) => state.saveNote);
   const [content, setContent] = useState(request.note?.content ?? "");
   const value = content.trim();
-  const canSave = open && Boolean(value);
+  const canSave = open && Boolean(value || clip);
 
   return (
     <form
-      className="flex min-h-0 flex-col gap-4"
+      className={cn("flex min-h-0 flex-col gap-4", clip && "shrink-0 gap-3")}
       onSubmit={(event) => {
         event.preventDefault();
         if (!canSave) {
@@ -138,15 +160,21 @@ function NoteForm({ ref, open, request, onSave }: FormProps) {
         if (request.note) {
           editNote(request.note, value);
         } else {
-          saveNote(request.range, value);
+          saveNote(request.area ?? request.range, value);
         }
         onSave();
       }}
     >
+      {clip && open ? (
+        <RecognizeClip
+          clip={clip}
+          onText={(text) => setContent((draft) => (draft ? `${draft}\n${text}` : text))}
+        />
+      ) : null}
       <Textarea
         ref={ref}
         aria-label="笔记内容"
-        placeholder="写下你的理解、易错点或补充推导…"
+        placeholder={clip ? "可直接保存图片，也可以补充笔记…" : "写下你的理解、易错点或补充推导…"}
         minRows={3}
         maxRows={6}
         className="text-md min-h-16 rounded-lg px-3.5 py-3 leading-loose [@media(height<=24rem)]:py-1 [@media(height<=24rem)]:leading-6"
@@ -169,7 +197,7 @@ function NoteForm({ ref, open, request, onSave }: FormProps) {
             </Button>
           </DialogClose>
           <Button type="submit" shape="pill" className="h-11 px-4.5 text-sm" disabled={!canSave}>
-            保存笔记
+            {clip ? "保存摘录" : "保存笔记"}
           </Button>
         </div>
       </DialogFooter>

@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import type { Textbook } from "./index";
+import type { BookImage, Textbook } from "./index";
 
 type Format = "DOCX" | "EPUB";
 export type ArchiveOptions = { signal?: AbortSignal | undefined; purpose?: "backup" };
@@ -10,7 +10,7 @@ type StreamEntry = JSZip.JSZipObject & {
   internalStream(type: "uint8array"): JSZip.JSZipStreamHelper<Uint8Array>;
 };
 
-function supportsStream(entry: JSZip.JSZipObject): entry is StreamEntry {
+export function supportsStream(entry: JSZip.JSZipObject): entry is StreamEntry {
   return "internalStream" in entry && typeof entry.internalStream === "function";
 }
 
@@ -184,26 +184,71 @@ export async function openArchive(buffer: ArrayBuffer, format: Format, options?:
   return { xml, has: (path: string) => Boolean(zip.file(path)) };
 }
 
-export type Paragraph = { text: string; heading: boolean };
-export type Chapter = { title?: string; paragraphs: Paragraph[] };
+export type Paragraph = { text: string; heading: boolean; images: BookImage[] };
+export type Chapter = { title?: string; paragraphs: Paragraph[]; imageSpine?: boolean };
+
+type Section = Textbook["sections"][number];
+
+function insertImages(section: Section, images: BookImage[]) {
+  for (const image of images) {
+    section.images ??= [];
+    section.images.push({ ...image, offset: section.body.length + image.offset });
+  }
+}
+
+function appendParagraph(section: Section, { heading, images, text }: Paragraph) {
+  if (heading) {
+    insertImages(
+      section,
+      images.map((image) => ({ ...image, inline: false, offset: 0 })),
+    );
+    return;
+  }
+  if (section.body) {
+    section.body += "\n";
+  }
+  insertImages(section, images);
+  section.body += text;
+}
+
+function appendIllustrations(
+  section: Section | undefined,
+  images: BookImage[],
+  leading: BookImage[],
+) {
+  if (section) {
+    insertImages(section, images);
+    return;
+  }
+  for (const image of images) {
+    leading.push(image);
+  }
+}
 
 function appendChapter(
   sections: Textbook["sections"],
   chapter: Chapter,
   fallback: string,
   firstLine: number,
+  leading: BookImage[],
 ) {
   const intro = chapter.title || (chapter.paragraphs.some((p) => p.heading) ? "前言" : fallback);
   let current: Textbook["sections"][number] | undefined;
   let line = firstLine;
-  for (const { text, heading } of chapter.paragraphs) {
+  for (const paragraph of chapter.paragraphs) {
+    const { text, heading, images } = paragraph;
+    // 原本跳过的封面和纯图段落不新增行号或小节，保留原有题库关联和学习记录。
+    if (!text) {
+      appendIllustrations(current, images, leading);
+      continue;
+    }
     if (heading || !current) {
       current = { title: heading ? text : intro, body: "", startLine: line };
       sections.push(current);
+      insertImages(current, leading);
+      leading.length = 0;
     }
-    if (!heading) {
-      current.body += (current.body ? "\n" : "") + text;
-    }
+    appendParagraph(current, paragraph);
     line += text.split("\n").length;
   }
   return line;
@@ -218,12 +263,35 @@ export function reflowBook(
 ): Textbook {
   const sections: Textbook["sections"] = [];
   let line = firstLine;
-  for (const [index, chapter] of chapters.entries()) {
-    const fallback = chapters.length === 1 ? "正文" : `第 ${index + 1} 章`;
-    line = appendChapter(sections, chapter, fallback, line);
+  const leading: BookImage[] = [];
+  const count = chapters.filter((chapter) => !chapter.imageSpine).length;
+  let index = 0;
+  for (const chapter of chapters) {
+    if (!chapter.imageSpine) {
+      index++;
+    }
+    const fallback = count === 1 ? "正文" : `第 ${index} 章`;
+    line = appendChapter(sections, chapter, fallback, line, leading);
   }
-  if (!sections.some((section) => section.body)) {
-    throw new Error(`${format} 教材没有可读取的正文，请选择包含文字的文件。`);
+  const last = sections.at(-1);
+  if (last) {
+    insertImages(last, leading);
+  } else {
+    // 纯图教材没有旧文字锚点，每个图文档按阅读顺序单独翻阅。
+    for (const chapter of chapters) {
+      const images = chapter.paragraphs.flatMap((item) => item.images);
+      if (images.length) {
+        sections.push({
+          title: chapter.title || `第 ${sections.length + 1} 章`,
+          body: "",
+          startLine: line++,
+          images,
+        });
+      }
+    }
+  }
+  if (!sections.some((section) => section.body || section.images?.length)) {
+    throw new Error(`${format} 教材没有可读取的正文，请选择包含文字或插图的文件。`);
   }
   return author ? { title, author, sections } : { title, sections };
 }

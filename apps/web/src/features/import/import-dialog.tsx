@@ -159,7 +159,9 @@ function ImportPickers({
         saved={savedBooks}
         onSelect={(file) => void select({ book: file })}
         hint={
-          book ? `已识别 ${bookLength(book)} · 已生成${unit}目录` : "文字版 PDF、DOCX、EPUB 或 TXT"
+          book
+            ? `已识别 ${bookLength(book)} · 已生成${unit}目录`
+            : "PDF（含扫描版）、DOCX、EPUB 或 TXT"
         }
       />
       <FilePicker
@@ -192,7 +194,9 @@ function ImportPickers({
             查看题库格式示例
           </summary>
           {book?.format === "PDF" ? (
-            <p className="mt-2">PDF 题目的 section 可填页码（如「第 1 页」）或完整小节标题。</p>
+            <p className="mt-2">
+              PDF 题目的 section 可填页码（如「第 1 页」）或目录中的完整小节标题。扫描页请填页码。
+            </p>
           ) : null}
           <pre className="bg-practice-surface mt-2 rounded-sm p-3 font-mono wrap-anywhere whitespace-pre-wrap">
             {quizExample.trim()}

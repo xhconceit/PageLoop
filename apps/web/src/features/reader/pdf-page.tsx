@@ -1,32 +1,42 @@
 import type { PdfLayout } from "@pageloop/reader/pdf";
+import { cn } from "@pageloop/ui/lib/utils";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 type PageProps = {
   layout: PdfLayout;
-  zoom: number;
+  zoom: number | "fit";
+  night?: boolean;
   onError: () => void;
   children: ReactNode;
+  overlay?: ReactNode;
   margin: ((scale: number) => ReactNode) | null;
 };
 
-export function PdfPage({ layout, zoom, children, margin, onError }: PageProps) {
+export function PdfPage({ layout, zoom, night, children, overlay, margin, onError }: PageProps) {
   const stage = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const [scale, setScale] = useState(0);
   const { page } = layout;
-  const scale = (width * zoom) / layout.width;
 
   useLayoutEffect(() => {
     const element = stage.current;
     if (!element) {
       return;
     }
-    const measure = () => setWidth(element.clientWidth);
+    // 整页时容器已扣除阅读区留白和页边笔记宽度。画布、文字层和摘录共用同一比例。
+    const measure = () => {
+      const widthScale = element.clientWidth / layout.width;
+      setScale(
+        zoom === "fit"
+          ? Math.min(widthScale, element.clientHeight / layout.height)
+          : widthScale * zoom,
+      );
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [layout.width, layout.height, zoom]);
 
   useEffect(() => {
     const host = surface.current;
@@ -75,13 +85,17 @@ export function PdfPage({ layout, zoom, children, margin, onError }: PageProps) 
   );
 
   return (
-    <div ref={stage} data-pdf-margin={margin ? "" : undefined}>
+    <div
+      ref={stage}
+      data-pdf-margin={margin ? "" : undefined}
+      className={zoom === "fit" ? "grid h-full grid-cols-1 grid-rows-1 items-center" : undefined}
+    >
       <figure
         className="relative mx-auto"
         aria-label={`PDF 原版第 ${page.pageNumber} 页`}
         style={{ width: layout.width * scale, height: layout.height * scale }}
       >
-        <div className="size-full overflow-hidden bg-white shadow-sm">
+        <div className={cn("size-full overflow-hidden shadow-sm", !night && "bg-white")}>
           <div
             className="relative origin-top-left"
             style={{ width: layout.width, height: layout.height, transform: `scale(${scale})` }}
@@ -89,11 +103,15 @@ export function PdfPage({ layout, zoom, children, margin, onError }: PageProps) 
             <div
               ref={surface}
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 select-none [&_canvas]:size-full"
+              className={cn(
+                "pointer-events-none absolute inset-0 select-none [&_canvas]:size-full",
+                night && "contrast-85 hue-rotate-180 invert",
+              )}
             />
             {children}
           </div>
         </div>
+        {overlay}
         {margin?.(scale)}
       </figure>
     </div>

@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Pager } from "./pager";
 
 describe("Pager", () => {
@@ -77,5 +78,110 @@ describe("Pager", () => {
 
     rerender(<Pager page={Number.NaN} total={5} onPageChange={onPageChange} />);
     expect(screen.getByRole("status")).toHaveTextContent("1 / 5 页");
+  });
+});
+
+function Book({ change }: { change: (page: number) => void }) {
+  const [page, setPage] = useState(2);
+  return (
+    <Pager
+      repeatOnHold
+      page={page}
+      total={5}
+      onPageChange={(target) => {
+        change(target);
+        setPage(target);
+      }}
+    />
+  );
+}
+
+describe("按住翻页", () => {
+  const pointer = { pointerId: 3, pointerType: "touch", isPrimary: true, button: 0 };
+  const next = () => screen.getByRole("button", { name: "下一页" });
+  const previous = () => screen.getByRole("button", { name: "上一页" });
+  const advance = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("短按只翻一次，按住按当前页递增，松开不补翻且不吞掉下一次键盘激活", () => {
+    const change = vi.fn();
+    render(<Book change={change} />, { reactStrictMode: true });
+    fireEvent.pointerDown(previous(), pointer);
+    advance(100);
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.pointerUp(previous(), pointer);
+    fireEvent.click(previous(), { detail: 1 });
+    fireEvent.pointerDown(next(), pointer);
+    advance(450);
+    advance(160);
+    expect(change.mock.calls).toEqual([[1], [2], [3]]);
+    fireEvent.pointerUp(next(), pointer);
+    fireEvent.click(next(), { detail: 1 });
+    advance(1000);
+    expect(screen.getByRole("status")).toHaveTextContent("3 / 5 页");
+    fireEvent.click(next(), { detail: 0 });
+    expect(change.mock.calls).toEqual([[1], [2], [3], [4]]);
+  });
+
+  it("到达首页后不再发送请求，改向翻页不会唤醒旧任务", () => {
+    const change = vi.fn();
+    render(<Book change={change} />);
+    fireEvent.pointerDown(previous(), pointer);
+    advance(450);
+    expect(previous()).toBeDisabled();
+    fireEvent.click(next());
+    advance(1500);
+    expect(change.mock.calls).toEqual([[1], [2]]);
+  });
+
+  it("默认和整组禁用时不连翻，按住时禁用或卸载会立即结束", () => {
+    const onPageChange = vi.fn();
+    const props = { page: 1, total: 3, onPageChange };
+    const view = render(<Pager {...props} />);
+    fireEvent.pointerDown(next(), pointer);
+    advance(1000);
+    fireEvent.pointerUp(next(), pointer);
+    view.rerender(<Pager {...props} repeatOnHold />);
+    fireEvent.pointerDown(next(), pointer);
+    advance(100);
+    view.rerender(<Pager {...props} repeatOnHold aria-disabled />);
+    advance(1000);
+    fireEvent.pointerDown(next(), pointer);
+    view.rerender(<Pager {...props} repeatOnHold />);
+    advance(1000);
+    fireEvent.pointerDown(next(), pointer);
+    view.unmount();
+    advance(1000);
+    expect(onPageChange).not.toHaveBeenCalled();
+  });
+
+  it("非主指针不参与，触摸取消、切换窗口和切到后台都停止翻页", () => {
+    const change = vi.fn();
+    render(<Book change={change} />);
+    fireEvent.pointerDown(next(), { ...pointer, button: 2 });
+    advance(1000);
+    fireEvent.pointerDown(next(), { ...pointer, isPrimary: false });
+    advance(1000);
+    fireEvent.pointerDown(next(), pointer);
+    fireEvent.pointerCancel(next(), { ...pointer, pointerId: 4 });
+    advance(450);
+    fireEvent.pointerCancel(next(), pointer);
+    advance(1000);
+    fireEvent.pointerDown(next(), pointer);
+    fireEvent(window, new Event("blur"));
+    advance(1000);
+    fireEvent.pointerDown(next(), pointer);
+    fireEvent(document, new Event("visibilitychange"));
+    advance(1000);
+    expect(change.mock.calls).toEqual([[3]]);
   });
 });

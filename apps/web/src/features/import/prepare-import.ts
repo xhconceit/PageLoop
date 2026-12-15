@@ -52,9 +52,7 @@ export function classifyFiles(files: File[]) {
     } else if (name.endsWith(".json")) {
       kind = "quiz";
     } else {
-      throw new Error(
-        `无法使用「${file.name}」。教材支持文字版 PDF、DOCX、EPUB、TXT，题库支持 JSON。`,
-      );
+      throw new Error(`无法使用「${file.name}」。教材支持 PDF、DOCX、EPUB、TXT，题库支持 JSON。`);
     }
     if (selection[kind]) {
       throw new Error(`一次只能放入一份${kind === "book" ? "教材" : "题库"}，请重新选择。`);

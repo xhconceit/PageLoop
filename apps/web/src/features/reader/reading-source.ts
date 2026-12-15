@@ -1,3 +1,4 @@
+import { type NoteTarget, targetKey } from "./pdf-area";
 import type { TextRange } from "./text-marks";
 
 // 正文中的换行也占一个 UTF-16 偏移。只计文本节点，跨过标记和笔记图标。
@@ -23,10 +24,15 @@ export function locateSource(
   scroll: HTMLElement,
   position: { top: number },
   passage: HTMLElement | null,
-  excerpt?: TextRange | null,
+  excerpt?: NoteTarget,
 ) {
-  const range = excerpt && passage ? findTextRange(passage, excerpt) : null;
-  if (!range) {
+  const area =
+    excerpt && "left" in excerpt
+      ? scroll.querySelector(`[data-pdf-area="${targetKey(excerpt)}"]`)
+      : null;
+  const range = excerpt && "start" in excerpt && passage ? findTextRange(passage, excerpt) : null;
+  const target = area ?? range;
+  if (!target) {
     position.top = 0;
     scroll.scrollLeft = 0;
     scroll.scrollTop = 0;
@@ -35,7 +41,7 @@ export function locateSource(
 
   // 分栏恢复期间会重新折行，按摘录的实际位置更新阅读区和它记住的滚动距离。
   const align = () => {
-    const rect = range.getBoundingClientRect();
+    const rect = target.getBoundingClientRect();
     const viewport = scroll.getBoundingClientRect();
     const top = rect.top - viewport.top;
     if (rect.left < viewport.left || rect.right > viewport.right) {
@@ -52,8 +58,11 @@ export function locateSource(
   }
 
   // 临时强调不改变正文、已有标记或用户选区。
-  const paragraph = range.startContainer.parentElement?.closest("p");
-  if (typeof Highlight !== "undefined" && CSS.highlights) {
+  const paragraph = area ?? range?.startContainer.parentElement?.closest("p");
+  if (area?.parentElement) {
+    resize.observe(area.parentElement);
+  }
+  if (range && typeof Highlight !== "undefined" && CSS.highlights) {
     CSS.highlights.set("note-source", new Highlight(range));
   } else {
     paragraph?.setAttribute("data-note-source", "");
