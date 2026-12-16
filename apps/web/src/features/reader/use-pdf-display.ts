@@ -1,8 +1,14 @@
 import { useState } from "react";
 
 export type PdfMode = "original" | "fit" | "text";
+export type PageEffect = "slide" | "cover" | "none";
 const modeKey = "pageloop-pdf-mode";
 const nightKey = "pageloop-pdf-night";
+const effectKey = "pageloop-pdf-page-effect";
+
+function isPageEffect(value: string | null): value is PageEffect {
+  return value === "slide" || value === "cover" || value === "none";
+}
 
 function getPreference(key: string) {
   try {
@@ -28,10 +34,21 @@ function initialMode(): PdfMode {
 export function usePdfDisplay() {
   const [mode, setMode] = useState(initialMode);
   const [night, setNight] = useState(() => getPreference(nightKey) === "true");
+  const [effect, setEffect] = useState<PageEffect>(() => {
+    const value = getPreference(effectKey);
+    return isPageEffect(value) ? value : "slide";
+  });
 
   return {
     mode,
     night,
+    effect,
+    changeEffect(value: string) {
+      if (isPageEffect(value)) {
+        setEffect(value);
+        setPreference(effectKey, value);
+      }
+    },
     changeMode(value: PdfMode) {
       setMode(value);
       setPreference(modeKey, value);

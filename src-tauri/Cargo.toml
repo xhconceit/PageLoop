@@ -72,6 +72,7 @@ windows-sys = { version = "0.61.2", features = [
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSResponder", "NSRunningApplication"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSEvent", "NSResponder", "NSRunningApplication", "NSWindow", "block2"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["NSString", "NSArray", "NSEnumerator"] }

@@ -57,6 +57,38 @@ test("键盘选择整页，随窗口缩放并保留夜间纸张，回到原版�
   await expect(option("PDF 缩放")).toHaveText("150%");
 });
 
+test("窄屏用键盘切换翻页效果，原版与整页共用选择，重新打开教材后保留", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 595 });
+  const { display, option } = await openPdf(page);
+  const effects = page.getByRole("group", { name: "翻页效果" });
+  const selected = effects.getByRole("button", { pressed: true });
+  await display.press("Enter");
+  await expect(option("原版阅读")).toBeFocused();
+  await expect(selected).toHaveAccessibleName("平移");
+  await expect(page.getByRole("checkbox", { name: "夜间纸张" })).toBeInViewport({ ratio: 1 });
+  await option("平移").press("Tab");
+  await expect(option("覆盖")).toBeFocused();
+  await expect(option("覆盖")).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Enter");
+  await expect(selected).toHaveAccessibleName("覆盖");
+  await page.keyboard.press("Escape");
+  await expect(display).toBeFocused();
+
+  await display.click();
+  await option("适合整页").click();
+  await page.getByRole("link", { name: "首页" }).click();
+  await page.getByRole("link", { name: "继续阅读" }).click();
+  await display.click();
+  await expect(option("适合整页")).toHaveAttribute("aria-pressed", "true");
+  await expect(selected).toHaveAccessibleName("覆盖");
+  await option("无动画").click();
+  await expect(selected).toHaveAccessibleName("无动画");
+  await option("文字重排").click();
+  await display.click();
+  await expect(option("文字重排")).toHaveAttribute("aria-pressed", "true");
+  await expect(effects).toBeHidden();
+});
+
 test("PDF 文字重排可调字号、标注和翻页，切换原版时位置与标注一致", async ({ page }) => {
   const { reader, sheet, display, option } = await openPdf(page);
   await option("下一页").click();

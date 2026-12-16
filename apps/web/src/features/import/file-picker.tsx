@@ -135,19 +135,38 @@ export function FilePicker<K extends ImportKind>({
               <SavedFileSelect {...choice} description={description} invalid={Boolean(error)} />
             ) : (
               <div
-                className="border-control-border bg-practice-surface flex min-h-8.5 items-center rounded-sm border px-2.5 py-1.5 text-xs font-normal wrap-anywhere"
+                className="border-control-border bg-practice-surface flex min-h-8.5 items-center gap-1.5 rounded-sm border px-2.5 py-1 text-xs font-normal wrap-anywhere"
                 title={file?.name}
               >
-                {file?.name ?? <span className="text-muted-foreground">未选择文件</span>}
+                <span className="min-w-0 flex-1">
+                  {file?.name ?? <span className="text-muted-foreground">未选择文件</span>}
+                </span>
+                {file && kind === "quiz" ? (
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="xs"
+                    className="text-muted-foreground hover:text-foreground -mr-1 h-6 px-1 font-normal"
+                    aria-label={`移除${label}`}
+                    onClick={() => {
+                      // 移除按钮会随文件消失，先把焦点交给同一行的选择按钮。
+                      choose.current?.focus({ preventScroll: true });
+                      onSelect(null);
+                    }}
+                  >
+                    <Icon name="x" size="sm" />
+                    <span className="xs:hidden">移除</span>
+                  </Button>
+                ) : null}
               </div>
             )}
           </div>
-          {file && kind === "quiz" ? (
+          {saved.length && file && kind === "quiz" ? (
             <Button
               type="button"
               variant="link"
               size="sm"
-              className="text-muted-foreground font-normal"
+              className="text-muted-foreground hover:text-foreground font-normal"
               aria-label={`移除${label}`}
               onClick={() => {
                 // 移除按钮会随文件消失，先把焦点交给同一行的选择按钮。

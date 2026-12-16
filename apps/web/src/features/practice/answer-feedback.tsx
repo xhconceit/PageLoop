@@ -109,14 +109,13 @@ export function AnswerActions({ advance, onRetry, ref }: ActionProps) {
   return (
     <>
       {advance ? (
-        <Button ref={ref} type="button" shape="pill" onClick={advance.go}>
+        <Button ref={ref} type="button" onClick={advance.go}>
           {advance.resume ? "继续未完成题" : "下一题"}
         </Button>
       ) : null}
       <Button
         ref={advance ? null : ref}
         type="button"
-        shape="pill"
         variant={advance ? "link" : "primary"}
         size={advance ? "sm" : "md"}
         className={

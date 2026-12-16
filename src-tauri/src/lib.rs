@@ -3,6 +3,8 @@ mod legacy_instances;
 mod lifecycle;
 #[cfg(target_os = "macos")]
 mod macos_exit;
+#[cfg(target_os = "macos")]
+mod macos_scroll;
 mod maintenance_commands;
 mod storage;
 #[cfg(test)]
@@ -277,7 +279,13 @@ pub fn run() -> tauri::Result<()> {
             Ok(())
         });
 
-    builder.run(tauri::generate_context!())
+    let context = tauri::generate_context!();
+    #[cfg(target_os = "macos")]
+    if !maintenance {
+        builder.build(context)?.run(macos_scroll::listener());
+        return Ok(());
+    }
+    builder.run(context)
 }
 
 #[cfg(mobile)]

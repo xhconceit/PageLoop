@@ -19,7 +19,7 @@ type Props = {
 };
 
 const tool =
-  "hover:bg-practice-surface h-11 border-0 bg-transparent px-2.5 text-sm aria-pressed:bg-accent-soft aria-pressed:text-brand-accent";
+  "hover:bg-practice-surface h-8.5 pointer-coarse:h-10 border-0 bg-transparent px-2.5 text-sm aria-pressed:bg-accent-soft aria-pressed:text-brand-accent";
 
 export function PdfAreas({ toolbar, material, onOpenNote }: Props) {
   const [selecting, setSelecting] = useState(false);
@@ -46,7 +46,6 @@ export function PdfAreas({ toolbar, material, onOpenNote }: Props) {
             type="button"
             ref={button}
             variant="tool"
-            shape="pill"
             className={tool}
             title="框选图片或识别文字"
             aria-pressed={selecting}
@@ -61,7 +60,6 @@ export function PdfAreas({ toolbar, material, onOpenNote }: Props) {
             <Button
               type="button"
               variant="tool"
-              shape="pill"
               className={tool}
               aria-haspopup="dialog"
               title="摘录整页或识别整页文字"

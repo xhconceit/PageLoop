@@ -42,7 +42,7 @@ const popoverStyle = cn(
 );
 
 const toolStyle =
-  "h-11 min-w-11 border-0 bg-transparent px-2.5 hover:bg-practice-surface has-[+:popover-open]:bg-accent-soft has-[+:popover-open]:text-brand-accent";
+  "h-8.5 min-w-8.5 pointer-coarse:h-10 pointer-coarse:min-w-10 border-0 bg-transparent px-2.5 hover:bg-practice-surface has-[+:popover-open]:bg-accent-soft has-[+:popover-open]:text-brand-accent";
 
 const directoryIndent = ["ps-0", "ps-3", "ps-6", "ps-9", "ps-12"];
 
@@ -65,7 +65,14 @@ export function ReadingToolbar({
     >
       <Icon name="book" className="text-muted-foreground mr-1 @max-sm:hidden" />
       <span className="md-plus:text-md min-w-0 flex-1 truncate text-sm font-semibold" title={title}>
-        {title}
+        {page && section && page !== section ? (
+          <>
+            <span className="@max-sm:hidden">{page} · </span>
+            {section}
+          </>
+        ) : (
+          section
+        )}
       </span>
       {pdf ? <span ref={pdfTools} className="peer/tools contents" /> : null}
       {pdfDisplay ? <DisplayMenu display={pdfDisplay} /> : null}
@@ -89,7 +96,7 @@ const displayOptions = [
     mode: "fit",
     label: "适合整页",
     short: "整页",
-    hint: "完整显示一页，随窗口调整大小",
+    hint: "整页显示，随窗口自动缩放",
     icon: "panel-left",
   },
   {
@@ -131,7 +138,6 @@ function DisplayMenu({ display }: { display: PdfDisplay }) {
         ref={trigger}
         type="button"
         variant="tool"
-        shape="pill"
         className={cn(toolStyle, "gap-1 px-2 text-sm @max-sm:peer-has-aria-pressed/tools:hidden")}
         popoverTarget="pdf-display"
         aria-label="PDF 显示方式"
@@ -145,7 +151,7 @@ function DisplayMenu({ display }: { display: PdfDisplay }) {
         id="pdf-display"
         popover="auto"
         aria-label="PDF 显示方式"
-        className={cn(popoverStyle, "w-66 min-w-0")}
+        className={cn(popoverStyle, "max-h-3/4 w-66 min-w-0")}
         onToggle={(event) => {
           if (event.newState === "open") {
             focus(display.mode);
@@ -184,17 +190,58 @@ function DisplayMenu({ display }: { display: PdfDisplay }) {
           </Button>
         ))}
         {display.mode !== "text" ? (
-          <label className="border-control-border mt-2 flex min-h-11 cursor-pointer items-center gap-2.5 border-t px-2.5 pt-2 text-sm">
-            <Icon name="moon" size="lg" />
-            <span className="flex-1">夜间纸张</span>
-            <Checkbox
-              checked={display.night}
-              onChange={(event) => display.changeNight(event.currentTarget.checked)}
-            />
-          </label>
+          <>
+            <PageEffectMenu display={display} />
+            <label className="border-control-border mt-2 flex min-h-11 cursor-pointer items-center gap-2.5 border-t px-2.5 pt-2 text-sm">
+              <Icon name="moon" size="lg" />
+              <span className="flex-1">夜间纸张</span>
+              <Checkbox
+                checked={display.night}
+                onChange={(event) => display.changeNight(event.currentTarget.checked)}
+              />
+            </label>
+          </>
         ) : null}
       </fieldset>
     </>
+  );
+}
+
+const effectHints = {
+  slide: "两页并排，一起移动",
+  cover: "新页从侧面滑入，盖住当前页",
+  none: "直接切换到新页",
+};
+
+function PageEffectMenu({ display }: { display: PdfDisplay }) {
+  return (
+    <div className="border-control-border mt-2 border-t px-2.5 pt-3">
+      <p className="text-muted-foreground mb-2 text-xs font-semibold">翻页效果</p>
+      <Segments
+        role="group"
+        aria-label="翻页效果"
+        aria-describedby="pdf-effect-hint"
+        variant="outline"
+        shape="rect"
+        className="flex"
+        value={display.effect}
+        onValueChange={display.changeEffect}
+      >
+        <Segment value="slide" className="h-9 flex-1 px-1 text-sm">
+          平移
+        </Segment>
+        <Segment value="cover" className="h-9 flex-1 px-1 text-sm">
+          覆盖
+        </Segment>
+        <Segment value="none" className="h-9 flex-1 px-1 text-sm">
+          无动画
+        </Segment>
+      </Segments>
+      <p id="pdf-effect-hint" className="text-muted-foreground mt-2 text-xs">
+        <span className="motion-reduce:hidden">{effectHints[display.effect]}</span>
+        <span className="hidden motion-reduce:inline">系统已开启减少动态效果，直接切页</span>
+      </p>
+    </div>
   );
 }
 
@@ -233,13 +280,12 @@ function SizeMenu({
         ref={fontButton}
         type="button"
         variant="tool"
-        shape="pill"
         className={toolStyle}
         popoverTarget="reader-size"
         aria-label={sizeLabel}
         title={sizeLabel}
       >
-        <span className={pdf ? "text-sm" : "text-lg font-normal tracking-tight"}>
+        <span className={pdf ? "text-sm" : "text-sm font-medium tracking-tight"}>
           {pdf ? size : "Aa"}
         </span>
       </Button>
@@ -339,7 +385,6 @@ function SectionDirectory({
         ref={directoryButton}
         type="button"
         variant="tool"
-        shape="pill"
         className={toolStyle}
         popoverTarget="reader-directory"
       >

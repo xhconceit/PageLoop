@@ -82,7 +82,7 @@ export function PracticeQuestion({
           {questionTypeLabel(question)}
           {comparing ? " · 自评对照" : ""}
         </span>
-        <span aria-hidden="true" className="bg-muted-foreground/50 size-0.75 rounded-full" />
+        <span aria-hidden="true">·</span>
         {location ? (
           <span>
             <span className="hidden sm:inline">教材</span>

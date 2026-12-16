@@ -22,7 +22,7 @@ import { PracticeQuestion } from "./practice-question";
 import { practiceSummary } from "./practice-session";
 
 const pagerStyles = cn(
-  "text-muted-foreground gap-0.5",
+  "text-muted-foreground -mr-1.5 gap-0.5",
   "**:data-[slot=button]:h-8.5 **:data-[slot=button]:w-7.5 **:data-[slot=button]:pointer-coarse:size-10",
   "**:data-[slot=button]:border-0 **:data-[slot=button]:bg-transparent",
   "**:data-[slot=button]:enabled:not-aria-disabled:hover:bg-control-border **:data-[slot=button]:enabled:not-aria-disabled:hover:text-foreground",
@@ -55,7 +55,7 @@ export function PracticePanel({ material, hidden, onRead, review }: PanelProps) 
             className={
               reviewing || summary.mistakes
                 ? "font-normal"
-                : "dark:text-muted-foreground dark:hover:text-foreground font-normal"
+                : "text-muted-foreground hover:text-foreground font-normal"
             }
             onClick={() => review.show(reviewing ? null : "list")}
           >
@@ -341,6 +341,9 @@ function PracticeFooter({ previous, next, mastered, total, unit, onSelect }: Foo
         aria-label={unit === "页" ? "练习页码" : "练习章节"}
         className={`${pagerStyles} flex items-center`}
       >
+        <span aria-hidden="true" className="mr-1 hidden sm:inline">
+          切换{unit === "页" ? "页码" : "章节"}
+        </span>
         {/* 到达首尾后保留当前焦点，后续 Tab 跳过不可用的方向。 */}
         {directions.map(({ label, icon, target }) => (
           <Button

@@ -56,9 +56,11 @@ export function acquirePdf(file: Blob, signal: AbortSignal) {
 
 export type Clip = { file: Blob; pageNumber: number; area: PdfArea };
 
+const maxEdge = { preview: 800, neighbor: 1600, ocr: 4096 };
+
 export async function renderClip(
   { file, pageNumber, area }: Clip,
-  purpose: "preview" | "ocr",
+  purpose: keyof typeof maxEdge,
   signal: AbortSignal,
 ) {
   const pdf = await acquirePdf(file, signal);
@@ -68,7 +70,7 @@ export async function renderClip(
   const full = page.getViewport({ scale: 1 });
   const width = (full.width * (area.right - area.left)) / pageUnits;
   const height = (full.height * (area.bottom - area.top)) / pageUnits;
-  const limit = purpose === "preview" ? 800 : 4096;
+  const limit = maxEdge[purpose];
   const scale = Math.min(purpose === "preview" ? 2 : 3, limit / Math.max(width, height));
   const viewport = page.getViewport({ scale });
   const canvas = document.createElement("canvas");

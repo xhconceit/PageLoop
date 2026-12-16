@@ -196,7 +196,6 @@ function EmptyNotes({ ref, unit, onEdit, onReturn }: EmptyProps) {
         <Button
           ref={ref}
           type="button"
-          shape="pill"
           aria-haspopup="dialog"
           onClick={(event) => onEdit({ range: null, trigger: event.currentTarget })}
         >

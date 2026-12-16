@@ -3,9 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import { useReadingSource } from "./use-reading-source";
 
-function Page({ loading }: { loading: boolean }) {
+function Page({ loading, pageKey = "1-page" }: { loading: boolean; pageKey?: string }) {
   const { connectText, passage, locate } = useReadingSource(
     null,
+    pageKey,
     "",
     loading ? "pending" : "failed",
   );
@@ -21,6 +22,21 @@ function Page({ loading }: { loading: boolean }) {
     </>
   );
 }
+
+it("换页后复位正文滚动，上一页延迟到达的定位不会改变新页位置", async () => {
+  const user = userEvent.setup();
+  const { rerender } = render(<Page loading />);
+  const scroll = screen.getByRole("region", { name: "原文" });
+  await user.click(screen.getByRole("button", { name: "查看摘录" }));
+  scroll.scrollTop = 130;
+  scroll.scrollLeft = 90;
+  rerender(<Page loading pageKey="2-page" />);
+  expect(scroll.scrollTop).toBe(0);
+  expect(scroll.scrollLeft).toBe(0);
+  scroll.scrollTop = 40;
+  rerender(<Page loading={false} pageKey="2-page" />);
+  expect(scroll.scrollTop).toBe(40);
+});
 
 it("PDF 等待文字层时已转去编辑，回退正文定位到页首也不抢走输入焦点", async () => {
   const user = userEvent.setup();

@@ -115,7 +115,7 @@ function WrittenDraft({ ref, question, answer, read }: DraftProps) {
         <span className="tabular-nums">{Array.from(draft.trim()).length} 字</span>
       </div>
       <div className={cn("mt-4 flex flex-wrap items-center gap-2", layout?.actions)}>
-        <Button type="submit" shape="pill" disabled={!submitEnabled}>
+        <Button type="submit" disabled={!submitEnabled}>
           提交并对照参考答案
         </Button>
         {answer?.retrying ? <CancelRetry number={number} /> : null}
@@ -208,7 +208,6 @@ function Assessment({ number, result, advance, finished }: AssessmentProps) {
     <>
       <Button
         type="button"
-        shape="pill"
         className="bg-success text-background not-disabled:not-aria-disabled:hover:bg-success/90"
         onClick={() => evaluate(true)}
       >

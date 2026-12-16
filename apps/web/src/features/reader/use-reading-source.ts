@@ -21,6 +21,7 @@ export type ReadingHandle = {
 
 export function useReadingSource(
   ref: Ref<ReadingHandle>,
+  pageKey: string,
   body: string,
   page: PageView | undefined,
 ) {
@@ -28,12 +29,18 @@ export function useReadingSource(
   const passage = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLElement>(null);
   const pending = useRef<NoteTarget>(null);
-  const position = useRef({ top: 0 });
+  const position = useRef({ pageKey, top: 0 });
   const [notice, setNotice] = useState<string | null>(null);
   const clearSource = useRef<(() => void) | undefined>(undefined);
   const connectText = useCallback(
     (element: HTMLElement | null) => {
       textRef.current = element;
+      // 翻页保留滚动容器和焦点，只重置新页的阅读位置和观察器。
+      if (element && position.current.pageKey !== pageKey) {
+        element.scrollLeft = 0;
+        element.scrollTop = 0;
+        position.current.pageKey = pageKey;
+      }
       const release = retainScrollPosition(element, position.current, pdf ? null : passage.current);
       return () => {
         pending.current = null;
@@ -43,7 +50,7 @@ export function useReadingSource(
         textRef.current = null;
       };
     },
-    [pdf],
+    [pdf, pageKey],
   );
 
   const locate = useCallback((range?: NoteTarget) => {

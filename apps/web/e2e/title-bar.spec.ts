@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 
 import { openDesktop } from "./desktop-storage";
@@ -76,8 +77,45 @@ test("macOS 桌面端的学习抽屉紧贴标题栏下沿并铺满剩余高度",
   expect(box).toMatchObject({ y: 44, height: 556 });
 });
 
+test("macOS 桌面端滚动时窗口内容保持固定，放大 PDF 后仍能横滚原页", async ({ page }) => {
+  const viewport = { width: 1512, height: 889 };
+  await page.setViewportSize(viewport);
+  await openDesktop(page);
+  await page.getByRole("button", { name: "导入学习资料" }).click();
+  await page
+    .getByLabel("同时选择教材和题库")
+    .setInputFiles([
+      fileURLToPath(new URL("../../../examples/路由选择入门.pdf", import.meta.url)),
+      fileURLToPath(new URL("../../../examples/路由选择入门.json", import.meta.url)),
+    ]);
+  await page.getByRole("button", { name: "开始学习" }).click();
+  const reader = page.getByRole("region", { name: "教材正文" });
+  await expect(reader.getByRole("figure").locator("canvas")).toBeVisible();
+  // Chromium 无法模拟 WKWebView 的弹性位移，直接核对视口实际采用的滚动策略。
+  await expect(page.locator("html")).toHaveCSS("overscroll-behavior-x", "none");
+  await expect(page.locator("html")).toHaveCSS("overscroll-behavior-y", "none");
+  await page.getByRole("region", { name: "练习内容" }).hover();
+  await page.mouse.wheel(200, 0);
+  await page.mouse.wheel(0, 200);
+  await page.getByRole("button", { name: "PDF 缩放" }).click();
+  await page.getByRole("button", { name: "200%" }).click();
+  await expect
+    .poll(() => reader.evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBeGreaterThan(0);
+  await reader.hover();
+  await page.mouse.wheel(200, 0);
+  await expect.poll(() => reader.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  const pager = page.getByRole("navigation", { name: "教材页码" });
+  await expect(pager.getByRole("status")).toHaveText("1 / 2 页");
+  expect(await page.getByRole("banner").boundingBox()).toMatchObject({ x: 0, y: 0 });
+  const rail = page.getByRole("navigation", { name: "学习工具" });
+  expect(await rail.evaluate((el) => el.getBoundingClientRect().right)).toBe(viewport.width);
+});
+
 test("macOS 浏览器中的遮罩仍覆盖整个页面", async ({ page }) => {
   await page.goto("/");
+  await expect(page.locator("html")).toHaveCSS("overscroll-behavior-x", "auto");
+  await expect(page.locator("html")).toHaveCSS("overscroll-behavior-y", "auto");
   const remove = await openRemoval(page);
   const overlay = page.locator('[data-slot="dialog-overlay"]');
   await expect(overlay).toHaveCSS("top", "0px");

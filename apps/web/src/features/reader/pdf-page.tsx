@@ -1,6 +1,8 @@
 import type { PdfLayout } from "@pageloop/reader/pdf";
 import { cn } from "@pageloop/ui/lib/utils";
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+
+import { PreviousPage } from "./pdf-page-buffer";
 
 type PageProps = {
   layout: PdfLayout;
@@ -17,6 +19,18 @@ export function PdfPage({ layout, zoom, night, children, overlay, margin, onErro
   const surface = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
   const { page } = layout;
+  const keep = useContext(PreviousPage);
+
+  // 在旧页从 DOM 移除前交接画布，连续翻页时跳过尚未画好的中间页。
+  useLayoutEffect(() => {
+    const host = surface.current;
+    return () => {
+      const canvas = host?.firstElementChild;
+      if (canvas instanceof HTMLCanvasElement) {
+        keep?.(canvas);
+      }
+    };
+  }, [keep]);
 
   useLayoutEffect(() => {
     const element = stage.current;
@@ -62,12 +76,15 @@ export function PdfPage({ layout, zoom, night, children, overlay, margin, onErro
     }
     draw()
       .then((canvas) => {
-        if (!closed) {
+        if (!closed && surface.current === host) {
           host.replaceChildren(canvas);
+          keep?.(null);
         }
       })
       .catch(() => {
-        if (!closed) {
+        if (!closed && surface.current === host) {
+          host.replaceChildren();
+          keep?.(null);
           onError();
         }
       });
@@ -75,7 +92,7 @@ export function PdfPage({ layout, zoom, night, children, overlay, margin, onErro
       closed = true;
       rendering?.cancel();
     };
-  }, [page, scale, layout, onError]);
+  }, [page, scale, layout, onError, keep]);
 
   useEffect(
     () => () => {

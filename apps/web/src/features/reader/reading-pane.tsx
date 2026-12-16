@@ -7,6 +7,7 @@ import { cn } from "@pageloop/ui/lib/utils";
 import { type FocusEventHandler, type Ref, useCallback, useRef, useState } from "react";
 import type { NoteRequest } from "../notes/note-dialog";
 import { PdfAreas } from "./pdf-areas";
+import { PdfCanvasLayer, PdfPageBuffer } from "./pdf-page-buffer";
 import {
   currentNote,
   emptyMarks,
@@ -50,7 +51,10 @@ function useReadingView(
   const [zoom, setZoom] = useState(() => initialSize(true));
   return {
     original,
+    night: display?.night ?? false,
+    effect: display?.effect ?? "none",
     pageView,
+    previewFile: original && pageView !== "failed" ? book.originalFile : undefined,
     size: original ? zoom : font,
     onSizeChange: original ? setZoom : setFont,
   };
@@ -74,19 +78,34 @@ export function ReadingPane({
   const marks = useReaderStore((state) => state.materials[0]?.marks[index] ?? emptyMarks);
   const noteSource = { notes: notes ?? [], selectedSectionIndex: index };
   const pdf = Boolean(pdfDisplay);
-  const { original, pageView, size, onSizeChange } = useReadingView(material, pdfDisplay);
+  const { original, night, effect, pageView, previewFile, size, onSizeChange } = useReadingView(
+    material,
+    pdfDisplay,
+  );
   const fullPage = pdfDisplay?.mode === "fit";
   const unit = pdf ? "页" : "节";
   const selectSection = useReaderStore((state) => state.selectSection);
   const [pdfTools, setPdfTools] = useState<HTMLSpanElement | null>(null);
   const noteButton = useRef<HTMLButtonElement>(null);
+  const pageKey = `${section.startLine}-${original ? "page" : "text"}`;
   const { connectText, textRef, passage, notice, locate } = useReadingSource(
     ref,
+    pageKey,
     section.body,
     pageView,
   );
-  const swipe = usePageSwipe(textRef, {
+  const {
+    viewport,
+    track,
+    preview,
+    arrivalRef,
+    motion,
+    onPageChange,
+    enabled: swipe,
+  } = usePageSwipe(textRef, {
+    file: previewFile,
     mode: pdfDisplay?.mode,
+    effect,
     size,
     editingNote,
     index,
@@ -127,49 +146,63 @@ export function ReadingPane({
         pdfTools={setPdfTools}
         onSectionStart={() => locate()}
       />
-      <section
-        key={`${section.startLine}-${original ? "page" : "text"}`}
-        ref={connectText}
-        aria-label="教材正文"
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: 教材独立滚动，需要允许键盘聚焦后翻阅。
-        tabIndex={0}
-        className={cn(
-          studyScroll,
-          readingGutter,
-          "relative min-h-0 flex-1 overflow-y-auto overscroll-contain has-data-pdf-margin:pe-10",
-          swipe && "touch-pan-y touch-pinch-zoom",
-        )}
-      >
-        <article
-          aria-labelledby="section-title"
-          className={cn(
-            original ? "py-4" : "mx-auto max-w-2xl pt-5 pb-8 wrap-anywhere",
-            fullPage && "h-full",
-          )}
-        >
-          <ReadingHeading material={material} section={section} />
-          <ReadingText
-            pdf={pageView}
-            pdfDisplay={pdfDisplay}
-            body={section.body}
-            images={section.images}
-            originalFile={book.originalFile}
-            pdfOverlay={
-              original && pdfTools ? (
-                <PdfAreas toolbar={pdfTools} material={noteSource} onOpenNote={onOpenNote} />
-              ) : null
-            }
-            marks={marks}
-            material={noteSource}
-            onEditNote={editNote}
-            scrollRef={textRef}
-            passage={passage}
-            size={size}
-            enabled={!editingNote}
-            onNote={openNote}
-          />
-        </article>
-      </section>
+      <div ref={viewport} className="relative min-h-0 flex-1 overflow-clip">
+        <div ref={track} className="relative isolate flex h-full flex-col">
+          <section
+            ref={connectText}
+            aria-label="教材正文"
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: 教材独立滚动，需要允许键盘聚焦后翻阅。
+            tabIndex={0}
+            className={cn(
+              studyScroll,
+              readingGutter,
+              "bg-background relative min-h-0 flex-1 overflow-y-auto overscroll-contain has-data-pdf-margin:pe-10",
+              swipe && "touch-pan-y touch-pinch-zoom",
+            )}
+          >
+            <PdfPageBuffer
+              index={index}
+              arrivalRef={arrivalRef}
+              slideRef={motion}
+              scrollRef={textRef}
+              enabled={original && pageView !== "failed"}
+              night={night}
+            >
+              <article
+                key={pageKey}
+                aria-labelledby="section-title"
+                className={cn(
+                  original ? "py-4" : "mx-auto max-w-2xl pt-5 pb-8 wrap-anywhere",
+                  fullPage && "h-full",
+                )}
+              >
+                <ReadingHeading material={material} section={section} />
+                <ReadingText
+                  pdf={pageView}
+                  pdfDisplay={pdfDisplay}
+                  body={section.body}
+                  images={section.images}
+                  originalFile={book.originalFile}
+                  pdfOverlay={
+                    original && pdfTools ? (
+                      <PdfAreas toolbar={pdfTools} material={noteSource} onOpenNote={onOpenNote} />
+                    ) : null
+                  }
+                  marks={marks}
+                  material={noteSource}
+                  onEditNote={editNote}
+                  scrollRef={textRef}
+                  passage={passage}
+                  size={size}
+                  enabled={!editingNote}
+                  onNote={openNote}
+                />
+              </article>
+            </PdfPageBuffer>
+          </section>
+          <PdfCanvasLayer ref={preview} night={night} preview={noteSource} />
+        </div>
+      </div>
       {showNotice && notice ? (
         <p
           role="status"
@@ -197,10 +230,10 @@ export function ReadingPane({
         <Pager
           repeatOnHold
           aria-label={pdf ? "教材页码" : "教材小节"}
-          className="**:data-[slot=button]:bg-practice-surface text-md shrink-0 **:data-[slot=button]:size-8.5 @max-sm:gap-1 @max-sm:text-xs @max-sm:leading-loose @max-sm:font-normal @max-sm:**:data-[slot=button]:size-7"
+          className="**:data-[slot=button]:bg-practice-surface shrink-0 @max-sm:gap-1 pointer-coarse:**:data-[slot=button]:size-8"
           page={index + 1}
           total={book.sections.length}
-          onPageChange={(page) => selectSection(page - 1)}
+          onPageChange={onPageChange}
           labels={{
             previous: `上一${unit}`,
             next: `下一${unit}`,

@@ -77,7 +77,7 @@ export function ObjectiveAnswer({
             <GradedActions number={number} correct={correct} advance={advance} />
           ) : (
             <>
-              <Button type="submit" shape="pill" disabled={!submitEnabled}>
+              <Button type="submit" disabled={!submitEnabled}>
                 提交答案
               </Button>
               {answer?.retrying ? <CancelRetry number={number} /> : null}
@@ -98,7 +98,7 @@ function GradedActions({ number, correct, advance }: GradedProps) {
     return <AnswerActions advance={advance} onRetry={() => retry(number)} />;
   }
   return (
-    <Button type="button" shape="pill" onClick={() => retry(number)}>
+    <Button type="button" onClick={() => retry(number)}>
       重新作答
     </Button>
   );
@@ -128,7 +128,7 @@ function Choices({ question, values, onChange, ref }: FieldProps<ChoiceQuestion>
               "group has-enabled:not-has-checked:hover:bg-control-border/50 has-checked:bg-control sm:text-md has-checked:inset-ring-brand-accent has-checked:shadow-brand-accent/7 relative flex min-h-10.5 items-baseline gap-3 rounded-sm py-2.25 pr-2 pl-3 text-sm leading-normal transition-colors duration-170 has-checked:shadow-sm has-checked:inset-ring-2 has-enabled:cursor-pointer motion-reduce:transition-none pointer-coarse:min-h-11",
               // 只在相邻两项均未选中时显示分隔线。
               single && [
-                "before:bg-control-border before:absolute before:inset-x-2 before:-top-px before:hidden before:h-px",
+                "before:bg-control-border before:absolute before:inset-x-0 before:-top-px before:hidden before:h-px",
                 "[label:not(:has(:checked))+&:not(:has(:checked))]:before:block",
               ],
             )}

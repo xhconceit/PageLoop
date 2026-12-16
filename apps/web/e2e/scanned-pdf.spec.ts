@@ -46,6 +46,35 @@ async function checkScan(sheet: Locator, color: "blue" | "green") {
   expect(pixel[color]).toBeGreaterThan(color === "blue" ? 240 : 110);
 }
 
+test("扫描件翻页期间始终保留已绘制的书页，下一页画好后只显示新页", async ({ page }) => {
+  await openBook(page);
+  const reader = page.getByRole("region", { name: "教材正文" });
+  await checkScan(reader.getByRole("figure"), "blue");
+  // 换页时可能在两个动画帧之间完成绘制，也要检查新页面挂载时是否先露出空白。
+  const watch = await reader.evaluateHandle((element) => {
+    const gaps: string[] = [];
+    function check() {
+      const painted = Array.from(element.querySelectorAll("canvas")).some((canvas) => {
+        const bounds = canvas.getBoundingClientRect();
+        return bounds.width > 0 && bounds.height > 0 && canvas.checkVisibility();
+      });
+      if (!painted) {
+        gaps.push(element.querySelector("figure") ? "空白纸张" : "书页消失");
+      }
+    }
+    const observer = new MutationObserver(check);
+    observer.observe(element, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      return gaps;
+    };
+  });
+  await page.getByRole("button", { name: "下一页", exact: true }).press("Enter");
+  await checkScan(reader.getByRole("figure", { name: "PDF 原版第 2 页" }), "green");
+  expect(await watch.evaluate((stop) => stop())).toEqual([]);
+  await expect(reader.locator("canvas")).toHaveCount(1);
+});
+
 test("纯扫描 PDF 保留原图、缩放和页码关联，重开能回到记笔记的页面", async ({ page }) => {
   await openBook(page);
   const first = page.getByRole("figure", { name: "PDF 原版第 1 页" });

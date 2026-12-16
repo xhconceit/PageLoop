@@ -41,7 +41,7 @@ export function TitleBar({ title, showBack }: TitleBarProps) {
             <Button
               variant="tool"
               size="xs"
-              className="border-transparent bg-transparent px-1.5 font-normal"
+              className="hover:text-foreground border-transparent bg-transparent px-1.5 text-xs font-medium"
               asChild
             >
               <Link to="/" aria-label="返回资料库首页" title="返回资料库">

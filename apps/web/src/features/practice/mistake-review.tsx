@@ -122,7 +122,7 @@ function MistakeDetail({ question, answer, onBack, onRetry, onRead, heading }: D
       <QuestionPrompt ref={heading}>{question.prompt}</QuestionPrompt>
       <AnswerRecord question={question} answer={answer} />
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <Button type="button" shape="pill" onClick={onRetry}>
+        <Button type="button" onClick={onRetry}>
           {answer.retrying ? "继续作答" : "重新作答"}
         </Button>
         {question.sectionStartLine !== null ? (

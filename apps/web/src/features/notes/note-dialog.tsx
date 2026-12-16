@@ -187,16 +187,11 @@ function NoteForm({ ref, open, request, onSave, clip }: FormProps) {
         </span>
         <div className="flex gap-2">
           <DialogClose asChild>
-            <Button
-              type="button"
-              variant="tool"
-              shape="pill"
-              className="bg-practice-surface h-11 border-0 px-4.5 text-sm"
-            >
+            <Button type="button" variant="secondary">
               取消
             </Button>
           </DialogClose>
-          <Button type="submit" shape="pill" className="h-11 px-4.5 text-sm" disabled={!canSave}>
+          <Button type="submit" disabled={!canSave}>
             {clip ? "保存摘录" : "保存笔记"}
           </Button>
         </div>

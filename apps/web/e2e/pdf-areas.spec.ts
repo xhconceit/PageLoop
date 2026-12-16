@@ -128,3 +128,28 @@ test("同一高度的图片摘录可在页边列表中查看缩略图并分别�
   await marker.click();
   await expect(list.getByRole("button", { name: /图片摘录 2/ })).toContainText("右侧的配图");
 });
+
+test("反向拖回有页边摘录的整页时，预览和落稳后的书页等宽", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 720 });
+  const { sheet, start, surface, input, editor } = await openScan(page);
+  await page.getByRole("button", { name: "PDF 显示方式" }).click();
+  await page.getByRole("button", { name: "适合整页" }).click();
+  await start.press("Enter");
+  await surface.press("Enter");
+  await input.fill("页边摘录");
+  await editor.getByRole("button", { name: "保存摘录" }).click();
+  await expect(sheet.getByRole("button", { name: /图片摘录/ })).toBeVisible();
+  await page.getByRole("button", { name: "下一页", exact: true }).press("Enter");
+  await expect(
+    page.getByRole("figure", { name: "PDF 原版第 2 页" }).locator("canvas"),
+  ).toBeVisible();
+  await page.mouse.move(60, 320);
+  await page.mouse.down();
+  await page.mouse.move(280, 320, { steps: 10 });
+  const canvases = page.getByRole("region", { name: "教材阅读" }).locator("canvas");
+  await expect(canvases).toHaveCount(2);
+  const preview = await canvases.last().evaluate((el) => el.getBoundingClientRect().width);
+  await page.mouse.up();
+  await expect(sheet.locator("canvas")).toBeVisible();
+  expect(await sheet.evaluate((el) => el.getBoundingClientRect().width)).toBeCloseTo(preview, 0);
+});

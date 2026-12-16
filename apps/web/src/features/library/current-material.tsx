@@ -156,9 +156,9 @@ export function CurrentMaterial({
       <section
         ref={ref}
         aria-label={context}
-        className="bg-practice-surface border-control-border xs:grid-cols-4 grid grid-cols-3 items-center gap-2.5 rounded-lg border p-4 sm:min-h-45 sm:gap-x-5.5 sm:gap-y-4 sm:px-6 sm:py-5 md:px-7 lg:px-9 xl:px-11"
+        className="bg-practice-surface border-control-border xs:grid-cols-4 grid grid-cols-3 items-center gap-2.5 rounded-lg border p-4 sm:min-h-45 sm:gap-x-5.5 sm:gap-y-4 sm:px-6 sm:py-5"
       >
-        <div className="col-span-full -my-1.5 flex min-w-0 items-center justify-between gap-2">
+        <div className="col-span-full flex min-w-0 items-center justify-between gap-2">
           <p className="text-muted-foreground text-xxs flex min-w-0 items-center gap-2 font-semibold">
             <span className="shrink-0">{context}</span>
             <span aria-hidden="true">·</span>
@@ -185,7 +185,7 @@ export function CurrentMaterial({
           <RecentProgress material={material} summary={summary} multiple={multiple} />
         </div>
         <div className="col-span-full min-w-0 sm:col-span-3">
-          <div className="flex flex-wrap items-center gap-x-1 gap-y-1 md:gap-x-3">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-2 md:gap-x-3">
             <Button asChild className="px-3">
               <MaterialLink ref={openLink} materialId={id}>
                 {readingAction(recent, quiz)}
@@ -198,11 +198,11 @@ export function CurrentMaterial({
                 </MaterialLink>
               </Button>
             ) : null}
-            <div className="max-xs:basis-full flex items-center gap-1 md:gap-3">
+            <div className="max-xs:basis-full flex items-center gap-1.5 md:gap-3">
               <Button
                 asChild
                 variant="link"
-                className="text-muted-foreground px-1 font-normal sm:px-1.5"
+                className="text-muted-foreground hover:text-foreground px-1 font-normal sm:px-1.5"
               >
                 <MaterialLink materialId={id} destination="notes">
                   查看笔记
@@ -223,7 +223,7 @@ export function CurrentMaterial({
                 ref={changeButton}
                 type="button"
                 variant="link"
-                className="text-muted-foreground px-1 font-normal sm:px-1.5"
+                className="text-muted-foreground hover:text-foreground px-1 font-normal sm:px-1.5"
                 onClick={chooseQuiz}
                 aria-disabled={loading || undefined}
                 aria-describedby={error ? errorId : undefined}
