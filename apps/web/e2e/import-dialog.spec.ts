@@ -47,7 +47,7 @@ test("用 Esc 关闭加载中的弹窗，迟到的导入表单不抢焦点", asy
   await loaded;
   await expect(trigger).toBeFocused();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole("banner")).toContainText("PageLoop · 资料库");
+  await expect(page.getByRole("banner")).toContainText("循页 · 资料库");
 });
 
 test("导入表单加载失败可以关闭并重试，原窗口仍可用快捷键导入", async ({ page }) => {

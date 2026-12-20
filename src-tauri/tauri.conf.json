@@ -1,7 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "PageLoop",
-  "version": "0.1.0",
+  "productName": "循页",
   "identifier": "io.github.xhconceit.pageloop",
   "build": {
     "frontendDist": "../apps/web/dist",
@@ -28,6 +27,15 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "xhconceit",
+    "category": "Education",
+    "copyright": "Copyright © 2026 xhconceit",
+    "shortDescription": "对照教材做题，带着错题回到原文。",
+    "longDescription": "循页是一款专注于教材阅读与配套练习的本地学习工具，支持 PDF、EPUB、DOCX 和 TXT 教材阅读，提供自动判分、错题回看、读书笔记、图片摘录、本地文字识别及资料库备份与恢复功能。",
+    "resources": {
+      "../LICENSE": "LICENSE",
+      "../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

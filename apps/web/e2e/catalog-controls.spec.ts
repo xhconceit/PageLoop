@@ -281,15 +281,15 @@ test("导入快捷键更新窗口标题，移除确认期间不再打开导入�
   await page.keyboard.press("Control+o");
   const dialog = page.getByRole("dialog", { name: "导入学习资料" });
   await expect(dialog).toBeVisible();
-  await expect(page.getByText("PageLoop · 导入学习资料", { exact: true })).toBeVisible();
+  await expect(page.getByText("循页 · 导入学习资料", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "导入学习资料" })).toBeFocused();
-  await expect(banner).toContainText("PageLoop · 资料库");
+  await expect(banner).toContainText("循页 · 资料库");
 
   await importBook(page, "网络基础", []);
   await expect(banner).toContainText("网络基础");
   await back.click();
-  await expect(banner).toContainText("PageLoop · 资料库");
+  await expect(banner).toContainText("循页 · 资料库");
   await expect(back).toBeHidden();
 
   const remove = page.getByRole("button", { name: "移除教材" });

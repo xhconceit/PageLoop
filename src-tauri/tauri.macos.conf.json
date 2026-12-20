@@ -3,7 +3,7 @@
   "app": {
     "windows": [
       {
-        "title": "PageLoop",
+        "title": "循页",
         "width": 1200,
         "height": 800,
         "preventOverflow": true,

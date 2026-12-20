@@ -190,7 +190,7 @@ test("等待系统选取文件时拦住退出和刷新，取消后只释放迟�
 test("标题栏完整显示资料库名称，关闭预检后保留已移到其他控件的焦点", async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 600 });
   const { button, dialog } = await openPreflight(page);
-  const title = page.getByRole("banner").getByText("PageLoop · 资料库", { exact: true });
+  const title = page.getByRole("banner").getByText("循页 · 资料库", { exact: true });
   const theme = page.getByRole("button", { name: "深色模式", exact: true });
   expect(await title.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   await button.click();

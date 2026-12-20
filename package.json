@@ -1,7 +1,16 @@
 {
   "name": "pageloop",
-  "version": "0.0.0",
   "private": true,
+  "description": "循页是一款支持教材阅读、配套练习与错题复习的本地学习工具。",
+  "author": "xhconceit",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xhconceit/PageLoop.git"
+  },
+  "bugs": {
+    "url": "https://github.com/xhconceit/PageLoop/issues"
+  },
   "type": "module",
   "packageManager": "pnpm@11.28.5",
   "engines": {

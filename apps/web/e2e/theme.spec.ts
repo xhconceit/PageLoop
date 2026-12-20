@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("资料库只在顶栏中央标注页面，窄屏仍可通过主题图标切换", async ({ page }) => {
   await page.goto("/");
   const banner = page.getByRole("banner");
-  await expect(banner.getByText("PageLoop · 资料库", { exact: true })).toBeVisible();
+  await expect(banner.getByText("循页 · 资料库", { exact: true })).toBeVisible();
   await expect(banner.getByText("资料库", { exact: true })).toBeHidden();
   await page.setViewportSize({ width: 320, height: 660 });
   const toggle = banner.getByRole("button", { name: "深色模式" });
@@ -12,7 +12,7 @@ test("资料库只在顶栏中央标注页面，窄屏仍可通过主题图标�
   await toggle.press("Space");
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "导入学习资料" }).click();
-  const importing = page.getByText("PageLoop · 导入学习资料", { exact: true });
+  const importing = page.getByText("循页 · 导入学习资料", { exact: true });
   await expect(importing).toBeVisible();
   expect(await importing.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 });

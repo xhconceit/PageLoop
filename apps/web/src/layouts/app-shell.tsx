@@ -24,7 +24,7 @@ export function AppShell() {
       : undefined,
   );
   const isReader = materialName !== undefined;
-  const libraryTitle = importDialogOpen ? "PageLoop · 导入学习资料" : "PageLoop · 资料库";
+  const libraryTitle = importDialogOpen ? "循页 · 导入学习资料" : "循页 · 资料库";
   const title = isReader ? materialName : libraryTitle;
 
   return (

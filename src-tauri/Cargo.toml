@@ -1,10 +1,10 @@
 [package]
 name = "app"
-version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
-license = ""
-repository = ""
+version = "0.1.2"
+description = "循页是一款支持教材阅读、配套练习与错题复习的本地学习工具。"
+authors = ["xhconceit"]
+license = "MIT"
+repository = "https://github.com/xhconceit/PageLoop"
 edition = "2024"
 rust-version = "1.95"
 
