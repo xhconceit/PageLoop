@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import routingQuiz from "../../../examples/路由选择入门.json?raw";
+import contract from "../../../tests/fixtures/quiz-contract.json";
 import { parseQuiz, questionTypeLabel } from "./index";
 
 const sections = [
@@ -13,6 +14,33 @@ const question = {
 };
 
 describe("parseQuiz", () => {
+  it.each(contract.valid)("与桌面存储及备份共同接受 $name", ({ source }) => {
+    expect(parseQuiz(source, sections)).toHaveLength(2);
+  });
+
+  it.each(contract.invalid)("与桌面存储及备份共同拒绝 $name", ({ source, field }) => {
+    expect(() => parseQuiz(source, sections)).toThrow(field);
+    expect(() => parseQuiz(source, sections, "auto")).toThrow(field);
+  });
+
+  it("未知字段和重复键都要指明题号，不能把字符串中的标点看作键", () => {
+    const start = `{"questions":[${JSON.stringify(question)},`;
+    expect(() => parseQuiz(`${start}{"prompt":"甲","prompt":"乙"}]}`, sections)).toThrow(
+      /第 2 题.*prompt.*重复/,
+    );
+    const extra = { ...question, prompt: '含有 },"prompt": 的正文', id: 2 };
+    expect(() => parseQuiz(`${start + JSON.stringify(extra)}]}`, sections)).toThrow(/第 2 题.*id/);
+  });
+
+  it("只统计字符串外的 JSON 结构，超过备份读取限额时拒绝导入", () => {
+    const text = JSON.stringify({ questions: [{ ...question, prompt: "{[,".repeat(50_000) }] });
+    expect(parseQuiz(text, sections)).toHaveLength(1);
+    const deep = `{"questions":${"[".repeat(32)}0${"]".repeat(32)}}`;
+    expect(() => parseQuiz(deep, sections)).toThrow(/32 层/);
+    const many = JSON.stringify({ questions: Array(32_769).fill(question) });
+    expect(() => parseQuiz(many, sections)).toThrow(/131072/);
+  });
+
   it("自动匹配时同一题库可混用教材小节、PDF 页码和自定义章节", () => {
     const pages = [
       { title: "1.1 默认路由", aliases: ["第 1 页"], startLine: 1 },

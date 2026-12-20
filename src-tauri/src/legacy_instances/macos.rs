@@ -7,6 +7,7 @@ use objc2_app_kit::NSRunningApplication;
 use objc2_foundation::NSString;
 
 use super::unix;
+use crate::app_identity::{IDENTIFIER, LEGACY_IDENTIFIER};
 
 unsafe extern "C" {
     fn proc_listpidspath(
@@ -54,7 +55,7 @@ fn confirm(mut read: impl FnMut() -> io::Result<Option<u32>>) -> io::Result<()> 
     // libproc 逐项查询描述符。另一个线程刚好关闭描述符时，系统可能跳过整个进程，
     // 包括本进程已固定的文件。只有空观察允许重查，须连续两次仅看到自己。
     // 一旦发现其他持有者或遇到查询错误，立即保留失败结果。
-    const MAX_OBSERVATIONS: usize = 12;
+    const MAX_OBSERVATIONS: usize = 64;
     let mut saw_self = false;
     for _ in 0..MAX_OBSERVATIONS {
         match read()? {
@@ -69,12 +70,24 @@ fn confirm(mut read: impl FnMut() -> io::Result<Option<u32>>) -> io::Result<()> 
 
 fn only_self(path: &Path) -> io::Result<()> {
     let path = CString::new(path.as_os_str().as_bytes())?;
-    confirm(|| observe(&path))
+    // 密集的文件操作可能持续多个观察周期。只在空结果后让出阻塞线程，
+    // 避免反复扫描同一批正在关闭的描述符。正常的两次确认之间无需等待。
+    let mut delay_ms = 1;
+    confirm(|| {
+        let pid = observe(&path)?;
+        if pid.is_none() {
+            std::thread::sleep(std::time::Duration::from_millis(delay_ms));
+            delay_ms = (delay_ms * 2).min(8);
+        }
+        Ok(pid)
+    })
 }
 
-const IDENTIFIER: &str = "com.tauri.dev";
+fn identifiers(legacy: bool) -> impl Iterator<Item = &'static str> {
+    std::iter::once(IDENTIFIER).chain(legacy.then_some(LEGACY_IDENTIFIER))
+}
 
-pub(super) fn check(databases: &[PathBuf], host: Option<&Path>) -> io::Result<()> {
+pub(super) fn check(databases: &[PathBuf], host: Option<&Path>, legacy: bool) -> io::Result<()> {
     unix::check_files(databases, |files| {
         for file in files {
             only_self(file.path)?;
@@ -87,10 +100,12 @@ pub(super) fn check(databases: &[PathBuf], host: Option<&Path>) -> io::Result<()
         only_self(host)?;
         let running = objc2::rc::autoreleasepool(|_| {
             let current = NSRunningApplication::currentApplication();
-            let id = NSString::from_str(IDENTIFIER);
-            NSRunningApplication::runningApplicationsWithBundleIdentifier(&id)
-                .iter()
-                .any(|app| app != current)
+            identifiers(legacy).any(|identifier| {
+                let id = NSString::from_str(identifier);
+                NSRunningApplication::runningApplicationsWithBundleIdentifier(&id)
+                    .iter()
+                    .any(|app| app != current)
+            })
         });
         if running {
             return Err(io::ErrorKind::WouldBlock.into());
@@ -111,6 +126,23 @@ mod tests {
         confirm(|| Ok(results.next().unwrap())).unwrap();
         assert!(results.next().is_none());
         assert!(confirm(|| Ok(None)).is_err());
+    }
+
+    #[test]
+    fn intermittent_empty_results_during_concurrent_io_still_require_two_consecutive_matches() {
+        let own = Some(process::id());
+        // 并发重开和回退时，系统短暂漏掉了已固定的描述符。
+        let transient = [
+            None, own, None, None, None, None, None, None, own, None, None, own,
+        ];
+        let mut recovered = transient.into_iter().chain([None, own, own]);
+        confirm(|| Ok(recovered.next().unwrap())).unwrap();
+        assert!(recovered.next().is_none());
+
+        let mut occupied = transient.into_iter().chain([Some(0), own, own]);
+        let error = confirm(|| Ok(occupied.next().unwrap())).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(occupied.next(), Some(own));
     }
 
     #[test]
@@ -135,5 +167,13 @@ mod tests {
         let config: serde_json::Value =
             serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
         assert_eq!(config["identifier"], super::IDENTIFIER);
+        assert_eq!(
+            super::identifiers(false).collect::<Vec<_>>(),
+            [super::IDENTIFIER]
+        );
+        assert_eq!(
+            super::identifiers(true).collect::<Vec<_>>(),
+            [super::IDENTIFIER, "com.tauri.dev"]
+        );
     }
 }

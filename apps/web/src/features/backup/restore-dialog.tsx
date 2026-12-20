@@ -10,10 +10,10 @@ import {
   DialogTrigger,
 } from "@pageloop/ui/components/dialog";
 import { useRef, useState } from "react";
-import { canPreflight, persistence, useStorageState } from "../reader/persistence";
+import type { PreflightState } from "../../persistence/backup/restore-preflight";
+import { canPreflight, persistence, useStorageState } from "../../persistence/persistence";
 import { BackupDialogContent } from "./backup-dialog-content";
 import { MaintenanceConfirmation } from "./maintenance-entry";
-import type { PreflightState } from "./restore-preflight";
 import { SnapshotDetails } from "./snapshot-details";
 
 const pending = {

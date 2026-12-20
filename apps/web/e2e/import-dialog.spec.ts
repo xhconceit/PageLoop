@@ -4,6 +4,65 @@ import { expect, test } from "@playwright/test";
 const bookFile = fileURLToPath(new URL("../../../examples/路由选择入门.txt", import.meta.url));
 const quizFile = fileURLToPath(new URL("../../../examples/路由选择入门.json", import.meta.url));
 
+test("空资料库按需加载导入表单，首次导入后返回首页才加载资料列表", async ({ page }) => {
+  const scripts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "script") {
+      scripts.push(new URL(request.url()).pathname);
+    }
+  });
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "导入学习资料" });
+  await expect(trigger).toBeVisible();
+  expect(scripts).not.toContainEqual(
+    expect.stringMatching(/\/(import-form|ai-prompt-dialog|recovery-entry|material-catalog)-/),
+  );
+  await page.keyboard.press("Control+o");
+  const dialog = page.getByRole("dialog", { name: "导入学习资料" });
+  await expect(dialog.getByRole("button", { name: /点击选择或拖放教材/ })).toBeFocused();
+  expect(scripts).toContainEqual(expect.stringContaining("/import-form-"));
+  await dialog.getByLabel("教材文件", { exact: true }).setInputFiles(bookFile);
+  await dialog.getByRole("button", { name: "开始学习" }).press("Enter");
+  await expect(page.getByRole("article")).toContainText("默认路由");
+  expect(scripts).not.toContainEqual(expect.stringContaining("/material-catalog-"));
+  await page.getByRole("link", { name: "返回资料库首页" }).press("Enter");
+  await expect(page.getByRole("region", { name: "最近学习" })).toContainText("路由选择入门");
+  expect(scripts).toContainEqual(expect.stringContaining("/material-catalog-"));
+  expect(scripts).not.toContainEqual(expect.stringContaining("/recovery-entry-"));
+});
+
+test("用 Esc 关闭加载中的弹窗，迟到的导入表单不抢焦点", async ({ page }) => {
+  const dialog = page.getByRole("dialog", { name: "导入学习资料" });
+  const pattern = "**/assets/import-form-*.js";
+  await page.route(pattern, async (route) => {
+    await dialog.waitFor({ state: "detached" });
+    await route.continue();
+  });
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "导入学习资料" });
+  const loaded = page.waitForResponse(pattern);
+  await trigger.press("Enter");
+  await expect(dialog.getByRole("status")).toContainText("正在加载导入表单");
+  await page.keyboard.press("Escape");
+  await loaded;
+  await expect(trigger).toBeFocused();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("banner")).toContainText("PageLoop · 资料库");
+});
+
+test("导入表单加载失败可以关闭并重试，原窗口仍可用快捷键导入", async ({ page }) => {
+  await page.route("**/assets/import-form-*.js", (route) => route.abort(), { times: 1 });
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "导入学习资料" });
+  await trigger.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "导入学习资料" });
+  await expect(dialog.getByRole("alert")).toContainText("无法加载导入表单");
+  await dialog.getByRole("button", { name: "关闭" }).press("Enter");
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press("Meta+o");
+  await expect(dialog.getByRole("button", { name: /点击选择或拖放教材/ })).toBeFocused();
+});
+
 test("用键盘导入教材和题库，自定义资料名称并保留教材原标题", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "导入学习资料" }).press("Enter");

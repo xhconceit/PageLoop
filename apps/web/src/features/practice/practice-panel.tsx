@@ -1,3 +1,12 @@
+import {
+  adjacentSections,
+  nextPracticeStep,
+  practiceGroup,
+  practiceSections,
+  practiceSummary,
+  type SectionLink,
+  sectionPage,
+} from "@pageloop/quiz/practice";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Pager } from "@pageloop/ui/components/pager";
@@ -5,21 +14,14 @@ import { Select } from "@pageloop/ui/components/select";
 import { cn } from "@pageloop/ui/lib/utils";
 import { memo, useCallback, useMemo, useRef } from "react";
 import { Link } from "react-router";
-import { type LibraryMaterial, sourceLabel, useReaderStore } from "../reader/reader-store";
-import { retainScrollPosition } from "../reader/retain-scroll-position";
-import { studyEmpty, studyPanel, studyScroll } from "../reader/study-styles";
+import type { LibraryMaterial } from "../../state/material";
+import { sourceLabel } from "../../state/selectors";
+import { useStudyStore } from "../../state/study-store";
+import { AiPromptDialog } from "../../study/ai-prompt-dialog";
+import { retainScrollPosition } from "../../study/retain-scroll-position";
+import { studyEmpty, studyPanel, studyScroll } from "../../study/study-styles";
 import { MistakeReview, type ReviewControls } from "./mistake-review";
-import {
-  adjacentSections,
-  currentGroup,
-  nextPracticeStep,
-  practiceSections,
-  questionsInSection,
-  type SectionLink,
-  sectionPage,
-} from "./practice-navigation";
 import { PracticeQuestion } from "./practice-question";
-import { practiceSummary } from "./practice-session";
 
 const pagerStyles = cn(
   "text-muted-foreground -mr-1.5 gap-0.5",
@@ -79,6 +81,7 @@ function PracticeBody({ material, summary, review, onRead }: ContentProps) {
       <div className={studyEmpty}>
         <Icon name="square-check" size="xl" />
         <p>尚未添加配套题库</p>
+        <AiPromptDialog kind="quiz" />
         <Button asChild variant="link" size="sm">
           <Link to="/">前往资料库添加题库</Link>
         </Button>
@@ -112,24 +115,6 @@ type QuestionsProps = Pick<ContentProps, "onRead" | "summary"> &
     quiz: NonNullable<LibraryMaterial["quiz"]>;
   };
 
-// 只在教材位置、练习分组或题库变化时重新筛选，输入答案不会改变分组。
-function usePracticeGroup(
-  { book, selectedSectionIndex: index, practice }: QuestionsProps["material"],
-  quiz: QuestionsProps["quiz"],
-) {
-  const section = book.sections[index];
-  const { independent } = practice;
-  return useMemo(() => {
-    if (!section) {
-      return;
-    }
-    const group = currentGroup(section.startLine, independent);
-    const questions = questionsInSection(quiz.questions, group);
-    const title = group.sectionStartLine === null ? questions[0]?.section : section.title;
-    return { group, questions, title: title ?? section.title };
-  }, [section, independent, quiz]);
-}
-
 function PracticeQuestions({
   material,
   quiz,
@@ -140,9 +125,9 @@ function PracticeQuestions({
   const { book, practice, selectedSectionIndex: index } = material;
   const pdf = book.format === "PDF";
   const byPage = pdf && !practice.independent;
-  const selectQuestion = useReaderStore((state) => state.selectQuestion);
-  const jumpToQuestion = useReaderStore((state) => state.jumpToQuestion);
-  const selectSection = useReaderStore((state) => state.selectPracticeSection);
+  const selectQuestion = useStudyStore((state) => state.selectQuestion);
+  const jumpToQuestion = useStudyStore((state) => state.jumpToQuestion);
+  const selectSection = useStudyStore((state) => state.selectPracticeSection);
   // 只在主动跳题或继续作答后聚焦新挂载的题干，翻页和初次打开保留原焦点。
   const focusNextPrompt = useRef(false);
   const attachHeading = useCallback(
@@ -164,8 +149,13 @@ function PracticeQuestions({
     [selectSection],
   );
 
-  const sections = useMemo(() => practiceSections(book, quiz.questions), [book, quiz]);
-  const selection = usePracticeGroup(material, quiz);
+  const sections = useMemo(() => practiceSections(book.sections, quiz.questions), [book, quiz]);
+  // 输入答案不改变题目分组，避免每次击键都重新筛选整份题库。
+  const section = book.sections[index];
+  const selection = useMemo(
+    () => section && practiceGroup(section, quiz.questions, practice.independent),
+    [section, quiz.questions, practice.independent],
+  );
   if (!selection) {
     return null;
   }

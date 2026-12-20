@@ -1,3 +1,5 @@
+import { quizSourceIssue } from "./quiz-source";
+
 export type QuestionSection =
   | { sectionStartLine: number }
   | { sectionStartLine: null; groupNumber: number };
@@ -53,23 +55,41 @@ function isTextList(value: unknown): value is string[] {
   return Array.isArray(value) && value.length > 0 && value.every(isText);
 }
 
-function readQuestions(text: string): unknown[] {
+function readQuestions(text: string, origin: "new" | "stored") {
   if (!text.trim()) {
     throw new Error("题库文件为空，请选择包含题目的 JSON 文件。");
   }
   let data: unknown;
+  let sourceIssue: string | undefined;
   try {
+    sourceIssue = quizSourceIssue(text);
+    if (sourceIssue && origin === "new") {
+      throw new Error(sourceIssue);
+    }
     data = JSON.parse(text.replace(/^\uFEFF/, ""));
-  } catch {
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) {
+      throw error;
+    }
     throw new Error("题库 JSON 格式有误，请检查括号、引号和逗号。");
   }
   if (!isRecord(data) || !Array.isArray(data.questions)) {
     throw new Error("题库最外层应是一个对象，且包含 questions 数组。");
   }
-  if (data.questions.length === 0) {
+  const items: unknown[] = data.questions;
+  if (items.length === 0) {
     throw new Error("题库中没有题目，请在 questions 数组中至少填写一道题。");
   }
-  return data.questions;
+  const invalid = items.findIndex(
+    (item) => isRecord(item) && item.options !== undefined && !isRecord(item.options),
+  );
+  if (invalid !== -1) {
+    sourceIssue ??= `第 ${invalid + 1} 题的 options 必须是选项对象。`;
+    if (origin === "new") {
+      throw new Error(sourceIssue);
+    }
+  }
+  return { items, sourceIssue };
 }
 
 function readTextField(item: Record<string, unknown>, field: string, issues: string[]): string {
@@ -207,12 +227,10 @@ function matchQuestion(
   return { number, section, prompt, ...answer, ...link, ...(quote ? { quote } : {}) };
 }
 
-export function parseQuiz(
-  text: string,
-  sections: readonly { title: string; startLine: number; aliases?: readonly string[] }[],
-  mode: "strict" | "auto" = "strict",
-): QuizQuestion[] {
-  const items = readQuestions(text);
+type Sections = readonly { title: string; startLine: number; aliases?: readonly string[] }[];
+type SectionMode = "strict" | "auto";
+
+function matchQuestions(items: unknown[], sections: Sections, mode: SectionMode): QuizQuestion[] {
   const sectionLines = new Map<string, number | null>();
   for (const { title, startLine, aliases } of sections) {
     // 一页 PDF 可以包含多个小节。标题跨页重复时仍按同名冲突处理。
@@ -237,4 +255,15 @@ export function parseQuiz(
     throw new Error(errors.join("\n"));
   }
   return questions;
+}
+
+export function parseQuiz(text: string, sections: Sections, mode: SectionMode = "strict") {
+  return matchQuestions(readQuestions(text, "new").items, sections, mode);
+}
+
+// 仅日常重开允许继续使用旧版已接收的原文。题型、答案和小节仍须通过原有业务校验。
+export function parseStoredQuiz(text: string, sections: Sections, mode: SectionMode) {
+  const { items, sourceIssue } = readQuestions(text, "stored");
+  const questions = matchQuestions(items, sections, mode);
+  return sourceIssue ? { questions, sourceIssue } : { questions };
 }

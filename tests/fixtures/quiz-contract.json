@@ -1,0 +1,63 @@
+{
+  "valid": [
+    {
+      "name": "BOM、转义键、标点和两道同名小节题",
+      "source": "\uFEFF{\"questions\":[{\"section\":\"1.1 默认路由\",\"\\u0070rompt\":\"原文中的 \\\", \\\"prompt\\\": [{ 和 \\\\。\",\"referenceAnswer\":\"甲\"},{\"section\":\"1.1 默认路由\",\"prompt\":\"乙\",\"referenceAnswer\":\"乙\"}]}"
+    },
+    {
+      "name": "选项键按对象隔离且允许特殊名称",
+      "source": "{\"questions\":[{\"section\":\"1.2 最长前缀匹配\",\"prompt\":\"甲\",\"type\":\"single_choice\",\"options\":{\"__proto__\":\"a\",\"B\":\"b\"},\"answer\":\"B\"},{\"section\":\"1.2 最长前缀匹配\",\"prompt\":\"乙\",\"type\":\"multiple_choice\",\"options\":{\"A\":\"a\",\"B\":\"b\"},\"answer\":[\"A\"]}]}"
+    },
+    {
+      "name": "选项编号中的有效 Unicode 代理对",
+      "source": "{\"questions\":[{\"section\":\"1.1 默认路由\",\"prompt\":\"甲\",\"type\":\"single_choice\",\"options\":{\"\\uD83D\\uDFE2\":\"是\",\"B\":\"否\"},\"answer\":\"🟢\"},{\"section\":\"1.2 最长前缀匹配\",\"prompt\":\"乙\",\"referenceAnswer\":\"乙\"}]}"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "顶层未知字段",
+      "field": "title",
+      "source": "{\"title\":\"书名\",\"questions\":[{\"section\":\"1.1 默认路由\",\"prompt\":\"题\",\"referenceAnswer\":\"答\"}]}"
+    },
+    {
+      "name": "题目未知字段",
+      "field": "id",
+      "source": "{\"questions\":[{\"section\":\"1.1 默认路由\",\"prompt\":\"题\",\"referenceAnswer\":\"答\",\"id\":1}]}"
+    },
+    {
+      "name": "根对象重复字段",
+      "field": "questions",
+      "source": "{\"questions\":[],\"questions\":[{\"section\":\"1.1 默认路由\",\"prompt\":\"题\",\"referenceAnswer\":\"答\"}]}"
+    },
+    {
+      "name": "转义后重复的题干",
+      "field": "prompt",
+      "source": "{\"questions\":[{\"section\":\"1.1 默认路由\",\"prompt\":\"甲\",\"\\u0070rompt\":\"乙\",\"referenceAnswer\":\"答\"}]}"
+    },
+    {
+      "name": "转义后重复的选项编号",
+      "field": "A",
+      "source": "{\"questions\":[{\"section\":\"1.1 默认路由\",\"type\":\"single_choice\",\"prompt\":\"题\",\"options\":{\"A\":\"旧\",\"\\u0041\":\"新\",\"B\":\"乙\"},\"answer\":\"B\"}]}"
+    },
+    {
+      "name": "简答题附带非对象选项",
+      "field": "options",
+      "source": "{\"questions\":[{\"section\":\"1.1 默认路由\",\"prompt\":\"题\",\"referenceAnswer\":\"答\",\"options\":null}]}"
+    },
+    {
+      "name": "最外层是位置数组",
+      "field": "最外层",
+      "source": "[[{\"section\":\"1.1 默认路由\",\"prompt\":\"题\",\"referenceAnswer\":\"答\"}]]"
+    },
+    {
+      "name": "题目是位置数组",
+      "field": "第 1 题",
+      "source": "{\"questions\":[[\"1.1 默认路由\",\"题\"]]}"
+    },
+    {
+      "name": "选项编号含未配对的 Unicode 转义",
+      "field": "Unicode",
+      "source": "{\"questions\":[{\"section\":\"1.1 默认路由\",\"type\":\"single_choice\",\"prompt\":\"题\",\"options\":{\"\\uD800\":\"甲\",\"B\":\"乙\"},\"answer\":\"B\"}]}"
+    }
+  ]
+}

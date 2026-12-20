@@ -3,6 +3,23 @@ use std::fs;
 use tempfile::tempdir;
 
 #[test]
+fn bounded_reads_check_the_limit_and_digest_of_the_original_file() {
+    let dir = tempdir().unwrap();
+    let disk = Disk::open(dir.path()).unwrap();
+    let digest = hash(b"quiz");
+    disk.add(&digest, b"quiz").unwrap();
+    let mut asset = disk.asset(&digest).unwrap();
+    assert!(asset.read_limited(3).is_err());
+    assert_eq!(asset.read_limited(4).unwrap(), b"quiz");
+    assert_eq!(asset.read_limited(4).unwrap(), b"quiz");
+    fs::write(dir.path().join("objects").join(&digest), b"book").unwrap();
+    assert_eq!(
+        disk.asset(&digest).unwrap().read_limited(4),
+        Err(CORRUPT.into())
+    );
+}
+
+#[test]
 fn an_in_place_change_to_a_pending_upload_must_not_block_a_retry() {
     let dir = tempdir().unwrap();
     let disk = Disk::open(dir.path()).unwrap();

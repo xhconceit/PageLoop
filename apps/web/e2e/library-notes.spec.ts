@@ -44,7 +44,7 @@ test("最近学习直达本书笔记，关闭后恢复小节、题号和草稿�
   await home.click();
   await expect(recent).toContainText("笔记 1 条");
   await viewNotes.press("Enter");
-  await expect(page).toHaveURL(/\/reader$/);
+  await expect(page).toHaveURL("/reader/1");
   await expect(notes.getByRole("listitem")).toContainText(note);
   await expect(practice).toBeHidden();
   await notes.getByRole("button", { name: "关闭笔记" }).press("Enter");

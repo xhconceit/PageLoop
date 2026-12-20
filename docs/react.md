@@ -8,14 +8,18 @@
 
 页面、业务组件和公共组件都必须遵守[组件开发规范](component-architecture.md)。先从实际操作划分职责，再按下表安排代码。
 
-| 代码           | 放在哪里                                             | 审查要求                                                                                                                                                         |
-| -------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 页面和业务组件 | `apps/web/src/features/<功能>/`                      | 页面组合功能，业务组件解释题号、教材和作答状态。只在一个功能使用的代码就近放置。                                                                                 |
-| 纯业务逻辑     | 对应功能的 `.ts` 文件或已有领域包                    | 判分、校验、状态转换能直接传参并断言结果。禁止在 JSX、Effect 和 store 中各写一份规则。见 [updateAnswer](../apps/web/src/features/practice/practice-session.ts)。 |
-| 自定义 Hook    | 功能目录内，跨功能通用后再移到 `apps/web/src/hooks/` | 用 `use` 加具体用途命名。需要管理状态或同步外部系统时才使用 Hook。纯计算写普通函数。                                                                             |
-| 公共组件       | `packages/ui/src/components/`                        | 只处理通用展示和交互。禁止依赖业务页面、阅读 store、题库或教材数据结构。按[公共组件规范](ui-components.md)补齐示例。                                             |
+| 代码           | 放在哪里                                             | 审查要求                                                                                                                                            |
+| -------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 页面和业务组件 | `apps/web/src/features/<功能>/`                      | 页面组合功能，业务组件解释题号、教材和作答状态。只在一个功能使用的代码就近放置。                                                                    |
+| 纯业务逻辑     | 对应功能的 `.ts` 文件或已有领域包                    | 判分、校验、状态转换能直接传参并断言结果。禁止在 JSX、Effect 和 store 中各写一份规则。见 [updateAnswer](../packages/quiz/src/practice-session.ts)。 |
+| 自定义 Hook    | 功能目录内，跨功能通用后再移到 `apps/web/src/hooks/` | 用 `use` 加具体用途命名。需要管理状态或同步外部系统时才使用 Hook。纯计算写普通函数。                                                                |
+| 公共组件       | `packages/ui/src/components/`                        | 只处理通用展示和交互。禁止依赖业务页面、学习 store、题库或教材数据结构。按[公共组件规范](ui-components.md)补齐示例。                                |
 
-- 生产源码使用所属包声明的运行时依赖。禁止借用其他包的依赖或用相对路径跨包读取内部源码。跨包使用公开入口，例如 `@pageloop/ui/components/button`。
+- 生产源码使用所属包声明的运行时依赖。禁止借用其他包的依赖或用相对路径跨包读取内部源码。跨包使用 `package.json` 的 `exports` 声明的公开入口，例如 `@pageloop/ui/components/button`。新增入口时只在所属包声明，避免用 TypeScript 或 Vite 别名绕过[包边界检查](../tests/workspace-exports.test.ts)。
+- [学习状态](../apps/web/src/state/study-store.ts)负责更新窗口内的学习记录。[持久化层](../apps/web/src/persistence/persistence.ts)订阅这些变化，校验完整资料库后通过 `restoreLibrary` 一次恢复。`state` 不调用 `persistence` 或 `@pageloop/storage`。练习规则从 [`@pageloop/quiz/practice`](../packages/quiz/src/practice.ts) 引入。
+- `state`、`persistence`、`materials`、`documents` 和 `study` 不依赖 `features` 或 `layouts`。导入与资料库共用的资料描述放在 [materials](../apps/web/src/materials/)，导入模块不引用资料库页面。练习、笔记和阅读页共用的面板行为放在 [study](../apps/web/src/study/)，PDF 资源与 OCR 放在 [documents](../apps/web/src/documents/)，练习和笔记不引用阅读页内部实现。
+- [导入边界规则](../scripts/eslint-import-boundaries.js)检查各工作区包源码里的导入、转发导出、类型引用和动态导入。相对路径、Vite 的 `/src/` 和 `/@fs/` 路径、绝对文件路径和本地文件 URL 都按目标文件所在位置检查。动态导入使用字符串字面量或无插值的模板字符串，保证目标路径可检查。仓库的示例教材和测试数据仍可按相对路径读取。
+- 当子组件需要父组件定义的类型时，把双方共用的类型放在功能目录内，例如[作答组件的属性](../apps/web/src/features/practice/answer-props.ts)。`pnpm test` 会[检查生产模块的循环依赖](../tests/module-cycles.test.ts)，包括类型引用、动态导入和 Worker 入口。
 - 组件和自定义 Hook 在模块顶层定义。组件用 PascalCase 命名，用 JSX 渲染。项目采用函数组件，实现 `componentDidCatch` 的错误边界除外。禁止在父组件渲染时定义子组件或调用工厂创建组件类型。
 - 显示分支涉及不同的交互、订阅或焦点管理时，拆成独立组件，让各分支只管理自己的行为。多个条件交叉时，先为条件命名，再用提前返回或独立分支表达。禁止用嵌套三元表达式组织多步业务流程。
 - 提取公共能力前必须能指出实际调用和共同变化的行为。只因 JSX 相似就需要增加多个业务开关时，保留各自实现。文件行数、props 个数和 Hook 个数都不能单独决定拆分。
@@ -29,7 +33,7 @@
 - 渲染、初始化函数、状态更新函数和 `useMemo` 的计算必须保持纯净。禁止在其中发请求、写存储、操作焦点或调用会写入 store 的操作。禁止原地修改 props、state、store 快照及其嵌套对象，包括对传入数组直接 `sort` 或 `splice`。
 - `useState`、`useEffect`、自定义 Hook 和 Zustand Hook 只能在组件或自定义 Hook 顶层调用，放在提前返回之前。禁止在条件、循环、事件或普通工具函数中调用。React 的 [`use` API](https://zh-hans.react.dev/reference/react/use) 有单独的调用规则。
 - 一个事实只能有一个可写来源。能从现有输入算出的值在渲染时计算，禁止再用 state 和 Effect 维护副本。允许草稿与已提交内容同时存在，必须定义提交、取消和切换对象时各自如何变化。
-- 仅供当前组件使用的交互状态留在本地。兄弟组件共享的状态提升到最近的共同父组件。需要跨页面共享或在切题后保留的学习记录由 [reader-store](../apps/web/src/features/reader/reader-store.ts) 管理。
+- 仅供当前组件使用的交互状态留在本地。兄弟组件共享的状态提升到最近的共同父组件。需要跨页面共享或在切题后保留的学习记录由 [useStudyStore](../apps/web/src/state/study-store.ts) 管理。
 
 例如，选项是否勾选可以从当前答案直接得出。下面的副本会让新题先读到旧的选中状态。
 
@@ -55,7 +59,7 @@ function toggleOption() {
 
 - 列表必须用稳定的业务标识作 `key`。允许增删、重排、筛选的列表禁止用位置作标识。禁止用随机数或时间戳强制重挂载。需要重置整个子树时，在负责该生命周期的边界使用业务标识。见[切换教材时的工作区](../apps/web/src/features/reader/reader-page.tsx)和 [React 状态重置规则](https://zh-hans.react.dev/learn/preserving-and-resetting-state)。
 - 练习按小节起始行保存节内页码，按题库原题号保存答案。节内第 2 题可能是题库第 8 题。切题、筛选或回看错题后，提交仍必须写入第 8 题。题号、节内页码和 DOM 中的选项下标禁止混用。
-- Zustand 只订阅渲染需要的数据或操作。只需提交操作时使用 `useReaderStore((state) => state.submitAnswer)`。禁止订阅整个 store 后再解构，也禁止用 `getState()` 代替需要随数据更新的订阅。事件中读取即时值或明确的一次性快照可以使用 `getState()`。
+- Zustand 只订阅渲染需要的数据或操作。只需提交操作时使用 `useStudyStore((state) => state.submitAnswer)`。禁止订阅整个 store 后再解构，也禁止用 `getState()` 代替需要随数据更新的订阅。事件中读取即时值或明确的一次性快照可以使用 `getState()`。
 - 相同输入下 selector 必须返回稳定的结果。选择多个字段时分开订阅，需要组合对象时可使用 [Zustand 的 useShallow](https://zustand.docs.pmnd.rs/learn/guides/prevent-rerenders-with-use-shallow)。禁止在未处理相等性的 selector 中每次创建新对象或数组。
 
 例如，[阅读页](../apps/web/src/features/reader/reader-page.tsx)根据教材、小节和节内页码确定当前题目。[练习面板](../apps/web/src/features/reader/study-panels.tsx)单独订阅作答记录。输入草稿时，阅读页无需重新计算当前题目。
@@ -99,7 +103,7 @@ type SelectionProps =
 
 - 依赖项必须覆盖同步过程用到的响应式值，禁止添加无关依赖来强制重跑 Effect。订阅目标改变时，先解除旧订阅再绑定新目标。通过 ref 查到的节点或表单可能更换，必须验证更换路径。禁止用空依赖、忽略注释或「只运行一次」标记掩盖问题。
 - 注册监听和移除监听必须使用同一目标、事件、函数引用和捕获设置。定时器、动画帧、观察器和第三方任务在失效时取消或清理。保持 [StrictMode](../apps/web/src/main.tsx) 开启，重复挂载、清理、再挂载后只能有一份有效订阅。
-- ref 用于焦点、滚动、测量或不参与渲染的句柄。禁止用可变的 `ref.current` 驱动显示，禁止手动增删 React 管理的子节点。第三方渲染器可以独占空容器，见 [PDF 画布](../apps/web/src/features/reader/pdf-page.tsx)。
+- ref 用于焦点、滚动、测量或不参与渲染的句柄。禁止用可变的 `ref.current` 驱动显示，禁止手动增删 React 管理的子节点。第三方渲染器可以独占空容器，见 [PDF 画布](../apps/web/src/features/reader/pdf/pdf-page.tsx)。
 - 异步操作必须处理失败和过期结果。重选文件、换书、关闭弹窗后，取消不再使用的任务或忽略其结果。成功、失败和 `finally` 都要检查任务是否仍有效。旧任务不得清除新任务的加载状态。见[导入草稿](../apps/web/src/features/import/use-import-draft.ts)及其[并发测试](../apps/web/src/features/import/use-import-draft.test.ts)。
 - `memo`、`useMemo` 和 `useCallback` 不承担业务正确性。新增缓存必须指出具体的重复计算、下游引用要求或测量结果。声称性能改善时，提供相同操作前后的测量结果。
 
@@ -117,8 +121,8 @@ type SelectionProps =
 
 `pnpm check` 先运行 `pnpm check:web`，再运行 [Rust 检查](rust.md#自动检查)。前端部分依次运行以下两项检查，任何错误或警告都会导致命令失败。
 
-1. [Biome](../biome.json) 检查全仓格式和代码规范，包括直接给 props 赋值、组件和 Hook 工厂、重复展开属性、延迟访问事件、无效的监听移除等。Web 和 UI 的生产源码还检查所属包的依赖声明。
-2. [ESLint](../eslint.config.js) 对 `apps/web/src` 和 `packages/ui/src` 下的源码和测试启用 `eslint-plugin-react-hooks` 官方 `recommended-latest` 预设，检查 Hook 调用顺序、依赖、渲染纯度、ref 访问和 Effect 中的状态更新等。额外启用 `exhaustive-effect-dependencies` 的 `extra-only` 模式，专门检查多余的 Effect 依赖。行内 ESLint 配置无法关闭规则。
+1. [Biome](../biome.json) 检查全仓格式和代码规范，包括直接给 props 赋值、组件和 Hook 工厂、重复展开属性、延迟访问事件、无效的监听移除等。各工作区包的生产源码还检查所属包的依赖声明。
+2. [ESLint](../eslint.config.js) 对 `apps/*/src` 和 `packages/*/src` 下的源码和测试检查导入边界。Web 和 UI 还启用 `eslint-plugin-react-hooks` 官方 `recommended-latest` 预设，检查 Hook 调用顺序、依赖、渲染纯度、ref 访问和 Effect 中的状态更新等。额外启用 `exhaustive-effect-dependencies` 的 `extra-only` 模式，专门检查多余的 Effect 依赖。行内 ESLint 配置无法关闭规则。
 
 两套规则的覆盖范围有交集。Biome 能发现 `try` 块里的 Hook 调用和 `useInsertionEffect` 缺失的依赖，ESLint 能发现异步函数里的 Hook 调用和异步 Effect 回调。直接给 props 赋值和通过别名修改 props 也需要不同的检查。调整规则时用[回归用例](../tests/react-lint.test.ts)验证各自能独立发现的问题。
 
@@ -128,7 +132,7 @@ type SelectionProps =
 
 编辑器使用项目的 `eslint.config.js` 检查未保存的内容。合并后的提示保留主规则的文档链接、另一条规则的名称和不同的快速修复选项。其他语言服务独立发布的提示不受影响。
 
-项目命令使用[原始配置](../eslint.raw.config.js)计算退出码和零警告限制。需要核对未合并的诊断时，运行 `pnpm exec eslint --config ./eslint.raw.config.js --max-warnings 0 --format json apps/web/src packages/ui/src`。
+项目命令使用[原始配置](../eslint.raw.config.js)计算退出码和零警告限制。需要核对未合并的诊断时，运行 `pnpm exec eslint --config ./eslint.raw.config.js --max-warnings 0 --format json "{apps,packages}/*/src/**/*.{js,jsx,ts,tsx}"`。
 
 禁止为通过检查而关闭规则、扩大排除范围、移除断言或跳过测试。
 

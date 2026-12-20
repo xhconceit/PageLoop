@@ -87,7 +87,7 @@ fn exclusive_file(path: &Path) -> io::Result<File> {
     Ok(file)
 }
 
-pub(super) fn check(databases: &[PathBuf], host: Option<&Path>) -> io::Result<()> {
+pub(super) fn check(databases: &[PathBuf], host: Option<&Path>, _: bool) -> io::Result<()> {
     let _files = databases
         .iter()
         .map(|path| exclusive_file(path))

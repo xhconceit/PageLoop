@@ -112,6 +112,8 @@ Prop 名称和取值应描述组件自身的内容、状态和操作。调用方
 
 ## 示例与验收
 
+新增公共组件时，在 [UI 包的 exports](../packages/ui/package.json) 中逐项声明入口，例如 `@pageloop/ui/components/button`。仅供包内使用的组件、Hook 和工具函数使用包内相对路径，保留为内部实现。
+
 每个基础组件的示例放在 `packages/ui/src/pages/examples/` 下的同名文件中，由展示页统一引用。[组件展示页](../packages/ui/src/pages/component-examples.tsx)
 
 **组件示例页的每个预览只展示组件本身。** 保留演示其状态和交互所需的子组件、文案与反馈。使用该组件的页面布局留在实际调用页面。例如，Expander 示例只放胶囊控件本身，左右面板由调用页面渲染。[Expander 示例](../packages/ui/src/pages/examples/expander.tsx)

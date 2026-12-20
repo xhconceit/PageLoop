@@ -2,15 +2,15 @@ import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { useMemo } from "react";
 import { useNavigate } from "react-router";
+import type { LibraryMaterial } from "../../state/material";
 import { ImportDialog } from "../import/import-dialog";
-import type { LibraryMaterial } from "../reader/reader-store";
 import { type CatalogEntry, catalogEntries } from "./catalog-entries";
 import { CatalogList } from "./catalog-list";
 import { CurrentMaterial, QuickActions } from "./current-material";
-import type { LibraryControls } from "./library-page";
 import { readingTarget } from "./material-link";
 import { practiceTarget } from "./practice-target";
 import { useCatalogView } from "./use-catalog-view";
+import type { LibraryControls } from "./use-library-controls";
 
 type HeaderProps = {
   compact: CatalogEntry | undefined;

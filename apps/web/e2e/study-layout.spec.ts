@@ -1,5 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
+import desktop from "../../../src-tauri/tauri.conf.json" with { type: "json" };
+import mac from "../../../src-tauri/tauri.macos.conf.json" with { type: "json" };
 
 const firstPrompt = "什么时候使用默认路由？";
 const secondPrompt = "为什么默认路由的优先级最低？";
@@ -39,6 +41,23 @@ async function openStudy(
     practiceButton: page.getByRole("button", { name: "练习", exact: true }),
     notesButton: page.getByRole("button", { name: "笔记", exact: true }),
   };
+}
+
+for (const [platform, config] of [
+  ["通用", desktop],
+  ["macOS", mac],
+] as const) {
+  test(`${platform} 桌面初始窗口可直接对照教材做题`, async ({ page }) => {
+    const window = config.app.windows[0];
+    if (!window) {
+      throw new Error("缺少桌面主窗口");
+    }
+    const { reader, practice } = await openStudy(page, window.width);
+    await page.setViewportSize({ width: window.width, height: window.height });
+    await expect(reader).toBeInViewport({ ratio: 1 });
+    await expect(practice.getByRole("heading", { name: firstPrompt })).toBeInViewport();
+    await expect(practice.getByRole("textbox", { name: "我的作答" })).toBeInViewport();
+  });
 }
 
 test("窄屏标题居中，拉宽后显示全名，工具栏随当前小节更新", async ({ page }) => {

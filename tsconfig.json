@@ -19,17 +19,7 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,
-    "types": ["node", "vite/client"],
-    "paths": {
-      "@pageloop/ui": ["./packages/ui/src/index.ts"],
-      "@pageloop/ui/*": ["./packages/ui/src/*"],
-      "@pageloop/reader": ["./packages/reader/src/index.ts"],
-      "@pageloop/reader/*": ["./packages/reader/src/*"],
-      "@pageloop/quiz": ["./packages/quiz/src/index.ts"],
-      "@pageloop/quiz/*": ["./packages/quiz/src/*"],
-      "@pageloop/storage": ["./packages/storage/src/index.ts"],
-      "@pageloop/storage/*": ["./packages/storage/src/*"]
-    }
+    "types": ["node", "vite/client"]
   },
   "include": [
     "apps/web/src",

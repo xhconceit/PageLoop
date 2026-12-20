@@ -55,7 +55,7 @@ async function compile() {
       write: false,
       rolldownOptions: {
         input: fileURLToPath(
-          new URL("../src/features/reader/backup-validation.ts", import.meta.url),
+          new URL("../src/persistence/backup/backup-validation.ts", import.meta.url),
         ),
         preserveEntrySignatures: "strict",
         output: { entryFileNames: "validator.js" },

@@ -9,9 +9,7 @@
     "./pdf": "./src/pdf.ts"
   },
   "dependencies": {
-    "epubjs": "^0.3.93",
     "jszip": "^3.10.2",
-    "mammoth": "^1.13.0",
     "pdfjs-dist": "^6.5.438"
   }
 }

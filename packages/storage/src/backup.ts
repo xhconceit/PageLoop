@@ -1,4 +1,4 @@
-import type { Library, LibraryStorage } from "./index";
+import type { Library, LibrarySource } from "./library";
 
 export const MAX_BACKUP_ASSET_BYTES = 128 * 1024 ** 2;
 
@@ -28,12 +28,10 @@ export type RestorePreview = Candidate & {
   targetNextMaterialId: number;
 };
 
-type TrialSource = Pick<LibraryStorage, "load" | "readAsset">;
-
 export type BackupExport = {
   choose(): Promise<string | BackupSummary | null>;
   prepare(operationId: string, generation: string, revision: number): Promise<BackupSummary>;
-  source(operationId: string): TrialSource;
+  source(operationId: string): LibrarySource;
   publish(operationId: string): Promise<BackupSummary>;
   acknowledge(summary: BackupSummary): Promise<void>;
   cancel(operationId: string): Promise<void>;
@@ -42,7 +40,7 @@ export type BackupExport = {
 export type RestorePreflight = {
   choose(): Promise<string | null>;
   prepare(operationId: string): Promise<RestorePreview>;
-  source(operationId: string): TrialSource;
+  source(operationId: string): LibrarySource;
   finish(operationId: string, sha256: string): Promise<RestorePreview>;
   cancel(operationId: string): Promise<void>;
 };
@@ -60,6 +58,10 @@ const messages = {
   PENDING: "还未收到发布结果，请核对本次操作，避免重复导出。",
   UNCERTAIN: "无法确认上次备份是否完整。请保留现场，核对目标文件夹中的文件。",
   RECOVERY_REQUIRED: "无法核实资料库切换记录。请保留所有资料目录，进入恢复维护检查。",
+  LOCATION_CONFLICT:
+    "无法确认新旧资料库的位置。请退出所有版本，保留新旧目录，核对资料库绑定后重试。",
+  UPGRADE_REQUIRED:
+    "旧版资料库尚未登记。请先退出旧版，正常启动新版 PageLoop 完成升级，再进入恢复维护。",
 };
 
 export class BackupFailure extends Error {
@@ -265,7 +267,7 @@ export function createBackupTransport(
     }
   }
   // 只读适配器不经过正式资料库的代号绑定，不暴露 ready 或 save。
-  function source(purpose: "backup" | "restore" | "recovery", operationId: string): TrialSource {
+  function source(purpose: "backup" | "restore" | "recovery", operationId: string): LibrarySource {
     return {
       async load() {
         return decodeLibrary(await invoke(`load_${purpose}`, { operationId }));

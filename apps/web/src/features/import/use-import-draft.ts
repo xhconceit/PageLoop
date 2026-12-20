@@ -1,14 +1,13 @@
-import type { Textbook } from "@pageloop/reader";
+import { parseBookFile, type Textbook } from "@pageloop/reader";
 import { useRef, useState } from "react";
+import { readQuiz } from "../../materials/read-quiz";
+import type { ImportedQuiz } from "../../state/material";
 import {
   classifyFiles,
   type FileChoice,
-  type ImportedQuiz,
   type ImportFiles,
   type ImportKind,
   importErrorMessage,
-  readBook,
-  readQuiz,
 } from "./prepare-import";
 import { useImportTask } from "./use-import-task";
 
@@ -40,7 +39,7 @@ function useBookReader(open: boolean) {
       return reading.current.result;
     }
     const signal = task.start();
-    const result = readBook(file, signal);
+    const result = parseBookFile(file, signal);
     reading.current = { file, signal, result };
     return result;
   }

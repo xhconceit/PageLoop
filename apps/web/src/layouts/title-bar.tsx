@@ -5,9 +5,9 @@ import { useRef } from "react";
 import { Link } from "react-router";
 import { BackupProgress, BackupTrigger } from "../features/backup/backup-controls";
 import { RestoreDialog } from "../features/backup/restore-dialog";
-import { persistence } from "../features/reader/persistence";
 import { useEnvironment } from "../hooks/use-environment";
 import { useTheme } from "../hooks/use-theme";
+import { persistence } from "../persistence/persistence";
 import { SaveIndicator } from "./storage-status";
 
 type TitleBarProps = {

@@ -8,7 +8,14 @@ import {
   isDigest,
   uuid,
 } from "./backup";
-import type { Library, LibraryStorage } from "./index";
+import {
+  decodeLibrary,
+  isMaintenanceWindow,
+  type RecoveryReceipt,
+  recoveryReceipt,
+  sendDesktop,
+} from "./desktop-bridge";
+import type { LibrarySource } from "./library";
 
 export type RecoveryPoint = {
   generation: string;
@@ -26,12 +33,6 @@ export type RecoveryTarget =
       nextMaterialId: null;
       materialCount: null;
     };
-
-export type RecoveryReceipt = {
-  operationId: string;
-  generation: string;
-  kind: "restore" | "rollback";
-};
 
 export type RecoveryStatus = {
   active: RecoveryTarget;
@@ -52,7 +53,7 @@ export type RecoveryCommands = {
   choose(): Promise<string | null>;
   rollback(generation: string): Promise<string>;
   prepare(operationId: string): Promise<RecoveryReview>;
-  source(operationId: string): Pick<LibraryStorage, "load" | "readAsset">;
+  source(operationId: string): LibrarySource;
   finish(operationId: string, sha256: string): Promise<RecoveryReview>;
   cancel(operationId: string): Promise<void>;
   commit(
@@ -99,22 +100,6 @@ function target(value: unknown): RecoveryTarget {
     throw new BackupFailure("INVALID");
   }
   return { kind, generation, revision, nextMaterialId, materialCount };
-}
-
-export function recoveryReceipt(
-  value: unknown,
-  failure: "UNCERTAIN" | "RECOVERY_REQUIRED" = "UNCERTAIN",
-): RecoveryReceipt {
-  const { operationId, generation, kind, ...extra } = fields(value, failure);
-  if (
-    Object.keys(extra).length ||
-    !uuid(operationId) ||
-    !uuid(generation) ||
-    (kind !== "restore" && kind !== "rollback")
-  ) {
-    throw new BackupFailure(failure);
-  }
-  return { operationId, generation, kind };
 }
 
 function status(value: unknown): RecoveryStatus {
@@ -166,11 +151,11 @@ function identifier(value: unknown) {
 }
 
 // 维护窗口只取得独立候选的只读适配器。切换后必须在新进程中建立正式读写会话。
-export function createRecoveryCommands(
-  send: (command: string, args?: Record<string, unknown>) => Promise<unknown>,
-  decodeLibrary: (value: unknown) => Library,
-): RecoveryCommands {
-  const { invoke, source } = createBackupTransport(send, decodeLibrary);
+export function getDesktopRecovery(): RecoveryCommands | null {
+  if (!isMaintenanceWindow()) {
+    return null;
+  }
+  const { invoke, source } = createBackupTransport(sendDesktop, decodeLibrary);
   return {
     async status() {
       return status(await invoke("maintenance_status"));

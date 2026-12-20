@@ -3,14 +3,18 @@ import {
   BackupFailure,
   createBackupCommands,
   type RestorePreflight,
-  uuid,
 } from "./backup";
 import {
-  createRecoveryCommands,
-  type RecoveryCommands,
+  counter,
+  decodeLibrary,
+  type Invoke,
+  isMaintenanceWindow,
+  isRecord,
   type RecoveryReceipt,
   recoveryReceipt,
-} from "./recovery";
+  sendDesktop,
+} from "./desktop-bridge";
+import type { LibrarySource, SaveRequest } from "./library";
 
 export {
   type BackupExport,
@@ -20,51 +24,28 @@ export {
   type RestorePreflight,
   type RestorePreview,
 } from "./backup";
+export { isMaintenanceWindow, type RecoveryReceipt } from "./desktop-bridge";
 export type {
-  RecoveryCommands,
-  RecoveryPoint,
-  RecoveryReceipt,
-  RecoveryReview,
-  RecoveryStatus,
-  RecoveryTarget,
+  Asset,
+  Library,
+  LibrarySource,
+  SaveRequest,
+  StoredFile,
+  StoredMaterial,
+} from "./library";
+export {
+  getDesktopRecovery,
+  type RecoveryCommands,
+  type RecoveryPoint,
+  type RecoveryReview,
+  type RecoveryStatus,
+  type RecoveryTarget,
 } from "./recovery";
 
-export type StoredFile = { fileName: string; digest: string };
-export type StoredMaterial = {
-  id: number;
-  materialName: string;
-  book: StoredFile;
-  quiz: StoredFile | null;
-  progress: unknown;
-};
-
-export type Library = {
-  version: 1;
-  generation: string;
-  revision: number;
-  nextMaterialId: number;
-  materials: StoredMaterial[];
-};
-
-export type Asset = { digest: string; base64: string };
-export type SaveRequest = {
-  version: 1;
-  generation: string;
-  requestId: string;
-  expectedRevision: number;
-  nextMaterialId: number;
-  order: number[];
-  upserts: StoredMaterial[];
-  removedIds: number[];
-  assets: Asset[];
-};
-
-export type LibraryStorage = {
+export type LibraryStorage = LibrarySource & {
   backup?: BackupExport;
   preflight?: RestorePreflight;
   enterMaintenance?: () => Promise<void>;
-  load: () => Promise<Library>;
-  readAsset: (digest: string) => Promise<Uint8Array<ArrayBuffer>>;
   save: (request: SaveRequest) => Promise<number>;
   ready: () => Promise<RecoveryReceipt | null>;
   acknowledgeRecovery: (receipt: RecoveryReceipt) => Promise<void>;
@@ -72,69 +53,10 @@ export type LibraryStorage = {
   close: () => Promise<void>;
 };
 
-type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
-
 export class RevisionConflict extends Error {
   constructor() {
     super("其他窗口已修改资料库。已暂停写入，请先保留本窗口中未保存的内容，再重新打开应用。");
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function counter(value: unknown, min: number): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= min;
-}
-
-function storedFile(value: unknown): StoredFile {
-  if (
-    !isRecord(value) ||
-    typeof value.fileName !== "string" ||
-    !value.fileName ||
-    typeof value.digest !== "string" ||
-    !/^[a-f0-9]{64}$/.test(value.digest)
-  ) {
-    throw new Error("资料文件信息损坏，请检查本地数据目录。");
-  }
-  return { fileName: value.fileName, digest: value.digest };
-}
-
-function decodeLibrary(value: unknown): Library {
-  if (
-    !isRecord(value) ||
-    value.version !== 1 ||
-    !uuid(value.generation) ||
-    !counter(value.revision, 0) ||
-    !counter(value.nextMaterialId, 1) ||
-    !Array.isArray(value.materials)
-  ) {
-    throw new Error("无法识别资料库格式，请检查数据版本。");
-  }
-  const { generation, revision, nextMaterialId } = value;
-  const ids = new Set<number>();
-  const materials = value.materials.map((record: unknown) => {
-    if (
-      !isRecord(record) ||
-      !counter(record.id, 1) ||
-      record.id >= nextMaterialId ||
-      ids.has(record.id) ||
-      typeof record.materialName !== "string" ||
-      !record.materialName.trim()
-    ) {
-      throw new Error("资料编号或名称无效，请检查本地资料库。");
-    }
-    ids.add(record.id);
-    return {
-      id: record.id,
-      materialName: record.materialName,
-      book: storedFile(record.book),
-      quiz: record.quiz === null ? null : storedFile(record.quiz),
-      progress: record.progress,
-    };
-  });
-  return { version: 1, generation, revision, nextMaterialId, materials };
 }
 
 export async function contentDigest(bytes: Uint8Array<ArrayBuffer>) {
@@ -281,22 +203,6 @@ export function desktopStorage(send: Invoke): LibraryStorage {
       await invoke("finish_close");
     },
   };
-}
-
-const sendDesktop: Invoke = async (command, args) => {
-  const api = "__TAURI__" in window ? window.__TAURI__ : null;
-  if (!isRecord(api) || !isRecord(api.core) || typeof api.core.invoke !== "function") {
-    throw new Error("无法连接桌面存储，请重试或重新启动应用。");
-  }
-  return api.core.invoke(command, args);
-};
-
-function isMaintenanceWindow() {
-  return "__PAGELOOP_MAINTENANCE__" in window && window.__PAGELOOP_MAINTENANCE__ === true;
-}
-
-export function getDesktopRecovery(): RecoveryCommands | null {
-  return isMaintenanceWindow() ? createRecoveryCommands(sendDesktop, decodeLibrary) : null;
 }
 
 export function getDesktopStorage(): LibraryStorage | null {

@@ -1,15 +1,9 @@
-import { practiceSummary } from "../practice/practice-session";
-import type { LibraryMaterial } from "../reader/reader-store";
-import { materialLabels } from "./material-label";
+import { practiceSummary } from "@pageloop/quiz/practice";
+import type { CatalogQuery, CatalogSort } from "../../materials/catalog-view";
+import { materialLabels } from "../../materials/material-label";
+import type { LibraryMaterial } from "../../state/material";
 
-export type Sort = { key: "recent" | "title" | "progress"; direction: 1 | -1 };
-export const recentSort: Sort = { key: "recent", direction: 1 };
-
-export type CatalogQuery = {
-  search: string;
-  filter: "all" | "incomplete" | "complete";
-  sort: Sort;
-};
+export const recentSort: CatalogSort = { key: "recent", direction: 1 };
 
 const names = new Intl.Collator("zh-CN", { numeric: true });
 

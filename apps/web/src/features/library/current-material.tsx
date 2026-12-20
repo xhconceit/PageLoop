@@ -1,12 +1,11 @@
+import type { practiceSummary } from "@pageloop/quiz/practice";
 import { Badge } from "@pageloop/ui/components/badge";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { type Ref, useId, useRef } from "react";
+import type { ImportedQuiz, LibraryMaterial } from "../../state/material";
 import { ImportFileInput } from "../import/import-file-input";
-import type { ImportedQuiz } from "../import/prepare-import";
 import { useQuizImport } from "../import/use-quiz-import";
-import type { practiceSummary } from "../practice/practice-session";
-import type { LibraryMaterial } from "../reader/reader-store";
 import { BookCover } from "./book-cover";
 import { readingPosition } from "./catalog-entries";
 import { MaterialFiles } from "./material-files";
@@ -133,6 +132,9 @@ export function CurrentMaterial({
   const context = recent ? "最近学习" : "所选资料";
   const target = practiceTarget(material, summary);
   const hasRecords = summary.completed > 0 || summary.hasDraft;
+  const replacementNotice = quiz?.sourceIssue
+    ? "题目和顺序不变时保留作答、草稿和自评记录。内容变化时会请你确认是否清空。"
+    : "更换题库前会请你确认是否清空作答、草稿和自评记录";
   const { importQuiz, loading, error, dismiss, pending, confirmReplacement } = useQuizImport(
     material,
     hasRecords,
@@ -264,5 +266,3 @@ export function CurrentMaterial({
     </>
   );
 }
-
-const replacementNotice = "更换题库前会请你确认是否清空作答、草稿和自评记录";

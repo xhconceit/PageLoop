@@ -416,6 +416,18 @@ fn with_quiz(quiz: &[u8]) -> Result<BackupReader, BackupError> {
 }
 
 #[test]
+fn quiz_contract_rejects_the_same_invalid_source_as_import_and_storage() {
+    for case in crate::storage::tests::quiz_contract().invalid {
+        assert_eq!(
+            with_quiz(case.source.as_bytes()).err(),
+            Some(InvalidLibrary),
+            "{}",
+            case.name
+        );
+    }
+}
+
+#[test]
 fn rejects_ambiguous_quiz_json_before_the_web_parser_combines_keys() {
     for quiz in [
         r#"{"questions":[],"questions":[{"section":"x","prompt":"y","referenceAnswer":"a"}]}"#,

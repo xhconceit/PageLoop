@@ -55,7 +55,7 @@ fn holds_database(process: &Path, databases: &HashSet<(u64, u64)>) -> io::Result
     Ok(false)
 }
 
-pub(super) fn check(databases: &[PathBuf], host: Option<&Path>) -> io::Result<()> {
+pub(super) fn check(databases: &[PathBuf], host: Option<&Path>, _: bool) -> io::Result<()> {
     if rustix::fs::statfs("/proc")?.f_type != rustix::fs::PROC_SUPER_MAGIC {
         return Err(io::ErrorKind::Unsupported.into());
     }

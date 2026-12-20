@@ -4,15 +4,10 @@ import { Progress } from "@pageloop/ui/components/progress";
 import { Select } from "@pageloop/ui/components/select";
 import type { KeyboardEvent } from "react";
 import { nextRow } from "../../hooks/use-list-focus";
-import { bookDescription } from "../import/prepare-import";
+import type { CatalogQuery, CatalogSort } from "../../materials/catalog-view";
+import { bookDescription } from "../../materials/material-label";
 import { BookCover } from "./book-cover";
-import {
-  type CatalogEntry,
-  type CatalogQuery,
-  readingPosition,
-  recentSort,
-  type Sort,
-} from "./catalog-entries";
+import { type CatalogEntry, readingPosition, recentSort } from "./catalog-entries";
 import type { useCatalogView } from "./use-catalog-view";
 
 const catalogColumns =
@@ -20,8 +15,8 @@ const catalogColumns =
 
 type SortButtonProps = {
   field: "title" | "progress";
-  sort: Sort;
-  onSort: (sort: Sort) => void;
+  sort: CatalogSort;
+  onSort: (sort: CatalogSort) => void;
 };
 
 function SortButton({ field, sort, onSort }: SortButtonProps) {

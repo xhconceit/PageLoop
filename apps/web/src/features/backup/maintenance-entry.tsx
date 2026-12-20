@@ -9,7 +9,7 @@ import {
   DialogTrigger,
 } from "@pageloop/ui/components/dialog";
 import { useLayoutEffect, useRef } from "react";
-import { persistence } from "../reader/persistence";
+import { persistence } from "../../persistence/persistence";
 import { BackupDialogContent } from "./backup-dialog-content";
 
 export function MaintenanceEntry() {

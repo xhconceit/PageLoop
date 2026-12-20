@@ -12,8 +12,28 @@ pub(super) struct Progress {
     marks: BTreeMap<String, Marks>,
     notes: Vec<Note>,
     practice: Practice,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::unwrap_or_skip"
+    )]
+    reading_position: Option<ReadingPosition>,
     pub(super) selected_section_index: i64,
     version: i64,
+}
+
+// 与前端共用滚动范围的百万分比，节首省略整个字段，保留旧请求的编码。
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ReadingPosition {
+    left: u32,
+    top: u32,
+}
+
+impl ReadingPosition {
+    fn valid(&self) -> bool {
+        self.left <= 1_000_000 && self.top <= 1_000_000 && (self.left > 0 || self.top > 0)
+    }
 }
 
 #[derive(Debug, Default, Deserialize, PartialEq, Serialize)]
@@ -205,6 +225,7 @@ impl Progress {
             marks: BTreeMap::new(),
             notes: Vec::new(),
             practice: Practice::default(),
+            reading_position: None,
             selected_section_index: index,
             version: VERSION,
         }
@@ -212,7 +233,9 @@ impl Progress {
 
     // 教材长度、独立章节的首题与题数、题型及各轮判分由前端按原件核对。
     pub(super) fn supported(&self) -> bool {
-        let required = if self.practice.independent.is_some() {
+        let required = if self.reading_position.is_some() {
+            4
+        } else if self.practice.independent.is_some() {
             3
         } else if self.has_areas() {
             2
@@ -227,7 +250,13 @@ impl Progress {
     }
 
     pub(super) fn validate(&self, has_quiz: bool) -> Result<(), String> {
-        if !self.supported() || !(0..=MAX_SAFE_INTEGER).contains(&self.selected_section_index) {
+        if !self.supported()
+            || !(0..=MAX_SAFE_INTEGER).contains(&self.selected_section_index)
+            || !self
+                .reading_position
+                .as_ref()
+                .is_none_or(ReadingPosition::valid)
+        {
             return Err("学习记录版本或阅读位置无效，请检查资料库。".into());
         }
         let Practice {
@@ -275,6 +304,34 @@ impl Progress {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn reading_position_requires_nonzero_bounded_coordinates_and_version_four() {
+        let mut raw = json!(Progress::initial(0));
+        raw["readingPosition"] = json!({"left":1000000,"top":0});
+        let parse = |value: &serde_json::Value| serde_json::from_value::<Progress>(value.clone());
+        assert!(parse(&raw).unwrap().validate(false).is_err());
+        raw["version"] = json!(4);
+        let progress = parse(&raw).unwrap();
+        assert_eq!(progress.validate(false), Ok(()));
+        assert_eq!(
+            serde_json::to_vec(&progress).unwrap(),
+            serde_json::to_vec(&raw).unwrap()
+        );
+        for position in [json!({"left":0,"top":0}), json!({"left":1,"top":1000001})] {
+            raw["readingPosition"] = position;
+            assert!(parse(&raw).unwrap().validate(false).is_err());
+        }
+        for position in [
+            json!(null),
+            json!({"left":0}),
+            json!({"left":-1,"top":2}),
+            json!({"left":0,"top":2,"x":0}),
+        ] {
+            raw["readingPosition"] = position;
+            assert!(parse(&raw).is_err());
+        }
+    }
 
     #[test]
     fn mixed_answers_keep_the_v1_fingerprint_bytes() {

@@ -1,3 +1,4 @@
+mod app_identity;
 mod backup_commands;
 mod legacy_instances;
 mod lifecycle;

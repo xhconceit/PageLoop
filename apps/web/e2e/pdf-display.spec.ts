@@ -22,6 +22,23 @@ async function openPdf(page: Page, scan = false) {
   return { reader, sheet, display, option };
 }
 
+test("续读放大的 PDF 时等原页就绪再恢复水平和垂直位置", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 520 });
+  const { reader, sheet, option } = await openPdf(page);
+  await option("PDF 缩放").click();
+  await option("200%").click();
+  await expect
+    .poll(() => reader.evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBeGreaterThan(200);
+  await reader.evaluate((el) => el.scrollTo(200, 100));
+  await expect(reader).toHaveJSProperty("scrollTop", 100);
+  await page.getByRole("link", { name: "首页" }).click();
+  await page.getByRole("link", { name: "继续阅读" }).click();
+  await expect(sheet.locator("canvas")).toBeVisible();
+  await expect(reader).toHaveJSProperty("scrollLeft", 200);
+  await expect(reader).toHaveJSProperty("scrollTop", 100);
+});
+
 test("键盘选择整页，随窗口缩放并保留夜间纸张，回到原版仍使用先前的缩放", async ({ page }) => {
   await page.setViewportSize({ width: 1050, height: 525 });
   const { reader, sheet, display, option } = await openPdf(page);

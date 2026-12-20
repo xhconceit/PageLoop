@@ -8,6 +8,7 @@ mod migration;
 mod progress;
 pub(super) mod publication;
 pub(super) mod restore;
+mod source;
 #[cfg(unix)]
 mod unix_files;
 
@@ -27,6 +28,7 @@ use rusqlite::{Connection, OpenFlags, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use assets::Reference;
 use disk::Disk;
 use progress::Progress;
 
@@ -522,7 +524,7 @@ impl SaveRequest {
             }
             for source in std::iter::once(&item.book).chain(&item.quiz) {
                 if checked.insert(&source.digest) {
-                    files.require(tx, &source.digest, true)?;
+                    files.require(tx, &source.digest, Reference::Verify)?;
                 }
             }
         }
@@ -561,11 +563,24 @@ impl SaveRequest {
                 writes.push(item);
             }
             // 同一原件可能还在另一条资料中沿用，只要有新引用就要重新验明摘要。
-            *references.entry(&item.book.digest).or_default() |= is_new;
+            let book = references
+                .entry(&item.book.digest)
+                .or_insert(Reference::Existing);
+            if is_new && *book == Reference::Existing {
+                *book = Reference::Verify;
+            }
             let old_quiz = prior.as_ref().and_then(|p| p.quiz.as_ref());
             removed_source |= old_quiz.is_some() && old_quiz != item.quiz.as_ref();
             if let Some(quiz) = &item.quiz {
-                *references.entry(&quiz.digest).or_default() |= old_quiz != Some(quiz);
+                let reference = references
+                    .entry(&quiz.digest)
+                    .or_insert(Reference::Existing);
+                if old_quiz != Some(quiz) {
+                    if !source::valid_name(&quiz.file_name) {
+                        return Err("题库文件名无效，请重命名后重新导入。".into());
+                    }
+                    *reference = Reference::NewQuiz;
+                }
             }
         }
         if self.next_material_id < next_id
@@ -579,16 +594,19 @@ impl SaveRequest {
             return Err("保存请求没有变化，请检查应用版本。".into());
         }
         for upload in &self.assets {
-            if references.remove(&upload.digest).is_none() {
-                return Err("原件重复或没有对应的资料。".into());
-            }
+            let reference = references
+                .remove(&upload.digest)
+                .ok_or("原件重复或没有对应的资料。")?;
             let bytes = BASE64_STANDARD
                 .decode(&upload.base64)
                 .map_err(|_| "原件编码无效，请检查文件。")?;
+            if reference == Reference::NewQuiz {
+                source::check_quiz(&bytes).map_err(|error| error.to_string())?;
+            }
             files.add(tx, &upload.digest, &bytes)?;
         }
-        for (digest, new_reference) in references {
-            files.require(tx, digest, new_reference)?;
+        for (digest, reference) in references {
+            files.require(tx, digest, reference)?;
         }
         for item in writes {
             item.save(tx)?;

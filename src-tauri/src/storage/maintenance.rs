@@ -2,6 +2,7 @@
 //! 候选永远没有清空或删除权限。失去会话只允许查询已提交回执或重新预检。
 mod control;
 mod layout;
+mod location;
 mod startup;
 mod target;
 #[cfg(test)]

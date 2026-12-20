@@ -1,3 +1,5 @@
+mod desktop;
+
 pub(in crate::storage) fn checkpoint(step: &str) {
     if std::env::var("PAGELOOP_TEST_INTERRUPT").as_deref() == Ok(step) {
         use std::io::Write;
@@ -172,6 +174,8 @@ fn pdf_area_and_text_notes_survive_export_edit_and_two_rollbacks() {
                 "2":{"draft":"","submitted":"选 /16，因为它覆盖的地址更多","result":"incorrect","retrying":false}
             }}
         });
+        request["upserts"][1]["progress"]["version"] = json!(4);
+        request["upserts"][1]["progress"]["readingPosition"] = json!({"left":250000,"top":730000});
         request["upserts"][1]["progress"]["practice"]["answers"]["1"] =
             json!({"draft":"另一份草稿","submitted":null,"result":null,"retrying":false});
         assert_eq!(save(&storage, &request), Ok(1));
@@ -324,6 +328,14 @@ fn force_stop_child() {
         fs::read(path.with_file_name("source.zip")).unwrap(),
         PACKAGE
     );
+    if matches!(
+        std::env::var("PAGELOOP_TEST_INTERRUPT").as_deref(),
+        Ok("before_binding" | "after_binding")
+    ) {
+        let desktop = path.with_file_name(crate::app_identity::IDENTIFIER);
+        Storage::managed(&desktop).unwrap();
+        panic!("未停在资料库位置登记点");
+    }
     if std::env::var("PAGELOOP_TEST_INTERRUPT").as_deref() == Ok("legacy") {
         let idle = Storage::open(&path).unwrap();
         assert!(idle.conn.lock().unwrap().is_autocommit());

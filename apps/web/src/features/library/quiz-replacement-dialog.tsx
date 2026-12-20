@@ -8,8 +8,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@pageloop/ui/components/dialog";
-import { type ImportedQuiz, independentSummary } from "../import/prepare-import";
-import type { LibraryMaterial } from "../reader/reader-store";
+import { independentSummary } from "../../materials/material-label";
+import type { ImportedQuiz, LibraryMaterial } from "../../state/material";
 import { replacementCounts } from "./quiz-replacement";
 
 type Props = {

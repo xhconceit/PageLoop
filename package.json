@@ -20,7 +20,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test --config apps/web/playwright.config.ts",
     "lint": "biome lint --error-on-warnings . && pnpm run lint:eslint",
-    "lint:eslint": "eslint --config ./eslint.raw.config.js --max-warnings 0 --format ./scripts/eslint-formatter.js apps/web/src packages/ui/src",
+    "lint:eslint": "eslint --config ./eslint.raw.config.js --max-warnings 0 --format ./scripts/eslint-formatter.js \"{apps,packages}/*/src/**/*.{js,jsx,ts,tsx}\"",
     "format": "biome format --write .",
     "check": "pnpm run check:web && pnpm run check:rust",
     "check:web": "biome check --error-on-warnings . && pnpm run lint:eslint",

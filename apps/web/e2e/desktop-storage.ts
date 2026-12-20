@@ -1,4 +1,4 @@
-import type { SaveRequest } from "@pageloop/storage";
+import type { Asset, SaveRequest, StoredMaterial } from "@pageloop/storage";
 import type { Page } from "@playwright/test";
 
 type DesktopArgs = {
@@ -11,7 +11,9 @@ type DesktopArgs = {
   digest?: string;
 };
 
-export async function openDesktop(page: Page, loadError?: string) {
+type SavedLibrary = { materials: StoredMaterial[]; nextMaterialId: number; assets: Asset[] };
+
+export async function openDesktop(page: Page, loadError?: string, initial?: SavedLibrary) {
   const generation = "491b45c6-3d01-44b0-8cd8-6cae24b1ea6f";
   const commands: string[] = [];
   const saves: SaveRequest[] = [];
@@ -45,7 +47,15 @@ export async function openDesktop(page: Page, loadError?: string) {
         if (desktop.loadError) {
           return Promise.reject(desktop.loadError);
         }
-        return { version: 1, generation, revision: 0, nextMaterialId: 1, materials: [] };
+        return {
+          version: 1,
+          generation,
+          revision: 0,
+          nextMaterialId: initial?.nextMaterialId ?? 1,
+          materials: initial?.materials ?? [],
+        };
+      case "read_asset":
+        return initial?.assets.find((file) => file.digest === args?.digest)?.base64;
       case "save_library":
         return save(args?.request);
       case "finish_reload":

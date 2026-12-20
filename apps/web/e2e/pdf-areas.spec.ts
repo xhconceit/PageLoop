@@ -21,6 +21,28 @@ async function openScan(page: Page, scan?: Buffer) {
   return { sheet, start, surface, editor, input };
 }
 
+test("误关图片摘录后跨页继续草稿，保存到原页且保留当前页", async ({ page }) => {
+  const { start, surface, editor, input } = await openScan(page);
+  await start.press("Enter");
+  await surface.press("ArrowRight");
+  await surface.press("Enter");
+  await input.fill("第一页的示意图");
+  await page.keyboard.press("Escape");
+  await expect(start).toBeFocused();
+  await page.getByRole("button", { name: "下一页", exact: true }).click();
+  await page.getByRole("button", { name: "笔记", exact: true }).click();
+  const panel = page.getByRole("region", { name: "笔记", exact: true });
+  const resume = panel.getByRole("button", { name: "继续草稿" });
+  await resume.press("Enter");
+  await expect(input).toHaveValue("第一页的示意图");
+  await expect(editor.getByRole("img", { name: "第 1 页图片摘录" })).toBeVisible();
+  await editor.getByRole("button", { name: "保存摘录" }).press("Enter");
+  await expect(resume).toHaveCount(0);
+  await expect(panel.getByRole("img", { name: "第 1 页图片摘录" })).toBeVisible();
+  await expect(panel).toContainText("第一页的示意图");
+  await expect(page.getByRole("figure", { name: "PDF 原版第 2 页" })).toBeVisible();
+});
+
 test("低分辨率扫描件整页识别保留大字中文标题", async ({ page }) => {
   // 固定 600 × 400 的 JPEG 页面，避免测试机器缺少中文字体改变识别输入。
   const file = await readFile(new URL("../../../tests/fixtures/scan-zh.pdf", import.meta.url));

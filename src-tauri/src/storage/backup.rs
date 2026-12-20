@@ -10,7 +10,8 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::time::{Duration, Instant};
 
-use super::{Library, StoredMaterial, assets::hash};
+pub(super) use super::source::MAX_OBJECT_BYTES;
+use super::{Library, StoredMaterial, assets::hash, source};
 use archive::Archive;
 use contract::{MAX_MANIFEST_BYTES, Manifest};
 use serde::Serialize;
@@ -18,7 +19,6 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 pub(super) const MAX_ARCHIVE_BYTES: u64 = 1024 * 1024 * 1024;
-pub(super) const MAX_OBJECT_BYTES: u64 = 128 * 1024 * 1024;
 pub(super) const MAX_ENTRIES: usize = 4099;
 
 /// 备份读取失败的类别，消息不包含路径、资料名称或内容。
@@ -206,7 +206,10 @@ impl BackupReader {
                 if hash(&bytes) != object.digest {
                     return Err(BackupError::Integrity);
                 }
-                contract::check_quiz(&bytes)?;
+                source::check_quiz(&bytes).map_err(|error| match error {
+                    source::SourceError::InvalidQuiz => BackupError::InvalidLibrary,
+                    source::SourceError::Limit => BackupError::LimitExceeded,
+                })?;
             } else {
                 let mut hasher = Sha256::new();
                 archive.copy(&name, &mut hasher)?;

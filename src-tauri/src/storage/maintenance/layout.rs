@@ -3,7 +3,8 @@ use std::fs::{self, File, TryLockError};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
-use super::{Boundary, Error, valid_key};
+use super::{Boundary, Error, location::Location, valid_key};
+use crate::app_identity::IDENTIFIER;
 use crate::storage::disk::Directory;
 #[cfg(unix)]
 use crate::storage::unix_files::{available_space, identity};
@@ -65,6 +66,7 @@ pub(super) struct Gate {
     root: PathBuf,
     lock_name: String,
     lock: File,
+    location: Option<Location>,
 }
 
 impl Gate {
@@ -72,12 +74,26 @@ impl Gate {
         let parent = base.parent().ok_or(Error::Invalid)?;
         fs::create_dir_all(parent)?;
         let parent = parent.canonicalize()?;
-        let dir = Directory::open_root(&parent)?;
         let name = base
             .file_name()
             .and_then(|s| s.to_str())
             .ok_or(Error::Invalid)?;
-        let legacy = parent.join(name);
+        let home = parent.join(name);
+        let location = if name == IDENTIFIER {
+            Some(Location::resolve(
+                home.clone(),
+                &Directory::open_root(&parent)?,
+            )?)
+        } else {
+            None
+        };
+        let legacy = location.as_ref().map_or(home, Location::base);
+        let parent = legacy.parent().ok_or(Error::Invalid)?.to_owned();
+        let dir = Directory::open_root(&parent)?;
+        let name = legacy
+            .file_name()
+            .and_then(|s| s.to_str())
+            .ok_or(Error::Invalid)?;
         if exists(&legacy)? {
             Directory::open_root(&legacy)?;
         }
@@ -85,6 +101,10 @@ impl Gate {
         let lock_name = format!("{folder}.lock");
         let root = parent.join(&folder);
         let fresh = !exists(&parent.join(&lock_name))?;
+        let binding = location.as_ref().is_some_and(Location::needs_binding);
+        if fresh && let Some(location) = &location {
+            location.check_first_registration(maintenance)?;
+        }
         if fresh && exists(&root)? {
             return Err(Error::RecoveryRequired);
         }
@@ -93,7 +113,7 @@ impl Gate {
         } else {
             dir.open_file(&lock_name)?
         };
-        let result = if maintenance || fresh {
+        let result = if maintenance || fresh || binding {
             lock.try_lock()
         } else {
             lock.try_lock_shared()
@@ -110,6 +130,7 @@ impl Gate {
             root,
             lock_name,
             lock,
+            location,
             anchor: String::new(),
         };
         if fresh {
@@ -120,7 +141,22 @@ impl Gate {
             control.sync()?;
         }
         gate.anchor = gate.identities().map_err(|_| Error::RecoveryRequired)?;
+        if let Some(location) = &gate.location {
+            location.validate(&gate.anchor)?;
+        }
         Ok((gate, fresh))
+    }
+
+    pub(super) fn needs_binding(&self) -> bool {
+        self.location.as_ref().is_some_and(Location::needs_binding)
+    }
+
+    pub(super) fn bind_location(&mut self) -> Result<(), Error> {
+        self.validate()?;
+        if let Some(location) = &mut self.location {
+            location.bind(&self.anchor)?;
+        }
+        Ok(())
     }
 
     fn identities(&self) -> Result<String, Error> {
@@ -148,6 +184,9 @@ impl Gate {
     }
 
     pub(super) fn validate(&self) -> Result<(), Error> {
+        if let Some(location) = &self.location {
+            location.validate(&self.anchor)?;
+        }
         if self.anchor != self.identities()? {
             return Err(Error::RecoveryRequired);
         }
@@ -171,6 +210,9 @@ impl Boundary for Gate {
     fn external(&self, path: &Path) -> Result<(), Error> {
         self.validate()?;
         let mut ids = vec![Directory::open_root(&self.root)?.identity()?];
+        if let Some(location) = &self.location {
+            ids.push(location.home_id()?);
+        }
         if exists(&self.legacy)? {
             ids.push(Directory::open_root(&self.legacy)?.identity()?);
         }

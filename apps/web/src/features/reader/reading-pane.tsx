@@ -5,28 +5,24 @@ import { Icon } from "@pageloop/ui/components/icon";
 import { Pager } from "@pageloop/ui/components/pager";
 import { cn } from "@pageloop/ui/lib/utils";
 import { type FocusEventHandler, type Ref, useCallback, useRef, useState } from "react";
+import type { LibraryMaterial, ReadingNote } from "../../state/material";
+import { currentMaterial, currentNote } from "../../state/selectors";
+import { useStudyStore } from "../../state/study-store";
+import { emptyMarks, type TextRange } from "../../state/text-marks";
+import { readingGutter, studyScroll } from "../../study/study-styles";
 import type { NoteRequest } from "../notes/note-dialog";
-import { PdfAreas } from "./pdf-areas";
-import { PdfCanvasLayer, PdfPageBuffer } from "./pdf-page-buffer";
-import {
-  currentNote,
-  emptyMarks,
-  type LibraryMaterial,
-  type ReadingNote,
-  useReaderStore,
-} from "./reader-store";
-import { ReadingText } from "./reading-text";
-import { initialSize, ReadingToolbar } from "./reading-toolbar";
-import { readingGutter, studyScroll } from "./study-styles";
-import type { TextRange } from "./text-marks";
-import { usePageSwipe } from "./use-page-swipe";
-import type { PdfDisplay } from "./use-pdf-display";
-import { usePdfPage } from "./use-pdf-page";
-import { type ReadingHandle, useReadingSource } from "./use-reading-source";
+import { initialSize, ReadingToolbar } from "./navigation/reading-toolbar";
+import { usePageSwipe } from "./navigation/use-page-swipe";
+import { type ReadingHandle, useReadingSource } from "./navigation/use-reading-source";
+import { PdfCanvasLayer, PdfPageBuffer } from "./pdf/pdf-page-buffer";
+import type { PdfDisplay } from "./pdf/use-pdf-display";
+import { usePdfPage } from "./pdf/use-pdf-page";
+import { PdfAreas } from "./selection/pdf-areas";
+import { ReadingText } from "./text/reading-text";
 
 type ReadingProps = {
   pdfDisplay: PdfDisplay | undefined;
-  material: Pick<LibraryMaterial, "book" | "selectedSectionIndex">;
+  material: Pick<LibraryMaterial, "id" | "book" | "selectedSectionIndex">;
   section: Textbook["sections"][number];
   ref: Ref<ReadingHandle>;
   onBlur: FocusEventHandler<HTMLElement>;
@@ -74,8 +70,8 @@ export function ReadingPane({
   onOpenNote,
 }: ReadingProps) {
   const { book, selectedSectionIndex: index } = material;
-  const notes = useReaderStore((state) => state.materials[0]?.notes);
-  const marks = useReaderStore((state) => state.materials[0]?.marks[index] ?? emptyMarks);
+  const notes = useStudyStore((state) => currentMaterial(state)?.notes);
+  const marks = useStudyStore((state) => currentMaterial(state)?.marks[index] ?? emptyMarks);
   const noteSource = { notes: notes ?? [], selectedSectionIndex: index };
   const pdf = Boolean(pdfDisplay);
   const { original, night, effect, pageView, previewFile, size, onSizeChange } = useReadingView(
@@ -84,7 +80,7 @@ export function ReadingPane({
   );
   const fullPage = pdfDisplay?.mode === "fit";
   const unit = pdf ? "页" : "节";
-  const selectSection = useReaderStore((state) => state.selectSection);
+  const selectSection = useStudyStore((state) => state.selectSection);
   const [pdfTools, setPdfTools] = useState<HTMLSpanElement | null>(null);
   const noteButton = useRef<HTMLButtonElement>(null);
   const pageKey = `${section.startLine}-${original ? "page" : "text"}`;
@@ -93,6 +89,7 @@ export function ReadingPane({
     pageKey,
     section.body,
     pageView,
+    material,
   );
   const {
     viewport,

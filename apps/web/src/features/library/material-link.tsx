@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import { Link } from "react-router";
-import { useReaderStore } from "../reader/reader-store";
+import { readerPath } from "../../materials/reading-route";
+import { useStudyStore } from "../../state/study-store";
 
 // 资料卡、快捷操作和键盘打开共用同一条路径，只有进入练习才需要原题号。
 type Destination = "notes" | "mistakes" | { question: number };
@@ -17,14 +18,17 @@ export function readingTarget(materialId: number, destination?: Destination) {
   }
 
   function open() {
-    const { openMaterial, jumpToQuestion } = useReaderStore.getState();
+    const { openMaterial, jumpToQuestion } = useStudyStore.getState();
     openMaterial(materialId);
-    if (typeof destination === "object") {
+    if (
+      typeof destination === "object" &&
+      useStudyStore.getState().currentMaterialId === materialId
+    ) {
       jumpToQuestion(destination.question);
     }
   }
 
-  return { to: "/reader", state: state(), open };
+  return { to: readerPath(materialId), state: state(), open };
 }
 
 type MaterialLinkProps = Omit<ComponentProps<typeof Link>, "to" | "state"> & {

@@ -4,8 +4,15 @@ use sha2::{Digest, Sha256};
 use super::{
     Disk, SCHEMA_VERSION, database_error,
     disk::{Added, Asset},
-    migration,
+    migration, source,
 };
+
+#[derive(PartialEq, Eq)]
+pub(super) enum Reference {
+    Existing,
+    Verify,
+    NewQuiz,
+}
 
 pub(super) fn valid_digest(digest: &str) -> bool {
     digest.len() == 64
@@ -59,13 +66,18 @@ impl<'a> Files<'a> {
         &mut self,
         tx: &Connection,
         digest: &str,
-        new_reference: bool,
+        reference: Reference,
     ) -> Result<(), String> {
         if !registered(tx, digest)? {
             return Err("资料引用了尚未保存的文件，请重新导入。".into());
         }
-        let asset = self.disk.asset(digest)?;
-        if new_reference {
+        let mut asset = self.disk.asset(digest)?;
+        if reference == Reference::NewQuiz {
+            // 复用已有摘要时也必须核对题库原文，不能把另一份教材当作题库。
+            let data = asset.read_limited(source::MAX_OBJECT_BYTES)?;
+            source::check_quiz(&data).map_err(|error| error.to_string())?;
+        }
+        if reference != Reference::Existing {
             self.reused.push(asset);
         }
         Ok(())

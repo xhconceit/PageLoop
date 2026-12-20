@@ -1,18 +1,20 @@
+import { questionInProgress } from "@pageloop/quiz/practice";
 import { Expander, type ExpanderSide } from "@pageloop/ui/components/expander";
 import { focusOnHide } from "@pageloop/ui/lib/focus-on-hide";
 import { cn } from "@pageloop/ui/lib/utils";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router";
 import { useShallow } from "zustand/react/shallow";
+import type { LibraryMaterial, ReadingNote } from "../../state/material";
+import { currentMaterial } from "../../state/selectors";
+import { useStudyStore } from "../../state/study-store";
 import { NoteDialog, type NoteRequest } from "../notes/note-dialog";
 import type { NotesHandle } from "../notes/notes-panel";
-import { questionInProgress } from "../practice/practice-navigation";
-import { type LibraryMaterial, type ReadingNote, useReaderStore } from "./reader-store";
+import { useReadingNavigation } from "./navigation/use-reading-navigation";
+import { usePdfDisplay } from "./pdf/use-pdf-display";
 import { ReadingPane } from "./reading-pane";
 import { StudyPanels } from "./study-panels";
 import { StudyBar, StudyDrawer, StudyRail, type StudyTool, useStudyButtons } from "./study-tools";
-import { usePdfDisplay } from "./use-pdf-display";
-import { useReadingNavigation } from "./use-reading-navigation";
 import { useStudyDrawer } from "./use-study-drawer";
 
 // 全宽时保留完整点击区域。支持悬停的设备在鼠标移开且没有键盘焦点时只显示小轮廓。
@@ -48,9 +50,9 @@ function toggleTool(view: Layout, tool: StudyTool): Layout {
 
 export default function ReaderPage() {
   // 输入草稿只更新练习面板。阅读区仅在换书、换节、换题或题库更新时需要新的上下文。
-  const current = useReaderStore(
+  const current = useStudyStore(
     useShallow((state) => {
-      const material = state.materials[0];
+      const material = currentMaterial(state);
       if (!material) {
         return;
       }
@@ -120,7 +122,7 @@ function StudyWorkspace({ material, section, question }: StudyProps) {
     entry !== undefined,
     noteDraft ? undefined : rail[view.tool],
   );
-  const resumePractice = useReaderStore((state) => state.resumePractice);
+  const resumePractice = useStudyStore((state) => state.resumePractice);
   const { collapsed } = view;
   const { reader, review, target, locateSource, pendingReturn } = useReadingNavigation({
     quiz: material.quiz,

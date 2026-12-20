@@ -1,15 +1,15 @@
 import type { ChoiceQuestion, FillBlankQuestion, ObjectiveQuestion } from "@pageloop/quiz";
+import { canSubmit, checkBlanks, isReviewing, lockCorrectBlanks } from "@pageloop/quiz/practice";
 import { Button } from "@pageloop/ui/components/button";
 import { Checkbox } from "@pageloop/ui/components/checkbox";
 import { Input } from "@pageloop/ui/components/input";
 import { Radio } from "@pageloop/ui/components/radio";
 import { cn } from "@pageloop/ui/lib/utils";
 import type { Ref } from "react";
-import { useReaderStore } from "../reader/reader-store";
-import { studyFocus } from "../reader/study-styles";
+import { useStudyStore } from "../../state/study-store";
+import { studyFocus } from "../../study/study-styles";
 import { AnswerActions, AnswerFeedback, CancelRetry } from "./answer-feedback";
-import type { Advance, AnswerProps } from "./practice-question";
-import { canSubmit, checkBlanks, isReviewing, lockCorrectBlanks } from "./practice-session";
+import type { Advance, AnswerProps } from "./answer-props";
 import { useAnswerFocus } from "./use-answer-focus";
 
 export function ObjectiveAnswer({
@@ -20,8 +20,8 @@ export function ObjectiveAnswer({
   read,
 }: AnswerProps<ObjectiveQuestion>) {
   const { number } = question;
-  const updateDraft = useReaderStore((state) => state.updateDraft);
-  const submit = useReaderStore((state) => state.submitAnswer);
+  const updateDraft = useStudyStore((state) => state.updateDraft);
+  const submit = useStudyStore((state) => state.submitAnswer);
   const submitted = Array.isArray(answer?.submitted) ? answer.submitted : null;
   const reviewing = submitted !== null && isReviewing(answer);
   const { input, feedback } = useAnswerFocus<HTMLInputElement, HTMLDivElement>(reviewing);
@@ -93,7 +93,7 @@ export function ObjectiveAnswer({
 type GradedProps = { number: number; correct: boolean; advance: Advance | undefined };
 
 function GradedActions({ number, correct, advance }: GradedProps) {
-  const retry = useReaderStore((state) => state.retryAnswer);
+  const retry = useStudyStore((state) => state.retryAnswer);
   if (correct) {
     return <AnswerActions advance={advance} onRetry={() => retry(number)} />;
   }

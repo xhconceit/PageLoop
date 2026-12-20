@@ -2,20 +2,17 @@ import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { type Ref, useImperativeHandle } from "react";
 import { useListFocus } from "../../hooks/use-list-focus";
-import {
-  type LibraryMaterial,
-  noteKey,
-  type ReadingNote,
-  sourceLabel,
-} from "../reader/reader-store";
-import { retainScrollPosition } from "../reader/retain-scroll-position";
-import { studyEmpty, studyPanel, studyScroll } from "../reader/study-styles";
+import type { LibraryMaterial, ReadingNote } from "../../state/material";
+import { noteKey, sourceLabel } from "../../state/selectors";
+import { useStudyStore } from "../../state/study-store";
+import { retainScrollPosition } from "../../study/retain-scroll-position";
+import { studyEmpty, studyPanel, studyScroll } from "../../study/study-styles";
 import type { NoteRequest } from "./note-dialog";
 import { PdfClip } from "./pdf-clip";
 
 type NotesPanelProps = {
   ref: Ref<NotesHandle>;
-  material: Pick<LibraryMaterial, "book" | "materialName" | "notes">;
+  material: Pick<LibraryMaterial, "id" | "book" | "materialName" | "notes">;
   hidden: boolean;
   onEdit: (request: NoteRequest) => void;
   onRead: (note: ReadingNote) => void;
@@ -50,6 +47,7 @@ export function NotesPanel({
   onClose,
 }: NotesPanelProps) {
   const { book, notes } = material;
+  const draftCount = useStudyStore((state) => state.noteDrafts[material.id]?.length ?? 0);
   const { register, focus } = useListFocus<string>();
   // 布局切换会重建列表。编辑后按摘录位置找回原条目，首次新增后聚焦新笔记。
   useImperativeHandle(
@@ -85,8 +83,10 @@ export function NotesPanel({
         ) : null}
       </header>
       <p className="text-muted-foreground border-control-border mx-auto w-full max-w-180 shrink-0 truncate border-b pt-0.5 pb-2.5 text-xs font-normal">
-        共 {notes.length} 条笔记 · {noteScope(material)}
+        共 {notes.length} 条笔记{draftCount ? ` · ${draftCount} 份草稿` : ""} ·{" "}
+        {noteScope(material)}
       </p>
+      <DraftList material={material} onEdit={onEdit} />
       {notes.length ? (
         <div
           className={`${studyScroll} min-h-0 flex-1 overflow-y-auto overscroll-contain pb-5`}
@@ -110,11 +110,50 @@ export function NotesPanel({
         <EmptyNotes
           ref={(button) => register("new", button)}
           unit={unit}
+          hasDrafts={draftCount > 0}
           onEdit={onEdit}
           onReturn={onReturn}
         />
       )}
     </section>
+  );
+}
+
+// 新摘录在正文中还没有笔记标记，尤其是图片选框，允许直接从这里继续编辑。
+function DraftList({ material, onEdit }: Pick<NotesPanelProps, "material" | "onEdit">) {
+  const drafts = useStudyStore((state) => state.noteDrafts[material.id]);
+  if (!drafts?.length) {
+    return null;
+  }
+  return (
+    <fieldset
+      className={`${studyScroll} border-control-border mx-auto max-h-32 w-full max-w-180 min-w-0 shrink-0 overflow-y-auto border-b py-2`}
+      aria-label="本次会话的笔记草稿"
+    >
+      {drafts.map((draft) => {
+        const key = noteKey(draft);
+        const note = material.notes.find((item) => noteKey(item) === key);
+        return (
+          <div key={key} className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-xs">
+              {sourceLabel(material.book, draft.sectionIndex)} · {draft.content || "未保存的修改"}
+            </span>
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                const trigger = event.currentTarget;
+                onEdit(note ? { note, trigger } : { ...draft, trigger });
+              }}
+            >
+              继续草稿
+            </Button>
+          </div>
+        );
+      })}
+    </fieldset>
   );
 }
 
@@ -182,16 +221,23 @@ function NoteItem({ ref, book, note, unit, onRead, onEdit }: ItemProps) {
 type EmptyProps = Pick<NotesPanelProps, "onEdit" | "onReturn"> & {
   ref: Ref<HTMLButtonElement>;
   unit: "节" | "页";
+  hasDrafts: boolean;
 };
 
-function EmptyNotes({ ref, unit, onEdit, onReturn }: EmptyProps) {
+function EmptyNotes({ ref, unit, hasDrafts, onEdit, onReturn }: EmptyProps) {
   const textHelp = onReturn ? "回到教材后，选中原文即可添加批注。" : "选中教材文字即可添加批注。";
   const help = unit === "页" ? "可用「框选」摘录图片，或选中文字添加批注。" : textHelp;
   return (
     <div className={`${studyEmpty} text-center`}>
-      <Icon name="pencil-line" size="xl" />
-      <p>还没有读书笔记</p>
-      <p className="text-xs font-normal">{help}</p>
+      {hasDrafts ? (
+        <p className="text-xs font-normal">草稿只在当前窗口保留，请在退出前保存。</p>
+      ) : (
+        <>
+          <Icon name="pencil-line" size="xl" />
+          <p>还没有读书笔记</p>
+          <p className="text-xs font-normal">{help}</p>
+        </>
+      )}
       <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
         <Button
           ref={ref}

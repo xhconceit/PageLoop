@@ -47,6 +47,13 @@ type BatchProps = {
   error: string | undefined;
 };
 
+// 表单晚于弹窗挂载时，焦点可能还在弹窗本身。只在此时接管初始焦点。
+function focusBatchButton(button: HTMLButtonElement | null) {
+  if (button && button.closest('[role="dialog"][data-state="open"]') === document.activeElement) {
+    button.focus({ preventScroll: true });
+  }
+}
+
 export function BatchPicker({ dragging, onSelect, error }: BatchProps) {
   const picker = useRef<HTMLInputElement>(null);
   const errorId = useId();
@@ -54,6 +61,7 @@ export function BatchPicker({ dragging, onSelect, error }: BatchProps) {
     <div className="xs:px-5.5 xs:pt-3.5 px-4 pt-3">
       <ImportFileInput kind="batch" ref={picker} label="同时选择教材和题库" onPick={onSelect} />
       <Button
+        ref={focusBatchButton}
         type="button"
         variant="secondary"
         className="bg-practice-surface text-muted-foreground hover:bg-accent-soft data-[dragging=true]:border-brand-accent data-[dragging=true]:bg-accent-soft h-auto w-full border-dashed p-3 text-sm font-normal whitespace-normal"

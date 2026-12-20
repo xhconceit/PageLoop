@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { persistence, useStorageState } from "../reader/persistence";
-import { type LibraryMaterial, sameQuiz, useReaderStore } from "../reader/reader-store";
-import { type ImportedQuiz, importErrorMessage, readQuiz } from "./prepare-import";
+import { readQuiz } from "../../materials/read-quiz";
+import { persistence, useStorageState } from "../../persistence/persistence";
+import { type ImportedQuiz, type LibraryMaterial, quizChange } from "../../state/material";
+import { useStudyStore } from "../../state/study-store";
+import { importErrorMessage } from "./prepare-import";
 import { useImportTask } from "./use-import-task";
 
 type QuizTarget = Pick<LibraryMaterial, "id" | "book" | "quiz" | "practice">;
@@ -13,7 +15,7 @@ type QuizImport =
   | { status: "confirm"; quiz: ImportedQuiz; target: QuizTarget };
 
 function currentTarget(target: QuizTarget) {
-  const current = useReaderStore.getState().materials.find((item) => item.id === target.id);
+  const current = useStudyStore.getState().materials.find((item) => item.id === target.id);
   if (current?.book === target.book && current.quiz === target.quiz) {
     return current;
   }
@@ -21,7 +23,7 @@ function currentTarget(target: QuizTarget) {
 
 // 资料卡按教材 ID 挂载，切换教材时一并取消旧卡片的校验和待确认操作。
 export function useQuizImport(material: QuizTarget, hasRecords: boolean) {
-  const replaceQuiz = useReaderStore((store) => store.replaceQuiz);
+  const replaceQuiz = useStudyStore((store) => store.replaceQuiz);
   const [state, setState] = useState<QuizImport>({ status: "idle" });
   const { start, cancel } = useImportTask();
 
@@ -39,11 +41,14 @@ export function useQuizImport(material: QuizTarget, hasRecords: boolean) {
 
   function acceptQuiz(quiz: ImportedQuiz) {
     const target = currentTarget(material);
-    if (!target || sameQuiz(material.quiz, quiz)) {
+    if (!target) {
       dismiss();
       return;
     }
-    if (hasRecords || target.practice.answers !== material.practice.answers) {
+    if (
+      (hasRecords || target.practice.answers !== material.practice.answers) &&
+      quizChange(target.quiz, quiz) === "replace"
+    ) {
       setState({ status: "confirm", quiz, target });
       return;
     }

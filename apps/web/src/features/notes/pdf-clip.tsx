@@ -1,8 +1,8 @@
 import { Button } from "@pageloop/ui/components/button";
 import { useEffect, useRef, useState } from "react";
-import { fullPage, targetKey } from "../reader/pdf-area";
-import { type Clip, renderClip } from "../reader/pdf-document";
-import { useRecognition } from "../reader/use-recognition";
+import { useRecognition } from "../../documents/ocr/use-recognition";
+import { type Clip, renderClip } from "../../documents/pdf/pdf-document";
+import { fullPage, targetKey } from "../../state/pdf-area";
 
 export function PdfClip({ clip }: { clip: Clip }) {
   const host = useRef<HTMLSpanElement>(null);
@@ -74,7 +74,7 @@ export function PdfClip({ clip }: { clip: Clip }) {
 
 async function readClip(clip: Clip, signal: AbortSignal) {
   const [{ recognizeText }, image] = await Promise.all([
-    import("../reader/ocr"),
+    import("../../documents/ocr/ocr"),
     renderClip(clip, "ocr", signal),
   ]);
   signal.throwIfAborted();

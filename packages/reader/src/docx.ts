@@ -7,7 +7,7 @@ import {
 } from "./book-archive";
 import { numberedHeading } from "./headings";
 import { IllustratedText, imagePath } from "./illustrations";
-import type { Textbook } from "./index";
+import type { Textbook } from "./textbook";
 
 function attribute(element: Element | undefined, name = "val") {
   if (!element) {

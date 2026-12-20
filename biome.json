@@ -138,7 +138,7 @@
 
   "overrides": [
     {
-      "includes": ["apps/web/src/**", "packages/ui/src/**", "!**/*.test.ts", "!**/*.test.tsx"],
+      "includes": ["apps/*/src/**", "packages/*/src/**", "!**/*.test.ts", "!**/*.test.tsx"],
       "linter": {
         "rules": {
           "correctness": {

@@ -56,15 +56,15 @@ fn idle_connection_blocks_only_its_own_database() {
     let ready = (&mut output)
         .lines()
         .any(|line| line.unwrap().ends_with("idle"));
-    let other = ensure_absent(std::slice::from_ref(&old));
-    let occupied = ensure_absent(&[old, db.clone()]);
-    let other_host = super::platform::check(&[], Some(&std::env::current_exe().unwrap()));
+    let other = ensure_absent(std::slice::from_ref(&old), dir.path());
+    let occupied = ensure_absent(&[old, db.clone()], dir.path());
+    let other_host = super::platform::check(&[], Some(&std::env::current_exe().unwrap()), false);
     let status = child.wait().unwrap();
     assert!(ready && status.success());
     other.unwrap();
     assert_eq!(occupied.unwrap_err().kind(), io::ErrorKind::WouldBlock);
     assert_eq!(other_host.unwrap_err().kind(), io::ErrorKind::WouldBlock);
-    ensure_absent(std::slice::from_ref(&db)).unwrap();
+    ensure_absent(std::slice::from_ref(&db), dir.path()).unwrap();
     assert_eq!(fs::read(db).unwrap(), before);
 }
 
@@ -74,13 +74,13 @@ fn disappeared_database_is_not_recreated_and_aliases_are_rejected() {
     let db = dir.path().join(DB);
     let paths = std::slice::from_ref(&db);
     assert_eq!(
-        ensure_absent(paths).unwrap_err().kind(),
+        ensure_absent(paths, dir.path()).unwrap_err().kind(),
         io::ErrorKind::NotFound
     );
     assert!(!db.try_exists().unwrap());
     fs::write(&db, b"damaged").unwrap();
     let alias = dir.path().join("alias");
     fs::hard_link(&db, &alias).unwrap();
-    assert!(ensure_absent(paths).is_err());
+    assert!(ensure_absent(paths, dir.path()).is_err());
     assert_eq!(fs::read(alias).unwrap(), b"damaged");
 }

@@ -38,6 +38,8 @@ pub(crate) enum Error {
     Pending,
     Uncertain,
     RecoveryRequired,
+    LocationConflict,
+    UpgradeRequired,
 }
 
 impl From<io::Error> for Error {

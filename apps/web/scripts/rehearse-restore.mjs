@@ -25,16 +25,28 @@ async function pack(sourceRevision, nextMaterialId, books = []) {
     return { fileName, digest: key };
   }
   const materials = books.map(
-    ({ id, format, quiz, index, answers = {}, notes = [], pages = {}, independent }) => {
+    ({
+      id,
+      format,
+      quiz,
+      index,
+      answers = {},
+      notes = [],
+      pages = {},
+      independent,
+      readingPosition,
+    }) => {
       const quizBytes = typeof quiz === "object" ? Buffer.from(JSON.stringify(quiz)) : undefined;
       const noteVersion = notes.some((note) => note.area) ? 2 : 1;
+      const baseVersion = independent ? 3 : noteVersion;
       return {
         id,
         materialName: "路由选择入门",
         book: source(format),
         quiz: quiz ? source("json", quizBytes) : null,
         progress: {
-          version: independent ? 3 : noteVersion,
+          version: readingPosition ? 4 : baseVersion,
+          readingPosition,
           selectedSectionIndex: index,
           marks: {},
           notes,
@@ -94,8 +106,13 @@ function buildChecker() {
 }
 
 function checkReleased(home, zip) {
-  assert.ok(!existsSync(join(home, identifier)));
-  assert.ok(!existsSync(join(home, "Library", "Application Support", identifier)));
+  for (const parent of [home, join(home, "Library", "Application Support")]) {
+    for (const id of [identifier, "com.tauri.dev"]) {
+      assert.ok(!existsSync(join(parent, id)));
+      assert.ok(!existsSync(join(parent, `.${id}.pageloop`)));
+      assert.ok(!existsSync(join(parent, `.${id}.pageloop.lock`)));
+    }
+  }
   const trials = readdirSync(home).filter((entry) => entry.startsWith("pageloop-trial-"));
   assert.equal(trials.length, 1);
   const folder = join(home, trials[0]);
@@ -248,6 +265,13 @@ const mixed = {
 };
 const following = { ...mixed, id: 4, independent: { activeGroup: null, pages: { 2: 1 } } };
 await accept("PDF 页码、独立章节与图片摘录", await pack(23, 11, [mixed, following]));
+await accept(
+  "正文节内位置和含独立章节、图片摘录的 PDF 页内位置",
+  await pack(26, 11, [
+    { ...formats[1], readingPosition: { left: 0, top: 639000 } },
+    { ...mixed, readingPosition: { left: 230000, top: 1000000 } },
+  ]),
+);
 await reject(
   "独立章节组内题序越界",
   await pack(24, 11, [{ ...mixed, independent: { activeGroup: 2, pages: { 2: 3 } } }]),

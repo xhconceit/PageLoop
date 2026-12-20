@@ -1,13 +1,13 @@
 import { type QuizQuestion, questionTypeLabel } from "@pageloop/quiz";
+import { isFinished, isMistake, isReviewing, type PracticeAnswer } from "@pageloop/quiz/practice";
 import { Button } from "@pageloop/ui/components/button";
 import { Select } from "@pageloop/ui/components/select";
-import type { ReactNode, Ref } from "react";
-import { studyFocus } from "../reader/study-styles";
+import type { Ref } from "react";
+import { AiPromptDialog } from "../../study/ai-prompt-dialog";
+import { studyFocus } from "../../study/study-styles";
+import type { Advance } from "./answer-props";
 import { ObjectiveAnswer } from "./objective-answer";
-import { isFinished, isMistake, isReviewing, type PracticeAnswer } from "./practice-session";
 import { WrittenAnswer } from "./written-answer";
-
-export type Advance = { resume: boolean; go: () => void };
 
 type PromptProps = {
   id?: string;
@@ -27,14 +27,6 @@ export function QuestionPrompt({ id, ref, children }: PromptProps) {
     </h3>
   );
 }
-
-export type AnswerProps<T extends QuizQuestion> = {
-  question: T;
-  answer: PracticeAnswer | undefined;
-  advance: Advance | undefined;
-  finished: boolean;
-  read: ReactNode;
-};
 
 type QuestionProps = {
   location: string | null;
@@ -91,7 +83,8 @@ export function PracticeQuestion({
         ) : (
           <span>独立练习</span>
         )}
-        <div className="ml-auto min-w-0">
+        <div className="ml-auto flex min-w-0 items-center gap-2">
+          <AiPromptDialog kind="answer" question={question} answer={answer} />
           <QuestionPicker number={number} questions={questions} answers={answers} onJump={onJump} />
         </div>
       </div>

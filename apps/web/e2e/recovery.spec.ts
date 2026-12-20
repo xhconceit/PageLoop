@@ -112,6 +112,38 @@ async function openMaintenance(page: Page, kind: RecoveryReview["kind"], initial
   return { select, review, restart, settings, commands, events };
 }
 
+test("维护页面渲染失败后重试复用原维护会话，不启动普通资料库", async ({ page }) => {
+  await page.addInitScript(() => {
+    const format = Number.prototype.toLocaleString;
+    Number.prototype.toLocaleString = function (...args) {
+      if (this.valueOf() === 500000000) {
+        throw new Error("无法显示可用空间");
+      }
+      return format.apply(this, args);
+    };
+    window.addEventListener("restore-format", () => {
+      Number.prototype.toLocaleString = format;
+    });
+  });
+  const { commands, select } = await openMaintenance(page, "restore");
+  await expect(page.getByRole("alert")).toContainText("暂时无法显示恢复维护页面");
+  await page.evaluate(() => window.dispatchEvent(new Event("restore-format")));
+  await page.getByRole("button", { name: "重试页面" }).press("Enter");
+  await expect(select).toBeVisible();
+  expect(commands).toEqual(["maintenance_status"]);
+});
+
+test("维护页面加载失败时不能打开普通资料库，重新加载只启动一次维护会话", async ({ page }) => {
+  await page.route("**/assets/recovery-entry-*.js", (route) => route.abort(), { times: 1 });
+  const { commands, select } = await openMaintenance(page, "restore");
+  await expect(page.getByRole("alert")).toContainText("无法加载恢复维护页面");
+  await expect(page.getByRole("button", { name: "导入学习资料" })).toHaveCount(0);
+  expect(commands).toEqual([]);
+  await page.getByRole("button", { name: "重新加载" }).press("Enter");
+  await expect(select).toBeVisible();
+  expect(commands).toEqual(["maintenance_status"]);
+});
+
 test("维护进程从空备份恢复，默认取消，二次确认才提交，新进程签收后才开放编辑", async ({ page }) => {
   const { select, review, restart, settings, commands, events } = await openMaintenance(
     page,

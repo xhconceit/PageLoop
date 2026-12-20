@@ -78,6 +78,146 @@ fn file_count(dir: &TempDir) -> usize {
     fs::read_dir(dir.path().join("objects")).unwrap().count()
 }
 
+#[derive(Deserialize)]
+pub(super) struct QuizExample {
+    pub(super) name: String,
+    pub(super) source: String,
+}
+
+#[derive(Deserialize)]
+pub(super) struct QuizContract {
+    pub(super) valid: Vec<QuizExample>,
+    pub(super) invalid: Vec<QuizExample>,
+}
+
+pub(super) fn quiz_contract() -> QuizContract {
+    serde_json::from_str(include_str!("../../../tests/fixtures/quiz-contract.json")).unwrap()
+}
+
+fn with_shared_quiz(bytes: &[u8]) -> Value {
+    let mut request = initial();
+    request["assets"][1] = upload(bytes);
+    request["upserts"][0]["quiz"] = source("甲.json", bytes);
+    request["upserts"][1]["quiz"] = source("乙.json", bytes);
+    request
+}
+
+#[test]
+fn quiz_contract_rejects_invalid_uploads_without_committing_a_partial_snapshot() {
+    let dir = tempdir().unwrap();
+    for case in quiz_contract().invalid {
+        let db = open(&dir);
+        let result = save(&db, &with_shared_quiz(case.source.as_bytes()));
+        assert!(result.unwrap_err().contains("题库"), "{}", case.name);
+        drop(db);
+        let reopened = open(&dir).load_library().unwrap();
+        assert_eq!(reopened.revision, 0);
+        assert!(reopened.materials.is_empty());
+        assert_eq!(file_count(&dir), 0);
+    }
+}
+
+#[test]
+fn quiz_contract_rejects_invalid_utf8_inside_a_string() {
+    let dir = tempdir().unwrap();
+    let db = open(&dir);
+    let invalid =
+        b"{\"questions\":[{\"section\":\"a\",\"prompt\":\"\xff\",\"referenceAnswer\":\"b\"}]}";
+    assert!(save(&db, &with_shared_quiz(invalid)).is_err());
+    assert_eq!(db.load_library().unwrap().revision, 0);
+}
+
+#[test]
+fn quiz_contract_allows_progress_on_old_sources_then_repairs_without_losing_answers() {
+    let dir = tempdir().unwrap();
+    let db = open(&dir);
+    assert_eq!(save(&db, &initial()), Ok(1));
+    let old = include_str!("../../../examples/路由选择入门.json").replacen(
+        '{',
+        r#"{"title":"旧题库","#,
+        1,
+    );
+    let digest = assets::hash(old.as_bytes());
+    // 模拟升级前已提交的题库。另一份资料仍引用原来的合法题库。
+    write_transaction(&mut db.conn.lock().unwrap(), &db.disk, |tx, files| {
+        files.add(tx, &digest, old.as_bytes())?;
+        tx.execute(
+            "UPDATE library_entries SET quiz_digest=?1 WHERE id=1",
+            [&digest],
+        )
+        .map_err(database_error)?;
+        Ok(())
+    })
+    .unwrap();
+    let mut progress = edit();
+    progress["upserts"][0]["quiz"]["digest"] = json!(digest);
+    assert_eq!(save(&db, &progress), Ok(2));
+    assert_eq!(save(&db, &progress), Ok(2));
+    let generation = current_generation(&db);
+    let export = db.capture(&generation, 2, &new_uuid_v4().unwrap()).unwrap();
+    assert!(export.into_reader().is_err());
+
+    let mut repair = edit();
+    repair["expectedRevision"] = json!(2);
+    repair["requestId"] = json!("2:8c1ff764-ab85-46b4-8405-79c6fa61be34");
+    assert_eq!(save(&db, &repair), Ok(3));
+    drop(db);
+
+    let db = open(&dir);
+    let library = db.load_library().unwrap();
+    assert_eq!(library.generation, generation);
+    assert_eq!(library.revision, 3);
+    assert_eq!(
+        serde_json::to_value(library.materials).unwrap(),
+        json!([edit()["upserts"][0], material(2)])
+    );
+    assert_eq!(file_count(&dir), 2);
+    db.capture(&generation, 3, &new_uuid_v4().unwrap())
+        .unwrap()
+        .into_reader()
+        .unwrap();
+}
+
+#[test]
+fn quiz_contract_checks_new_references_even_when_an_asset_is_already_registered() {
+    let dir = tempdir().unwrap();
+    let db = open(&dir);
+    assert_eq!(save(&db, &initial()), Ok(1));
+    let mut reuse = edit();
+    reuse["upserts"][0]["quiz"] = source("复用.json", BOOK);
+    assert!(save(&db, &reuse).unwrap_err().contains("题库"));
+    let mut bad_name = edit();
+    bad_name["upserts"][0]["quiz"]["fileName"] = json!("路径:题库.json");
+    assert!(save(&db, &bad_name).is_err());
+    drop(db);
+    let db = open(&dir);
+    assert_eq!(db.load_library().unwrap().revision, 1);
+    assert_eq!(save(&db, &edit()), Ok(2));
+    assert_eq!(
+        read(&db, &assets::hash(QUIZ)).unwrap(),
+        BASE64_STANDARD.encode(QUIZ)
+    );
+}
+
+#[test]
+fn quiz_contract_accepts_the_same_bytes_through_restart_export_and_rollback() {
+    for case in quiz_contract().valid {
+        let dir = tempdir().unwrap();
+        let db = open(&dir);
+        let generation = current_generation(&db);
+        let request = with_shared_quiz(case.source.as_bytes());
+        assert_eq!(save(&db, &request), Ok(1), "{}", case.name);
+        drop(db);
+        let db = open(&dir);
+        assert_eq!(save(&db, &request), Ok(1));
+        assert_eq!(db.load_library().unwrap().materials.len(), 2);
+        let export = db.capture(&generation, 1, &new_uuid_v4().unwrap()).unwrap();
+        export.into_reader().unwrap();
+        drop(db);
+        restore::retained(dir.path(), &generation, 1).unwrap();
+    }
+}
+
 #[test]
 fn restart_keeps_order_and_separate_progress_for_shared_sources() {
     let dir = tempdir().unwrap();
@@ -106,6 +246,23 @@ fn restart_keeps_order_and_separate_progress_for_shared_sources() {
         reopened.read_asset(&assets::hash(QUIZ), &id).unwrap(),
         BASE64_STANDARD.encode(QUIZ)
     );
+}
+
+#[test]
+fn reading_position_survives_reopen_and_participates_in_request_replay() {
+    let dir = tempdir().unwrap();
+    let mut request = initial();
+    let progress = &mut request["upserts"][0]["progress"];
+    progress["version"] = json!(4);
+    progress["readingPosition"] = json!({"left":0,"top":621300});
+    assert_eq!(save(&open(&dir), &request), Ok(1));
+    let reopened = open(&dir);
+    assert_eq!(save(&reopened, &request), Ok(1));
+    let restored = reopened.load_library().unwrap();
+    assert_eq!(json!(restored.materials[1]), request["upserts"][0]);
+    assert_eq!(json!(restored.materials[0]), material(2));
+    request["upserts"][0]["progress"]["readingPosition"]["top"] = json!(50);
+    assert_eq!(save(&reopened, &request), Err(REVISION_CONFLICT.into()));
 }
 
 #[test]

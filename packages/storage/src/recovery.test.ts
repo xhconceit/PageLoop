@@ -49,6 +49,24 @@ afterEach(() => {
 });
 
 describe("维护命令协议", () => {
+  it("保留宿主返回的资料库位置冲突，提示保全两边", async () => {
+    const { bridge, send } = setup();
+    send.mockRejectedValueOnce("LOCATION_CONFLICT");
+    await expect(bridge.status()).rejects.toMatchObject({
+      code: "LOCATION_CONFLICT",
+      message: expect.stringContaining("保留新旧目录"),
+    });
+  });
+
+  it("尚未登记的旧版资料库需要先正常启动完成迁移", async () => {
+    const { bridge, send } = setup();
+    send.mockRejectedValueOnce("UPGRADE_REQUIRED");
+    await expect(bridge.status()).rejects.toMatchObject({
+      code: "UPGRADE_REQUIRED",
+      message: expect.stringContaining("正常启动新版"),
+    });
+  });
+
   it("普通窗口没有维护命令，维护窗口不能取得正式资料库和保存接口", () => {
     expect(getDesktopRecovery()).toBeNull();
     const { bridge } = setup();

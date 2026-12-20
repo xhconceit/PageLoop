@@ -20,7 +20,7 @@ test("从首页仅导入示例教材，按原书顺序列出小节，切换时�
   await (await chooser).setFiles(routingFile);
   await expect(start).toBeEnabled();
   await start.press("Enter");
-  await expect(page).toHaveURL(/\/reader$/);
+  await expect(page).toHaveURL("/reader/1");
   await expect(page.getByRole("banner")).toContainText("路由选择入门");
   await expect(page.getByRole("button", { name: /导入教材|导入题库/ })).toHaveCount(0);
 

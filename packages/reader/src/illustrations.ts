@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { supportsStream } from "./book-archive";
-import type { BookImage } from "./index";
+import type { BookImage } from "./textbook";
 
 const formats = new Map([
   ["jpg", "image/jpeg"],

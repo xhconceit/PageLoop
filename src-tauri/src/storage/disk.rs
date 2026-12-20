@@ -43,6 +43,20 @@ pub(super) struct AssetStamp {
 }
 
 impl Asset {
+    pub(super) fn read_limited(&mut self, limit: u64) -> Result<Vec<u8>, String> {
+        let size = self.file.metadata().map_err(|_| INVALID_FILE)?.len();
+        if size > limit {
+            return Err("原件大小超过限制，请拆分后重新导入。".into());
+        }
+        // 同一只读句柄上限量读取，多读一个字节以识别读取期间的文件增长。
+        self.file.rewind().map_err(|_| INVALID_FILE)?;
+        let data = read_bytes((&self.file).take(size.saturating_add(1)))?;
+        if u64::try_from(data.len()).map_err(|_| CORRUPT)? != size || hash(&data) != self.digest {
+            return Err(CORRUPT.into());
+        }
+        Ok(data)
+    }
+
     pub(super) fn stamp(&self) -> io::Result<AssetStamp> {
         let meta = self.file.metadata()?;
         Ok(AssetStamp {
@@ -80,7 +94,7 @@ fn ensure_child(root: &Directory, name: &str) -> io::Result<Directory> {
     root.child(name)
 }
 
-fn read_bytes(mut file: File) -> Result<Vec<u8>, String> {
+fn read_bytes(mut file: impl Read) -> Result<Vec<u8>, String> {
     let mut data = Vec::new();
     file.read_to_end(&mut data)
         .map_err(|_| "无法读取本地原件，请检查读取权限。")?;
@@ -215,11 +229,7 @@ impl Disk {
     }
 
     pub(super) fn read(&self, digest: &str) -> Result<Vec<u8>, String> {
-        let data = read_bytes(self.asset(digest)?.file)?;
-        if hash(&data) != digest {
-            return Err(CORRUPT.into());
-        }
-        Ok(data)
+        self.asset(digest)?.read_limited(u64::MAX)
     }
 
     // 从预估到复制之间也要核对身份。实际复制和复查共用同一只读句柄，

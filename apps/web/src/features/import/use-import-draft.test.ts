@@ -1,8 +1,8 @@
+import { parseBookFile } from "@pageloop/reader";
 import { act, renderHook } from "@testing-library/react";
 import { assert, describe, expect, it, vi } from "vitest";
 import routingQuiz from "../../../../../examples/路由选择入门.json?raw";
 import routingBook from "../../../../../examples/路由选择入门.txt?raw";
-import { readBook } from "./prepare-import";
 import { useImportDraft } from "./use-import-draft";
 
 describe("导入弹窗草稿", () => {
@@ -35,7 +35,7 @@ describe("导入弹窗草稿", () => {
 
   it("关闭弹窗后教材才就绪时，不再读取题库", async () => {
     const { result, unmount } = renderHook(useImportDraft);
-    const source = await readBook(new File([routingBook], "路由.txt"));
+    const source = await parseBookFile(new File([routingBook], "路由.txt"));
     const book = { id: 1, name: "路由.txt", materialName: "网络", source };
     const quiz = new File([routingQuiz], "习题.json");
     const read = vi.spyOn(quiz, "arrayBuffer");
@@ -139,7 +139,7 @@ describe("导入弹窗草稿", () => {
       id: 2,
       materialName: "精简版",
       name: compact.name,
-      source: await readBook(compact),
+      source: await parseBookFile(compact),
     };
     await act(() => result.current.select({ book, quiz }));
     expect(result.current.error).toBe("");

@@ -10,13 +10,10 @@ import {
   DialogTrigger,
 } from "@pageloop/ui/components/dialog";
 import { Icon } from "@pageloop/ui/components/icon";
-import {
-  bookDescription,
-  type ImportedQuiz,
-  independentSummary,
-  quizTypeNames,
-} from "../import/prepare-import";
-import type { LibraryMaterial } from "../reader/reader-store";
+import { Textarea } from "@pageloop/ui/components/textarea";
+import { useState } from "react";
+import { bookDescription, independentSummary, quizTypeNames } from "../../materials/material-label";
+import type { ImportedQuiz, LibraryMaterial } from "../../state/material";
 import { readingPosition } from "./catalog-entries";
 import { MaterialLink } from "./material-link";
 import { QuizQuestionTable } from "./quiz-question-table";
@@ -43,6 +40,9 @@ export function MaterialFiles({
   return (
     <section aria-labelledby="files-title">
       <FilesHeading error={error} errorId={errorId} onDismiss={onDismiss} />
+      {quiz?.sourceIssue && quiz.source ? (
+        <QuizRepair issue={quiz.sourceIssue} source={quiz.source} />
+      ) : null}
       <div className="mt-3.25 grid gap-3 sm:grid-cols-2">
         <MaterialLink materialId={id} className={fileCard}>
           <Icon name="file" size="xl" className="text-brand-accent mx-1" />
@@ -66,6 +66,32 @@ export function MaterialFiles({
         )}
       </div>
     </section>
+  );
+}
+
+function QuizRepair({ issue, source }: { issue: string; source: string }) {
+  const [showSource, setShowSource] = useState(false);
+  return (
+    <div className="mt-3 space-y-2 text-xs">
+      <Banner variant="error">
+        <p>这份题库需要修正，暂时无法备份资料库。{issue}</p>
+        <p>可复制下方原文修正后保存为 JSON，再选择「更换题库」。题目和顺序不变时保留作答。</p>
+      </Banner>
+      <details onToggle={(event) => setShowSource(event.currentTarget.open)}>
+        <summary className="text-brand-accent cursor-pointer underline underline-offset-2">
+          查看题库原文
+        </summary>
+        {showSource ? (
+          <Textarea
+            className="mt-2 font-mono"
+            aria-label="题库原文"
+            readOnly
+            rows={6}
+            value={source}
+          />
+        ) : null}
+      </details>
+    </div>
   );
 }
 

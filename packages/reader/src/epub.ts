@@ -8,7 +8,7 @@ import {
 } from "./book-archive";
 import { numberedHeading } from "./headings";
 import { IllustratedText, imagePath, staticSvg, svgImageHref } from "./illustrations";
-import type { Textbook } from "./index";
+import type { Textbook } from "./textbook";
 
 const root = "https://epub.invalid/";
 const textTypes = new Set(["application/xhtml+xml", "text/html", "application/xml"]);

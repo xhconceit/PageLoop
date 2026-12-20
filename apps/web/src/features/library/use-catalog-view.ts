@@ -3,20 +3,10 @@ import { useOutletContext } from "react-router";
 import { observeVisibility } from "../../hooks/observe-visibility";
 import { useListFocus } from "../../hooks/use-list-focus";
 import type { AppShellContext } from "../../layouts/app-shell";
-import { useReaderStore } from "../reader/reader-store";
-import {
-  type CatalogEntry,
-  type CatalogQuery,
-  recentSort,
-  visibleEntries,
-} from "./catalog-entries";
-import type { LibraryControls } from "./library-page";
-
-export type CatalogSnapshot = {
-  nextMaterialId: number;
-  query: CatalogQuery;
-  top: number;
-};
+import type { CatalogQuery, CatalogSnapshot } from "../../materials/catalog-view";
+import { useStudyStore } from "../../state/study-store";
+import { type CatalogEntry, recentSort, visibleEntries } from "./catalog-entries";
+import type { LibraryControls } from "./use-library-controls";
 
 function useCatalogPosition(
   selectedId: number | undefined,
@@ -97,7 +87,7 @@ function useCompactHeader() {
 export function useCatalogView(entries: CatalogEntry[], controls: LibraryControls) {
   const { catalog } = useOutletContext<AppShellContext>();
   // 移除后再导入，教材总数可能不变。用进入资料库时的编号判断是否有新导入。
-  const [nextMaterialId] = useState(() => useReaderStore.getState().nextMaterialId);
+  const [nextMaterialId] = useState(() => useStudyStore.getState().nextMaterialId);
   const [saved] = useState(() =>
     catalog?.nextMaterialId === nextMaterialId
       ? { ...catalog, recentId: entries[0]?.material.id }

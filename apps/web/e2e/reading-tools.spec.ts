@@ -15,6 +15,59 @@ async function openBook(
   await expect(page.getByRole("article")).toBeVisible();
 }
 
+test("误关笔记后能继续写，切节不串稿，明确取消才丢弃修改", async ({ page }) => {
+  await openBook(page);
+  const start = page.getByRole("button", { name: "记笔记", exact: true });
+  const editor = page.getByRole("dialog");
+  const input = editor.getByRole("textbox", { name: "笔记内容" });
+  await start.press("Enter");
+  await input.fill("  保留空格\n第二行");
+  await page.keyboard.press("Escape");
+  await expect(start).toBeFocused();
+  await start.press("Enter");
+  await expect(input).toHaveValue("  保留空格\n第二行");
+  await page.locator('[data-slot="dialog-overlay"]').click({ position: { x: 32, y: 140 } });
+  await expect(start).toBeFocused();
+  await page.getByRole("button", { name: "下一节", exact: true }).click();
+  await start.click();
+  await expect(input).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "上一节", exact: true }).click();
+  await page.getByRole("link", { name: "首页" }).click();
+  await page.getByRole("link", { name: "继续阅读" }).click();
+  await start.click();
+  await expect(input).toHaveValue("  保留空格\n第二行");
+  await editor.getByRole("button", { name: "保存笔记" }).press("Enter");
+  const edit = page.getByRole("button", { name: "编辑笔记" });
+  await edit.press("Enter");
+  await input.fill("待修订");
+  await editor.getByRole("button", { name: "关闭" }).click();
+  await edit.press("Enter");
+  await expect(input).toHaveValue("待修订");
+  await editor.getByRole("button", { name: "取消" }).press("Enter");
+  await edit.press("Enter");
+  await expect(input).toHaveValue("保留空格\n第二行");
+});
+
+test("长章节从资料库继续时恢复节内阅读位置，换节从头阅读", async ({ page }) => {
+  await openBook(page, {
+    name: "长教材.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      `1.1 路由\n${"查找匹配的路由。\n".repeat(90)}\n1.2 转发\n${"转发。\n".repeat(50)}`,
+    ),
+  });
+  const text = page.getByRole("region", { name: "教材正文" });
+  await text.evaluate((el) => el.scrollTo(0, 619));
+  await expect(text).toHaveJSProperty("scrollTop", 619);
+  await page.getByRole("link", { name: "首页" }).click();
+  await page.getByRole("link", { name: "继续阅读" }).press("Enter");
+  await expect(text).toHaveJSProperty("scrollTop", 619);
+  await page.getByRole("button", { name: "下一节", exact: true }).click();
+  await expect(text.getByRole("heading")).toHaveText("1.2 转发");
+  await expect(text).toHaveJSProperty("scrollTop", 0);
+});
+
 test("继续阅读时打开长目录，当前小节自动出现在可视范围内", async ({ page }) => {
   const sections = Array.from({ length: 50 }, (_, i) => `1.${i + 1} 小节标题\n正文`);
   await openBook(page, {

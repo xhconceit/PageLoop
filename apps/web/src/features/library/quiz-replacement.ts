@@ -1,5 +1,5 @@
-import { hasDraft } from "../practice/practice-session";
-import type { LibraryMaterial } from "../reader/reader-store";
+import { hasDraft } from "@pageloop/quiz/practice";
+import type { LibraryMaterial } from "../../state/material";
 
 export function replacementCounts(material: Pick<LibraryMaterial, "quiz" | "practice">) {
   const { quiz, practice } = material;

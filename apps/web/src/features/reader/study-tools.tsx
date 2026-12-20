@@ -4,7 +4,7 @@ import { Icon } from "@pageloop/ui/components/icon";
 import { Segment, Segments } from "@pageloop/ui/components/segments";
 import { focusOnHide } from "@pageloop/ui/lib/focus-on-hide";
 import { type KeyboardEventHandler, type ReactNode, type Ref, type RefObject, useRef } from "react";
-import type { ReadingNote } from "./reader-store";
+import type { ReadingNote } from "../../state/material";
 
 const tools = [
   { id: "practice", label: "练习", icon: "square-check" },

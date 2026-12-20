@@ -2,10 +2,11 @@ import tsParser from "@typescript-eslint/parser";
 import { defineConfig } from "eslint/config";
 import reactHooks from "eslint-plugin-react-hooks";
 import { editorProcessor } from "./scripts/eslint-editor.js";
+import { importBoundaries } from "./scripts/eslint-import-boundaries.js";
 
 const files = ["apps/web/src/**/*.{js,jsx,ts,tsx}", "packages/ui/src/**/*.{js,jsx,ts,tsx}"];
 
-export const rawConfig = defineConfig({
+const hooks = defineConfig({
   files,
   extends: [reactHooks.configs.flat["recommended-latest"]],
   rules: {
@@ -15,8 +16,17 @@ export const rawConfig = defineConfig({
       { environment: { validateExhaustiveEffectDependencies: "extra-only" } },
     ],
   },
-  languageOptions: { parser: tsParser },
-  linterOptions: { noInlineConfig: true },
 });
+
+export const rawConfig = defineConfig(
+  {
+    files: ["{apps,packages}/*/src/**/*.{js,jsx,ts,tsx}"],
+    languageOptions: { parser: tsParser },
+    linterOptions: { noInlineConfig: true },
+    plugins: { pageloop: { rules: { "import-boundaries": importBoundaries } } },
+    rules: { "pageloop/import-boundaries": "error" },
+  },
+  hooks,
+);
 
 export default defineConfig(rawConfig, { files, processor: editorProcessor });

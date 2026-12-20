@@ -1,3 +1,4 @@
+import { Banner } from "@pageloop/ui/components/banner";
 import { Button } from "@pageloop/ui/components/button";
 import {
   Dialog,
@@ -10,9 +11,15 @@ import {
 } from "@pageloop/ui/components/dialog";
 import { cn } from "@pageloop/ui/lib/utils";
 import type { Ref } from "react";
-import { persistence, useStorageState } from "../reader/persistence";
+import { materialLabels } from "../../materials/material-label";
+import {
+  type BackupState,
+  backupBlocksEditing,
+  backupBlocksLeave,
+} from "../../persistence/backup/backup-export";
+import { persistence, useStorageState } from "../../persistence/persistence";
+import { useStudyStore } from "../../state/study-store";
 import { BackupDialogContent } from "./backup-dialog-content";
-import { type BackupState, backupBlocksEditing, backupBlocksLeave } from "./backup-export";
 import { SnapshotDetails } from "./snapshot-details";
 
 export function BackupTrigger({ ref }: { ref: Ref<HTMLButtonElement> }) {
@@ -57,23 +64,10 @@ export function BackupTrigger({ ref }: { ref: Ref<HTMLButtonElement> }) {
             文件未加密，请妥善保管，并在其他存储设备上另存一份。校验时会在本机暂存明文副本，异常中断后可能保留。
           </DialogDescription>
         </DialogHeader>
-        <p className="text-sm leading-relaxed">
-          选择文件夹后会先保存本窗口的学习记录，再生成快照供你核对。未确认的笔记、其他窗口未保存的输入和快照之后的修改不会写进这份备份。
-        </p>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button type="button" variant="secondary">
-              取消
-            </Button>
-          </DialogClose>
-          <Button
-            type="button"
-            aria-disabled={state.phase !== "confirm"}
-            onClick={() => void backup.prepare()}
-          >
-            选择文件夹
-          </Button>
-        </DialogFooter>
+        <BackupSelection
+          enabled={state.phase === "confirm"}
+          onChoose={() => void backup.prepare()}
+        />
         {state.phase === "preparing" && (
           <p role="status" className="text-muted-foreground text-xs">
             正在保存并生成快照，完成后可以继续编辑。请暂勿关闭或刷新窗口。
@@ -81,6 +75,43 @@ export function BackupTrigger({ ref }: { ref: Ref<HTMLButtonElement> }) {
         )}
       </BackupDialogContent>
     </Dialog>
+  );
+}
+
+// 只在打开备份确认框时检查整库，不让标题栏订阅每次答题输入。
+function BackupSelection({ enabled, onChoose }: { enabled: boolean; onChoose: () => void }) {
+  const materials = useStudyStore((state) => state.materials);
+  const affected = materials.filter((material) => material.quiz?.sourceIssue);
+  const label = materialLabels(materials);
+  return (
+    <>
+      {affected.length ? (
+        <Banner variant="error">
+          请先在资料库中选择下列资料，按「当前教材配套文件」的提示修正题库后再备份。
+          <ul className="mt-2 max-h-36 space-y-1 overflow-y-auto">
+            {affected.map((item) => (
+              <li key={item.id}>
+                {label(item)} · {item.quiz?.fileName}
+              </li>
+            ))}
+          </ul>
+        </Banner>
+      ) : (
+        <p className="text-sm leading-relaxed">
+          选择文件夹后会先保存本窗口的学习记录，再生成快照供你核对。未确认的笔记、其他窗口未保存的输入和快照之后的修改不会写进这份备份。
+        </p>
+      )}
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button type="button" variant="secondary">
+            取消
+          </Button>
+        </DialogClose>
+        <Button type="button" aria-disabled={!enabled || affected.length > 0} onClick={onChoose}>
+          选择文件夹
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 

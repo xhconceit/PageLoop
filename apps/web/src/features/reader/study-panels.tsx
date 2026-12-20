@@ -1,10 +1,11 @@
 import type { Ref } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { currentMaterial } from "../../state/selectors";
+import { useStudyStore } from "../../state/study-store";
 import type { NoteRequest } from "../notes/note-dialog";
 import { type NotesHandle, NotesPanel } from "../notes/notes-panel";
 import type { ReviewControls } from "../practice/mistake-review";
 import { PracticePanel } from "../practice/practice-panel";
-import { useReaderStore } from "./reader-store";
 import type { ReadSource, StudyTool } from "./study-tools";
 
 type PanelProps = {
@@ -18,9 +19,9 @@ type PanelProps = {
 };
 
 function PracticeContent({ tool, onRead, review }: Pick<PanelProps, "tool" | "onRead" | "review">) {
-  const material = useReaderStore(
+  const material = useStudyStore(
     useShallow((state) => {
-      const current = state.materials[0];
+      const current = currentMaterial(state);
       if (!current) {
         return;
       }
@@ -50,14 +51,14 @@ export function StudyPanels({
   onEdit,
   onCloseNotes,
 }: PanelProps) {
-  const material = useReaderStore(
+  const material = useStudyStore(
     useShallow((state) => {
-      const current = state.materials[0];
+      const current = currentMaterial(state);
       if (!current) {
         return;
       }
-      const { book, materialName, notes } = current;
-      return { book, materialName, notes };
+      const { id, book, materialName, notes } = current;
+      return { id, book, materialName, notes };
     }),
   );
   if (!material) {

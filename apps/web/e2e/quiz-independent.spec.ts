@@ -75,6 +75,7 @@ test("窄屏导入四道章节与教材不匹配的题，直接作答并从资�
 });
 
 test("切换独立章节并跨组订正错题时保留教材位置，不显示原文定位", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
   const { practice, content, reader, chapter, locate, jump } = await start(page, "txt", [
     written,
     { ...written, section: lower, prompt: "如何检查备份？" },
@@ -96,9 +97,16 @@ test("切换独立章节并跨组订正错题时保留教材位置，不显示�
   await page.getByRole("option", { name: lower }).press("Enter");
   await expect(content.getByRole("heading")).toHaveText("如何检查备份？");
   await expect(reader).toContainText("1.2 最长前缀匹配");
+  // 在列表标题的下一帧回焦前选中错题，回车仍应打开已选中的题目。
+  await page.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
   await practice.getByRole("button", { name: "错题回看（1）" }).press("Enter");
   const review = practice.getByRole("region", { name: "错题回看" });
-  await review.getByRole("button", { name: /第 3 题/ }).press("Enter");
+  const mistake = review.getByRole("button", { name: /第 3 题/ });
+  await mistake.focus();
+  await page.clock.runFor(16);
+  await expect(mistake).toBeFocused();
+  await page.clock.resume();
+  await page.keyboard.press("Enter");
   await expect(review.getByRole("heading")).toHaveText(choice.prompt);
   await expect(review.getByRole("button", { name: "回看原文" })).toHaveCount(0);
   await expect(locate).toHaveCount(0);

@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import type { BookImage, Textbook } from "./index";
+import type { BookImage, Textbook } from "./textbook";
 
 type Format = "DOCX" | "EPUB";
 export type ArchiveOptions = { signal?: AbortSignal | undefined; purpose?: "backup" };

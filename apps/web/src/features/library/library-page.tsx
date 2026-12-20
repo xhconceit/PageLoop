@@ -1,68 +1,39 @@
-import { lazy, Suspense, useEffect, useRef } from "react";
-import { useReaderStore } from "../reader/reader-store";
+import { useDeferredValue } from "react";
+import { usePageModule } from "../../hooks/use-page-module";
+import type { LibraryMaterial } from "../../state/material";
+import { useStudyStore } from "../../state/study-store";
 import { LibraryEmpty } from "./library-empty";
+import { type LibraryControls, useLibraryControls } from "./use-library-controls";
 
-const MaterialCatalog = lazy(() => import("./material-catalog"));
+const loadCatalog = () => import("./material-catalog");
 
-function isLibraryShortcut(event: KeyboardEvent) {
-  return (
-    (event.ctrlKey || event.metaKey) &&
-    !event.altKey &&
-    !event.shiftKey &&
-    !event.defaultPrevented &&
-    !event.isComposing &&
-    event.keyCode !== 229 &&
-    !document.querySelector('[role="dialog"], [role="combobox"][aria-expanded="true"]')
+function Catalog({
+  materials,
+  controls,
+}: {
+  materials: LibraryMaterial[];
+  controls: LibraryControls;
+}) {
+  const MaterialCatalog = usePageModule(loadCatalog)?.default;
+  return MaterialCatalog ? (
+    <MaterialCatalog materials={materials} controls={controls} />
+  ) : (
+    <p role="status" className="md-plus:px-10 mx-auto w-full max-w-285 px-4 py-5 text-sm">
+      正在加载资料库…
+    </p>
   );
 }
 
-function useLibraryControls() {
-  const importButton = useRef<HTMLButtonElement>(null);
-  const search = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    function onLibraryShortcut(event: KeyboardEvent) {
-      if (!isLibraryShortcut(event)) {
-        return;
-      }
-      const key = event.key.toLowerCase();
-      if (key === "o" && importButton.current) {
-        event.preventDefault();
-        if (!event.repeat) {
-          importButton.current.click();
-        }
-      } else if (key === "f" && search.current) {
-        event.preventDefault();
-        search.current.focus();
-        search.current.select();
-      }
-    }
-
-    window.addEventListener("keydown", onLibraryShortcut);
-    return () => window.removeEventListener("keydown", onLibraryShortcut);
-  }, []);
-
-  return { importButton, search };
-}
-
-export type LibraryControls = ReturnType<typeof useLibraryControls>;
-
 export function LibraryPage() {
   const controls = useLibraryControls();
-  const materials = useReaderStore((state) => state.materials);
+  const materials = useStudyStore((state) => state.materials);
+  // 首次导入会同步写入资料并跳到阅读页。让路由先切换，避免短暂渲染即将离开的列表。
+  const showCatalog = useDeferredValue(materials.length > 0);
 
   return (
     <main className="@container flex h-full flex-col">
-      {materials.length ? (
-        <Suspense
-          fallback={
-            <p role="status" className="md-plus:px-10 mx-auto w-full max-w-285 px-4 py-5 text-sm">
-              正在加载资料库…
-            </p>
-          }
-        >
-          <MaterialCatalog materials={materials} controls={controls} />
-        </Suspense>
+      {showCatalog && materials.length ? (
+        <Catalog materials={materials} controls={controls} />
       ) : (
         <>
           <div className="md-plus:px-10 mx-auto w-full max-w-285 px-4">

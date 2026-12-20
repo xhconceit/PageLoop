@@ -314,10 +314,12 @@ impl Control {
                 existing.push(path);
             }
         }
-        crate::legacy_instances::ensure_absent(&existing).map_err(|e| match e.kind() {
-            std::io::ErrorKind::Unsupported => Error::Unsupported,
-            std::io::ErrorKind::PermissionDenied => Error::Permission,
-            _ => Error::Busy,
+        crate::legacy_instances::ensure_absent(&existing, &self.gate.legacy).map_err(|e| {
+            match e.kind() {
+                std::io::ErrorKind::Unsupported => Error::Unsupported,
+                std::io::ErrorKind::PermissionDenied => Error::Permission,
+                _ => Error::Busy,
+            }
         })
     }
 

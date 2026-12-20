@@ -1,16 +1,16 @@
 import type { WrittenQuestion } from "@pageloop/quiz";
+import { canSubmit, isReviewing, type PracticeAnswer } from "@pageloop/quiz/practice";
 import { Badge } from "@pageloop/ui/components/badge";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Textarea } from "@pageloop/ui/components/textarea";
 import { cn } from "@pageloop/ui/lib/utils";
 import { type Ref, useRef } from "react";
-import { useStorageState } from "../reader/persistence";
-import { useReaderStore } from "../reader/reader-store";
-import { studyFocus } from "../reader/study-styles";
+import { useStorageState } from "../../persistence/persistence";
+import { useStudyStore } from "../../state/study-store";
+import { studyFocus } from "../../study/study-styles";
 import { AnswerActions, CancelRetry } from "./answer-feedback";
-import type { Advance, AnswerProps } from "./practice-question";
-import { canSubmit, isReviewing, type PracticeAnswer } from "./practice-session";
+import type { Advance, AnswerProps } from "./answer-props";
 import { useAnswerFocus } from "./use-answer-focus";
 
 // 按练习区可用高度调整输入框，矮且足够宽的抽屉将提交按钮放在右侧。
@@ -77,8 +77,8 @@ function WrittenDraft({ ref, question, answer, read }: DraftProps) {
   const { number } = question;
   const essay = question.type === "essay";
   const layout = essay ? essayLayout : undefined;
-  const updateDraft = useReaderStore((state) => state.updateDraft);
-  const submit = useReaderStore((state) => state.submitAnswer);
+  const updateDraft = useStudyStore((state) => state.updateDraft);
+  const submit = useStudyStore((state) => state.submitAnswer);
   const draft = typeof answer?.draft === "string" ? answer.draft : "";
   const submitEnabled = canSubmit(question, draft);
 
@@ -149,8 +149,8 @@ type AssessmentProps = {
 };
 
 function Assessment({ number, result, advance, finished }: AssessmentProps) {
-  const assess = useReaderStore((state) => state.assessAnswer);
-  const retry = useReaderStore((state) => state.retryAnswer);
+  const assess = useStudyStore((state) => state.assessAnswer);
+  const retry = useStudyStore((state) => state.retryAnswer);
   const focusAfterAssessment = useRef(false);
   const autoAdvance = advance && !advance.resume;
 

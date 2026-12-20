@@ -11,7 +11,8 @@ import {
 } from "@pageloop/ui/components/dialog";
 import { Icon } from "@pageloop/ui/components/icon";
 import { useRef } from "react";
-import { type LibraryMaterial, useReaderStore } from "../reader/reader-store";
+import type { LibraryMaterial } from "../../state/material";
+import { useStudyStore } from "../../state/study-store";
 
 type Props = {
   material: LibraryMaterial;
@@ -23,7 +24,7 @@ type Props = {
 export function RemoveMaterialDialog({ material, label, disabled, onRemoved }: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
-  const removeMaterial = useReaderStore((state) => state.removeMaterial);
+  const removeMaterial = useStudyStore((state) => state.removeMaterial);
   const { id, quiz } = material;
 
   return (

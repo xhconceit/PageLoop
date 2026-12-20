@@ -64,7 +64,7 @@ test("导入多本教材后按题库文件名搜索，键盘打开原教材恢�
   await expect(secondBook).toBeHidden();
 
   await firstBook.press("Enter");
-  await expect(page).toHaveURL(/\/reader$/);
+  await expect(page).toHaveURL("/reader/1");
   await expect(page.getByRole("article")).toContainText("1.2 最长前缀匹配");
   await home.click();
   await expect(files).toContainText("前缀练习.json");

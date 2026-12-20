@@ -7,7 +7,7 @@ import {
 } from "pdfjs-dist";
 import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { numberedHeading } from "./headings";
-import type { Textbook } from "./index";
+import type { Textbook } from "./textbook";
 
 // 本地解析，按需读取东亚字符映射、标准字体和图像解码器。Vite 为生产文件添加哈希。
 const assets = import.meta.glob<string>(

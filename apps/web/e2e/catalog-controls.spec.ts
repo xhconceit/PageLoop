@@ -44,6 +44,39 @@ async function submitAndAssess(page: Page, answer: string, result: "答对" | "�
   await practice.getByRole("button", { name: `我${result}了` }).click();
 }
 
+test("后退和前进按教材编号恢复对应的标题、练习和独立草稿", async ({ page }) => {
+  await page.goto("/");
+  const home = page.getByRole("link", { name: "首页" });
+  const answer = page.getByRole("textbox", { name: "我的作答" });
+  await importBook(page, "教材甲", [defaultRoute]);
+  await answer.fill("甲的草稿");
+  await home.click();
+  await importBook(page, "教材乙", [hostRoute]);
+  await answer.fill("乙的草稿");
+  await page.goBack();
+  await expect(page.getByRole("option").first()).toContainText("教材乙");
+  await page.goBack();
+  await expect(page.getByRole("banner")).toContainText("教材甲");
+  await expect(page).toHaveURL("/reader/1");
+  await expect(page.getByText(defaultRoute.prompt)).toBeVisible();
+  await expect(answer).toHaveValue("甲的草稿");
+  await answer.fill("甲的新草稿");
+  await page.goForward();
+  await expect(page.getByRole("option").first()).toContainText("教材乙");
+  await page.goForward();
+  await expect(page).toHaveURL("/reader/2");
+  await expect(page.getByRole("banner")).toContainText("教材乙");
+  await expect(answer).toHaveValue("乙的草稿");
+  await home.click();
+  await page.getByRole("button", { name: "移除教材" }).click();
+  await page.getByRole("button", { name: "确认移除" }).click();
+  await expect(page.getByRole("region", { name: "最近学习" })).toContainText("教材甲");
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+  await page.getByRole("link", { name: "继续阅读与做题" }).click();
+  await expect(answer).toHaveValue("甲的新草稿");
+});
+
 test("按资料名和掌握比例切换顺序，区分全部作答、全部答对和重答草稿", async ({ page }) => {
   await page.goto("/");
   const home = page.getByRole("link", { name: "首页" });

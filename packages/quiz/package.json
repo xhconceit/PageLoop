@@ -1,13 +1,11 @@
 {
   "name": "@pageloop/quiz",
   "version": "0.0.0",
-  "description": "解析并校验 JSON 题库，将题目匹配到教材小节。",
+  "description": "解析与校验题库，管理练习分组、作答、判分和进度。",
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
-  },
-  "dependencies": {
-    "ajv": "^8.20.0"
+    ".": "./src/index.ts",
+    "./practice": "./src/practice.ts"
   }
 }

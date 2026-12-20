@@ -12,22 +12,24 @@ import { Icon } from "@pageloop/ui/components/icon";
 import { Textarea } from "@pageloop/ui/components/textarea";
 import { cn } from "@pageloop/ui/lib/utils";
 import { type Ref, useId, useRef, useState } from "react";
-import type { PdfArea } from "../reader/pdf-area";
-import type { Clip } from "../reader/pdf-document";
-import { useStorageState } from "../reader/persistence";
-import { type LibraryMaterial, type ReadingNote, useReaderStore } from "../reader/reader-store";
-import { studyScroll } from "../reader/study-styles";
-import type { TextRange } from "../reader/text-marks";
+import type { Clip } from "../../documents/pdf/pdf-document";
+import { useStorageState } from "../../persistence/persistence";
+import type { LibraryMaterial, ReadingNote } from "../../state/material";
+import type { PdfArea } from "../../state/pdf-area";
+import { currentNote } from "../../state/selectors";
+import { useStudyStore } from "../../state/study-store";
+import type { TextRange } from "../../state/text-marks";
+import { studyScroll } from "../../study/study-styles";
 import { PdfClip, RecognizeClip } from "./pdf-clip";
 
-export type NoteRequest = { trigger: HTMLElement | null } & (
+export type NoteRequest = { trigger: HTMLElement | null; sectionIndex?: number } & (
   | { note: ReadingNote; range?: never; area?: never }
   | { note?: never; range: null; area: PdfArea }
   | { range: TextRange | null; note?: never; area?: never }
 );
 
 type NoteDialogProps = {
-  material: Pick<LibraryMaterial, "book" | "selectedSectionIndex">;
+  material: Pick<LibraryMaterial, "id" | "book" | "selectedSectionIndex">;
   request: NoteRequest;
   onClose: () => void;
 };
@@ -35,7 +37,7 @@ type NoteDialogProps = {
 function noteSource(material: NoteDialogProps["material"], request: NoteRequest) {
   const { note } = request;
   const range = note ? note.range : request.range;
-  const index = note?.sectionIndex ?? material.selectedSectionIndex;
+  const index = note?.sectionIndex ?? request.sectionIndex ?? material.selectedSectionIndex;
   const area = note?.area ?? request.area;
   const file = material.book.originalFile;
   const clip = area && file ? { file, area, pageNumber: index + 1 } : undefined;
@@ -43,11 +45,11 @@ function noteSource(material: NoteDialogProps["material"], request: NoteRequest)
   const title = source?.title;
   const quote = range && source?.body.slice(range.start, range.end);
   const heading = note ? "编辑笔记" : "添加笔记";
-  return { clip, title, quote, heading: clip ? "图片摘录" : heading };
+  return { index, clip, title, quote, heading: clip ? "图片摘录" : heading };
 }
 
 export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
-  const { clip, title, quote, heading } = noteSource(material, request);
+  const { index, clip, title, quote, heading } = noteSource(material, request);
   const quoteId = useId();
   const [expanded, setExpanded] = useState(true);
   const [open, setOpen] = useState(true);
@@ -122,6 +124,8 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
         ) : null}
         {clip ? <PdfClip clip={clip} /> : null}
         <NoteForm
+          materialId={material.id}
+          sectionIndex={index}
           clip={clip}
           ref={input}
           open={open}
@@ -134,6 +138,8 @@ export function NoteDialog({ material, request, onClose }: NoteDialogProps) {
 }
 
 type FormProps = {
+  materialId: number;
+  sectionIndex: number;
   clip: Clip | undefined;
   ref: Ref<HTMLTextAreaElement>;
   open: boolean;
@@ -141,11 +147,27 @@ type FormProps = {
   onSave: () => void;
 };
 
-function NoteForm({ ref, open, request, onSave, clip }: FormProps) {
+function NoteForm({ materialId, sectionIndex, ref, open, request, onSave, clip }: FormProps) {
   const browserOnly = useStorageState((state) => state.status.phase === "browser");
-  const editNote = useReaderStore((state) => state.editNote);
-  const saveNote = useReaderStore((state) => state.saveNote);
-  const [content, setContent] = useState(request.note?.content ?? "");
+  const editNote = useStudyStore((state) => state.editNote);
+  const saveNote = useStudyStore((state) => state.saveNote);
+  const setDraft = useStudyStore((state) => state.setNoteDraft);
+  const source = request.note ?? request;
+  const target = source.area ?? source.range;
+  function readDraft(notes: ReadingNote[] = []) {
+    return currentNote({ selectedSectionIndex: sectionIndex, notes }, target)?.content;
+  }
+  const draft = useStudyStore((state) => readDraft(state.noteDrafts[materialId]));
+  const content = draft ?? request.note?.content ?? "";
+  function change(next: string | null) {
+    setDraft(materialId, sectionIndex, target, next);
+  }
+  function appendText(text: string) {
+    // 识别期间可能继续输入，追加到完成时的草稿。
+    const latest =
+      readDraft(useStudyStore.getState().noteDrafts[materialId]) ?? request.note?.content;
+    change(latest ? `${latest}\n${text}` : text);
+  }
   const value = content.trim();
   const canSave = open && Boolean(value || clip);
 
@@ -160,17 +182,13 @@ function NoteForm({ ref, open, request, onSave, clip }: FormProps) {
         if (request.note) {
           editNote(request.note, value);
         } else {
-          saveNote(request.area ?? request.range, value);
+          saveNote(target, value, sectionIndex);
         }
+        change(null);
         onSave();
       }}
     >
-      {clip && open ? (
-        <RecognizeClip
-          clip={clip}
-          onText={(text) => setContent((draft) => (draft ? `${draft}\n${text}` : text))}
-        />
-      ) : null}
+      {clip && open ? <RecognizeClip clip={clip} onText={appendText} /> : null}
       <Textarea
         ref={ref}
         aria-label="笔记内容"
@@ -179,15 +197,16 @@ function NoteForm({ ref, open, request, onSave, clip }: FormProps) {
         maxRows={6}
         className="text-md min-h-16 rounded-lg px-3.5 py-3 leading-loose [@media(height<=24rem)]:py-1 [@media(height<=24rem)]:leading-6"
         value={content}
-        onChange={(event) => setContent(event.currentTarget.value)}
+        onChange={(event) => change(event.currentTarget.value)}
       />
       <DialogFooter className="shrink-0">
         <span className="text-muted-foreground text-xxs mr-auto">
-          {browserOnly ? "刷新页面后笔记会清空" : "保存后写入本机资料库"}
+          {draft !== undefined ? "草稿仅本次保留，取消会丢弃" : null}
+          {draft === undefined && (browserOnly ? "刷新页面后笔记会清空" : "保存后写入本机资料库")}
         </span>
         <div className="flex gap-2">
           <DialogClose asChild>
-            <Button type="button" variant="secondary">
+            <Button type="button" variant="secondary" onClick={() => change(null)}>
               取消
             </Button>
           </DialogClose>

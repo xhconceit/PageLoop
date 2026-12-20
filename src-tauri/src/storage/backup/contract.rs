@@ -1,14 +1,12 @@
 //! v1 清单与资料记录。数据库、备份容器和业务协议分别检查版本。
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
-use serde::{
-    Deserialize, Serialize,
-    de::{DeserializeOwned, IgnoredAny},
-};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use time::{OffsetDateTime, UtcOffset, format_description::well_known::Rfc3339};
 
 use super::super::{
-    Library, MAX_SAFE_INTEGER, StoredMaterial, assets::valid_digest, is_blank, valid_uuid_v4,
+    Library, MAX_SAFE_INTEGER, StoredMaterial, assets::valid_digest, is_blank, source,
+    valid_uuid_v4,
 };
 use super::{BackupError, MAX_ARCHIVE_BYTES, MAX_ENTRIES, MAX_OBJECT_BYTES};
 use BackupError::{InvalidLibrary, InvalidManifest, LimitExceeded, UnsupportedVersion};
@@ -16,8 +14,6 @@ use BackupError::{InvalidLibrary, InvalidManifest, LimitExceeded, UnsupportedVer
 pub(super) const MAX_MANIFEST_BYTES: u64 = 512 * 1024;
 pub(super) const MAX_LIBRARY_BYTES: u64 = 8 * 1024 * 1024;
 pub(super) const MAX_MATERIALS: usize = 2048;
-const MAX_DEPTH: usize = 32;
-const MAX_JSON_ITEMS: usize = 131_072;
 
 #[derive(Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -52,76 +48,8 @@ pub(super) struct Catalog {
     pub(super) materials: Vec<StoredMaterial>,
 }
 
-// 在分配结构体和映射前限制容器深度与成员量。字符串中的逗号和括号不计入。
 fn check_budget(bytes: &[u8]) -> Result<(), BackupError> {
-    let mut depth = 0_usize;
-    let mut items = 0;
-    let mut string = false;
-    let mut escaped = false;
-    for byte in bytes {
-        match byte {
-            _ if escaped => escaped = false,
-            b'\\' if string => escaped = true,
-            b'"' => string = !string,
-            _ if string => {}
-            b'{' | b'[' => {
-                depth += 1;
-                items += 1;
-            }
-            b'}' | b']' => depth = depth.saturating_sub(1),
-            b',' => items += 1,
-            _ => {}
-        }
-        if depth > MAX_DEPTH || items > MAX_JSON_ITEMS {
-            return Err(LimitExceeded);
-        }
-    }
-    Ok(())
-}
-
-// JSON.parse 会合并同名字段。这里仅约束 v1 题库的字段名和选项键，
-// 题型、答案、摘录和小节关系仍由正式导入解析器按原件判断。
-pub(super) fn check_quiz(bytes: &[u8]) -> Result<(), BackupError> {
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Quiz {
-        questions: Vec<Question>,
-    }
-
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Question {
-        #[serde(rename = "section")]
-        _section: IgnoredAny,
-        #[serde(rename = "prompt")]
-        _prompt: IgnoredAny,
-        #[serde(default, rename = "type")]
-        _kind: IgnoredAny,
-        #[serde(default, rename = "quote")]
-        _quote: IgnoredAny,
-        #[serde(default, rename = "answer")]
-        _answer: IgnoredAny,
-        #[serde(default, rename = "referenceAnswer")]
-        _reference: IgnoredAny,
-        #[serde(default, rename = "labels")]
-        _labels: IgnoredAny,
-        #[serde(default, rename = "explanation")]
-        _explanation: IgnoredAny,
-        #[serde(
-            default,
-            rename = "options",
-            with = "serde_with::rust::maps_duplicate_key_is_error"
-        )]
-        _options: HashMap<String, IgnoredAny>,
-    }
-
-    let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-    check_budget(bytes)?;
-    let quiz: Quiz = serde_json::from_slice(bytes).map_err(|_| InvalidLibrary)?;
-    if quiz.questions.is_empty() {
-        return Err(InvalidLibrary);
-    }
-    Ok(())
+    source::check_budget(bytes).map_err(|_| LimitExceeded)
 }
 
 fn decode<T: DeserializeOwned + Serialize>(
@@ -229,9 +157,7 @@ impl Manifest {
                 return Err(InvalidLibrary);
             }
             for source in std::iter::once(&record.book).chain(&record.quiz) {
-                if source.file_name.contains(['/', '\\', ':'])
-                    || source.file_name.chars().any(char::is_control)
-                {
+                if !source::valid_name(&source.file_name) {
                     return Err(InvalidLibrary);
                 }
                 let entry = self.object(&source.digest).ok_or(InvalidLibrary)?;

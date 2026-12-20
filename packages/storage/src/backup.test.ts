@@ -1,5 +1,12 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { desktopStorage } from "./index";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import {
+  type BackupExport,
+  desktopStorage,
+  type LibrarySource,
+  type LibraryStorage,
+  type RecoveryCommands,
+  type RestorePreflight,
+} from "./index";
 
 const operationId = "bb43d928-e82c-4493-b44f-371872e2909a";
 const generation = "5d81a39d-d5a5-4982-89ca-cfc479e65f97";
@@ -28,6 +35,14 @@ function setup() {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+it("导出、预检和整库恢复的试读接口只提供资料清单和原件读取", () => {
+  expectTypeOf<keyof LibrarySource>().toEqualTypeOf<"load" | "readAsset">();
+  expectTypeOf<LibraryStorage>().toExtend<LibrarySource>();
+  expectTypeOf<ReturnType<BackupExport["source"]>>().toEqualTypeOf<LibrarySource>();
+  expectTypeOf<ReturnType<RestorePreflight["source"]>>().toEqualTypeOf<LibrarySource>();
+  expectTypeOf<ReturnType<RecoveryCommands["source"]>>().toEqualTypeOf<LibrarySource>();
 });
 
 describe("导出命令边界", () => {

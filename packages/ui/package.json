@@ -7,10 +7,25 @@
   "exports": {
     ".": "./src/index.ts",
     "./styles.css": "./src/styles/theme.css",
-    "./lib/*": "./src/lib/*.ts",
-    "./components/*": "./src/components/*.tsx",
-    "./pages/component-examples": "./src/pages/component-examples.tsx",
-    "./hooks/*": "./src/hooks/*.ts"
+    "./components/badge": "./src/components/badge.tsx",
+    "./components/banner": "./src/components/banner.tsx",
+    "./components/button": "./src/components/button.tsx",
+    "./components/checkbox": "./src/components/checkbox.tsx",
+    "./components/dialog": "./src/components/dialog.tsx",
+    "./components/expander": "./src/components/expander.tsx",
+    "./components/icon": "./src/components/icon.tsx",
+    "./components/input": "./src/components/input.tsx",
+    "./components/pager": "./src/components/pager.tsx",
+    "./components/progress": "./src/components/progress.tsx",
+    "./components/radio": "./src/components/radio.tsx",
+    "./components/segments": "./src/components/segments.tsx",
+    "./components/select": "./src/components/select.tsx",
+    "./components/tabs": "./src/components/tabs.tsx",
+    "./components/textarea": "./src/components/textarea.tsx",
+    "./hooks/use-dark-mode": "./src/hooks/use-dark-mode.ts",
+    "./lib/focus-on-hide": "./src/lib/focus-on-hide.ts",
+    "./lib/utils": "./src/lib/utils.ts",
+    "./pages/component-examples": "./src/pages/component-examples.tsx"
   },
   "scripts": {
     "test": "vitest run"

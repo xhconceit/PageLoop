@@ -1,11 +1,16 @@
 import { type QuizQuestion, questionTypeLabel } from "@pageloop/quiz";
+import {
+  isMistake,
+  type PracticeAnswer,
+  referenceText,
+  submittedText,
+} from "@pageloop/quiz/practice";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import type { RefObject } from "react";
-import { studyEmpty, studyFocus, studyScroll } from "../reader/study-styles";
-import { referenceText } from "./answer-feedback";
+import { AiPromptDialog } from "../../study/ai-prompt-dialog";
+import { studyEmpty, studyFocus, studyScroll } from "../../study/study-styles";
 import { QuestionPrompt } from "./practice-question";
-import { isMistake, type PracticeAnswer } from "./practice-session";
 
 // 只记录原题号。题干、解析和批改结果始终从当前教材读取。
 export type ReviewPage = "list" | number | null;
@@ -133,19 +138,10 @@ function MistakeDetail({ question, answer, onBack, onRetry, onRead, heading }: D
         ) : (
           <span className="text-muted-foreground text-xs">独立练习</span>
         )}
+        <AiPromptDialog kind="answer" question={question} answer={answer} view="mistake" />
       </div>
     </>
   );
-}
-
-function submittedText(question: QuizQuestion, value: string | string[]) {
-  if (typeof value === "string") {
-    return value;
-  }
-  if ("options" in question) {
-    return value.map((key) => `${key}　${question.options[key]}`).join("\n");
-  }
-  return value.map((text, index) => `第 ${index + 1} 空　${text}`).join("\n");
 }
 
 const resultLabels = { correct: "答对", incorrect: "答错" };
@@ -163,9 +159,7 @@ function AnswerRecord({ question, answer }: RecordProps) {
         <dt className="text-muted-foreground border-control-border mt-3 border-t pt-3 text-xs font-semibold">
           参考答案
         </dt>
-        <dd className="whitespace-pre-wrap">
-          {"answer" in question ? referenceText(question) : question.referenceAnswer}
-        </dd>
+        <dd className="whitespace-pre-wrap">{referenceText(question)}</dd>
         {"explanation" in question && question.explanation ? (
           <>
             <dt className="text-muted-foreground mt-3 text-xs font-semibold">解析</dt>

@@ -134,10 +134,10 @@ pub(super) fn access(path: &Path, maintenance: bool) -> Result<Control, Error> {
         Control::init(&gate, &Enrollment::read(&gate, maintenance)?)?;
     }
     let mut control = Control::read(gate)?;
-    if control.enrollment.is_none() {
+    if control.enrollment.is_none() && !control.gate.needs_binding() {
         return Ok(control);
     }
-    if !maintenance && !fresh {
+    if !maintenance && !fresh && !control.gate.needs_binding() {
         drop(control);
         let (gate, created) = Gate::acquire(path, true)?;
         if created {
@@ -148,6 +148,9 @@ pub(super) fn access(path: &Path, maintenance: bool) -> Result<Control, Error> {
     if let Some(initial) = &control.enrollment {
         if *initial != Enrollment::read(&control.gate, initial.maintenance)? {
             return Err(Error::RecoveryRequired);
+        }
+        if control.gate.needs_binding() && initial.database.is_some() {
+            control.exclude_legacy()?;
         }
         let first = if maintenance || initial.maintenance {
             let target = Binding::observe(&control.gate, None, None)?;
@@ -169,13 +172,14 @@ pub(super) fn access(path: &Path, maintenance: bool) -> Result<Control, Error> {
         }
         control.register(first)?;
     }
+    control.gate.bind_location()?;
     if maintenance {
         return Ok(control);
     }
     // 首次接管完成后按普通实例的共享协议重新选择，不沿用独占区内的选择。
     drop(control);
     let (gate, fresh) = Gate::acquire(path, false)?;
-    if fresh {
+    if fresh || gate.needs_binding() {
         return Err(Error::RecoveryRequired);
     }
     Control::read(gate)
@@ -223,6 +227,9 @@ impl Storage {
                 Error::Busy => "资料库正在维护或被占用，请关闭其他实例后重试。",
                 Error::NoSpace => "磁盘空间不足，请释放空间后重试。",
                 Error::Permission => "无法核对资料目录权限，请检查后重试。",
+                Error::LocationConflict => {
+                    "无法确认新旧资料库的位置，已停止写入。请退出所有版本，保留新旧目录，核对资料库绑定后重试。"
+                }
                 _ => {
                     "无法确认活动资料库，已停止写入。请保留所有目录，重试或进入恢复维护检查和回退。"
                 }

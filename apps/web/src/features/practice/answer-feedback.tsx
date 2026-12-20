@@ -1,21 +1,11 @@
 import type { ObjectiveQuestion } from "@pageloop/quiz";
+import { compareChoices, referenceText } from "@pageloop/quiz/practice";
 import { Banner } from "@pageloop/ui/components/banner";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import type { Ref } from "react";
-import { useReaderStore } from "../reader/reader-store";
-import type { Advance } from "./practice-question";
-
-export function referenceText(question: ObjectiveQuestion) {
-  if (question.referenceAnswer) {
-    return question.referenceAnswer;
-  }
-  if (question.type === "fill_blank") {
-    return question.answer.map((accepted) => accepted.join(" 或 ")).join("；");
-  }
-  const keys = question.type === "single_choice" ? [question.answer] : question.answer;
-  return keys.map((key) => `${key}　${question.options[key]}`).join("\n");
-}
+import { useStudyStore } from "../../state/study-store";
+import type { Advance } from "./answer-props";
 
 function incorrectText(marks: boolean[], explanation?: string) {
   const missed = marks.flatMap((correct, index) => (correct ? [] : [index + 1]));
@@ -23,9 +13,8 @@ function incorrectText(marks: boolean[], explanation?: string) {
   return explanation ? `${message}。${explanation}` : message;
 }
 
-function compareChoices(selected: string[], expected: string[]) {
-  const missing = expected.filter((key) => !selected.includes(key));
-  const extra = selected.filter((key) => !expected.includes(key));
+function choiceSummary(selected: string[], expected: string[]) {
+  const { missing, extra } = compareChoices(selected, expected);
   const details = [`已选 ${selected.join("、")}`];
   if (missing.length) {
     details.push(`漏选 ${missing.join("、")}`);
@@ -49,7 +38,7 @@ export function AnswerFeedback({ question, submitted, correct, marks, finished }
   const showExplanation = correct && Boolean(explanation);
   const comparison =
     !correct && question.type === "multiple_choice"
-      ? compareChoices(submitted, question.answer)
+      ? choiceSummary(submitted, question.answer)
       : null;
   return (
     <>
@@ -91,7 +80,7 @@ export function AnswerFeedback({ question, submitted, correct, marks, finished }
 }
 
 export function CancelRetry({ number }: { number: number }) {
-  const cancel = useReaderStore((state) => state.cancelRetry);
+  const cancel = useStudyStore((state) => state.cancelRetry);
   return (
     <Button type="button" variant="link" size="sm" onClick={() => cancel(number)}>
       取消重答

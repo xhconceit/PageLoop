@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import { openDesktop } from "./desktop-storage";
@@ -8,6 +10,75 @@ const fileName = `PageLoop-${backupId}.zip`;
 const sha256 = "b".repeat(64);
 
 test.use({ reducedMotion: "reduce" });
+
+test("旧库提示具体题库，原文修正后保留草稿并重新开放备份", async ({ page }) => {
+  const book = readFileSync(new URL("../../../examples/路由选择入门.txt", import.meta.url));
+  const clean = readFileSync(new URL("../../../examples/路由选择入门.json", import.meta.url));
+  const old = Buffer.from(clean.toString().replace("{", '{"title":"旧题库",'));
+  const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+  const progress = {
+    version: 1,
+    selectedSectionIndex: 0,
+    notes: [],
+    marks: {},
+    practice: {
+      pages: {},
+      answers: { 1: { draft: "旧草稿", submitted: null, result: null, retrying: false } },
+    },
+  };
+  const desktop = await openDesktop(page, undefined, {
+    nextMaterialId: 8,
+    materials: [
+      {
+        id: 7,
+        materialName: "网络自学",
+        book: { fileName: "教材.txt", digest: digest(book) },
+        quiz: { fileName: "试题.json", digest: digest(old) },
+        progress,
+      },
+    ],
+    assets: [book, old].map((bytes) => ({
+      digest: digest(bytes),
+      base64: bytes.toString("base64"),
+    })),
+  });
+  const backup = page.getByRole("button", { name: "备份资料库" });
+  const dialog = page.getByRole("dialog", { name: "备份资料库" });
+  await expect(page.getByRole("alert")).toContainText("title");
+  await expect(page.getByRole("button", { name: "更换题库" })).toHaveAccessibleDescription(
+    /保留作答.*确认/,
+  );
+  await backup.press("Enter");
+  await expect(dialog.getByRole("alert")).toContainText("网络自学");
+  await expect(dialog.getByRole("alert")).toContainText("试题.json");
+  await expect(dialog.getByRole("button", { name: "选择文件夹" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(backup).toBeFocused();
+  expect(desktop.commands).not.toContain("choose_backup");
+  expect(desktop.saves).toHaveLength(0);
+
+  await page.getByText("查看题库原文", { exact: true }).press("Enter");
+  await expect(page.getByRole("textbox", { name: "题库原文" })).toHaveValue(old.toString());
+  await page.getByLabel("选择 JSON 题库").setInputFiles({
+    name: "试题.json",
+    mimeType: "application/json",
+    buffer: clean,
+  });
+  await expect(page.getByRole("banner")).toContainText("已自动保存");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(desktop.saves).toHaveLength(1);
+  expect(desktop.saves[0]).toMatchObject({
+    order: [7],
+    nextMaterialId: 8,
+    upserts: [{ id: 7, quiz: { fileName: "试题.json", digest: digest(clean) }, progress }],
+    assets: [{ digest: digest(clean), base64: clean.toString("base64") }],
+  });
+  await backup.press("Enter");
+  await expect(dialog.getByRole("button", { name: "选择文件夹" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "继续阅读与做题" }).press("Enter");
+  await expect(page.getByRole("textbox", { name: "我的作答" })).toHaveValue("旧草稿");
+});
 
 async function openBackup(page: Page) {
   const desktop = await openDesktop(page);

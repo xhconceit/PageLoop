@@ -2,7 +2,8 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { ESLint } from "eslint";
 import { expect, it } from "vitest";
 
@@ -119,4 +120,81 @@ it.each([
 ])("ESLint 拦截 $name", async ({ filePath, code, rule }) => {
   const [result] = await eslint.lintText(code, { filePath });
   expect(result?.messages.map((message) => message.ruleId)).toContain(`react-hooks/${rule}`);
+});
+
+it.each([
+  ["state", "../features/reader/reading-pane"],
+  ["persistence", "../features/reader/reader-page"],
+  ["state", "../features/practice/practice-panel"],
+  ["persistence", "../features/practice/answer-feedback"],
+  ["state", "../persistence/save-queue"],
+  ["state", "@pageloop/storage"],
+  ["state", "/src/persistence/save-queue"],
+  ["persistence", "/src/../src/features/reader/reader-page"],
+  ["state", "../features/library/material-label"],
+  ["persistence", "../features/import/prepare-import"],
+  ["persistence/backup", "../../features/backup/backup-controls"],
+  ["materials", "../features/import/prepare-import"],
+  ["documents/ocr", "../../features/reader/text/illustration"],
+  ["study", "../features/notes/notes-panel"],
+  ["features/import", "../library/catalog-entries"],
+  ["features/notes", "../reader/text/reading-text"],
+  ["features/practice", "../reader/study-panels"],
+])("阻止 %s 反向依赖 %s", async (layer, source) => {
+  const [result] = await eslint.lintText(`import "${source}";`, {
+    filePath: `apps/web/src/${layer}/example.ts`,
+  });
+  expect(result?.messages.map((message) => message.ruleId)).toContain("pageloop/import-boundaries");
+});
+
+const quizFile = resolve("packages/quiz/src/index.ts");
+
+it.each([
+  ["apps/web/src/main.tsx", 'import "/src/../../../packages/quiz/src/index.ts";'],
+  ["apps/web/src/main.tsx", `import ${JSON.stringify(quizFile)};`],
+  ["apps/web/src/main.tsx", `void import("/@fs/${quizFile.replaceAll("\\", "/")}");`],
+  ["apps/web/src/main.tsx", `export * from "${pathToFileURL(quizFile).href}";`],
+  [
+    "apps/web/src/persistence/material-record.ts",
+    'import "../../../../packages/quiz/src/practice-session";',
+  ],
+  ["apps/web/src/main.tsx", 'import "../node_modules/@pageloop/ui/src/lib/field-styles";'],
+  ["packages/ui/src/index.ts", 'export * from "../../quiz/src/index";'],
+  ["packages/reader/src/pdf.ts", 'export { parseQuiz } from "../../quiz/src/index";'],
+  ["packages/storage/src/index.ts", 'type T = import("../../reader/src/index").Textbook;'],
+  ["packages/storage/src/index.ts", 'import Quiz = require("../../quiz/src/index");'],
+  ["packages/quiz/src/index.ts", 'void import("../../../apps/web/src/state/material");'],
+  ["apps/web/src/state/study-store.ts", 'void import("@pageloop/storage");'],
+  ["apps/web/src/state/study-store.ts", 'require("../persistence/save-queue");'],
+  [
+    "apps/web/src/state/material.ts",
+    'import type { AppShellContext } from "../layouts/app-shell";',
+  ],
+  ["apps/web/src/persistence/material-record.ts", "void import(moduleName);"],
+  ["apps/web/src/persistence/material-record.ts", 'void import("../features/reader/reader-page");'],
+  ["apps/web/src/features/notes/pdf-clip.tsx", "void import(`../reader/text/ocr`);"],
+  ["apps/web/src/features/import/file-picker.tsx", 'export * from "../library/catalog-entries";'],
+])("阻止 %s 越界导入或转发 %s", async (filePath, code) => {
+  const [result] = await eslint.lintText(code, { filePath });
+  expect(result?.messages.map((message) => message.ruleId)).toContain("pageloop/import-boundaries");
+});
+
+it.each([
+  [
+    "apps/web/src/persistence/material-record.ts",
+    'import { parseBookFile } from "@pageloop/reader";',
+  ],
+  ["apps/web/src/features/notes/pdf-clip.tsx", 'void import("../../documents/ocr/ocr");'],
+  ["apps/web/src/features/notes/pdf-clip.tsx", 'void import("/src/documents/ocr/ocr");'],
+  ["apps/web/src/documents/pdf/pdf-document.ts", 'void import("@pageloop/reader/pdf");'],
+  [
+    "apps/web/src/features/import/import-form.tsx",
+    'import "../../../../../examples/路由选择入门.json?raw";',
+  ],
+  ["apps/web/src/features/reader/study-panels.tsx", 'import "../practice/practice-panel";'],
+  ["apps/web/src/documents/ocr/ocr-worker.ts", 'type Message = import("./ocr-input").OcrInput;'],
+  ["packages/ui/src/components/input.tsx", 'import "../lib/field-props";'],
+])("允许 %s 使用 %s", async (filePath, code) => {
+  const [result] = await eslint.lintText(code, { filePath });
+  expect(result?.messages).toEqual([]);
 });

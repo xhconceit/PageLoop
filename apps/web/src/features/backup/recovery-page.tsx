@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from "@pageloop/ui/components/dialog";
 import { useLayoutEffect, useRef, useState } from "react";
-import type { Recovery, RecoveryTask } from "./recovery";
+import type { Recovery, RecoveryTask } from "../../persistence/backup/recovery";
 import { SnapshotDetails } from "./snapshot-details";
 
 type SessionProps = { session: Recovery };

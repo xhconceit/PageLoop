@@ -46,6 +46,22 @@ test("空笔记抽屉可回到原阅读位置，也可直接记本节笔记", as
   await expect(notes.getByRole("button", { name: "编辑" })).toBeFocused();
 });
 
+test("长草稿不会把继续编辑按钮挤出窄屏抽屉或桌面分栏", async ({ page }) => {
+  const { notes } = await openEmptyNotes(page, 320);
+  await notes.getByRole("button", { name: "记本节笔记" }).press("Enter");
+  const input = page.getByRole("textbox", { name: "笔记内容" });
+  const content = "这段摘录需要再核对原文。".repeat(20);
+  await input.fill(content);
+  await page.keyboard.press("Escape");
+  const resume = notes.getByRole("button", { name: "继续草稿" });
+  await expect(resume).toBeInViewport({ ratio: 1 });
+  await expect(notes).not.toContainText("还没有读书笔记");
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await expect(resume).toBeInViewport({ ratio: 1 });
+  await resume.press("Enter");
+  await expect(input).toHaveValue(content);
+});
+
 test("全宽空笔记能回到教材并恢复双栏，双栏不重复提示返回", async ({ page }) => {
   const { text, notes } = await openEmptyNotes(page, 1280);
   await page.getByRole("button", { name: "向左收起" }).click();
