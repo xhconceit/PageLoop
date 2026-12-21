@@ -197,6 +197,23 @@ pnpm exec playwright install chromium
 
 运行 `pnpm test:e2e`。浏览器测试覆盖从首页导入样例教材并切换小节的流程，以及 `/components` 示例页中的组件交互。
 
+## 自动发布 macOS 版
+
+[发布工作流](.github/workflows/release.yml)只在新推送 `v主版本.次版本.修订号` 格式的标签时运行。正常推送 `main`、推送预发布标签或删除标签均不会发布。仓库需启用 GitHub Actions，并允许发布任务使用内置的 `GITHUB_TOKEN` 写入仓库内容。
+
+发布前，确认待发布的提交已包含工作流和[发布说明](.github/release-notes.md)，且 [Cargo.toml](src-tauri/Cargo.toml) 中的应用版本与 [Cargo.lock](src-tauri/Cargo.lock) 一致。按[备份与恢复规范](docs/backup-restore.md#7-分步实施与合并验收)完成对应平台的发布前演练。工作流只负责打包和发布。
+
+例如，要发布 `0.1.2`，在待发布的提交上执行以下命令。**第二条命令会触发公开发布。**
+
+```sh
+git tag -a v0.1.2 -m "循页 PageLoop v0.1.2"
+git push origin refs/tags/v0.1.2
+```
+
+在 [Actions](https://github.com/xhconceit/PageLoop/actions/workflows/release.yml) 查看进度。工作流核对标签与桌面版本，构建临时签名的 Apple 芯片版 DMG，核验两份第三方源码并生成 `SHA256SUMS`。发布任务再次核对标签指向和附件，随后自动生成变更说明并创建 [GitHub Release](https://github.com/xhconceit/PageLoop/releases)。安装包未经过 Apple 公证。
+
+遇到临时网络错误，可在对应的 Actions 运行页重跑失败任务。上传中断时先检查 Releases 中是否留下同名草稿。已公开的版本如需修正，请递增版本号并发布新标签。
+
 ## 开源许可证
 
 循页（PageLoop）采用 [MIT 许可证](./LICENSE)。欢迎使用、修改和分发，分发时请保留版权声明与许可声明。
@@ -205,4 +222,4 @@ Copyright © 2026 xhconceit
 
 第三方依赖、字体和文字识别模型等资源各自适用原有许可，详见[第三方许可声明](./THIRD_PARTY_NOTICES.md)。
 
-发布 Apple 芯片版 macOS 安装包时，请在同一下载页提供 [Liberation Sans 和 option-ext 的对应源码](./THIRD_PARTY_NOTICES.md#第三方源码)。打包命令会将两份许可文件放进应用，源码包需单独准备。
+发布 Apple 芯片版 macOS 安装包时，请在同一下载页提供 [Liberation Sans 和 option-ext 的对应源码](./THIRD_PARTY_NOTICES.md#第三方源码)。自动发布会附上两份源码包。手动打包时，打包命令会将许可文件放进应用，源码包需单独准备。更新相关依赖时请同步核对工作流中的源码地址、文件名和校验值。
