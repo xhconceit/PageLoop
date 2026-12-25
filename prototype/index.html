@@ -13,10 +13,7 @@
           var q = params.get("theme");
           var key = document.documentElement.dataset.themeKey || "pageloop-theme-v1";
           var stored = window.localStorage.getItem(key);
-          var prefersDark =
-            window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-          var dark =
-            q === "dark" ? true : q === "light" ? false : stored ? stored === "dark" : prefersDark;
+          var dark = q === "dark" ? true : q === "light" ? false : stored === "dark";
           if (dark) {
             document.documentElement.classList.add("theme-dark");
           }
@@ -51,12 +48,16 @@
           </div>
 
           <div class="app-shell">
-            <header class="app-header">
+            <header class="app-header" data-app-header>
               <div class="app-header__left">
                 <span class="window-lights" aria-hidden="true">
                   <span class="window-lights__dot window-lights__dot--close"></span>
                   <span class="window-lights__dot window-lights__dot--min"></span>
                   <span class="window-lights__dot window-lights__dot--max"></span>
+                </span>
+                <span class="app-header__brand" data-header-brand>
+                  <span data-icon-slot="panel-left"></span>
+                  <span>资料库</span>
                 </span>
                 <a
                   class="btn btn--tool btn--xs"
@@ -73,23 +74,44 @@
               <div class="app-header__center" data-header-title>循页 · 资料库</div>
 
               <div class="app-header__right">
+                <span class="app-header__save" data-save-indicator role="status">已自动保存</span>
                 <button
                   type="button"
-                  class="btn btn--secondary btn--xs btn--pill"
+                  class="btn btn--header-pill btn--xs btn--pill"
+                  data-action="open-backup"
+                  aria-label="备份资料库"
+                >
+                  备份
+                </button>
+                <button
+                  type="button"
+                  class="btn btn--header-pill btn--xs btn--pill"
+                  data-action="open-restore"
+                  aria-label="恢复预检"
+                >
+                  <span><span class="app-header__restore-prefix">恢复</span>预检</span>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn--theme btn--xs btn--pill"
                   data-action="toggle-theme"
-                  aria-label="切换浅色或深色模式"
+                  aria-label="深色模式"
                   aria-pressed="false"
                 >
-                  <span class="theme-toggle__moon" data-icon-slot="moon"></span>
-                  <span class="theme-toggle__sun" data-icon-slot="sun"></span>
-                  <span data-theme-label>深色模式</span>
+                  <span data-icon-slot="moon"></span>
+                  <span class="app-header__theme-label">深色模式</span>
                 </button>
               </div>
             </header>
 
+            <div class="backup-progress-slot" data-backup-progress hidden></div>
+            <div class="storage-notice-slot" data-storage-notice hidden></div>
+
             <main id="main-content" class="app-main" tabindex="-1">
               <pl-library-view></pl-library-view>
               <pl-reader-view></pl-reader-view>
+              <pl-recovery-view></pl-recovery-view>
+              <pl-components-view></pl-components-view>
             </main>
           </div>
 
@@ -116,6 +138,39 @@
         class="popover-panel popover-panel--demo"
       >
         <div class="demo-panel" role="region" aria-label="原型演示控制">
+          <div class="demo-section">
+            <span class="demo-section__label">页面视图</span>
+            <div class="demo-segment" role="group" aria-label="页面视图切换">
+              <button
+                type="button"
+                class="demo-segment__btn"
+                aria-pressed="true"
+                data-action="set-route"
+                data-route-target="/library"
+              >
+                资料库
+              </button>
+              <button
+                type="button"
+                class="demo-segment__btn"
+                aria-pressed="false"
+                data-action="set-route"
+                data-route-target="/recovery"
+              >
+                恢复维护
+              </button>
+              <button
+                type="button"
+                class="demo-segment__btn"
+                aria-pressed="false"
+                data-action="set-route"
+                data-route-target="/components"
+              >
+                组件示例
+              </button>
+            </div>
+          </div>
+
           <div class="demo-section">
             <span class="demo-section__label">设备视口</span>
             <div class="demo-grid" role="group" aria-label="设备视口切换">
@@ -241,6 +296,8 @@
     <pl-confirm-dialog></pl-confirm-dialog>
     <pl-quiz-preview-dialog></pl-quiz-preview-dialog>
     <pl-ai-prompt-dialog></pl-ai-prompt-dialog>
+    <pl-backup-dialog></pl-backup-dialog>
+    <pl-restore-dialog></pl-restore-dialog>
 
     <div class="toast-region" data-toast-region aria-live="polite" aria-atomic="true"></div>
 

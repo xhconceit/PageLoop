@@ -52,10 +52,14 @@
     /* 透明度档位 */
     --opacity-6: 6%;
     --opacity-10: 10%;
+    --opacity-15: 15%;
     --opacity-16: 16%;
     --opacity-24: 24%;
     --opacity-32: 32%;
+    --opacity-45: 45%;
     --opacity-48: 48%;
+    --opacity-60: 60%;
     --opacity-65: 65%;
+    --opacity-80: 80%;
   }
 }

@@ -1,7 +1,7 @@
 /**
  * Hash 路由控制器：
- * 支持 #/library、#/reader/:id、#/reader/:id/notes、#/reader/:id/mistakes
- * 隔离 #main-content 等页内 Skip Link，维护双层滚动位置与主标题焦点
+ * 支持 #/library、#/reader/:id(/practice|/notes|/mistakes)、#/recovery、#/components
+ * 隔离 #main-content 与组件示例页锚点，维护双层滚动位置与主标题焦点
  */
 const scrollCache = new Map();
 
@@ -9,6 +9,12 @@ export function parseRoute(hash) {
   const cleaned = (hash || "").replace(/^#/, "");
   if (!cleaned || cleaned === "/" || cleaned === "/library") {
     return { view: "library", materialId: null, panel: null };
+  }
+  if (cleaned === "/recovery") {
+    return { view: "recovery", materialId: null, panel: null };
+  }
+  if (cleaned === "/components") {
+    return { view: "components", materialId: null, panel: null };
   }
   const readerMatch = cleaned.match(/^\/reader\/([a-zA-Z0-9_-]+)(?:\/(practice|notes|mistakes))?$/);
   if (readerMatch) {
@@ -52,11 +58,13 @@ export function createRouter(onRouteChange) {
   let initialized = false;
 
   function handleChange(isInitial) {
-    if (window.location.hash === "#main-content") {
+    const h = window.location.hash;
+    if (h === "#main-content" || (h && !h.startsWith("#/") && h.endsWith("-title"))) {
       return;
     }
-    const route = parseRoute(window.location.hash);
-    const nextKey = route.view === "reader" ? `reader:${route.materialId}` : "library";
+    const route = parseRoute(h);
+    const nextKey =
+      route.view === "reader" ? `reader:${route.materialId}` : route.view;
     onRouteChange(route, { isInitial, prevKey: currentKey, nextKey });
     currentKey = nextKey;
     initialized = true;

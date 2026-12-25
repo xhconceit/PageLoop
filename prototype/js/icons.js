@@ -64,6 +64,38 @@ const ICON_PATHS = {
   "wifi": ["M5 12.55a11 11 0 0 1 14.08 0", "M8.53 16.11a6 6 0 0 1 6.95 0", "M12 20h.01"],
   "signal": ["M2 20h.01", "M7 20v-4", "M12 20v-8", "M17 20V8", "M22 20V4"],
   "battery": ["M2 8a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z", "M22 10v4"],
+  "panel-left": [
+    "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
+    "M9 3v18",
+  ],
+  "info": [
+    "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z",
+    "M12 16v-4",
+    "M12 8h.01",
+  ],
+  "chevron-down": ["m6 9 6 6 6-6"],
+  "square-menu": [
+    "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
+    "M7 8h10",
+    "M7 12h10",
+    "M7 16h10",
+  ],
+  "pencil-line": [
+    "M12 20h9",
+    "M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z",
+    "m15 5 3 3",
+  ],
+  "book": [
+    "M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20",
+  ],
+  "arrow-up": ["m12 19V5", "m5 12 7-7 7 7"],
+  "arrow-down": ["M12 5v14", "m19 12-7 7-7-7"],
+  "arrow-up-down": ["m7 15 5 5 5-5", "m7 9 5-5 5 5"],
+  "x-circle": [
+    "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z",
+    "m15 9-6 6",
+    "m9 9 6 6",
+  ],
 };
 
 /**
@@ -81,7 +113,7 @@ export function createIcon(name, options = {}) {
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("fill", "none");
   svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "1.75");
+  svg.setAttribute("stroke-width", "1.5");
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
 

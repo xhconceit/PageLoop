@@ -98,20 +98,26 @@ function createSeedMaterials() {
           draft: "B",
           result: "correct",
           retrying: false,
-          history: [{ value: "B", result: "correct", time: "昨天 21:14" }],
+          blankResults: null,
+          lockedBlanks: null,
+          history: [{ round: 1, value: "B", result: "correct", time: "昨天 21:14" }],
         },
         2: {
           submitted: ["A", "D"],
           draft: ["A", "D"],
           result: "wrong",
           retrying: false,
-          history: [{ value: ["A", "D"], result: "wrong", time: "昨天 21:18" }],
+          blankResults: null,
+          lockedBlanks: null,
+          history: [{ round: 1, value: ["A", "D"], result: "wrong", time: "昨天 21:18" }],
         },
         4: {
           submitted: null,
           draft: "应该选择 /16，因为 16 位前缀比默认路由 0 位更具体。",
           result: null,
           retrying: false,
+          blankResults: null,
+          lockedBlanks: null,
           history: [],
         },
       },
@@ -130,6 +136,7 @@ function createSeedMaterials() {
           sectionTitle: "1.1 默认路由",
           quote: "默认路由通常记为 0.0.0.0/0，用于将未知目的网络的流量统一送往上级网关。",
           content: "0.0.0.0/0 的前缀长度为 0，因此任何具体路由都会优先于默认路由被命中。",
+          area: null,
           updatedAt: "昨天 21:10",
         },
         {
@@ -138,6 +145,7 @@ function createSeedMaterials() {
           sectionTitle: "1.2 最长前缀匹配",
           quote: "而不受路由表录入先后顺序的影响。",
           content: "容易和防火墙 ACL 规则混淆：ACL 通常自上而下首条命中，而路由转发严格按最长前缀匹配。",
+          area: null,
           updatedAt: "昨天 21:20",
         },
       ],
@@ -218,7 +226,9 @@ function createSeedMaterials() {
           draft: "B",
           result: "correct",
           retrying: false,
-          history: [{ value: "B", result: "correct", time: "12月23日 19:40" }],
+          blankResults: null,
+          lockedBlanks: null,
+          history: [{ round: 1, value: "B", result: "correct", time: "12月23日 19:40" }],
         },
       },
       highlights: [],
@@ -229,6 +239,7 @@ function createSeedMaterials() {
           sectionTitle: "3.2 流量控制与滑动窗口",
           quote: "并启动持续计时器定期发送零窗口探测报文",
           content: "零窗口探测报文仅携带 1 字节数据，用于打破双向等待死锁。",
+          area: null,
           updatedAt: "12月23日 19:52",
         },
       ],
@@ -305,14 +316,18 @@ function createSeedMaterials() {
           draft: "B",
           result: "correct",
           retrying: false,
-          history: [{ value: "B", result: "correct", time: "12月21日 16:05" }],
+          blankResults: null,
+          lockedBlanks: null,
+          history: [{ round: 1, value: "B", result: "correct", time: "12月21日 16:05" }],
         },
         2: {
           submitted: "B",
           draft: "B",
           result: "correct",
           retrying: false,
-          history: [{ value: "B", result: "correct", time: "12月21日 16:10" }],
+          blankResults: null,
+          lockedBlanks: null,
+          history: [{ round: 1, value: "B", result: "correct", time: "12月21日 16:10" }],
         },
       },
       highlights: [],
@@ -321,55 +336,186 @@ function createSeedMaterials() {
   ];
 }
 
+function createInitialPreviousGenerations() {
+  const seeds = createSeedMaterials();
+  return [
+    {
+      generation: "gen-20261224-r18",
+      revision: 18,
+      materialCount: 2,
+      nextMaterialId: 3,
+      objectCount: 4,
+      totalBytes: 248320,
+      createdAt: "2026-12-24T20:15:00.000Z",
+      materials: seeds.slice(0, 2),
+    },
+    {
+      generation: "gen-20261220-r09",
+      revision: 9,
+      materialCount: 1,
+      nextMaterialId: 2,
+      objectCount: 2,
+      totalBytes: 96410,
+      createdAt: "2026-12-20T14:30:00.000Z",
+      materials: seeds.slice(0, 1),
+    },
+  ];
+}
+
 function createDefaultState() {
   return {
     version: 2,
+    revision: 24,
+    nextMaterialId: 4,
+    generation: "gen-20261226-r24",
     materials: [],
     selectedMaterialId: null,
     readingFontSize: "md",
+    pdfMode: "original",
+    pdfZoom: "100%",
+    pdfEffect: "slide",
+    pdfNight: false,
     libraryFilter: "all",
     librarySort: "recent",
+    librarySortDir: -1,
     libraryQuery: "",
     simulatedError: false,
+    recoveredBanner: null,
     lastSavedAt: "已自动保存",
     storageError: null,
+    // 会话级内存态（不写入 localStorage）
+    noteDrafts: {},
+    backupState: { phase: "idle", summary: null, message: "" },
+    previousGenerations: createInitialPreviousGenerations(),
+    availableBytes: 42819485696,
+  };
+}
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function sanitizeMaterial(raw) {
+  if (!isPlainObject(raw) || typeof raw.id !== "string" || typeof raw.title !== "string") {
+    return null;
+  }
+  if (!Array.isArray(raw.sections) || raw.sections.length === 0) {
+    return null;
+  }
+  const sections = raw.sections.filter(
+    (s) => isPlainObject(s) && typeof s.title === "string" && Array.isArray(s.paragraphs),
+  );
+  if (sections.length === 0) {
+    return null;
+  }
+  const rawIdx = typeof raw.selectedSectionIndex === "number" && Number.isFinite(raw.selectedSectionIndex)
+    ? Math.trunc(raw.selectedSectionIndex)
+    : 0;
+  const selectedSectionIndex = Math.max(0, Math.min(rawIdx, sections.length - 1));
+  const questions = Array.isArray(raw.questions)
+    ? raw.questions.filter((q) => isPlainObject(q) && typeof q.prompt === "string")
+    : [];
+  const answers = isPlainObject(raw.answers) ? raw.answers : {};
+  const highlights = Array.isArray(raw.highlights)
+    ? raw.highlights.filter(
+        (h) =>
+          isPlainObject(h) &&
+          typeof h.id === "string" &&
+          typeof h.quote === "string" &&
+          (h.style === "highlight" || h.style === "underline"),
+      )
+    : [];
+  const notes = Array.isArray(raw.notes)
+    ? raw.notes
+        .filter(
+          (n) =>
+            isPlainObject(n) &&
+            typeof n.id === "string" &&
+            typeof n.content === "string",
+        )
+        .map((n) => ({
+          ...n,
+          sectionIndex: Math.max(
+            0,
+            Math.min(
+              typeof n.sectionIndex === "number" && Number.isFinite(n.sectionIndex)
+                ? Math.trunc(n.sectionIndex)
+                : 0,
+              sections.length - 1,
+            ),
+          ),
+          sectionTitle: typeof n.sectionTitle === "string" ? n.sectionTitle : sections[0].title,
+          quote: typeof n.quote === "string" ? n.quote : "",
+          area: isPlainObject(n.area) ? n.area : null,
+          updatedAt: typeof n.updatedAt === "string" ? n.updatedAt : "",
+        }))
+    : [];
+
+  return {
+    id: raw.id,
+    title: raw.title,
+    fileName: typeof raw.fileName === "string" ? raw.fileName : `${raw.title}.txt`,
+    format: typeof raw.format === "string" ? raw.format : "TXT",
+    updatedAt: typeof raw.updatedAt === "number" && Number.isFinite(raw.updatedAt) ? raw.updatedAt : Date.now(),
+    selectedSectionIndex,
+    sections,
+    quizFileName: typeof raw.quizFileName === "string" ? raw.quizFileName : null,
+    questions,
+    answers,
+    highlights,
+    notes,
   };
 }
 
 function validateLoadedState(raw) {
-  if (!raw || typeof raw !== "object" || !Array.isArray(raw.materials)) {
+  if (!isPlainObject(raw) || !Array.isArray(raw.materials)) {
     return null;
   }
-  const validMaterials = raw.materials.filter(
-    (m) =>
-      m &&
-      typeof m.id === "string" &&
-      typeof m.title === "string" &&
-      Array.isArray(m.sections) &&
-      m.sections.length > 0 &&
-      Array.isArray(m.questions) &&
-      Array.isArray(m.notes),
-  );
-  const validFilter = ["all", "needs_practice", "mastered", "no_quiz"].includes(raw.libraryFilter)
+  const validMaterials = raw.materials.map(sanitizeMaterial).filter(Boolean);
+  const validFilter = ["all", "needs_practice", "mastered"].includes(raw.libraryFilter)
     ? raw.libraryFilter
     : "all";
   const validSort = ["recent", "name", "mastery"].includes(raw.librarySort)
     ? raw.librarySort
     : "recent";
-  const validFont = ["sm", "md", "lg"].includes(raw.readingFontSize) ? raw.readingFontSize : "md";
+  const validFont = ["sm", "md", "lg", "xl"].includes(raw.readingFontSize)
+    ? raw.readingFontSize
+    : "md";
+  const validPdfMode = ["original", "fit", "text"].includes(raw.pdfMode)
+    ? raw.pdfMode
+    : "original";
+  const validPdfZoom = ["75%", "100%", "150%", "200%"].includes(raw.pdfZoom)
+    ? raw.pdfZoom
+    : "100%";
+  const validPdfEffect = ["slide", "cover", "none"].includes(raw.pdfEffect)
+    ? raw.pdfEffect
+    : "slide";
+  const validSortDir = raw.librarySortDir === 1 ? 1 : -1;
   const selectedExists = validMaterials.some((m) => m.id === raw.selectedMaterialId);
+  const revision =
+    typeof raw.revision === "number" && Number.isFinite(raw.revision) && raw.revision >= 1
+      ? Math.trunc(raw.revision)
+      : 24;
+  const nextMaterialId =
+    typeof raw.nextMaterialId === "number" && Number.isFinite(raw.nextMaterialId)
+      ? Math.max(1, Math.trunc(raw.nextMaterialId))
+      : validMaterials.length + 1;
 
   return {
-    version: 2,
+    ...createDefaultState(),
+    revision,
+    nextMaterialId,
     materials: validMaterials,
     selectedMaterialId: selectedExists ? raw.selectedMaterialId : validMaterials[0]?.id || null,
     readingFontSize: validFont,
+    pdfMode: validPdfMode,
+    pdfZoom: validPdfZoom,
+    pdfEffect: validPdfEffect,
+    pdfNight: Boolean(raw.pdfNight),
     libraryFilter: validFilter,
     librarySort: validSort,
+    librarySortDir: validSortDir,
     libraryQuery: typeof raw.libraryQuery === "string" ? raw.libraryQuery : "",
-    simulatedError: false,
-    lastSavedAt: "已自动保存",
-    storageError: null,
   };
 }
 
@@ -392,10 +538,11 @@ function loadInitialState() {
 let state = loadInitialState();
 const listeners = new Set();
 let saveTimer = null;
+let backupTimer = null;
 
-function notify() {
+function notify(meta = { reason: "state" }) {
   for (const listener of listeners) {
-    listener(state);
+    listener(state, meta);
   }
 }
 
@@ -405,18 +552,25 @@ function persistNow() {
   }
   const payload = {
     version: state.version,
+    revision: state.revision,
+    nextMaterialId: state.nextMaterialId,
     materials: state.materials,
     selectedMaterialId: state.selectedMaterialId,
     readingFontSize: state.readingFontSize,
+    pdfMode: state.pdfMode,
+    pdfZoom: state.pdfZoom,
+    pdfEffect: state.pdfEffect,
+    pdfNight: state.pdfNight,
     libraryFilter: state.libraryFilter,
     librarySort: state.librarySort,
+    librarySortDir: state.librarySortDir,
     libraryQuery: state.libraryQuery,
   };
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     if (state.storageError) {
       state = { ...state, storageError: null, lastSavedAt: "已自动保存" };
-      notify();
+      notify({ reason: "storage" });
     }
     return true;
   } catch {
@@ -425,7 +579,7 @@ function persistNow() {
       storageError: "本地存储空间不足或处于受限模式，当前改动仅保留在内存中。",
       lastSavedAt: "保存未完成",
     };
-    notify();
+    notify({ reason: "storage" });
     return false;
   }
 }
@@ -439,6 +593,21 @@ function schedulePersist() {
     persistNow();
   }, 180);
 }
+
+export function hasUnsavedDrafts() {
+  if (Object.keys(state.noteDrafts).length > 0) {
+    return true;
+  }
+  return state.materials.some((m) =>
+    Object.values(m.answers || {}).some((r) => r && r.retrying),
+  );
+}
+
+window.addEventListener("beforeunload", (event) => {
+  if (hasUnsavedDrafts()) {
+    event.preventDefault();
+  }
+});
 
 window.addEventListener("pagehide", () => {
   if (saveTimer !== null) {
@@ -461,13 +630,13 @@ function formatNowLabel() {
   return `今天 ${hh}:${mm}`;
 }
 
-function updateState(updater, options = { persist: true }) {
+function updateState(updater, options = { persist: true, reason: "state" }) {
   state = updater(state);
   if (options.persist) {
     state = { ...state, lastSavedAt: "已自动保存" };
     schedulePersist();
   }
-  notify();
+  notify({ reason: options.reason || "state" });
 }
 
 export function getState() {
@@ -543,17 +712,15 @@ export function getFilteredMaterials() {
     if (state.libraryFilter === "needs_practice") {
       return summary.total > 0 && !summary.finished;
     }
-    if (state.libraryFilter === "no_quiz") {
-      return summary.total === 0;
-    }
     return true;
   });
 
   const sorted = [...list];
+  const dir = state.librarySortDir === 1 ? 1 : -1;
   if (state.librarySort === "name") {
-    sorted.sort((a, b) => a.title.localeCompare(b.title, "zh-Hans-CN"));
+    sorted.sort((a, b) => a.title.localeCompare(b.title, "zh-Hans-CN") * dir);
   } else if (state.librarySort === "mastery") {
-    sorted.sort((a, b) => getPracticeSummary(b).ratio - getPracticeSummary(a).ratio);
+    sorted.sort((a, b) => (getPracticeSummary(a).ratio - getPracticeSummary(b).ratio) * dir);
   } else {
     sorted.sort((a, b) => b.updatedAt - a.updatedAt);
   }
@@ -561,11 +728,11 @@ export function getFilteredMaterials() {
 }
 
 export function setLibraryControls(patch) {
-  updateState((prev) => ({ ...prev, ...patch }));
+  updateState((prev) => ({ ...prev, ...patch }), { persist: true, reason: "library-controls" });
 }
 
 export function selectMaterial(id) {
-  updateState((prev) => ({ ...prev, selectedMaterialId: id }));
+  updateState((prev) => ({ ...prev, selectedMaterialId: id }), { persist: true, reason: "library-select" });
 }
 
 export function touchMaterial(id) {
@@ -577,23 +744,30 @@ export function touchMaterial(id) {
 }
 
 export function setReadingFontSize(size) {
-  if (!["sm", "md", "lg"].includes(size)) {
+  if (!["sm", "md", "lg", "xl"].includes(size)) {
     return;
   }
-  updateState((prev) => ({ ...prev, readingFontSize: size }));
+  updateState((prev) => ({ ...prev, readingFontSize: size }), { persist: true, reason: "reading-font" });
+}
+
+export function setPdfDisplay(patch) {
+  updateState((prev) => ({ ...prev, ...patch }), { persist: true, reason: "pdf-display" });
 }
 
 export function setSectionIndex(materialId, index) {
-  updateState((prev) => ({
-    ...prev,
-    materials: prev.materials.map((m) => {
-      if (m.id !== materialId) {
-        return m;
-      }
-      const clamped = Math.max(0, Math.min(index, m.sections.length - 1));
-      return { ...m, selectedSectionIndex: clamped, updatedAt: Date.now() };
+  updateState(
+    (prev) => ({
+      ...prev,
+      materials: prev.materials.map((m) => {
+        if (m.id !== materialId) {
+          return m;
+        }
+        const clamped = Math.max(0, Math.min(index, m.sections.length - 1));
+        return { ...m, selectedSectionIndex: clamped, updatedAt: Date.now() };
+      }),
     }),
-  }));
+    { persist: true, reason: "section" },
+  );
 }
 
 export function addAnnotation(materialId, sectionIndex, quote, style) {
@@ -601,62 +775,105 @@ export function addAnnotation(materialId, sectionIndex, quote, style) {
   if (!cleanQuote) {
     return false;
   }
-  updateState((prev) => ({
-    ...prev,
-    materials: prev.materials.map((m) => {
-      if (m.id !== materialId) {
-        return m;
-      }
-      const existsIndex = m.highlights.findIndex(
-        (h) => h.sectionIndex === sectionIndex && h.quote === cleanQuote && h.style === style,
-      );
-      if (existsIndex >= 0) {
-        const nextHighlights = m.highlights.filter((_, idx) => idx !== existsIndex);
-        return { ...m, highlights: nextHighlights };
-      }
-      const nextHighlights = [
-        ...m.highlights.filter((h) => !(h.sectionIndex === sectionIndex && h.quote === cleanQuote)),
-        {
-          id: `hl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          sectionIndex,
-          quote: cleanQuote,
-          style,
-        },
-      ];
-      return { ...m, highlights: nextHighlights };
+  let added = true;
+  updateState(
+    (prev) => ({
+      ...prev,
+      materials: prev.materials.map((m) => {
+        if (m.id !== materialId) {
+          return m;
+        }
+        const existsIndex = m.highlights.findIndex(
+          (h) => h.sectionIndex === sectionIndex && h.quote === cleanQuote && h.style === style,
+        );
+        if (existsIndex >= 0) {
+          added = false;
+          return { ...m, highlights: m.highlights.filter((_, idx) => idx !== existsIndex) };
+        }
+        return {
+          ...m,
+          highlights: [
+            ...m.highlights.filter((h) => !(h.sectionIndex === sectionIndex && h.quote === cleanQuote)),
+            {
+              id: `hl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              sectionIndex,
+              quote: cleanQuote,
+              style,
+            },
+          ],
+        };
+      }),
     }),
-  }));
-  return true;
+    { persist: true, reason: "annotation" },
+  );
+  return added;
+}
+
+export function makeNoteDraftKey(materialId, sectionIndex, quote = "", area = null) {
+  const areaKey = area ? `${area.left}-${area.top}-${area.right}-${area.bottom}` : "";
+  return `${materialId}::${sectionIndex}::${areaKey || quote.trim()}`;
+}
+
+export function setNoteDraft({ materialId, sectionIndex, quote = "", area = null, noteId = null, content }) {
+  const key = makeNoteDraftKey(materialId, sectionIndex, quote, area);
+  updateState(
+    (prev) => {
+      const nextDrafts = { ...prev.noteDrafts };
+      if (content === null || content === undefined) {
+        delete nextDrafts[key];
+      } else {
+        nextDrafts[key] = { key, materialId, sectionIndex, quote, area, noteId, content };
+      }
+      return { ...prev, noteDrafts: nextDrafts };
+    },
+    { persist: false, reason: "note-draft" },
+  );
+}
+
+export function getNoteDraftsForMaterial(materialId) {
+  return Object.values(state.noteDrafts).filter((d) => d.materialId === materialId);
 }
 
 export function saveNote(materialId, noteData) {
-  const content = noteData.content.trim();
-  if (!content) {
+  const content = (noteData.content || "").trim();
+  const hasArea = Boolean(noteData.area);
+  if (!content && !hasArea) {
     return null;
   }
   const noteId = noteData.id || `note-${Date.now()}`;
-  updateState((prev) => ({
-    ...prev,
-    materials: prev.materials.map((m) => {
-      if (m.id !== materialId) {
-        return m;
-      }
-      const sectionTitle = m.sections[noteData.sectionIndex]?.title || m.sections[0].title;
-      const existing = m.notes.find((n) => n.id === noteId);
-      const nextNote = {
-        id: noteId,
-        sectionIndex: noteData.sectionIndex,
-        sectionTitle,
-        quote: (noteData.quote || "").trim(),
-        content,
-        updatedAt: formatNowLabel(),
+  const draftKey = makeNoteDraftKey(materialId, noteData.sectionIndex, noteData.quote || "", noteData.area || null);
+  updateState(
+    (prev) => {
+      const nextDrafts = { ...prev.noteDrafts };
+      delete nextDrafts[draftKey];
+      return {
+        ...prev,
+        revision: prev.revision + 1,
+        noteDrafts: nextDrafts,
+        materials: prev.materials.map((m) => {
+          if (m.id !== materialId) {
+            return m;
+          }
+          const sectionTitle = m.sections[noteData.sectionIndex]?.title || m.sections[0].title;
+          const existing = m.notes.find((n) => n.id === noteId);
+          const nextNote = {
+            id: noteId,
+            sectionIndex: noteData.sectionIndex,
+            sectionTitle,
+            quote: (noteData.quote || "").trim(),
+            area: noteData.area || existing?.area || null,
+            content,
+            updatedAt: formatNowLabel(),
+          };
+          const notes = existing
+            ? m.notes.map((n) => (n.id === noteId ? nextNote : n))
+            : [nextNote, ...m.notes];
+          return { ...m, notes, updatedAt: Date.now() };
+        }),
       };
-      const notes = existing
-        ? m.notes.map((n) => (n.id === noteId ? nextNote : n))
-        : [nextNote, ...m.notes];
-      return { ...m, notes, updatedAt: Date.now() };
-    }),
-  }));
+    },
+    { persist: true, reason: "notes" },
+  );
   return noteId;
 }
 
@@ -666,50 +883,63 @@ export function deleteNote(materialId, noteId) {
   if (!target) {
     return null;
   }
-  updateState((prev) => ({
-    ...prev,
-    materials: prev.materials.map((m) =>
-      m.id === materialId ? { ...m, notes: m.notes.filter((n) => n.id !== noteId) } : m,
-    ),
-  }));
+  updateState(
+    (prev) => ({
+      ...prev,
+      revision: prev.revision + 1,
+      materials: prev.materials.map((m) =>
+        m.id === materialId ? { ...m, notes: m.notes.filter((n) => n.id !== noteId) } : m,
+      ),
+    }),
+    { persist: true, reason: "notes" },
+  );
   return target;
 }
 
 export function restoreNote(materialId, note) {
-  updateState((prev) => ({
-    ...prev,
-    materials: prev.materials.map((m) => {
-      if (m.id !== materialId || m.notes.some((n) => n.id === note.id)) {
-        return m;
-      }
-      return { ...m, notes: [note, ...m.notes] };
+  updateState(
+    (prev) => ({
+      ...prev,
+      revision: prev.revision + 1,
+      materials: prev.materials.map((m) => {
+        if (m.id !== materialId || m.notes.some((n) => n.id === note.id)) {
+          return m;
+        }
+        return { ...m, notes: [note, ...m.notes] };
+      }),
     }),
-  }));
+    { persist: true, reason: "notes" },
+  );
 }
 
 export function updateDraft(materialId, questionNumber, draft) {
-  updateState((prev) => ({
-    ...prev,
-    materials: prev.materials.map((m) => {
-      if (m.id !== materialId) {
-        return m;
-      }
-      const current = m.answers[questionNumber] || {
-        submitted: null,
-        draft: null,
-        result: null,
-        retrying: false,
-        history: [],
-      };
-      return {
-        ...m,
-        answers: {
-          ...m.answers,
-          [questionNumber]: { ...current, draft },
-        },
-      };
+  updateState(
+    (prev) => ({
+      ...prev,
+      materials: prev.materials.map((m) => {
+        if (m.id !== materialId) {
+          return m;
+        }
+        const current = m.answers[questionNumber] || {
+          submitted: null,
+          draft: null,
+          result: null,
+          retrying: false,
+          blankResults: null,
+          lockedBlanks: null,
+          history: [],
+        };
+        return {
+          ...m,
+          answers: {
+            ...m.answers,
+            [questionNumber]: { ...current, draft },
+          },
+        };
+      }),
     }),
-  }));
+    { persist: true, reason: "draft" },
+  );
 }
 
 export function gradeObjectiveAnswer(question, value) {
@@ -752,41 +982,49 @@ export function submitQuestion(materialId, questionNumber, value) {
     blankResults = graded.blankResults;
   }
 
-  updateState((prev) => ({
-    ...prev,
-    materials: prev.materials.map((m) => {
-      if (m.id !== materialId) {
-        return m;
-      }
-      const existing = m.answers[questionNumber] || {
-        submitted: null,
-        draft: null,
-        result: null,
-        retrying: false,
-        history: [],
-      };
-      const nextHistory =
-        result === "pending_eval"
-          ? existing.history
-          : [{ value, result, time: formatNowLabel() }, ...existing.history].slice(0, 8);
-      return {
-        ...m,
-        updatedAt: Date.now(),
-        answers: {
-          ...m.answers,
-          [questionNumber]: {
-            ...existing,
-            submitted: value,
-            draft: value,
-            result,
-            blankResults,
-            retrying: false,
-            history: nextHistory,
+  updateState(
+    (prev) => ({
+      ...prev,
+      revision: prev.revision + 1,
+      materials: prev.materials.map((m) => {
+        if (m.id !== materialId) {
+          return m;
+        }
+        const existing = m.answers[questionNumber] || {
+          submitted: null,
+          draft: null,
+          result: null,
+          retrying: false,
+          blankResults: null,
+          lockedBlanks: null,
+          history: [],
+        };
+        const round = (existing.history?.length || 0) + 1;
+        const nextHistory =
+          result === "pending_eval"
+            ? existing.history || []
+            : [{ round, value, result, time: formatNowLabel() }, ...(existing.history || [])].slice(0, 8);
+        return {
+          ...m,
+          updatedAt: Date.now(),
+          answers: {
+            ...m.answers,
+            [questionNumber]: {
+              ...existing,
+              submitted: value,
+              draft: value,
+              result,
+              blankResults,
+              lockedBlanks: null,
+              retrying: false,
+              history: nextHistory,
+            },
           },
-        },
-      };
+        };
+      }),
     }),
-  }));
+    { persist: true, reason: "answer" },
+  );
 
   return { result, blankResults };
 }
@@ -795,79 +1033,219 @@ export function selfEvaluateQuestion(materialId, questionNumber, result) {
   if (!["correct", "wrong"].includes(result)) {
     return;
   }
-  updateState((prev) => ({
-    ...prev,
-    materials: prev.materials.map((m) => {
-      if (m.id !== materialId) {
-        return m;
-      }
-      const existing = m.answers[questionNumber];
-      if (!existing) {
-        return m;
-      }
-      const nextHistory = [
-        { value: existing.submitted, result, time: formatNowLabel() },
-        ...existing.history,
-      ].slice(0, 8);
-      return {
-        ...m,
-        updatedAt: Date.now(),
-        answers: {
-          ...m.answers,
-          [questionNumber]: {
-            ...existing,
-            result,
-            retrying: false,
-            history: nextHistory,
+  updateState(
+    (prev) => ({
+      ...prev,
+      revision: prev.revision + 1,
+      materials: prev.materials.map((m) => {
+        if (m.id !== materialId) {
+          return m;
+        }
+        const existing = m.answers[questionNumber];
+        if (!existing) {
+          return m;
+        }
+        const round = (existing.history?.length || 0) + 1;
+        const nextHistory = [
+          { round, value: existing.submitted, result, time: formatNowLabel() },
+          ...(existing.history || []),
+        ].slice(0, 8);
+        return {
+          ...m,
+          updatedAt: Date.now(),
+          answers: {
+            ...m.answers,
+            [questionNumber]: {
+              ...existing,
+              result,
+              retrying: false,
+              history: nextHistory,
+            },
           },
-        },
-      };
+        };
+      }),
     }),
-  }));
+    { persist: true, reason: "answer" },
+  );
 }
 
 export function startRetryQuestion(materialId, questionNumber) {
-  updateState((prev) => ({
-    ...prev,
-    materials: prev.materials.map((m) => {
-      if (m.id !== materialId) {
-        return m;
-      }
-      const existing = m.answers[questionNumber];
-      if (!existing) {
-        return m;
-      }
-      return {
-        ...m,
-        answers: {
-          ...m.answers,
-          [questionNumber]: { ...existing, retrying: true },
-        },
-      };
+  updateState(
+    (prev) => ({
+      ...prev,
+      materials: prev.materials.map((m) => {
+        if (m.id !== materialId) {
+          return m;
+        }
+        const existing = m.answers[questionNumber];
+        if (!existing) {
+          return m;
+        }
+        const q = m.questions.find((item) => item.number === questionNumber);
+        const lockCorrect =
+          q?.type === "fill_blank" &&
+          existing.result === "wrong" &&
+          Array.isArray(existing.blankResults) &&
+          existing.blankResults.some(Boolean);
+        return {
+          ...m,
+          answers: {
+            ...m.answers,
+            [questionNumber]: {
+              ...existing,
+              retrying: true,
+              lockedBlanks: lockCorrect ? existing.blankResults.map(Boolean) : null,
+            },
+          },
+        };
+      }),
     }),
-  }));
+    { persist: true, reason: "answer" },
+  );
 }
 
 export function cancelRetryQuestion(materialId, questionNumber) {
-  updateState((prev) => ({
-    ...prev,
-    materials: prev.materials.map((m) => {
-      if (m.id !== materialId) {
-        return m;
-      }
-      const existing = m.answers[questionNumber];
-      if (!existing) {
-        return m;
-      }
-      return {
-        ...m,
-        answers: {
-          ...m.answers,
-          [questionNumber]: { ...existing, draft: existing.submitted, retrying: false },
-        },
-      };
+  updateState(
+    (prev) => ({
+      ...prev,
+      materials: prev.materials.map((m) => {
+        if (m.id !== materialId) {
+          return m;
+        }
+        const existing = m.answers[questionNumber];
+        if (!existing) {
+          return m;
+        }
+        return {
+          ...m,
+          answers: {
+            ...m.answers,
+            [questionNumber]: {
+              ...existing,
+              draft: existing.submitted,
+              lockedBlanks: null,
+              retrying: false,
+            },
+          },
+        };
+      }),
     }),
-  }));
+    { persist: true, reason: "answer" },
+  );
+}
+
+export function buildSnapshotSummary(materials = state.materials, revision = state.revision) {
+  const objectCount = materials.reduce((acc, m) => acc + (m.quizFileName ? 2 : 1), 0);
+  const rawBytes = JSON.stringify(materials).length * 2 + objectCount * 1024;
+  return {
+    createdAt: new Date().toISOString(),
+    sourceRevision: revision,
+    materialCount: materials.length,
+    objectCount,
+    totalBytes: rawBytes,
+  };
+}
+
+export function startBackupPrepare() {
+  if (backupTimer) {
+    window.clearTimeout(backupTimer);
+    backupTimer = null;
+  }
+  const summary = buildSnapshotSummary();
+  updateState(
+    (prev) => ({
+      ...prev,
+      backupState: { phase: "validating", summary, message: "" },
+    }),
+    { persist: false, reason: "backup" },
+  );
+  backupTimer = window.setTimeout(() => {
+    backupTimer = null;
+    updateState(
+      (prev) => ({
+        ...prev,
+        backupState: { phase: "review", summary, message: "" },
+      }),
+      { persist: false, reason: "backup" },
+    );
+  }, 600);
+}
+
+export function publishBackupSnapshot() {
+  const snapshot = {
+    app: "PageLoop-Prototype",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    revision: state.revision,
+    nextMaterialId: state.nextMaterialId,
+    materials: state.materials,
+  };
+  const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `PageLoop-备份快照-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const summary = state.backupState.summary || buildSnapshotSummary();
+  updateState(
+    (prev) => ({
+      ...prev,
+      backupState: { phase: "complete", summary, message: "" },
+    }),
+    { persist: false, reason: "backup" },
+  );
+}
+
+export function cancelBackupTask() {
+  if (backupTimer) {
+    window.clearTimeout(backupTimer);
+    backupTimer = null;
+  }
+  updateState(
+    (prev) => ({
+      ...prev,
+      backupState: { phase: "idle", summary: null, message: "" },
+    }),
+    { persist: false, reason: "backup" },
+  );
+}
+
+export function commitRecoverySwitch({ kind, materials, revision, nextMaterialId }) {
+  const sanitized = Array.isArray(materials) ? materials.map(sanitizeMaterial).filter(Boolean) : [];
+  updateState(
+    (prev) => ({
+      ...prev,
+      previousGenerations: [
+        {
+          generation: prev.generation,
+          revision: prev.revision,
+          materialCount: prev.materials.length,
+          nextMaterialId: prev.nextMaterialId,
+          objectCount: prev.materials.reduce((acc, m) => acc + (m.quizFileName ? 2 : 1), 0),
+          totalBytes: JSON.stringify(prev.materials).length * 2,
+          createdAt: new Date().toISOString(),
+          materials: prev.materials,
+        },
+        ...prev.previousGenerations,
+      ].slice(0, 4),
+      generation: `gen-${Date.now().toString(36)}`,
+      revision: typeof revision === "number" ? revision : prev.revision + 1,
+      nextMaterialId: typeof nextMaterialId === "number" ? nextMaterialId : sanitized.length + 1,
+      materials: sanitized,
+      selectedMaterialId: sanitized[0]?.id || null,
+      simulatedError: false,
+      noteDrafts: {},
+      recoveredBanner: kind === "rollback" ? "rollback" : "restore",
+    }),
+    { persist: true, reason: "recovery" },
+  );
+}
+
+export function clearRecoveredBanner() {
+  updateState((prev) => ({ ...prev, recoveredBanner: null }), { persist: false, reason: "storage" });
 }
 
 export function parseTextbookText(rawText, fallbackTitle) {
@@ -946,26 +1324,52 @@ export function parseQuizJson(rawJson) {
   }
 }
 
-export function importMaterial({ title, fileName, format, rawText, quizFileName, rawQuizJson }) {
-  const parsedBook = parseTextbookText(rawText, title.trim());
-  if (!parsedBook) {
-    return { error: "教材正文不能为空。" };
+export function importMaterial({ title, fileName, format, rawText, quizFileName, rawQuizJson, reuseBook, reuseQuiz }) {
+  let sections;
+  let bookTitle = title.trim();
+  let finalFileName = fileName;
+  let finalFormat = format || "TXT";
+
+  if (reuseBook) {
+    sections = reuseBook.sections.map((s) => ({ ...s, paragraphs: [...s.paragraphs] }));
+    bookTitle = bookTitle || reuseBook.title;
+    finalFileName = reuseBook.fileName;
+    finalFormat = reuseBook.format;
+  } else {
+    const parsedBook = parseTextbookText(rawText, bookTitle);
+    if (!parsedBook) {
+      return { error: "教材正文不能为空。" };
+    }
+    sections = parsedBook.sections;
+    bookTitle = bookTitle || parsedBook.title;
+    finalFileName = finalFileName || `${bookTitle}.txt`;
   }
-  const parsedQuiz = parseQuizJson(rawQuizJson);
-  if (parsedQuiz.error) {
-    return { error: parsedQuiz.error };
+
+  let questions = [];
+  let finalQuizFileName = null;
+  if (reuseQuiz) {
+    questions = reuseQuiz.questions.map((q) => ({ ...q }));
+    finalQuizFileName = reuseQuiz.quizFileName;
+  } else {
+    const parsedQuiz = parseQuizJson(rawQuizJson);
+    if (parsedQuiz.error) {
+      return { error: parsedQuiz.error };
+    }
+    questions = parsedQuiz.questions;
+    finalQuizFileName = questions.length ? quizFileName || "配套题库.json" : null;
   }
+
   const id = `mat-${Date.now()}`;
   const material = {
     id,
-    title: title.trim() || parsedBook.title,
-    fileName: fileName || `${title.trim() || parsedBook.title}.txt`,
-    format: format || "TXT",
+    title: bookTitle,
+    fileName: finalFileName,
+    format: finalFormat,
     updatedAt: Date.now(),
     selectedSectionIndex: 0,
-    sections: parsedBook.sections,
-    quizFileName: parsedQuiz.questions.length ? quizFileName || "配套题库.json" : null,
-    questions: parsedQuiz.questions,
+    sections,
+    quizFileName: finalQuizFileName,
+    questions,
     answers: {},
     highlights: [],
     notes: [],
@@ -973,6 +1377,8 @@ export function importMaterial({ title, fileName, format, rawText, quizFileName,
 
   updateState((prev) => ({
     ...prev,
+    revision: prev.revision + 1,
+    nextMaterialId: prev.nextMaterialId + 1,
     materials: [material, ...prev.materials],
     selectedMaterialId: id,
     libraryFilter: "all",
@@ -990,6 +1396,7 @@ export function removeMaterial(materialId) {
       prev.selectedMaterialId === materialId ? remaining[0]?.id || null : prev.selectedMaterialId;
     return {
       ...prev,
+      revision: prev.revision + 1,
       materials: remaining,
       selectedMaterialId: nextSelected,
     };
@@ -1003,6 +1410,7 @@ export function replaceQuiz(materialId, { quizFileName, rawQuizJson }) {
   }
   updateState((prev) => ({
     ...prev,
+    revision: prev.revision + 1,
     materials: prev.materials.map((m) =>
       m.id === materialId
         ? {
@@ -1019,7 +1427,7 @@ export function replaceQuiz(materialId, { quizFileName, rawQuizJson }) {
 }
 
 export function setSimulatedError(flag) {
-  updateState((prev) => ({ ...prev, simulatedError: Boolean(flag) }), { persist: false });
+  updateState((prev) => ({ ...prev, simulatedError: Boolean(flag) }), { persist: false, reason: "error" });
 }
 
 export function loadSeedDemoData() {
@@ -1031,6 +1439,7 @@ export function loadSeedDemoData() {
     libraryFilter: "all",
     libraryQuery: "",
     simulatedError: false,
+    recoveredBanner: null,
   }));
 }
 
@@ -1040,6 +1449,7 @@ export function setEmptyDemoState() {
     materials: [],
     selectedMaterialId: null,
     simulatedError: false,
+    recoveredBanner: null,
   }));
 }
 
@@ -1062,5 +1472,5 @@ export function resetDemoData() {
   }
   state = createDefaultState();
   persistNow();
-  notify();
+  notify({ reason: "reset" });
 }
