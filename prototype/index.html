@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN" data-theme-key="pageloop-theme-v1">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="" />
+    <title>资料库 · 循页 PageLoop</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/icons/favicon.svg" />
+    <script>
+      (function () {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var q = params.get("theme");
+          var key = document.documentElement.dataset.themeKey || "pageloop-theme-v1";
+          var stored = window.localStorage.getItem(key);
+          var prefersDark =
+            window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var dark =
+            q === "dark" ? true : q === "light" ? false : stored ? stored === "dark" : prefersDark;
+          if (dark) {
+            document.documentElement.classList.add("theme-dark");
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      @layer reset, tokens, typography, icons, components, layout;
+    </style>
+    <link rel="stylesheet" href="./css/reset.css" />
+    <link rel="stylesheet" href="./css/palette.css" />
+    <link rel="stylesheet" href="./css/tokens.css" />
+    <link rel="stylesheet" href="./css/typography.css" />
+    <link rel="stylesheet" href="./css/icons.css" />
+    <link rel="stylesheet" href="./css/ui.css" />
+    <link rel="stylesheet" href="./css/layout.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">跳至主要内容</a>
+
+    <div class="device-stage" data-device="full" data-device-stage>
+      <div class="device-frame">
+        <div class="device-screen">
+          <div class="device-status-bar" aria-hidden="true">
+            <span>9:41</span>
+            <span class="device-island"></span>
+            <span class="device-status-bar__icons">
+              <span data-icon-slot="signal"></span>
+              <span data-icon-slot="wifi"></span>
+              <span data-icon-slot="battery"></span>
+            </span>
+          </div>
+
+          <div class="app-shell">
+            <header class="app-header">
+              <div class="app-header__left">
+                <span class="window-lights" aria-hidden="true">
+                  <span class="window-lights__dot window-lights__dot--close"></span>
+                  <span class="window-lights__dot window-lights__dot--min"></span>
+                  <span class="window-lights__dot window-lights__dot--max"></span>
+                </span>
+                <a
+                  class="btn btn--tool btn--xs"
+                  href="#/library"
+                  data-nav-back
+                  aria-label="返回资料库首页"
+                  hidden
+                >
+                  <span data-icon-slot="chevron-left"></span>
+                  <span>资料库</span>
+                </a>
+              </div>
+
+              <div class="app-header__center" data-header-title>循页 · 资料库</div>
+
+              <div class="app-header__right">
+                <button
+                  type="button"
+                  class="btn btn--secondary btn--xs btn--pill"
+                  data-action="toggle-theme"
+                  aria-label="切换浅色或深色模式"
+                  aria-pressed="false"
+                >
+                  <span class="theme-toggle__moon" data-icon-slot="moon"></span>
+                  <span class="theme-toggle__sun" data-icon-slot="sun"></span>
+                  <span data-theme-label>深色模式</span>
+                </button>
+              </div>
+            </header>
+
+            <main id="main-content" class="app-main" tabindex="-1">
+              <pl-library-view></pl-library-view>
+              <pl-reader-view></pl-reader-view>
+            </main>
+          </div>
+
+          <div class="device-home-bar" aria-hidden="true">
+            <span class="device-home-bar__pill"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="demo-corner" data-demo-corner data-edge="right">
+      <button
+        type="button"
+        class="demo-fab"
+        data-demo-fab
+        data-edge="right"
+        aria-label="原型演示控制与设备框切换（可拖拽贴边）"
+        aria-controls="demo-controls-popover"
+        data-icon-slot="sliders"
+      ></button>
+      <div
+        id="demo-controls-popover"
+        popover="auto"
+        class="popover-panel popover-panel--demo"
+      >
+        <div class="demo-panel" role="region" aria-label="原型演示控制">
+          <div class="demo-section">
+            <span class="demo-section__label">设备视口</span>
+            <div class="demo-grid" role="group" aria-label="设备视口切换">
+              <button
+                type="button"
+                class="demo-tile"
+                aria-pressed="true"
+                data-action="set-device"
+                data-device-target="full"
+              >
+                <span data-icon-slot="maximize"></span>
+                <span>全宽</span>
+              </button>
+              <button
+                type="button"
+                class="demo-tile"
+                aria-pressed="false"
+                data-action="set-device"
+                data-device-target="desktop"
+              >
+                <span data-icon-slot="monitor"></span>
+                <span>桌面</span>
+              </button>
+              <button
+                type="button"
+                class="demo-tile"
+                aria-pressed="false"
+                data-action="set-device"
+                data-device-target="tablet"
+              >
+                <span data-icon-slot="tablet"></span>
+                <span>平板</span>
+              </button>
+              <button
+                type="button"
+                class="demo-tile"
+                aria-pressed="false"
+                data-action="set-device"
+                data-device-target="mobile"
+              >
+                <span data-icon-slot="smartphone"></span>
+                <span>手机</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="demo-section">
+            <span class="demo-section__label">界面状态</span>
+            <div class="demo-segment" role="group" aria-label="界面状态预览">
+              <button
+                type="button"
+                class="demo-segment__btn"
+                aria-pressed="true"
+                data-action="demo-new-user"
+              >
+                新用户
+              </button>
+              <button
+                type="button"
+                class="demo-segment__btn"
+                aria-pressed="false"
+                data-action="demo-seeded"
+              >
+                已有数据
+              </button>
+              <button
+                type="button"
+                class="demo-segment__btn"
+                aria-pressed="false"
+                data-action="demo-error"
+              >
+                异常
+              </button>
+            </div>
+          </div>
+
+          <div class="demo-section">
+            <span class="demo-section__label">外观</span>
+            <div class="demo-segment" role="group" aria-label="浅色或深色外观">
+              <button
+                type="button"
+                class="demo-segment__btn"
+                aria-pressed="true"
+                data-action="set-theme"
+                data-theme-target="light"
+              >
+                浅色
+              </button>
+              <button
+                type="button"
+                class="demo-segment__btn"
+                aria-pressed="false"
+                data-action="set-theme"
+                data-theme-target="dark"
+              >
+                深色
+              </button>
+            </div>
+          </div>
+
+          <div class="demo-actions">
+            <button
+              type="button"
+              class="btn btn--secondary btn--xs"
+              data-action="demo-reset"
+            >
+              重置冷启动
+            </button>
+            <button
+              type="button"
+              class="btn btn--secondary btn--xs"
+              data-action="download-template"
+            >
+              题库模板
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <pl-import-dialog></pl-import-dialog>
+    <pl-note-dialog></pl-note-dialog>
+    <pl-confirm-dialog></pl-confirm-dialog>
+    <pl-quiz-preview-dialog></pl-quiz-preview-dialog>
+    <pl-ai-prompt-dialog></pl-ai-prompt-dialog>
+
+    <div class="toast-region" data-toast-region aria-live="polite" aria-atomic="true"></div>
+
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>

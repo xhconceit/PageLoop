@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" fill="#B54230">
+  <title>朱砂色斜纹封面</title>
+  <rect width="100%" height="100%" />
+  <svg aria-hidden="true" x="8%" y="58%" width="92%" height="42%" viewBox="0 0 103 61" preserveAspectRatio="none">
+    <clipPath id="corner">
+      <path d="M103 0v61H0Z" />
+    </clipPath>
+    <path clip-path="url(#corner)" d="M1 61l57-61 M23.5 61l57-61 M46 61l57-61 M68.5 61l57-61 M91 61l57-61" stroke="#E8ADA3" stroke-width="4.5" />
+  </svg>
+  <rect width="6" height="100%" />
+</svg>

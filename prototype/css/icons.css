@@ -1,0 +1,53 @@
+@layer icons {
+  .icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+    line-height: 1;
+    flex-shrink: 0;
+    color: currentColor;
+  }
+
+  .icon > svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .icon--xs {
+    width: var(--icon-xs);
+    height: var(--icon-xs);
+  }
+
+  .icon--md {
+    width: var(--icon-md);
+    height: var(--icon-md);
+  }
+
+  .icon--lg {
+    width: var(--icon-lg);
+    height: var(--icon-lg);
+  }
+
+  .icon--xl {
+    width: var(--icon-xl);
+    height: var(--icon-xl);
+  }
+
+  .icon--accent {
+    color: var(--color-fg-accent);
+  }
+
+  .icon--success {
+    color: var(--color-success-fg);
+  }
+
+  .icon--error {
+    color: var(--color-error-fg);
+  }
+
+  .icon--muted {
+    color: var(--color-fg-secondary);
+  }
+}

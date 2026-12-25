@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" fill="#1C222D">
+  <title>墨蓝色波纹封面</title>
+  <rect width="100%" height="100%" />
+  <svg aria-hidden="true" x="8%" y="58%" width="92%" height="42%" viewBox="0 0 103 61" preserveAspectRatio="none">
+    <g transform="translate(8 69.5) scale(1 .734)" fill="none" stroke="#9DA6B5" stroke-width="2.5">
+      <circle r="15" />
+      <circle r="35" />
+      <circle r="55" />
+      <circle r="75" />
+      <circle r="95" />
+      <circle r="115" />
+    </g>
+  </svg>
+  <rect width="6" height="100%" />
+</svg>

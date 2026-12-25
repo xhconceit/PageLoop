@@ -1,0 +1,263 @@
+/*
+ * PageLoop Design Tokens（唯一业务消费源）
+ * 标准断点契约表（@media 直接使用下方固定像素，禁止 @media 内写 var()）：
+ *   --bp-sm: 640px   （表单与操作栏横排分界）
+ *   --bp-md: 960px   （桌面端双栏阅读/练习分界）
+ *   --bp-lg: 1200px  （宽屏容器留白分界）
+ */
+
+@layer tokens {
+  :root {
+    color-scheme: light;
+
+    /* 界面背景语义色 */
+    --color-bg-canvas: var(--neutral-0);
+    --color-bg-surface: var(--neutral-100);
+    --color-bg-elevated: var(--neutral-0);
+    --color-bg-subtle: var(--neutral-150);
+    --color-bg-stage: var(--neutral-200);
+    --color-bg-hover: var(--neutral-100);
+    --color-bg-pressed: var(--neutral-200);
+    --color-bg-selected: var(--vermilion-100);
+    --color-bg-control: var(--neutral-0);
+    --color-bg-control-hover: var(--neutral-100);
+    --color-bg-control-pressed: var(--neutral-150);
+    --color-bg-disabled: var(--neutral-200);
+
+    /* 主操作与墨色按钮语义色 */
+    --color-bg-strong: var(--vermilion-700);
+    --color-bg-strong-hover: var(--vermilion-800);
+    --color-bg-strong-pressed: var(--vermilion-900);
+    --color-fg-on-strong: var(--neutral-0);
+
+    --color-bg-ink: var(--neutral-900);
+    --color-bg-ink-hover: var(--neutral-800);
+    --color-bg-ink-pressed: var(--neutral-700);
+    --color-fg-on-ink: var(--neutral-0);
+    --color-border-ink: var(--neutral-900);
+
+    /* 前景文字与图标语义色 */
+    --color-fg-primary: var(--neutral-900);
+    --color-fg-secondary: var(--neutral-600);
+    --color-fg-muted: var(--neutral-500);
+    --color-fg-disabled: var(--neutral-500);
+    --color-fg-accent: var(--vermilion-700);
+
+    /* 边框与焦点语义色 */
+    --color-border-default: var(--neutral-200);
+    --color-border-strong: var(--neutral-300);
+    --color-border-subtle: var(--neutral-150);
+    --color-border-disabled: var(--neutral-200);
+    --color-border-accent: var(--vermilion-700);
+    --color-border-focus: var(--vermilion-700);
+    --color-bezel-shell: var(--neutral-900);
+    --color-bezel-rim: var(--neutral-700);
+
+    /* 功能状态语义色：Success / Error / Warning / Highlight */
+    --color-success-fg: var(--sage-700);
+    --color-success-bg: var(--sage-50);
+    --color-success-border: var(--sage-200);
+
+    --color-error-fg: var(--red-700);
+    --color-error-bg: var(--red-50);
+    --color-error-bg-hover: var(--vermilion-100);
+    --color-error-bg-pressed: var(--vermilion-200);
+    --color-error-border: var(--red-200);
+
+    --color-warning-fg: var(--amber-700);
+    --color-warning-bg: var(--amber-50);
+    --color-warning-border: var(--amber-200);
+
+    --color-highlight-bg: var(--amber-200);
+    --color-highlight-fg: var(--neutral-900);
+
+    /* 遮罩与阴影透明度 */
+    --color-scrim: color-mix(in srgb, var(--neutral-900) var(--opacity-24), transparent);
+    --color-shadow-xs: color-mix(in srgb, var(--neutral-900) var(--opacity-6), transparent);
+    --color-shadow-sm: color-mix(in srgb, var(--neutral-900) var(--opacity-10), transparent);
+    --color-shadow-md: color-mix(in srgb, var(--neutral-900) var(--opacity-16), transparent);
+
+    /* 排版字体族与数字特性 */
+    --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-display: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", STSong, SimSun, Georgia, serif;
+    --font-serif: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", STSong, SimSun, Georgia, serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-numeric: tabular-nums;
+
+    /* 字号档位（全部整数 px） */
+    --text-xs: 12px;
+    --text-sm: 13px;
+    --text-base: 14px;
+    --text-md: 16px;
+    --text-lg: 18px;
+    --text-xl: 20px;
+    --text-2xl: 24px;
+    --text-3xl: 28px;
+
+    /* 行高（无单位） */
+    --leading-tight: 1.3;
+    --leading-snug: 1.4;
+    --leading-normal: 1.55;
+    --leading-loose: 1.75;
+
+    /* 字重与字距 */
+    --weight-regular: 400;
+    --weight-medium: 500;
+    --weight-semibold: 600;
+    --tracking-tight: -0.01em;
+
+    /* 容器与阅读宽度 */
+    --container-reading: 65ch;
+    --container-dialog-sm: 448px;
+    --container-dialog-md: 540px;
+    --container-content: 1120px;
+    --device-desktop-w: 1280px;
+    --device-desktop-h: 800px;
+    --device-tablet-w: 820px;
+    --device-tablet-h: 1180px;
+    --device-mobile-w: 390px;
+    --device-mobile-h: 844px;
+    --device-bezel-mobile: 12px;
+    --device-bezel-tablet: 14px;
+    --device-radius-mobile-in: 40px;
+    --device-radius-mobile-out: 52px;
+    --device-radius-tablet-in: 18px;
+    --device-radius-tablet-out: 32px;
+    --device-status-mobile-h: 54px;
+    --device-status-tablet-h: 24px;
+    --device-home-mobile-h: 34px;
+    --device-home-tablet-h: 20px;
+    --device-island-w: 120px;
+    --device-island-h: 34px;
+    --device-indicator-w: 134px;
+    --device-indicator-h: 5px;
+
+    /* 4px 线性间距网格 */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+    --space-16: 64px;
+
+    /* 控件与图标尺寸（整数 px） */
+    --control-h-xs: 28px;
+    --control-h-sm: 32px;
+    --control-h-md: 36px;
+    --control-h-lg: 40px;
+    --header-height: 38px;
+    --rail-width: 48px;
+    --icon-xs: 14px;
+    --icon-sm: 16px;
+    --icon-md: 18px;
+    --icon-lg: 20px;
+    --icon-xl: 28px;
+
+    /* 圆角档位（同心圆角） */
+    --radius-xs: 4px;
+    --radius-sm: 8px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+    --radius-full: 9999px;
+
+    /* 边框与焦点环 */
+    --border-width-1: 1px;
+    --border-width-2: 2px;
+    --focus-ring-width: 2px;
+    --focus-ring-offset: 2px;
+
+    /* 阴影、模糊与层级 */
+    --shadow-xs: 0 2px 8px var(--color-shadow-xs);
+    --shadow-sm: 0 4px 12px var(--color-shadow-sm);
+    --shadow-md: 0 8px 24px var(--color-shadow-sm);
+    --shadow-lg: 0 16px 48px var(--color-shadow-md);
+    --blur-sm: 4px;
+    --z-floating: 20;
+    --z-toast: 40;
+    --z-skip: 50;
+
+    /* 动效时长（ms）与缓动 */
+    --duration-fast: 120ms;
+    --duration-normal: 200ms;
+    --ease-out: ease-out;
+    --ease-popup: cubic-bezier(0.2, 0, 0, 1);
+    --scale-popup-from: 0.97;
+  }
+
+  /* 深色主题：100% 对称覆写全部直接绑定色阶或独立透明度的语义颜色，零尺寸变动 */
+  :root.theme-dark {
+    color-scheme: dark;
+
+    /* 界面背景语义色（外框最深 → 画布次深 → 面板略亮 → 浮层更亮） */
+    --color-bg-canvas: var(--neutral-900);
+    --color-bg-surface: var(--neutral-850);
+    --color-bg-elevated: var(--neutral-800);
+    --color-bg-subtle: var(--neutral-800);
+    --color-bg-stage: var(--neutral-950);
+    --color-bg-hover: var(--neutral-800);
+    --color-bg-pressed: var(--neutral-750);
+    --color-bg-selected: var(--vermilion-950);
+    --color-bg-control: var(--neutral-800);
+    --color-bg-control-hover: var(--neutral-750);
+    --color-bg-control-pressed: var(--neutral-700);
+    --color-bg-disabled: var(--neutral-800);
+
+    /* 主操作与墨色按钮语义色 */
+    --color-bg-strong: var(--vermilion-600);
+    --color-bg-strong-hover: var(--vermilion-500);
+    --color-bg-strong-pressed: var(--vermilion-700);
+    --color-fg-on-strong: var(--neutral-0);
+
+    --color-bg-ink: var(--neutral-800);
+    --color-bg-ink-hover: var(--neutral-750);
+    --color-bg-ink-pressed: var(--neutral-700);
+    --color-fg-on-ink: var(--neutral-200);
+    --color-border-ink: var(--neutral-700);
+
+    /* 前景文字与图标语义色 */
+    --color-fg-primary: var(--neutral-200);
+    --color-fg-secondary: var(--neutral-400);
+    --color-fg-muted: var(--neutral-400);
+    --color-fg-disabled: var(--neutral-500);
+    --color-fg-accent: var(--vermilion-400);
+
+    /* 边框与焦点语义色 */
+    --color-border-default: var(--neutral-700);
+    --color-border-strong: var(--neutral-600);
+    --color-border-subtle: var(--neutral-800);
+    --color-border-disabled: var(--neutral-750);
+    --color-border-accent: var(--vermilion-400);
+    --color-border-focus: var(--vermilion-400);
+    --color-bezel-shell: var(--neutral-950);
+    --color-bezel-rim: var(--neutral-700);
+
+    /* 功能状态语义色 */
+    --color-success-fg: var(--sage-400);
+    --color-success-bg: var(--sage-900);
+    --color-success-border: var(--sage-600);
+
+    --color-error-fg: var(--red-400);
+    --color-error-bg: var(--red-950);
+    --color-error-bg-hover: var(--vermilion-950);
+    --color-error-bg-pressed: var(--vermilion-900);
+    --color-error-border: var(--red-700);
+
+    --color-warning-fg: var(--amber-400);
+    --color-warning-bg: var(--amber-900);
+    --color-warning-border: var(--amber-700);
+
+    --color-highlight-bg: var(--amber-900);
+    --color-highlight-fg: var(--neutral-200);
+
+    /* 遮罩与阴影透明度 */
+    --color-scrim: color-mix(in srgb, var(--neutral-950) var(--opacity-65), transparent);
+    --color-shadow-xs: color-mix(in srgb, var(--neutral-950) var(--opacity-24), transparent);
+    --color-shadow-sm: color-mix(in srgb, var(--neutral-950) var(--opacity-32), transparent);
+    --color-shadow-md: color-mix(in srgb, var(--neutral-950) var(--opacity-48), transparent);
+  }
+}

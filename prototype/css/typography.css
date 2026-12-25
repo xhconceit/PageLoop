@@ -1,0 +1,98 @@
+@layer typography {
+  .t-display {
+    font-family: var(--font-display);
+    font-size: var(--text-3xl);
+    line-height: var(--leading-tight);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-tight);
+    text-wrap: balance;
+  }
+
+  .t-hero {
+    font-family: var(--font-display);
+    font-size: var(--text-2xl);
+    line-height: var(--leading-snug);
+    font-weight: var(--weight-semibold);
+    text-wrap: balance;
+  }
+
+  .t-h2 {
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    line-height: var(--leading-snug);
+    font-weight: var(--weight-semibold);
+    text-wrap: balance;
+  }
+
+  .t-h3 {
+    font-family: var(--font-sans);
+    font-size: var(--text-md);
+    line-height: var(--leading-snug);
+    font-weight: var(--weight-semibold);
+    text-wrap: balance;
+  }
+
+  .t-body {
+    font-size: var(--text-base);
+    line-height: var(--leading-normal);
+    font-weight: var(--weight-regular);
+    text-wrap: pretty;
+  }
+
+  .t-caption {
+    font-size: var(--text-xs);
+    line-height: var(--leading-snug);
+    font-weight: var(--weight-medium);
+    color: var(--color-fg-secondary);
+  }
+
+  .t-meta {
+    font-size: var(--text-sm);
+    line-height: var(--leading-snug);
+    color: var(--color-fg-secondary);
+  }
+
+  .t-num {
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  .t-mono {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+
+  .t-prose {
+    font-family: var(--font-serif);
+    font-size: var(--text-md);
+    line-height: var(--leading-loose);
+    max-width: var(--container-reading);
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+
+  .t-prose[data-font-size="sm"] {
+    font-size: var(--text-base);
+  }
+
+  .t-prose[data-font-size="md"] {
+    font-size: var(--text-md);
+  }
+
+  .t-prose[data-font-size="lg"] {
+    font-size: var(--text-lg);
+  }
+
+  .t-prose code {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    padding-inline: var(--space-1);
+    border-radius: var(--radius-xs);
+    background-color: var(--color-bg-surface);
+  }
+
+  @media (width >= 960px) {
+    .t-hero {
+      font-size: var(--text-3xl);
+    }
+  }
+}

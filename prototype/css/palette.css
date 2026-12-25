@@ -1,0 +1,61 @@
+@layer tokens {
+  :root {
+    /* 墨灰 Neutral */
+    --neutral-0: #ffffff;
+    --neutral-100: #f5f6f8;
+    --neutral-150: #eceef2;
+    --neutral-200: #e3e6eb;
+    --neutral-300: #cbd0da;
+    --neutral-400: #9aa1ae;
+    --neutral-500: #636975;
+    --neutral-600: #5b616d;
+    --neutral-700: #343a47;
+    --neutral-750: #2d3340;
+    --neutral-800: #252a34;
+    --neutral-850: #1c1f25;
+    --neutral-900: #14181f;
+    --neutral-950: #0e1013;
+
+    /* 朱砂 Vermilion（品牌主色） */
+    --vermilion-100: #fbece9;
+    --vermilion-200: #e8ada3;
+    --vermilion-400: #e26d5a;
+    --vermilion-500: #ce5c4a;
+    --vermilion-600: #c74b37;
+    --vermilion-700: #b54230;
+    --vermilion-800: #9c3525;
+    --vermilion-900: #822a1c;
+    --vermilion-950: #3d1812;
+
+    /* 松绿 Sage（成功 / 已掌握） */
+    --sage-50: #eaf4ee;
+    --sage-200: #a5cbb6;
+    --sage-400: #5bb98c;
+    --sage-600: #2f5c47;
+    --sage-700: #246b4c;
+    --sage-900: #1b2d26;
+
+    /* 错题 Red（错误 / 危险操作） */
+    --red-50: #fdf0ef;
+    --red-200: #ebb6b2;
+    --red-400: #f0786e;
+    --red-700: #b8332a;
+    --red-950: #3b1917;
+
+    /* 琥珀 Amber（高亮 / 警告） */
+    --amber-50: #fef8e7;
+    --amber-200: #fde293;
+    --amber-400: #eab856;
+    --amber-700: #7a4b16;
+    --amber-900: #3b372a;
+
+    /* 透明度档位 */
+    --opacity-6: 6%;
+    --opacity-10: 10%;
+    --opacity-16: 16%;
+    --opacity-24: 24%;
+    --opacity-32: 32%;
+    --opacity-48: 48%;
+    --opacity-65: 65%;
+  }
+}
