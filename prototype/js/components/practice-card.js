@@ -97,6 +97,10 @@ export function answerPromptButton(material, question, view) {
   return trigger;
 }
 
+function comparisonLabel(comparing) {
+  return comparing ? " · 自评对照" : "";
+}
+
 function addQuestionHeading({
   card,
   material,
@@ -119,13 +123,11 @@ function addQuestionHeading({
     source.append(prefix);
   }
   source.append(sourceLabel(material, independent));
-  metaBar.append(
-    Object.assign(document.createElement("span"), {
-      textContent: `${TYPE_LABELS[question.type] || "练习题"}${comparing ? " · 自评对照" : ""}`,
-    }),
-    Object.assign(document.createElement("span"), { textContent: "·" }),
-    source,
-  );
+  const type = element("span", "", TYPE_LABELS[question.type] || "练习题");
+  if (isWritten) {
+    type.append(comparisonLabel(comparing));
+  }
+  metaBar.append(type, element("span", "", "·"), source);
   metaBar.children[1].setAttribute("aria-hidden", "true");
 
   const rightWrap = document.createElement("div");
@@ -183,6 +185,8 @@ function appendSelfEvaluation(context) {
   card.append(dl);
 
   const actions = element("div", "question-actions");
+  appendReadButton(actions, record, locate);
+  card.append(actions);
   if (record.result === "pending_eval") {
     const autoAdvance = advance && !advance.resume;
     const right = button(
@@ -196,7 +200,7 @@ function appendSelfEvaluation(context) {
       },
     );
     right.prepend(createIcon("check", { size: "xs" }));
-    actions.append(
+    actions.prepend(
       right,
       button("我答错了", "btn--link btn--sm", () =>
         selfEvaluateQuestion(material.id, question.number, "wrong"),
@@ -206,31 +210,54 @@ function appendSelfEvaluation(context) {
       ),
     );
   } else {
-    const correct = record.result === "correct";
-    const badge = element(
-      "span",
-      correct ? "answer-badge answer-success" : "answer-badge answer-error",
-    );
-    badge.setAttribute("role", "status");
-    badge.append(
-      createIcon(correct ? "check" : "close", { size: "xs" }),
-      correct ? "答对" : "答错",
-    );
-    actions.append(badge);
-    if (context.finished) {
-      const completed = element("span", "answer-complete", "本组练习已完成");
-      completed.setAttribute("role", "status");
-      actions.append(completed);
-    }
-    appendRetry(actions, context);
-    actions.append(
-      button(correct ? "改评为答错" : "改评为答对", "btn--link-muted btn--sm", () =>
-        selfEvaluateQuestion(material.id, question.number, correct ? "wrong" : "correct"),
-      ),
-    );
+    updateAssessment(context);
   }
-  appendReadButton(actions, record, locate);
-  card.append(actions);
+}
+
+function updateAssessment(context) {
+  const { card, record, material, question } = context;
+  const correct = record.result === "correct";
+  const actions = card.querySelector(".question-actions");
+  const read = actions.querySelector(".answer-read");
+  if (read) {
+    read.textContent = readLabel(record);
+  }
+
+  // 自评后替换评分选项。改评时保留状态和焦点所在的按钮，只更新后续操作。
+  let badge = actions.querySelector(".answer-badge");
+  let change = actions.querySelector(".answer-reassess");
+  if (!badge) {
+    badge = element("span", "answer-badge");
+    badge.setAttribute("role", "status");
+    change = button("", "btn--link-muted btn--sm answer-reassess", () => {
+      const next = card.dataset.result === "correct" ? "wrong" : "correct";
+      selfEvaluateQuestion(material.id, question.number, next);
+    });
+    actions.prepend(badge);
+    actions.insertBefore(change, read);
+  }
+  badge.className = correct ? "answer-badge answer-success" : "answer-badge answer-error";
+  badge.replaceChildren(
+    createIcon(correct ? "check" : "close", { size: "xs" }),
+    correct ? "答对" : "答错",
+  );
+  change.textContent = correct ? "改评为答错" : "改评为答对";
+
+  while (badge.nextElementSibling !== change) {
+    badge.nextElementSibling.remove();
+  }
+  const steps = document.createDocumentFragment();
+  if (context.finished) {
+    const completed = element("span", "answer-complete", "本组练习已完成");
+    completed.setAttribute("role", "status");
+    steps.append(completed);
+  }
+  appendRetry(steps, context);
+  change.before(steps);
+}
+
+function readLabel(record) {
+  return record.result === "wrong" ? "回看原文" : "回到教材原文";
 }
 
 function appendReadButton(actions, record, locate) {
@@ -239,8 +266,8 @@ function appendReadButton(actions, record, locate) {
   }
   const locateBtn = document.createElement("button");
   locateBtn.type = "button";
-  locateBtn.className = "btn btn--link btn--sm reading-source-link";
-  locateBtn.textContent = record.result === "wrong" ? "回看原文" : "回到教材原文";
+  locateBtn.className = "btn btn--link btn--sm reading-source-link answer-read";
+  locateBtn.textContent = readLabel(record);
   locateBtn.addEventListener("click", locate);
   actions.append(locateBtn);
 }
@@ -540,12 +567,15 @@ function showFeedback({ record, question, finished }) {
   return feedback;
 }
 
-// 填空题提交和重答时保留题头与跳题菜单，重新创建输入框以应用逐空锁定。
+// 同一道题始终保留题头与跳题菜单。填空题在提交和重答时重建输入框以应用逐空锁定。
 const questionByCard = new WeakMap();
 
-function resetAnswer(card) {
+function resetAnswer({ card, isWritten, isSubmitted }) {
   card.oninput = null;
   card.onsubmit = null;
+  if (isWritten) {
+    card.querySelector(".question-meta-bar > span").lastChild.data = comparisonLabel(isSubmitted);
+  }
   const replaceable = ":scope > :not(.question-meta-bar, .question-prompt, .choice-set)";
   for (const item of card.querySelectorAll(replaceable)) {
     item.remove();
@@ -575,19 +605,13 @@ export function buildQuestionCard({
   };
   const isSubmitted = record.submitted !== null && !record.retrying;
   const isWritten = question.type === "short_answer" || question.type === "essay";
-  const reuse =
-    !isWritten &&
-    previous &&
-    questionByCard.get(previous) === question &&
-    previous.dataset.reviewing !== String(isSubmitted);
-  const card = reuse ? previous : document.createElement("form");
-  card.setAttribute("aria-labelledby", "practice-prompt");
-  card.className = "question-card";
-  const validationErr = document.createElement("p");
-  validationErr.className = "field__error";
-  validationErr.id = "practice-answer-error";
-  validationErr.setAttribute("role", "alert");
-
+  const reuse = questionByCard.get(previous) === question;
+  const card = reuse ? previous : element("form", "question-card");
+  const result = record.result ?? "";
+  const sameStage = reuse && card.dataset.reviewing === String(isSubmitted);
+  if (sameStage && card.dataset.result === result) {
+    return card;
+  }
   const context = {
     card,
     material,
@@ -601,25 +625,37 @@ export function buildQuestionCard({
     independent,
     jump,
     locate,
-    validationErr,
     signal,
   };
-  card.dataset.number = String(question.number);
-  card.dataset.type = question.type;
+  card.dataset.result = result;
+  if (sameStage && isWritten && isSubmitted) {
+    updateAssessment(context);
+    return card;
+  }
   card.dataset.reviewing = String(isSubmitted);
-  card.dataset.result = record.result ?? "";
   if (reuse) {
-    resetAnswer(card);
+    resetAnswer(context);
   } else {
-    if (!isWritten) {
-      questionByCard.set(card, question);
-    }
+    questionByCard.set(card, question);
+    card.setAttribute("aria-labelledby", "practice-prompt");
+    card.dataset.number = String(question.number);
+    card.dataset.type = question.type;
     addQuestionHeading(context);
   }
   if (isWritten && isSubmitted) {
     appendSelfEvaluation(context);
-    return card;
+  } else {
+    appendAnswer(context);
   }
+  return card;
+}
+
+function appendAnswer(details) {
+  const { card, record, isSubmitted, locate } = details;
+  const validationErr = element("p", "field__error");
+  validationErr.id = "practice-answer-error";
+  validationErr.setAttribute("role", "alert");
+  const context = { ...details, validationErr };
   const handleSubmit = () => submitAnswer(context, getCurrentValue());
   const getCurrentValue = answerFields(context, handleSubmit);
   card.append(validationErr);
@@ -636,5 +672,4 @@ export function buildQuestionCard({
     card.append(actions);
   }
   appendReadButton(actions, record, locate);
-  return card;
 }

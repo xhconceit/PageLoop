@@ -63,8 +63,11 @@ function recognitionPanel(text, dialog) {
   return panel;
 }
 
+let pictureDialogId = 0;
+
 function showPicture(trigger, image, text) {
   const dialog = document.createElement("dialog");
+  dialog.id = `picture-dialog-${++pictureDialogId}`;
   dialog.className = "dialog illustration-modal";
   dialog.setAttribute("closedby", "any");
   dialog.setAttribute("aria-label", image.alt);
@@ -78,31 +81,53 @@ function showPicture(trigger, image, text) {
   header.append(heading, close);
   const body = document.createElement("div");
   body.className = "illustration-viewport";
-  const enlarged = image.cloneNode();
+  // 大图可原生拖放，正文缩略图的 draggable=false 只用于避免与选文冲突。
+  const enlarged = document.createElement("img");
+  enlarged.alt = image.alt;
   enlarged.className = "illustration-large";
   body.append(enlarged);
   const controls = document.createElement("div");
   controls.className = "illustration-controls illustration-zoom";
   let zoom = 100;
+  const percent = document.createTextNode("");
+  const fitHeight = () => {
+    const ratio = enlarged.naturalWidth / enlarged.naturalHeight || 1;
+    enlarged.style.setProperty("--_height-fit", `${ratio * zoom}cqh`);
+  };
+  enlarged.addEventListener("load", fitHeight, { once: true });
+  enlarged.src = image.src;
   const setZoom = (value) => {
     zoom = value;
-    const ratio = image.naturalWidth / image.naturalHeight || 1;
     enlarged.style.setProperty("--_width", `${zoom}cqw`);
-    enlarged.style.setProperty("--_height-fit", `${ratio * zoom}cqh`);
+    fitHeight();
     smaller.disabled = zoom === 100;
     larger.disabled = zoom === 400;
-    reset.textContent = `${zoom}%`;
+    percent.data = String(zoom);
     reset.setAttribute("aria-label", `适应窗口，当前 ${zoom}%`);
   };
   const smaller = pictureButton("缩小", "tool", () => setZoom(zoom - 50));
   const reset = pictureButton("", "link", () => setZoom(100));
+  reset.append(percent, "%");
   reset.title = "适应窗口";
   const larger = pictureButton("放大", "tool", () => setZoom(zoom + 50));
   controls.append(smaller, reset, larger);
   setZoom(100);
   dialog.append(header, body, controls, recognitionPanel(text, dialog));
-  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.addEventListener(
+    "close",
+    () => {
+      // 快速重开时，旧弹窗延迟派发的 close 不应清掉新关联。
+      if (trigger.getAttribute("aria-controls") === dialog.id) {
+        trigger.setAttribute("aria-expanded", "false");
+        trigger.removeAttribute("aria-controls");
+      }
+      dialog.remove();
+    },
+    { once: true },
+  );
   document.body.append(dialog);
+  trigger.setAttribute("aria-controls", dialog.id);
+  trigger.setAttribute("aria-expanded", "true");
   openModalDialog(dialog, { trigger, initialFocus: close });
 }
 
@@ -113,18 +138,37 @@ export function createIllustration(section) {
   const index = section.title.includes("1.2 ") ? 1 : 0;
   const { label, text } = pictures[index];
   const image = document.createElement("img");
-  image.alt = label;
-  image.src = `./assets/routing-${index + 1}.png`;
+  image.alt = `正在加载 · ${label}`;
   image.draggable = false;
   const wrapper = document.createElement("span");
   wrapper.className = "reading-illustration";
-  const trigger = pictureButton("", "link illustration-trigger", () =>
-    showPicture(trigger, image, text),
+  wrapper.append(image);
+  // 替代文字不会改变正文选区对应的文本偏移。仅在图片可用时提供放大入口。
+  image.addEventListener(
+    "load",
+    () => {
+      image.alt = label;
+      const trigger = pictureButton("", "link illustration-trigger", () =>
+        showPicture(trigger, image, text),
+      );
+      trigger.setAttribute("aria-label", `查看大图 · ${label}`);
+      trigger.setAttribute("aria-haspopup", "dialog");
+      trigger.setAttribute("aria-expanded", "false");
+      trigger.title = "查看大图";
+      trigger.append(image);
+      wrapper.append(trigger);
+    },
+    { once: true },
   );
-  trigger.setAttribute("aria-label", `查看大图 · ${label}`);
-  trigger.title = "查看大图";
-  trigger.append(image);
-  wrapper.append(trigger);
+  image.addEventListener(
+    "error",
+    () => {
+      image.removeAttribute("src");
+      image.alt = `无法显示插图 · ${label}`;
+    },
+    { once: true },
+  );
+  image.src = `./assets/routing-${index + 1}.png`;
   return wrapper;
 }
 

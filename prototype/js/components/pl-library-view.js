@@ -582,10 +582,8 @@ class PlLibraryView extends HTMLElement {
     }
     this.#root.hidden = !visible;
     if (!visible) {
-      this.#quizRequest++;
-      this.#activeMaterial = null;
-      this.#observer?.disconnect();
-      this.#observer = null;
+      this.#clearSelection();
+      this.#compact = false;
       return;
     }
     const state = getState();
@@ -600,22 +598,24 @@ class PlLibraryView extends HTMLElement {
   }
 
   #restorePosition(fresh) {
-    this.#heading.focus({ preventScroll: true });
+    if (!fresh) {
+      this.#heading.focus({ preventScroll: true });
+    }
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        if (this.#root.hidden || document.activeElement !== this.#heading) {
+        if (this.#root.hidden) {
           return;
         }
         if (fresh) {
           this.#scroll.scrollTop = 0;
           return;
         }
-        if (this.#headImportBtn.hidden) {
+        if (this.#headImportBtn.hidden || document.activeElement !== this.#heading) {
           return;
         }
         const row = this.#catalogRows.get(getState().materials[0]?.id)?.row;
         const target = this.#catalogSection.hidden
-          ? this.#heroSlot.querySelector(".btn--primary")
+          ? this.#heroSlot?.querySelector(".btn--primary")
           : (row ?? this.#searchInput);
         target?.focus({ preventScroll: true });
         target?.scrollIntoView({ block: "nearest" });
@@ -672,14 +672,6 @@ class PlLibraryView extends HTMLElement {
     this.#emptySlot.className = "library-empty";
     this.#emptySlot.setAttribute("aria-labelledby", "library-empty-title");
     this.#buildEmptySlot();
-
-    // 持久主卡与配套文件槽位
-    this.#heroSlot = document.createElement("section");
-    this.#heroSlot.className = "hero-card";
-
-    this.#filesSlot = document.createElement("section");
-    this.#filesSlot.className = "files-section";
-    this.#filesSlot.setAttribute("aria-labelledby", "files-section-title");
 
     // 持久隐藏题库文件选择器
     this.#quizPicker = document.createElement("input");
@@ -777,13 +769,7 @@ class PlLibraryView extends HTMLElement {
     this.#listSlot = document.createElement("div");
     this.#catalogSection.append(toolbar, gridHead, this.#listSlot);
 
-    this.#container.append(
-      this.#emptySlot,
-      this.#heroSlot,
-      this.#filesSlot,
-      this.#catalogSection,
-      this.#quizPicker,
-    );
+    this.#container.append(this.#emptySlot, this.#catalogSection, this.#quizPicker);
 
     this.#scroll.append(this.#startupErrorSlot, this.#container);
     this.#root.append(this.#headBar, this.#scroll);
@@ -981,7 +967,7 @@ class PlLibraryView extends HTMLElement {
     this.#root.dataset.unavailable = String(isError);
     this.#headBar.hidden = isError;
     if (!hasData) {
-      this.#activeMaterial = null;
+      this.#clearSelection();
       this.#compact = false;
     }
     this.#headBar.dataset.empty = String(isEmpty);
@@ -995,8 +981,6 @@ class PlLibraryView extends HTMLElement {
       this.#quickActionsSlot.hidden = true;
       this.#headBar.dataset.compact = "false";
       this.#buildStartupError();
-      this.#observer?.disconnect();
-      this.#observer = null;
       return;
     }
 
@@ -1005,15 +989,26 @@ class PlLibraryView extends HTMLElement {
       this.#quickActionsSlot.hidden = true;
       this.#headBar.dataset.compact = "false";
       this.#emptySlot.hidden = false;
-      this.#heroSlot.hidden = true;
-      this.#filesSlot.hidden = true;
       this.#catalogSection.hidden = true;
-      this.#observer?.disconnect();
-      this.#observer = null;
       return;
     }
 
     this.#syncSelection(state);
+  }
+
+  #clearSelection() {
+    this.#quizRequest++;
+    this.#quizPickerTargetId = null;
+    this.#observer?.disconnect();
+    this.#observer = null;
+    this.#heroSlot?.remove();
+    this.#filesSlot?.remove();
+    this.#heroSlot = null;
+    this.#filesSlot = null;
+    this.#quizChange = null;
+    this.#quizAdd = null;
+    this.#remove = null;
+    this.#activeMaterial = null;
   }
 
   #syncSelection(state) {
@@ -1027,10 +1022,12 @@ class PlLibraryView extends HTMLElement {
     const before = this.#activeMaterial;
     const label = labels.get(material?.id);
     this.#emptySlot.hidden = true;
-    this.#heroSlot.hidden = !material;
-    this.#filesSlot.hidden = !material;
     this.#catalogSection.hidden = !multiple;
 
+    // 预览卡和配套文件随教材切换，搜索栏、筛选框和列表保留各自的焦点。
+    if (before?.id !== material?.id) {
+      this.#clearSelection();
+    }
     if (
       this.#activeMaterial !== material ||
       this.#activeLabel !== label ||
@@ -1041,14 +1038,18 @@ class PlLibraryView extends HTMLElement {
       this.#multiple = multiple;
       this.#quizRequest++;
       if (material) {
+        if (!this.#heroSlot) {
+          this.#heroSlot = element("section", "hero-card");
+          this.#filesSlot = element("section", "files-section");
+          this.#filesSlot.setAttribute("aria-labelledby", "files-section-title");
+          this.#catalogSection.before(this.#heroSlot, this.#filesSlot);
+        }
         const index = state.materials.indexOf(material);
         const sameBook = before?.id === material.id && before.sections === material.sections;
         this.#syncHeroCard(material, index, multiple, sameBook);
         this.#syncFilesSection(material);
         this.#observeHeroCard();
       } else {
-        this.#observer?.disconnect();
-        this.#observer = null;
         this.#compact = false;
       }
       this.#syncHeaderCompact(material);
@@ -1095,10 +1096,11 @@ class PlLibraryView extends HTMLElement {
       return;
     }
     this.#observer = new IntersectionObserver((entries) => {
-      if (this.#heroSlot.hidden || this.#root.hidden) {
+      const entry = entries.at(-1);
+      if (entry.target !== this.#heroSlot || this.#root.hidden) {
         return;
       }
-      const compact = !entries.at(-1).isIntersecting;
+      const compact = !entry.isIntersecting;
       if (compact !== this.#compact) {
         this.#compact = compact;
         this.#syncHeaderCompact(this.#activeMaterial);
@@ -1108,7 +1110,7 @@ class PlLibraryView extends HTMLElement {
   }
 
   #focusReading() {
-    const opener = this.#heroSlot.hidden ? null : this.#heroSlot.querySelector(".btn--primary");
+    const opener = this.#heroSlot?.querySelector(".btn--primary");
     const fallback = this.#catalogSection.hidden
       ? this.querySelector(".library-empty__actions button")
       : this.#searchInput;
@@ -1378,10 +1380,10 @@ class PlLibraryView extends HTMLElement {
 
   #syncCatalogSection(state, activeMaterial, filtered, labels) {
     const total = state.materials.length;
-    this.#catalogCount.replaceChildren(
-      String(filtered.length === total ? total : `${filtered.length} / ${total}`),
-      " 本教材",
-    );
+    const count = String(filtered.length === total ? total : `${filtered.length} / ${total}`);
+    if (this.#catalogCount.firstChild?.textContent !== count) {
+      this.#catalogCount.replaceChildren(count, " 本教材");
+    }
     this.#recentSortBtn.setAttribute("aria-pressed", String(state.librarySort === "recent"));
     if (this.#searchInput.value !== state.libraryQuery) {
       this.#searchInput.value = state.libraryQuery;

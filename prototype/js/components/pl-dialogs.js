@@ -211,6 +211,7 @@ class PlImportDialog extends HTMLElement {
     const bookMeta = document.createElement("div");
     bookMeta.className = "import-row__meta";
     const bookHint = document.createElement("span");
+    bookHint.id = "import-book-hint";
     bookHint.setAttribute("aria-live", "polite");
     bookHint.textContent = "PDF（含扫描版）、DOCX、EPUB 或 TXT";
     bookMeta.append(bookHint);
@@ -269,6 +270,7 @@ class PlImportDialog extends HTMLElement {
     const quizMeta = document.createElement("div");
     quizMeta.className = "import-row__meta";
     const quizHint = document.createElement("span");
+    quizHint.id = "import-quiz-hint";
     quizHint.setAttribute("aria-live", "polite");
     quizHint.textContent = "选填，支持 JSON 文件";
     const aiQuizBtn = document.createElement("button");
@@ -688,9 +690,9 @@ class PlImportDialog extends HTMLElement {
       this.#statusEl.textContent = ready ? "准备就绪" : "等待选择教材";
     }
     this.#submitBtn.toggleAttribute("data-validation-error", Boolean(firstError));
-    this.#syncErrors(firstError, focus);
     this.#syncFileLabels();
     this.#syncFileHints(ready);
+    this.#syncErrors(firstError, focus);
   }
 
   #showError(firstError) {
@@ -710,29 +712,38 @@ class PlImportDialog extends HTMLElement {
         anchor.after(this.#errorEl);
         this.#errorEl.scrollIntoView({ block: "nearest" });
       }
+      // 以同一条错误为描述入口，同时读出该字段的格式提示。
+      const hint = { book: this.#bookHintEl, quiz: this.#quizHintEl }[firstError];
+      this.#errorEl.setAttribute("aria-label", hint ? `${message} ${hint.textContent}` : message);
     } else {
+      this.#errorEl.removeAttribute("aria-label");
       this.#errorEl.replaceChildren();
     }
   }
 
   #syncErrors(firstError, focus) {
     this.#showError(firstError);
-    for (const [kind, control] of [
-      ["batch", this.#dropzone],
-      ["book", this.#bookPickBtn],
-      ["book", this.#bookSelect],
-      ["quiz", this.#quizPickBtn],
-      ["quiz", this.#quizSelect],
+    for (const [kind, control, hint] of [
+      ["batch", this.#dropzone, null],
+      ["book", this.#bookPickBtn, this.#bookHintEl],
+      ["book", this.#bookSelect, this.#bookHintEl],
+      ["quiz", this.#quizPickBtn, this.#quizHintEl],
+      ["quiz", this.#quizSelect, this.#quizHintEl],
     ]) {
-      if (firstError === kind) {
+      const invalid = firstError === kind;
+      const description = invalid ? this.#errorEl.id : hint?.id;
+      if (description) {
+        control.setAttribute("aria-describedby", description);
+      } else {
+        control.removeAttribute("aria-describedby");
+      }
+      if (invalid && (focus || control.tagName === "SELECT")) {
         control.setAttribute("aria-invalid", "true");
-        control.setAttribute("aria-describedby", this.#errorEl.id);
         if (focus && control.tagName !== "SELECT") {
           control.focus();
         }
       } else {
         control.removeAttribute("aria-invalid");
-        control.removeAttribute("aria-describedby");
       }
     }
   }
@@ -763,7 +774,7 @@ class PlImportDialog extends HTMLElement {
     if (split > 0) {
       const types = document.createElement("span");
       types.className = "import-quiz-types";
-      types.textContent = description.slice(split);
+      types.append("（", description.slice(split + 1, -1), "）");
       this.#quizHintEl.replaceChildren("已校验 ", String(questions.length), " 道题目", types);
     } else {
       this.#quizHintEl.textContent = description;
@@ -868,7 +879,24 @@ class PlNoteDialog extends HTMLElement {
       { signal },
     );
 
-    this.#dialog.addEventListener("close", () => this.#clipAbort?.abort(), { signal });
+    this.#dialog.addEventListener(
+      "close",
+      () => {
+        if (this.#dialog.open) {
+          return;
+        }
+        this.#clipAbort?.abort();
+        // 新增笔记或保存草稿后，原来的入口会消失，改为聚焦对应的编辑按钮。
+        if (
+          document.activeElement === document.body ||
+          this.#dialog.contains(document.activeElement)
+        ) {
+          this.#context?.restoreFocus?.();
+        }
+        this.#context = null;
+      },
+      { signal },
+    );
     signal.addEventListener("abort", () => this.#clipAbort?.abort(), { once: true });
     this.#toggleQuoteBtn.addEventListener(
       "click",

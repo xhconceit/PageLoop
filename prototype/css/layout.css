@@ -895,12 +895,6 @@
   }
 
   /* 错题列表项与详情对照卡（严格 6 态顺序） */
-  .mistake-list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
   .mistake-list-item {
     display: flex;
     align-items: center;
@@ -1193,10 +1187,12 @@
     color: var(--color-fg-secondary);
   }
 
-  :is(.practice-nav, .practice-footer__nav)
-    .btn--circle:where(:enabled:not([aria-disabled="true"])):hover {
-    background-color: var(--color-border-default);
-    color: var(--color-fg-primary);
+  @media (hover: hover) {
+    :is(.practice-nav, .practice-footer__nav)
+      .btn--circle:where(:enabled:not([aria-disabled="true"])):hover {
+      background-color: var(--color-border-default);
+      color: var(--color-fg-primary);
+    }
   }
 
   :is(.practice-nav, .practice-footer__nav)
@@ -1207,6 +1203,27 @@
 
   :is(.practice-nav, .practice-footer__nav) .btn--circle:is(:disabled, [aria-disabled="true"]) {
     color: var(--color-fg-disabled);
+  }
+
+  @media (pointer: coarse) {
+    .reading-pane__bar-group > .btn {
+      min-width: var(--control-h-lg);
+      min-height: var(--control-h-lg);
+    }
+
+    .reading-pane__footer .pager .btn {
+      width: var(--control-h-circle);
+      height: var(--control-h-circle);
+    }
+
+    :is(.practice-nav, .practice-footer__nav) .btn--circle {
+      width: var(--control-h-lg);
+      height: var(--control-h-lg);
+    }
+
+    .question-card .choice-item {
+      min-height: var(--control-practice);
+    }
   }
 
   .practice-section-select,
@@ -1636,15 +1653,7 @@
     text-overflow: ellipsis;
   }
 
-  .notes-list {
-    display: flex;
-    flex-direction: column;
-  }
-
   .note-row {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
     padding-block: var(--space-4);
     border-bottom: var(--border-width-1) solid var(--color-border-default);
   }

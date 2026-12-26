@@ -514,12 +514,13 @@ function bootstrap() {
     }
   });
 
+  function setHeaderTitle(title) {
+    headerTitle.textContent = title;
+    headerTitle.title = title;
+  }
+
   window.addEventListener("pl:import-dialog-toggle", (event) => {
-    if (!headerTitle) {
-      return;
-    }
-    const isOpen = Boolean(event.detail?.open);
-    headerTitle.textContent = isOpen ? "循页 · 导入学习资料" : currentRouteTitle;
+    setHeaderTitle(event.detail?.open ? "循页 · 导入学习资料" : currentRouteTitle);
   });
 
   const skipLink = document.querySelector(".skip-link");
@@ -722,8 +723,7 @@ function bootstrap() {
       currentRouteTitle = "循页 · 资料库";
       document.title = "资料库 · 循页 PageLoop";
     }
-    headerTitle.textContent = currentRouteTitle;
-    headerTitle.title = currentRouteTitle;
+    setHeaderTitle(currentRouteTitle);
   }
   createRouter((route, { isInitial, prevKey, nextKey }) => {
     if (pages[prevKey]) {

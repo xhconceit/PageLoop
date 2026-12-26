@@ -1,16 +1,16 @@
-@layer components {
-  /* 同正式版的渐变色标一样，先按颜色解析书脊色与高光，再参与插值。 */
-  @property --_cover-from {
-    syntax: "<color>";
-    inherits: false;
-    initial-value: transparent;
-  }
-  @property --_cover-via {
-    syntax: "<color>";
-    inherits: false;
-    initial-value: transparent;
-  }
+/* 同正式版的渐变色标一样，先按颜色解析书脊色与高光，再参与插值。 */
+@property --_cover-from {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+@property --_cover-via {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
 
+@layer components {
   .pl-select {
     position: relative;
     display: block;
@@ -53,6 +53,9 @@
     border-color: var(--color-error-fg);
     color: var(--color-error-fg);
   }
+  .pl-select__trigger[aria-invalid="true"]:focus {
+    box-shadow: var(--shadow-field-error);
+  }
   .pl-select__trigger:is(:disabled, [aria-disabled="true"]) {
     color: var(--color-fg-disabled);
     background-color: var(--color-bg-disabled);
@@ -82,6 +85,12 @@
     box-shadow: var(--shadow-md);
     outline: none;
     text-align: left;
+  }
+  .pl-select__menu:not(:popover-open) {
+    pointer-events: none;
+  }
+  .pl-select__menu:popover-open {
+    pointer-events: auto;
   }
   .pl-select__viewport {
     max-height: calc(var(--_limit) - var(--border-width-2));
@@ -160,6 +169,12 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
+  /* 外部首次点击仅收起菜单，不激活下面的字段、按钮或其他选择框。 */
+  .app-shell:has(.pl-select__menu:popover-open),
+  .import-modal[open] > .dialog:has(.pl-select__menu:popover-open) {
+    pointer-events: none;
+  }
+
   body:has(.view-library .pl-select__menu:popover-open) {
     position: relative;
     overflow: hidden;

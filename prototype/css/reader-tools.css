@@ -423,7 +423,7 @@
 
   @container (width < 384px) {
     .reading-pane__title-text > span,
-    .reading-pane__bar-group:has([aria-pressed="true"]) > .pdf-display-anchor-btn {
+    .reading-pane__bar-group:has(> .btn[aria-pressed="true"]) > .pdf-display-anchor-btn {
       display: none;
     }
   }

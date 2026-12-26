@@ -9,6 +9,7 @@
     height: 100%;
     tab-size: 4;
     text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
     interpolate-size: allow-keywords;
   }
 

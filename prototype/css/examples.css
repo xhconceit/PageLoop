@@ -507,7 +507,7 @@
 
   .example-table .progress__label,
   .example-pagers .pager__status,
-  .example-section :is(.input, .textarea, .select),
+  .example-section :is(.input, .textarea),
   .example-table--buttons th[scope="row"] {
     font-weight: var(--weight-regular);
   }
@@ -685,7 +685,7 @@
     visibility: hidden;
   }
 
-  .example-field :is(.textarea, .input, .select)[aria-invalid="true"] {
+  .example-field :is(.textarea, .input)[aria-invalid="true"] {
     background: var(--color-bg-canvas);
     color: var(--color-error-fg);
   }
@@ -698,7 +698,7 @@
     color: var(--color-fg-primary);
   }
 
-  .example-section :is(.input, .textarea, .select):disabled {
+  .example-section :is(.input, .textarea):disabled {
     cursor: not-allowed;
     border-color: transparent;
   }
@@ -711,28 +711,18 @@
     color: var(--color-fg-disabled);
   }
 
-  .example-select,
   .example-search {
     position: relative;
     display: block;
   }
 
-  .example-search .icon,
-  .example-select .icon {
+  .example-search .icon {
     position: absolute;
-    inset-inline-end: var(--space-3);
+    inset-inline-start: calc(var(--control-padding-xs) + var(--border-width-1));
     top: 50%;
     transform: translateY(-50%);
     pointer-events: none;
     color: var(--color-fg-secondary);
-  }
-
-  .example-select .icon {
-    inset-inline-end: calc(var(--space-3) + var(--border-width-1));
-  }
-
-  .example-search .icon {
-    inset-inline: calc(var(--control-padding-xs) + var(--border-width-1)) auto;
   }
 
   .example-search:has(:disabled) .icon {
@@ -741,11 +731,6 @@
 
   .example-selects .example-field:has(.select:disabled) {
     color: var(--color-fg-secondary);
-  }
-
-  .example-select .select {
-    appearance: none;
-    padding-inline-end: var(--space-8);
   }
 
   .example-search .input {

@@ -2,6 +2,7 @@ import { componentDocs } from "./component-docs.js";
 import { openModalDialog, requestCloseDialog } from "./dialog.js";
 import { createIcon } from "./icons.js";
 import { attachImeEnterGuard } from "./ime.js";
+import { enhanceSelect } from "./selection.js";
 
 function el(tag, className = "", ...children) {
   const node = document.createElement(tag);
@@ -286,6 +287,10 @@ function addScrollControls(grid, tabs) {
 }
 
 export function observeExamples(root, signal) {
+  for (const label of root.querySelectorAll(".example-selects label")) {
+    const { trigger } = enhanceSelect(label.nextElementSibling, { signal });
+    trigger.id = label.htmlFor;
+  }
   const indicators = new ResizeObserver((entries) => {
     const lists = new Set(entries.map(({ target }) => target.closest(".example-segments")));
     for (const list of lists) {
@@ -706,27 +711,26 @@ function selects(host) {
   for (const disabled of [false, true]) {
     const select = el("select", "select");
     select.disabled = disabled;
+    select.required = !disabled;
     if (!disabled) {
       select.add(new Option("选择颜色", ""));
     }
-    for (const color of ["红色", "绿色", "蓝色", "灰色（禁用）"]) {
-      const option = new Option(color, color);
-      option.disabled = color.startsWith("灰色");
-      select.add(option);
+    select.add(new Option("红色", "red", true, true));
+    select.add(new Option("绿色", "green"));
+    select.add(new Option("蓝色", "blue"));
+    if (!disabled) {
+      const gray = new Option("灰色（禁用）", "gray");
+      gray.disabled = true;
+      select.add(gray);
     }
-    select.value = "红色";
     const error = el("p", "field__error");
     if (!disabled) {
-      error.id = "example-color-error";
+      error.id = "select-color-error";
       bindValidation(select, error, "请选择颜色。");
     }
-    const label = el(
-      "label",
-      "",
-      disabled ? "禁用" : "颜色（必选）",
-      el("span", "example-select", select, createIcon("chevron-down")),
-    );
-    const container = el("div", "example-field", label);
+    const label = el("label", "", disabled ? "禁用" : "颜色（必选）");
+    label.htmlFor = disabled ? "select-color-disabled" : "select-color";
+    const container = el("div", "example-field", label, select);
     if (!disabled) {
       container.append(error);
     }

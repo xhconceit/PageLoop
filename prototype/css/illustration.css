@@ -1,4 +1,8 @@
 @layer typography {
+  .reading-illustration > img {
+    font-size: var(--text-sm);
+    line-height: var(--space-5);
+  }
   .illustration-modal h2 {
     font: var(--weight-semibold) var(--text-lg) / var(--leading-snug) var(--font-sans);
   }
@@ -80,6 +84,16 @@
     text-align: center;
     vertical-align: middle;
     user-select: none;
+  }
+  .reading-illustration > img {
+    display: inline-block;
+    width: 100%;
+    min-height: calc(4 * var(--space-8));
+    border-radius: var(--radius-sm);
+    color: var(--color-fg-secondary);
+  }
+  .reading-illustration > img[src] {
+    background: var(--color-bg-surface);
   }
   .reading-illustration .illustration-trigger {
     cursor: zoom-in;

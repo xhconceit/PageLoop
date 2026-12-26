@@ -66,6 +66,7 @@
     --color-fg-disabled: var(--neutral-500);
     --color-fg-accent: var(--vermilion-700);
     --color-fg-reading-link: var(--color-fg-accent);
+    --color-fg-reading-link-hover: var(--color-fg-accent);
     --color-bg-segment-track: color-mix(
       in oklab,
       var(--color-fg-secondary) var(--opacity-15),
@@ -485,6 +486,7 @@
       transparent
     );
     --color-fg-reading-link: var(--color-fg-secondary);
+    --color-fg-reading-link-hover: var(--color-fg-primary);
     --color-bg-segment-track: var(--color-bg-surface);
     --color-bg-segment-active: var(--color-border-default);
     --color-fg-cover: var(--neutral-900);

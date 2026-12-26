@@ -86,34 +86,95 @@ function chooseNote(section, materialId, entries, trigger) {
   openModalDialog(dialog, { trigger });
 }
 
-function marginButton(group, section, materialId) {
+function noteButton(note, type, size) {
   const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.className = `btn btn--tool btn--circle ${type}`;
+  trigger.dataset.note = note.id;
+  trigger.setAttribute("aria-haspopup", "dialog");
+  trigger.append(createIcon("message-square", { size }));
+  return trigger;
+}
+
+// 只改段末的入口，保留文字节点、插图和当前正在编辑的按钮。
+export function syncTextNotes(article, material, index) {
+  const section = material.sections[index];
+  const remaining = new Map(
+    [...article.querySelectorAll(".reading-note-anchor")].map((node) => [node.dataset.note, node]),
+  );
+  let paragraphs;
+  for (const note of material.notes.toReversed()) {
+    if (note.sectionIndex !== index || !note.quote || note.area) {
+      continue;
+    }
+    const range = uniqueRange(section.paragraphs, note.quote);
+    if (!range) {
+      continue;
+    }
+    paragraphs ??= article.querySelectorAll(".reading-paragraph");
+    const paragraph = paragraphs[range.endParagraph];
+    let trigger = remaining.get(note.id);
+    if (!trigger) {
+      trigger = noteButton(note, "reading-note-anchor", "xs");
+      trigger.title = "查看笔记";
+      trigger.setAttribute("aria-label", `编辑摘录笔记 · ${note.quote.slice(0, 20)}`);
+      paragraph.insertBefore(
+        trigger,
+        paragraph.querySelector(".reading-note-anchor, .reading-illustration"),
+      );
+    }
+    trigger.onclick = () => editNote(material.id, note, trigger);
+    remaining.delete(note.id);
+  }
+  for (const button of remaining.values()) {
+    button.remove();
+  }
+}
+
+function syncMarginButton(trigger, group, section, materialId) {
   const { top, entries } = group;
   const single = entries.length === 1 ? entries[0] : null;
-  trigger.type = "button";
-  trigger.className = "btn btn--tool btn--circle pdf-note-anchor";
   trigger.style.setProperty("--_note-y", `${top}px`);
   trigger.title = single ? "查看笔记" : `查看 ${entries.length} 条摘录笔记`;
   trigger.setAttribute(
     "aria-label",
     single ? `编辑摘录笔记 · ${single.quote.slice(0, 20)}` : trigger.title,
   );
-  trigger.setAttribute("aria-haspopup", "dialog");
-  trigger.append(createIcon("message-square", { size: "sm" }));
-  if (!single) {
-    const count = document.createElement("span");
-    count.className = "pdf-note-count";
-    count.textContent = entries.length;
-    trigger.append(count);
+  const count = trigger.querySelector(".pdf-note-count");
+  if (single) {
+    count?.remove();
+  } else {
+    const badge = count ?? document.createElement("span");
+    badge.className = "pdf-note-count";
+    badge.textContent = entries.length;
+    if (!count) {
+      trigger.append(badge);
+    }
   }
-  trigger.addEventListener("click", () => {
+  trigger.onclick = () => {
     if (single) {
       editNote(materialId, single.note, trigger);
     } else {
       chooseNote(section, materialId, entries, trigger);
     }
-  });
-  return trigger;
+  };
+}
+
+function groupEntries(entries, scale, height, midlines) {
+  for (const entry of entries) {
+    entry.y = entry.note.area ? ((entry.start + entry.end) * height) / 20000 : midlines[entry.line];
+  }
+  const groups = [];
+  for (const entry of entries.sort((a, b) => a.y - b.y)) {
+    const top = Math.max(0, Math.min(entry.y * scale - 16, height * scale - 32));
+    const previous = groups.at(-1);
+    if (previous && top - previous.top < 36) {
+      previous.entries.push(entry);
+    } else {
+      groups.push({ top, entries: [entry] });
+    }
+  }
+  return groups;
 }
 
 // 正文和图片按原页坐标定位，按钮保持固定尺寸。页面缩小时合并间距不足的相邻入口。
@@ -139,24 +200,25 @@ export function pageMargin(material, index) {
     return null;
   }
   return (host, scale, height, midlines) => {
-    for (const entry of entries) {
-      entry.y = entry.note.area
-        ? ((entry.start + entry.end) * height) / 20000
-        : midlines[entry.line];
-    }
-    const groups = [];
-    for (const entry of entries.sort((a, b) => a.y - b.y)) {
-      const top = Math.max(0, Math.min(entry.y * scale - 16, height * scale - 32));
-      const previous = groups.at(-1);
-      if (previous && top - previous.top < 36) {
-        previous.entries.push(entry);
-      } else {
-        groups.push({ top, entries: [entry] });
+    const groups = groupEntries(entries, scale, height, midlines);
+    const remaining = new Map(
+      [...host.querySelectorAll(".pdf-note-anchor")].map((node) => [node.dataset.note, node]),
+    );
+    let next = null;
+    for (const group of groups.reverse()) {
+      const note = group.entries[0].note;
+      const trigger = remaining.get(note.id) ?? noteButton(note, "pdf-note-anchor", "sm");
+      syncMarginButton(trigger, group, section, material.id);
+      if (!trigger.parentNode) {
+        host.insertBefore(trigger, next);
+      } else if (trigger.nextElementSibling !== next) {
+        host.moveBefore(trigger, next);
       }
+      next = trigger;
+      remaining.delete(note.id);
     }
-    host.querySelectorAll(".pdf-note-anchor").forEach((button) => {
+    for (const button of remaining.values()) {
       button.remove();
-    });
-    host.append(...groups.map((group) => marginButton(group, section, material.id)));
+    }
   };
 }

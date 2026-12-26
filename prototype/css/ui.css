@@ -182,9 +182,11 @@
     border-color: transparent;
   }
 
-  .btn--tool:where(:not(:disabled, [aria-disabled="true"])):hover {
-    background-color: var(--color-bg-hover);
-    color: var(--color-fg-primary);
+  @media (hover: hover) {
+    .btn--tool:where(:not(:disabled, [aria-disabled="true"])):hover {
+      background-color: var(--color-bg-hover);
+      color: var(--color-fg-primary);
+    }
   }
 
   .btn--tool[aria-pressed="true"],

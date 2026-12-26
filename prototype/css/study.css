@@ -109,8 +109,10 @@
     box-shadow: 0 0 0 var(--border-width-2) var(--color-focus-entry);
   }
 
-  .practice-picker:hover {
-    color: var(--color-fg-primary);
+  @media (hover: hover) {
+    .practice-picker:enabled:hover {
+      color: var(--color-fg-primary);
+    }
   }
 
   .question-meta-bar__right {
@@ -127,10 +129,20 @@
     min-height: var(--space-6);
   }
 
-  .study-pane :is(.btn--link, .btn--link-muted):enabled:hover {
-    background-color: transparent;
-    text-decoration: underline;
-    text-underline-offset: var(--underline-offset);
+  @media (hover: hover) {
+    .study-pane :is(.btn--link, .btn--link-muted):enabled:hover {
+      background-color: transparent;
+      text-decoration: underline;
+      text-underline-offset: var(--underline-offset);
+    }
+
+    .question-actions .answer-reassess:enabled:hover {
+      color: var(--color-fg-secondary);
+    }
+
+    .question-actions .reading-source-link:enabled:hover {
+      color: var(--color-fg-reading-link-hover);
+    }
   }
 
   .question-card
@@ -144,8 +156,10 @@
     box-shadow: none;
   }
 
-  .question-card .choice-item:where(:has(:enabled):not(:has(:checked))):hover {
-    background-color: var(--color-bg-answer-hover);
+  @media (hover: hover) {
+    .question-card .choice-item:where(:has(:enabled):not(:has(:checked))):hover {
+      background-color: var(--color-bg-answer-hover);
+    }
   }
 
   .question-card .choice-item:has(:checked) {
@@ -360,8 +374,10 @@
     color: var(--color-bg-canvas);
   }
 
-  .answer-right:enabled:hover {
-    background-color: var(--color-answer-success-hover);
+  @media (hover: hover) {
+    .answer-right:enabled:hover {
+      background-color: var(--color-answer-success-hover);
+    }
   }
 
   .study-pane
@@ -472,8 +488,8 @@
     margin-block-end: var(--space-3);
   }
 
-  .mistake-list {
-    gap: var(--control-padding-xs);
+  .mistake-list > li:not(:last-child) {
+    margin-block-end: var(--control-padding-xs);
   }
 
   .mistake-list-item {
@@ -531,10 +547,6 @@
     padding-block: 0;
   }
 
-  .study-pane[data-tool="notes"] .study-pane__scroll {
-    display: contents;
-  }
-
   :where(.study-pane[data-tool="notes"]) .study-pane__header .btn:where(:not(:hover)) {
     color: var(--color-fg-secondary);
     background-color: transparent;
@@ -559,11 +571,15 @@
     margin-block-start: var(--space-1);
   }
 
-  .study-pane[data-tool="notes"] .study-empty {
-    flex-shrink: 1;
+  .notes-summary,
+  .note-drafts,
+  .notes-list {
+    margin-inline: auto;
+    width: min(100%, var(--container-study));
+    flex-shrink: 0;
   }
 
-  .study-pane[data-tool="notes"] .notes-list {
+  .notes-scroll {
     padding-block-end: var(--space-5);
     min-height: 0;
     flex: 1;
@@ -590,6 +606,10 @@
     overflow-wrap: anywhere;
   }
 
+  .note-row > :not([hidden]) ~ :not([hidden]) {
+    margin-block-start: var(--space-2);
+  }
+
   .note-row__head {
     flex-wrap: wrap;
     row-gap: 0;
@@ -613,8 +633,10 @@
     min-width: var(--control-practice);
   }
 
-  .note-row__actions .btn--link:enabled:hover {
-    background-color: var(--color-bg-accent-soft);
+  @media (hover: hover) {
+    .note-row__actions .btn--link:enabled:hover {
+      background-color: var(--color-bg-accent-soft);
+    }
   }
 
   .note-row__quote {

@@ -127,6 +127,21 @@ function positionText(container, runs) {
 
 class RoutingPage extends HTMLElement {
   #observer = null;
+  #layout = null;
+  #margin = null;
+
+  set margin(render) {
+    this.#margin = render;
+    this.toggleAttribute("data-margin", Boolean(render));
+    if (!render) {
+      for (const button of this.querySelectorAll(".pdf-note-anchor")) {
+        button.remove();
+      }
+    } else if (this.#layout) {
+      const { scale, height, midlines } = this.#layout;
+      render(this, scale, height, midlines);
+    }
+  }
 
   connectedCallback() {
     const surface = this.querySelector(".reading-page-image");
@@ -151,7 +166,8 @@ class RoutingPage extends HTMLElement {
           canvas.setAttribute("aria-hidden", "true");
           surface.querySelector("canvas").replaceWith(canvas);
           const midlines = positionText(surface, book.pages[index].text);
-          this.margin?.(this, scale, book.height, midlines);
+          this.#layout = { scale, height: book.height, midlines };
+          this.#margin?.(this, scale, book.height, midlines);
         })
         .catch(() => {
           if (observer === this.#observer) {
@@ -171,6 +187,7 @@ class RoutingPage extends HTMLElement {
   disconnectedCallback() {
     this.#observer?.disconnect();
     this.#observer = null;
+    this.#layout = null;
   }
 }
 
@@ -191,6 +208,5 @@ export function createRoutingPage(section, paragraphs, margin) {
   clip.append(surface);
   page.append(clip);
   page.margin = margin;
-  page.toggleAttribute("data-margin", Boolean(margin));
   return page;
 }
