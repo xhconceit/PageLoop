@@ -7,6 +7,7 @@
 
   html {
     height: 100%;
+    tab-size: 4;
     text-size-adjust: 100%;
     interpolate-size: allow-keywords;
   }
@@ -14,7 +15,6 @@
   body {
     margin: 0;
     min-height: 100dvh;
-    background-color: var(--color-bg-canvas);
     color: var(--color-fg-primary);
     font-family: var(--font-sans);
     font-size: var(--text-sm);
@@ -60,18 +60,9 @@
     max-width: 100%;
   }
 
-  ::selection {
+  :where(p, li, blockquote, h1, h2, h3)::selection {
     background-color: var(--color-bg-selected);
     color: var(--color-fg-primary);
-  }
-
-  input,
-  textarea {
-    caret-color: var(--color-fg-accent);
-  }
-
-  [hidden]:not([hidden="until-found"]) {
-    display: none !important;
   }
 
   .sr-only {
@@ -95,9 +86,9 @@
     ::view-transition-group(*),
     ::view-transition-old(*),
     ::view-transition-new(*) {
-      animation: none !important;
-      transition: none !important;
-      scroll-behavior: auto !important;
+      animation: none;
+      transition: none;
+      scroll-behavior: auto;
     }
   }
 }

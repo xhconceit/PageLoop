@@ -54,12 +54,28 @@
     --opacity-10: 10%;
     --opacity-15: 15%;
     --opacity-16: 16%;
+    --opacity-20: 20%;
     --opacity-24: 24%;
     --opacity-32: 32%;
     --opacity-45: 45%;
     --opacity-48: 48%;
     --opacity-60: 60%;
     --opacity-65: 65%;
+    --opacity-75: 75%;
+    --opacity-7: 7%;
+    --opacity-14: 14%;
+    --opacity-18: 18%;
+    --opacity-25: 25%;
+    --opacity-35: 35%;
+    --opacity-50: 50%;
+    --opacity-70: 70%;
+    --opacity-30: 30%;
+    --opacity-55: 55%;
     --opacity-80: 80%;
+
+    /* 与主题阴影相同的 sRGB 透明度，避免跨色域转换时重新量化。 */
+    --neutral-900-a6: rgba(20, 24, 31, var(--opacity-6));
+    --neutral-900-a10: rgba(20, 24, 31, var(--opacity-10));
+    --neutral-900-a16: rgba(20, 24, 31, var(--opacity-16));
   }
 }

@@ -1,38 +1,68 @@
 import { createIcon } from "../icons.js";
-import { attachImeEnterGuard } from "../ime.js";
+import { createIllustration, drawClip } from "../illustration.js";
+import {
+  createPagerReadout,
+  createPracticeNavigation,
+  groupQuestions,
+  sourceLabel,
+} from "../practice-navigation.js";
+import { pageMargin } from "../reading-margin.js";
+import { createRoutingPage } from "../reading-routing.js";
+import {
+  findExcerpt,
+  readSelection,
+  renderParagraph,
+  revealExcerpt,
+  sameRange,
+  sectionMarks,
+  uniqueRange,
+} from "../reading-selection.js";
+import { bindPager, bindPageTurns } from "../reading-turns.js";
 import { navigateTo } from "../router.js";
 import {
   addAnnotation,
-  cancelRetryQuestion,
-  deleteNote,
   getMaterialById,
   getNoteDraftsForMaterial,
   getPracticeSummary,
   getState,
-  restoreNote,
-  selfEvaluateQuestion,
   setPdfDisplay,
   setReadingFontSize,
+  setReadingPosition,
   setSectionIndex,
   startRetryQuestion,
-  submitQuestion,
   subscribe,
-  updateDraft,
 } from "../store.js";
-import { AI_QUIZ_PROMPT, buildAnswerPrompt } from "./pl-dialogs.js";
-
-const TYPE_LABELS = {
-  single_choice: "单选题",
-  multiple_choice: "多选题",
-  fill_blank: "填空题",
-  short_answer: "简答题",
-  essay: "论述题",
-};
+import { AI_QUIZ_PROMPT } from "./pl-dialogs.js";
+import {
+  answerPromptButton,
+  buildQuestionCard,
+  referenceText,
+  submittedText,
+  TYPE_LABELS,
+} from "./practice-card.js";
 
 const DISPLAY_OPTIONS = [
-  { mode: "original", short: "原版", label: "原版阅读", hint: "保留原图和排版，自由缩放", icon: "file-text" },
-  { mode: "fit", short: "整页", label: "适合整页", hint: "整页显示，随窗口自动缩放", icon: "panel-left" },
-  { mode: "text", short: "文字", label: "文字重排", hint: "可调字号，扫描页在本机识别", icon: "book" },
+  {
+    mode: "original",
+    short: "原版",
+    label: "原版阅读",
+    hint: "保留原图和排版，自由缩放",
+    icon: "file",
+  },
+  {
+    mode: "fit",
+    short: "整页",
+    label: "适合整页",
+    hint: "整页显示，随窗口自动缩放",
+    icon: "panel-left",
+  },
+  {
+    mode: "text",
+    short: "文字",
+    label: "文字重排",
+    hint: "可调字号，扫描页在本机识别",
+    icon: "book",
+  },
 ];
 
 const EFFECT_OPTIONS = [
@@ -63,12 +93,11 @@ function readCssPx(name) {
   return Number.isFinite(v) ? v : 0;
 }
 
-function compareChoices(selected, expected) {
-  const selSet = new Set(selected || []);
-  const expSet = new Set(expected || []);
-  const missing = [...expSet].filter((k) => !selSet.has(k));
-  const extra = [...selSet].filter((k) => !expSet.has(k));
-  return { missing, extra };
+// 翻题时避免重写相同的读数，保留原有文本节点和状态播报。
+function updateText(node, text) {
+  if (node.textContent !== text) {
+    node.textContent = text;
+  }
 }
 
 class PlReaderView extends HTMLElement {
@@ -120,8 +149,11 @@ class PlReaderView extends HTMLElement {
   #studyHeaderTitle = null;
   #studyHeaderAction = null;
   #studyScroll = null;
+  #studyPage = null;
+  #studyContent = null;
   #practiceFooter = null;
-  #practiceFooterLabel = null;
+  #masteredCount = document.createTextNode("");
+  #questionCount = document.createTextNode("");
   #practiceFooterNav = null;
   #practiceFooterPrev = null;
   #practiceFooterNext = null;
@@ -135,10 +167,7 @@ class PlReaderView extends HTMLElement {
   #drawerNotesBtn = null;
   #drawerTrigger = null;
   #heading = null;
-  #activeWordCountEl = null;
   #activeSectionIndex = -1;
-  #activePdfOverlay = null;
-  #activeAreaRect = null;
   #areaDragAnchor = null;
   #areaValue = null;
   #areaSelecting = false;
@@ -148,12 +177,32 @@ class PlReaderView extends HTMLElement {
   #reviewingMistakes = false;
   #mistakeDetailNumber = null;
   #pendingReturnNumber = null;
+  #returnAnswer = null;
   #collapsed = null; // null | "left" | "right"
   #beforeNotesCollapsed = null;
   #activeQuestionNumber = null;
-  #locatedQuote = "";
+  #questionTarget = null;
   #selectedText = "";
   #selectedRange = null;
+  #selectedAnchor = null;
+  #practiceNavigation = null;
+  #groups = null;
+  #groupedQuestions = null;
+  #independent = null;
+  #questionPages = new Map();
+  #beforeNotes = null;
+  #pageBuffer = null;
+  #turns = null;
+  #stopPrevious = null;
+  #stopNext = null;
+  #articleSection = null;
+  #sizeOptions = null;
+  #tocSections = null;
+  #locateFrame = 0;
+  #removeExcerpt = null;
+  #articleNotes = null;
+  #articleMarks = null;
+  #observer = null;
 
   connectedCallback() {
     this.#abort = new AbortController();
@@ -165,50 +214,64 @@ class PlReaderView extends HTMLElement {
     }
 
     this.#bindEvents(signal);
+    this.#observer = new ResizeObserver(() => {
+      if (this.#root.hidden) {
+        return;
+      }
+      if (this.#drawerDialog.open && !this.#isNarrow()) {
+        this.#drawerDialog.requestClose();
+      }
+      if (this.#selectedRange) {
+        this.#positionSelectionBar();
+      }
+    });
+    this.#observer.observe(this.#root);
+    this.#observer.observe(this.#readingScroll);
 
     this.#unsubscribe = subscribe((state, meta = {}) => {
       if (this.#root.hidden || !this.#materialId) {
         return;
       }
-      if (meta.reason === "backup" || meta.reason === "storage") {
+      if (["backup", "storage", "reading-position"].includes(meta.reason)) {
         return;
       }
-      if (meta.reason === "draft") {
-        this.#syncActiveDraftHint();
+
+      const mat = getMaterialById(this.#materialId);
+      if (!mat) {
+        navigateTo("/library");
         return;
       }
-      if (meta.reason === "pdf-display") {
-        const mat = getMaterialById(this.#materialId);
-        if (mat) {
+      switch (meta.reason) {
+        case "draft":
+          return;
+        case "answer":
+          this.#syncAnswer(mat);
+          return;
+        case "pdf-display":
           this.#syncToolbar(mat, state);
-          this.#syncArticle(mat, state, 0);
-        }
-        return;
-      }
-      if (meta.reason === "reading-font") {
-        const mat = getMaterialById(this.#materialId);
-        if (mat) {
+          this.#turns.cancel();
+          this.#syncArticle(mat, state);
+          return;
+        case "reading-font":
           this.#syncSizeMenu(mat, state);
-          if (this.#article.classList.contains("t-prose")) {
-            this.#article.dataset.fontSize = state.readingFontSize;
-          }
-        }
-        return;
-      }
-      if (meta.reason === "note-draft") {
-        if (this.#activeTool === "notes") {
-          const mat = getMaterialById(this.#materialId);
-          if (mat) {
+          this.#article.dataset.fontSize = state.readingFontSize;
+          return;
+        case "note-draft":
+          if (this.#activeTool === "notes") {
             this.#syncStudyPane(mat);
           }
-        }
-        return;
+          return;
+        default:
+          this.#sync();
       }
-      this.#sync();
     });
   }
 
   disconnectedCallback() {
+    this.#removeExcerpt?.();
+    this.#observer?.disconnect();
+    this.#observer = null;
+    window.cancelAnimationFrame(this.#locateFrame);
     this.#abort?.abort();
     this.#abort = null;
     this.#unsubscribe?.();
@@ -219,60 +282,101 @@ class PlReaderView extends HTMLElement {
     return this.#readingScroll;
   }
 
-  open(materialId, panel = "practice", shouldFocusHeading = false) {
+  openQuestion(materialId, number) {
+    this.#questionTarget = { materialId, number };
+  }
+
+  getActiveQuestionNumber(materialId) {
+    return this.#materialId === materialId ? this.#activeQuestionNumber : null;
+  }
+
+  open(materialId, panel = null, shouldFocusHeading = false) {
     const material = getMaterialById(materialId);
     if (!material) {
       navigateTo("/library");
       return;
     }
-    const changedMaterial = this.#materialId !== materialId;
-    this.#materialId = materialId;
-
-    if (panel === "notes") {
-      this.#activeTool = "notes";
-      this.#reviewingMistakes = false;
-      if (this.#collapsed === "right") {
-        this.#collapsed = null;
-      }
-    } else if (panel === "mistakes") {
-      this.#activeTool = "practice";
-      this.#reviewingMistakes = true;
-      if (this.#collapsed === "right") {
-        this.#collapsed = null;
-      }
-    } else {
-      this.#activeTool = "practice";
-      this.#reviewingMistakes = false;
-    }
-
-    if (changedMaterial) {
+    if (this.#materialId !== materialId) {
+      this.#materialId = materialId;
       this.#collapsed = null;
-      this.#beforeNotesCollapsed = null;
-      this.#locatedQuote = "";
-      this.#selectedText = "";
-      this.#selectedRange = null;
-      this.#pendingReturnNumber = null;
-      this.#activeQuestionNumber = null;
-      this.#mistakeDetailNumber = null;
-      this.#areaSelecting = false;
-      this.#areaValue = null;
       this.#activeSectionIndex = material.selectedSectionIndex;
+      this.#activeTool = "practice";
+      this.#beforeNotes = null;
+      this.#beforeNotesCollapsed = null;
     }
-
+    this.#removeExcerpt?.();
+    this.#pendingReturnNumber = null;
+    this.#mistakeDetailNumber = null;
+    this.#reviewingMistakes = panel === "mistakes";
+    this.#activeTool = panel === "notes" ? "notes" : "practice";
+    if (panel && this.#collapsed === "right") {
+      this.#collapsed = null;
+    }
     this.#root.hidden = false;
     this.#sync();
-    if (shouldFocusHeading && this.#heading) {
+    const target = this.#questionTarget;
+    this.#questionTarget = null;
+    if (target?.materialId === materialId) {
+      this.#chooseGroup(this.#groups.byNumber.get(target.number), target.number);
+    } else {
+      this.#restorePosition(material.readingPosition);
+    }
+    if (panel && this.#isNarrow()) {
+      this.#openDrawer(this.#activeTool);
+    } else if (shouldFocusHeading) {
       this.#heading.focus({ preventScroll: true });
     }
   }
 
   hide() {
-    if (this.#drawerDialog?.open) {
-      this.#drawerDialog.close();
+    if (this.#root.hidden) {
+      return;
     }
-    if (this.#root) {
-      this.#root.hidden = true;
+    this.#removeExcerpt?.();
+    this.#turns.cancel();
+    this.#stopPrevious();
+    this.#stopNext();
+    this.#clearSelection();
+    this.#endArea();
+    window.cancelAnimationFrame(this.#locateFrame);
+    if (this.#drawerDialog.open) {
+      this.#drawerTrigger = null;
+      this.#drawerDialog.requestClose();
+      this.#workspace.append(this.#studyPane);
     }
+    this.#root.hidden = true;
+  }
+
+  #isNarrow() {
+    return this.#mobPracticeBtn.checkVisibility();
+  }
+
+  #savePosition() {
+    if (this.#root.hidden || !this.#materialId) {
+      return;
+    }
+    const view = this.#readingScroll;
+    setReadingPosition(
+      this.#materialId,
+      this.#activeSectionIndex,
+      view.scrollLeft / Math.max(1, view.scrollWidth - view.clientWidth),
+      view.scrollTop / Math.max(1, view.scrollHeight - view.clientHeight),
+    );
+  }
+
+  #restorePosition(position) {
+    const view = this.#readingScroll;
+    view.scrollTo({
+      left: (position?.x ?? 0) * (view.scrollWidth - view.clientWidth),
+      top: (position?.y ?? 0) * (view.scrollHeight - view.clientHeight),
+      behavior: "instant",
+    });
+  }
+
+  #endArea() {
+    this.#areaSelecting = false;
+    this.#areaValue = null;
+    this.#areaDragAnchor = null;
   }
 
   #buildShell() {
@@ -309,6 +413,7 @@ class PlReaderView extends HTMLElement {
     this.#areaSelectBtn.type = "button";
     this.#areaSelectBtn.className = "btn btn--tool btn--sm";
     this.#areaSelectBtn.textContent = "框选";
+    this.#areaSelectBtn.title = "框选图片或识别文字";
     this.#areaSelectBtn.setAttribute("aria-pressed", "false");
     this.#areaSelectBtn.hidden = true;
 
@@ -316,6 +421,8 @@ class PlReaderView extends HTMLElement {
     this.#areaFullBtn.type = "button";
     this.#areaFullBtn.className = "btn btn--tool btn--sm";
     this.#areaFullBtn.textContent = "整页";
+    this.#areaFullBtn.title = "摘录整页或识别整页文字";
+    this.#areaFullBtn.setAttribute("aria-haspopup", "dialog");
     this.#areaFullBtn.hidden = true;
 
     // 持久 PDF 显示方式 Popover
@@ -329,7 +436,8 @@ class PlReaderView extends HTMLElement {
     this.#pdfDispBtn.append(this.#pdfDispBtnLabel, createIcon("chevron-down", { size: "xs" }));
     this.#pdfDispBtn.hidden = true;
 
-    this.#pdfDispPopover = document.createElement("div");
+    this.#pdfDispPopover = document.createElement("fieldset");
+    this.#pdfDispPopover.setAttribute("aria-label", "PDF 显示方式");
     this.#pdfDispPopover.id = dispId;
     this.#pdfDispPopover.setAttribute("popover", "auto");
     this.#pdfDispPopover.className = "popover-panel popover-panel--pdf-display";
@@ -342,19 +450,31 @@ class PlReaderView extends HTMLElement {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "display-option";
+      b.setAttribute("aria-label", opt.label);
+      b.setAttribute("aria-describedby", `pdf-display-${opt.mode}`);
       b.setAttribute("aria-pressed", "false");
       const txt = document.createElement("span");
       txt.className = "display-option__text";
       txt.append(
-        Object.assign(document.createElement("span"), { className: "display-option__label", textContent: opt.label }),
-        Object.assign(document.createElement("span"), { className: "display-option__hint", textContent: opt.hint }),
+        Object.assign(document.createElement("span"), {
+          className: "display-option__label",
+          textContent: opt.label,
+        }),
+        Object.assign(document.createElement("span"), {
+          className: "display-option__hint",
+          id: `pdf-display-${opt.mode}`,
+          textContent: opt.hint,
+        }),
       );
-      const checkIcon = createIcon("check", { size: "xs" });
+      const checkIcon = createIcon("check", { size: "sm" });
       checkIcon.hidden = true;
-      b.append(createIcon(opt.icon, { size: "sm" }), txt, checkIcon);
+      b.append(createIcon(opt.icon, { size: "lg" }), txt, checkIcon);
       b.addEventListener("click", () => {
+        this.#endArea();
+        this.#clearSelection(true);
         setPdfDisplay({ pdfMode: opt.mode });
-        this.#pdfDispPopover.hidePopover?.();
+        this.#pdfDispPopover.hidePopover();
+        this.#pdfDispBtn.focus({ preventScroll: true });
       });
       this.#pdfDispOptBtns.set(opt.mode, b);
       this.#pdfDispChecks.set(opt.mode, checkIcon);
@@ -393,7 +513,7 @@ class PlReaderView extends HTMLElement {
       setPdfDisplay({ pdfNight: this.#pdfNightCheckbox.checked }),
     );
     this.#pdfNightRow.append(
-      createIcon("moon", { size: "sm" }),
+      createIcon("moon", { size: "lg" }),
       Object.assign(document.createElement("span"), { textContent: "夜间纸张" }),
       this.#pdfNightCheckbox,
     );
@@ -437,14 +557,19 @@ class PlReaderView extends HTMLElement {
     tocHead.className = "toc-header";
     this.#tocCount = document.createElement("span");
     this.#tocCount.className = "toc-header__count";
-    tocHead.append(Object.assign(document.createElement("span"), { textContent: "目录导航" }), this.#tocCount);
+    tocHead.append(
+      Object.assign(document.createElement("span"), { textContent: "目录导航" }),
+      this.#tocCount,
+    );
     this.#tocList = document.createElement("ol");
     this.#tocList.className = "toc-list";
     this.#tocPopover.append(tocHead, this.#tocList);
 
     this.#areaHintEl = document.createElement("p");
     this.#areaHintEl.className = "pdf-area-hint";
-    this.#areaHintEl.textContent = "拖动框选图片或识别文字。方向键移动，Shift + 方向键调整大小，回车确认。";
+    this.#areaHintEl.id = "pdf-area-hint";
+    this.#areaHintEl.textContent =
+      "拖动框选图片或识别文字。方向键移动，Shift + 方向键调整大小，回车确认。";
     this.#areaHintEl.hidden = true;
 
     barGroup.append(
@@ -463,6 +588,16 @@ class PlReaderView extends HTMLElement {
     this.#readingScroll = document.createElement("div");
     this.#readingScroll.className = "reading-pane__scroll";
     this.#readingScroll.dataset.role = "reading-scroll";
+    this.#readingScroll.setAttribute("role", "region");
+    this.#readingScroll.setAttribute("aria-label", "教材正文");
+    this.#readingScroll.tabIndex = 0;
+    const viewport = document.createElement("div");
+    viewport.className = "reading-viewport";
+    this.#pageBuffer = document.createElement("div");
+    this.#pageBuffer.className = "page-buffer";
+    this.#pageBuffer.hidden = true;
+    this.#pageBuffer.inert = true;
+    viewport.append(this.#readingScroll, this.#pageBuffer);
 
     this.#article = document.createElement("article");
     this.#article.dataset.role = "reading-article";
@@ -481,6 +616,7 @@ class PlReaderView extends HTMLElement {
     this.#selNoteBtn = document.createElement("button");
     this.#selNoteBtn.type = "button";
     this.#selNoteBtn.className = "selection-popover__btn";
+    this.#selNoteBtn.setAttribute("aria-haspopup", "dialog");
     this.#selBar.append(this.#selHlBtn, this.#selUlBtn, this.#selNoteBtn);
 
     this.#readingScroll.append(this.#article, this.#selBar);
@@ -493,6 +629,7 @@ class PlReaderView extends HTMLElement {
     this.#noteBtn = document.createElement("button");
     this.#noteBtn.type = "button";
     this.#noteBtn.className = "btn btn--tool btn--sm";
+    this.#noteBtn.setAttribute("aria-haspopup", "dialog");
     this.#noteBtn.append(createIcon("pencil-line", { size: "xs" }), "记笔记");
     footerLeft.append(this.#noteBtn);
 
@@ -500,21 +637,20 @@ class PlReaderView extends HTMLElement {
     this.#pagerNav.className = "pager";
     this.#pagerPrev = document.createElement("button");
     this.#pagerPrev.type = "button";
-    this.#pagerPrev.className = "btn btn--secondary btn--circle";
+    this.#pagerPrev.className = "btn btn--tool btn--circle";
     this.#pagerPrev.append(createIcon("chevron-left", { size: "xs" }));
-    this.#pagerStatus = document.createElement("span");
-    this.#pagerStatus.className = "pager__status";
+    this.#pagerStatus = createPagerReadout();
     this.#pagerNext = document.createElement("button");
     this.#pagerNext.type = "button";
-    this.#pagerNext.className = "btn btn--secondary btn--circle";
+    this.#pagerNext.className = "btn btn--tool btn--circle";
     this.#pagerNext.append(createIcon("chevron-right", { size: "xs" }));
-    this.#pagerNav.append(this.#pagerPrev, this.#pagerStatus, this.#pagerNext);
+    this.#pagerNav.append(this.#pagerPrev, this.#pagerStatus.element, this.#pagerNext);
 
     this.#footerRightSlot = document.createElement("div");
     this.#footerRightSlot.className = "reading-pane__footer-right";
     footer.append(footerLeft, this.#pagerNav, this.#footerRightSlot);
 
-    this.#readingPane.append(bar, this.#readingScroll, footer);
+    this.#readingPane.append(bar, viewport, footer);
 
     // === 持久分栏显隐胶囊 ===
     const expSlot = document.createElement("div");
@@ -558,20 +694,20 @@ class PlReaderView extends HTMLElement {
     this.#studyHeaderAction = document.createElement("div");
     studyHeader.append(this.#studyHeaderTitle, this.#studyHeaderAction);
 
-    this.#studyScroll = document.createElement("div");
+    this.#studyScroll = document.createElement("section");
     this.#studyScroll.className = "study-pane__scroll";
 
     this.#practiceFooter = document.createElement("footer");
     this.#practiceFooter.className = "practice-footer";
-    this.#practiceFooterLabel = document.createElement("span");
-    this.#practiceFooterLabel.className = "t-num";
-    this.#practiceFooterLabel.setAttribute("role", "status");
+    const progress = document.createElement("span");
+    progress.className = "t-num";
+    progress.setAttribute("role", "status");
+    progress.append("全书已掌握 ", this.#masteredCount, " / ", this.#questionCount, " 题");
     this.#practiceFooterNav = document.createElement("nav");
     this.#practiceFooterNav.className = "practice-footer__nav";
     const switchLbl = document.createElement("span");
     switchLbl.className = "practice-footer__label";
     switchLbl.setAttribute("aria-hidden", "true");
-    switchLbl.textContent = "切换章节";
     this.#practiceFooterPrev = document.createElement("button");
     this.#practiceFooterPrev.type = "button";
     this.#practiceFooterPrev.className = "btn btn--tool btn--circle";
@@ -581,11 +717,28 @@ class PlReaderView extends HTMLElement {
     this.#practiceFooterNext.className = "btn btn--tool btn--circle";
     this.#practiceFooterNext.append(createIcon("chevron-right", { size: "xs" }));
     this.#practiceFooterNav.append(switchLbl, this.#practiceFooterPrev, this.#practiceFooterNext);
-    this.#practiceFooter.append(this.#practiceFooterLabel, this.#practiceFooterNav);
+    this.#practiceFooter.append(progress, this.#practiceFooterNav);
 
-    this.#studyPane.append(studyHeader, this.#studyScroll, this.#practiceFooter);
-
-    this.#workspace.append(this.#readingPane, expSlot, this.#studyPane);
+    this.#practiceNavigation = createPracticeNavigation(
+      createIcon,
+      (first) =>
+        this.#chooseGroup(
+          this.#groups.byNumber.get(first),
+          undefined,
+          this.#groups.ordered.length === 1,
+        ),
+      (step) => this.#moveQuestion(step),
+    );
+    this.#studyContent = document.createElement("section");
+    this.#studyContent.className = "study-content";
+    this.#studyPane.setAttribute("aria-label", "学习面板");
+    this.#studyPane.append(this.#studyContent);
+    this.#studyContent.append(
+      studyHeader,
+      this.#practiceNavigation.element,
+      this.#studyScroll,
+      this.#practiceFooter,
+    );
 
     // === 持久右侧竖排工具栏 ===
     const rail = document.createElement("nav");
@@ -604,8 +757,12 @@ class PlReaderView extends HTMLElement {
     this.#railNotesBtn.setAttribute("aria-controls", "study-pane");
     this.#railNotesBtn.append(createIcon("pencil-line", { size: "sm" }), "笔记");
 
-    rail.append(this.#railPracticeBtn, this.#railNotesBtn);
-    shell.append(this.#workspace, rail);
+    const railTrack = document.createElement("div");
+    railTrack.className = "study-rail__track";
+    railTrack.append(this.#railPracticeBtn, this.#railNotesBtn);
+    rail.append(railTrack);
+    this.#workspace.append(this.#readingPane, expSlot, rail, this.#studyPane);
+    shell.append(this.#workspace);
 
     // === 持久窄屏底栏 ===
     const mobBar = document.createElement("nav");
@@ -613,17 +770,22 @@ class PlReaderView extends HTMLElement {
     mobBar.setAttribute("aria-label", "学习工具");
     this.#mobPracticeBtn = document.createElement("button");
     this.#mobPracticeBtn.type = "button";
-    this.#mobPracticeBtn.className = "btn btn--tool btn--sm";
+    this.#mobPracticeBtn.className = "btn btn--tool";
+    this.#mobPracticeBtn.setAttribute("aria-haspopup", "dialog");
     this.#mobPracticeBtn.append(createIcon("square-check", { size: "sm" }), "练习");
     this.#mobNotesBtn = document.createElement("button");
     this.#mobNotesBtn.type = "button";
-    this.#mobNotesBtn.className = "btn btn--tool btn--sm";
+    this.#mobNotesBtn.className = "btn btn--tool";
+    this.#mobNotesBtn.setAttribute("aria-haspopup", "dialog");
     this.#mobNotesBtn.append(createIcon("pencil-line", { size: "sm" }), "笔记");
     mobBar.append(this.#mobPracticeBtn, this.#mobNotesBtn);
 
     // === 持久窄屏原生 <dialog closedby="any"> 侧滑抽屉 ===
     this.#drawerDialog = document.createElement("dialog");
     this.#drawerDialog.className = "drawer-dialog";
+    this.#drawerDialog.id = "reading-tools-drawer";
+    this.#mobPracticeBtn.setAttribute("aria-controls", this.#drawerDialog.id);
+    this.#mobNotesBtn.setAttribute("aria-controls", this.#drawerDialog.id);
     this.#drawerDialog.setAttribute("closedby", "any");
     this.#drawerDialog.setAttribute("aria-label", "学习工具抽屉");
 
@@ -636,37 +798,74 @@ class PlReaderView extends HTMLElement {
     this.#drawerPracticeBtn = document.createElement("button");
     this.#drawerPracticeBtn.type = "button";
     this.#drawerPracticeBtn.className = "demo-segment__btn";
-    this.#drawerPracticeBtn.textContent = "练习";
+    this.#drawerPracticeBtn.append(createIcon("square-check", { size: "sm" }), "练习");
     this.#drawerNotesBtn = document.createElement("button");
     this.#drawerNotesBtn.type = "button";
     this.#drawerNotesBtn.className = "demo-segment__btn";
-    this.#drawerNotesBtn.textContent = "笔记";
+    this.#drawerNotesBtn.append(createIcon("pencil-line", { size: "sm" }), "笔记");
     seg.append(this.#drawerPracticeBtn, this.#drawerNotesBtn);
     const drawerClose = document.createElement("button");
     drawerClose.type = "button";
     drawerClose.className = "btn btn--tool btn--circle";
-    drawerClose.setAttribute("aria-label", "关闭学习工具抽屉");
+    drawerClose.setAttribute("aria-label", "关闭");
     drawerClose.append(createIcon("close", { size: "sm" }));
-    drawerClose.addEventListener("click", () => this.#drawerDialog.close());
+    drawerClose.addEventListener("click", () => this.#drawerDialog.requestClose());
     drawerBar.append(seg, drawerClose);
 
     this.#drawerSlot = document.createElement("div");
     this.#drawerSlot.className = "view-reader";
-    this.#drawerDialog.append(drawerBar, this.#drawerSlot);
+    const drawerSurface = document.createElement("div");
+    drawerSurface.className = "study-drawer-surface";
+    drawerSurface.append(drawerBar, this.#drawerSlot);
+    this.#drawerDialog.append(drawerSurface);
 
     this.#root.append(shell, mobBar, this.#drawerDialog);
     this.replaceChildren(this.#root);
   }
 
   #bindEvents(signal) {
+    this.#bindMenu(this.#pdfDispPopover, ".display-option", signal);
+    this.#bindMenu(this.#sizePopover, ".demo-segment__btn", signal);
+    this.#bindMenu(this.#tocPopover, ".toc-item", signal);
+    this.#turns = bindPageTurns(
+      this.#readingScroll,
+      this.#pageBuffer,
+      {
+        page: () => {
+          const mat = getMaterialById(this.#materialId);
+          const state = getState();
+          return {
+            index: mat?.selectedSectionIndex ?? 0,
+            total: mat?.sections.length ?? 0,
+            effect: mat?.format === "PDF" && state.pdfMode !== "text" ? state.pdfEffect : "none",
+          };
+        },
+        select: (step) => {
+          const mat = getMaterialById(this.#materialId);
+          if (mat && !this.#root.hidden) {
+            this.#removeExcerpt?.();
+            setSectionIndex(mat.id, mat.selectedSectionIndex + step);
+          }
+        },
+        preview: (step) => {
+          const mat = getMaterialById(this.#materialId);
+          const next = document.createElement("article");
+          this.#fillArticle(next, mat, mat.selectedSectionIndex + step, getState());
+          return next;
+        },
+      },
+      signal,
+    );
+
     // 框选按钮
     this.#areaSelectBtn.addEventListener(
       "click",
       () => {
         window.getSelection()?.removeAllRanges();
         this.#clearSelection();
+        this.#turns.cancel();
         this.#areaSelecting = !this.#areaSelecting;
-        this.#areaValue = this.#areaSelecting ? { ...INITIAL_AREA } : null;
+        this.#areaValue = null;
         const mat = getMaterialById(this.#materialId);
         if (mat) {
           this.#syncToolbar(mat, getState());
@@ -701,41 +900,19 @@ class PlReaderView extends HTMLElement {
       { signal },
     );
 
-    // 划词条按钮
-    this.#selHlBtn.addEventListener(
-      "click",
-      () => {
-        const mat = getMaterialById(this.#materialId);
-        if (!mat || !this.#selectedText) {
-          return;
-        }
-        const added = addAnnotation(mat.id, mat.selectedSectionIndex, this.#selectedText, "highlight");
-        this.#clearSelection(true);
-        window.dispatchEvent(
-          new CustomEvent("pl:toast", {
-            detail: { message: added ? "已添加高亮标注" : "已取消高亮标注", tone: "success" },
-          }),
-        );
-      },
-      { signal },
-    );
-    this.#selUlBtn.addEventListener(
-      "click",
-      () => {
-        const mat = getMaterialById(this.#materialId);
-        if (!mat || !this.#selectedText) {
-          return;
-        }
-        const added = addAnnotation(mat.id, mat.selectedSectionIndex, this.#selectedText, "underline");
-        this.#clearSelection(true);
-        window.dispatchEvent(
-          new CustomEvent("pl:toast", {
-            detail: { message: added ? "已添加下划线标注" : "已取消下划线标注", tone: "success" },
-          }),
-        );
-      },
-      { signal },
-    );
+    const applyMark = (kind) => {
+      const mat = getMaterialById(this.#materialId);
+      if (!mat || !this.#selectedText) {
+        return;
+      }
+      const quote = this.#selectedText;
+      const anchor = this.#selectedAnchor;
+      this.#clearSelection(true);
+      addAnnotation(mat.id, mat.selectedSectionIndex, quote, kind, anchor);
+      this.#readingScroll.focus({ preventScroll: true });
+    };
+    this.#selHlBtn.addEventListener("click", () => applyMark("highlight"), { signal });
+    this.#selUlBtn.addEventListener("click", () => applyMark("underline"), { signal });
     this.#selNoteBtn.addEventListener(
       "click",
       () => {
@@ -756,7 +933,7 @@ class PlReaderView extends HTMLElement {
               sectionIndex: mat.selectedSectionIndex,
               quote,
               content: existing?.content || "",
-              trigger: this.#noteBtn,
+              trigger: this.#readingScroll,
             },
           }),
         );
@@ -772,12 +949,15 @@ class PlReaderView extends HTMLElement {
         if (!mat) {
           return;
         }
+        const current = this.#sectionNote(mat);
         window.dispatchEvent(
           new CustomEvent("pl:open-note-dialog", {
             detail: {
               materialId: mat.id,
               sectionIndex: mat.selectedSectionIndex,
-              quote: this.#selectedText,
+              id: current?.id,
+              content: current?.content ?? "",
+              quote: "",
               trigger: this.#noteBtn,
             },
           }),
@@ -786,55 +966,12 @@ class PlReaderView extends HTMLElement {
       { signal },
     );
 
-    this.#pagerPrev.addEventListener(
-      "click",
-      () => {
-        const mat = getMaterialById(this.#materialId);
-        if (mat && mat.selectedSectionIndex > 0) {
-          this.#locatedQuote = "";
-          setSectionIndex(mat.id, mat.selectedSectionIndex - 1);
-        }
-      },
-      { signal },
-    );
+    this.#stopPrevious = bindPager(this.#pagerPrev, () => this.#turns.turn(-1), signal);
+    this.#stopNext = bindPager(this.#pagerNext, () => this.#turns.turn(1), signal);
 
-    this.#pagerNext.addEventListener(
-      "click",
-      () => {
-        const mat = getMaterialById(this.#materialId);
-        if (mat && mat.selectedSectionIndex < mat.sections.length - 1) {
-          this.#locatedQuote = "";
-          setSectionIndex(mat.id, mat.selectedSectionIndex + 1);
-        }
-      },
-      { signal },
-    );
-
-    // 分栏显隐胶囊
-    this.#expLeftBtn.addEventListener(
-      "click",
-      () => {
-        this.#collapsed = "left";
-        this.#syncLayoutControls();
-      },
-      { signal },
-    );
-    this.#expRightBtn.addEventListener(
-      "click",
-      () => {
-        this.#collapsed = "right";
-        this.#syncLayoutControls();
-      },
-      { signal },
-    );
-    this.#expRestoreBtn.addEventListener(
-      "click",
-      () => {
-        this.#collapsed = null;
-        this.#syncLayoutControls();
-      },
-      { signal },
-    );
+    this.#expLeftBtn.addEventListener("click", () => this.#setCollapsed("left"), { signal });
+    this.#expRightBtn.addEventListener("click", () => this.#setCollapsed("right"), { signal });
+    this.#expRestoreBtn.addEventListener("click", () => this.#setCollapsed(null), { signal });
 
     // 右侧工具栏
     this.#railPracticeBtn.addEventListener("click", () => this.#toggleTool("practice"), { signal });
@@ -853,52 +990,22 @@ class PlReaderView extends HTMLElement {
     this.#railNotesBtn.addEventListener("keydown", railKeyHandler, { signal });
 
     // 窄屏底栏与原生 <dialog> 抽屉
-    const openDrawer = (tool, trigger) => {
-      this.#activeTool = tool;
-      this.#drawerTrigger = trigger;
-      this.#drawerSlot.append(this.#studyPane);
-      this.#syncDrawerTabs();
-      const mat = getMaterialById(this.#materialId);
-      if (mat) {
-        this.#syncStudyPane(mat);
-      }
-      if (!this.#drawerDialog.open) {
-        this.#drawerDialog.showModal();
-      }
-    };
-    this.#mobPracticeBtn.addEventListener("click", () => openDrawer("practice", this.#mobPracticeBtn), { signal });
-    this.#mobNotesBtn.addEventListener("click", () => openDrawer("notes", this.#mobNotesBtn), { signal });
-    this.#drawerPracticeBtn.addEventListener(
-      "click",
-      () => {
-        this.#activeTool = "practice";
-        this.#syncDrawerTabs();
-        const mat = getMaterialById(this.#materialId);
-        if (mat) {
-          this.#syncStudyPane(mat);
-        }
-      },
-      { signal },
-    );
-    this.#drawerNotesBtn.addEventListener(
-      "click",
-      () => {
-        this.#activeTool = "notes";
-        this.#syncDrawerTabs();
-        const mat = getMaterialById(this.#materialId);
-        if (mat) {
-          this.#syncStudyPane(mat);
-        }
-      },
-      { signal },
-    );
+    this.#mobPracticeBtn.addEventListener("click", () => this.#openDrawer("practice"), { signal });
+    this.#mobNotesBtn.addEventListener("click", () => this.#openDrawer("notes"), { signal });
+    this.#drawerPracticeBtn.addEventListener("click", () => this.#openDrawer("practice"), {
+      signal,
+    });
+    this.#drawerNotesBtn.addEventListener("click", () => this.#openDrawer("notes"), { signal });
     this.#drawerDialog.addEventListener(
       "close",
       () => {
-        this.#workspace.append(this.#studyPane);
-        if (this.#drawerTrigger?.isConnected) {
-          this.#drawerTrigger.focus({ preventScroll: true });
+        if (this.#drawerDialog.open) {
+          return;
         }
+        if (this.#studyPane.parentElement !== this.#workspace) {
+          this.#workspace.append(this.#studyPane);
+        }
+        this.#drawerTrigger?.focus({ preventScroll: true });
         this.#drawerTrigger = null;
         this.#syncLayoutControls();
       },
@@ -906,36 +1013,78 @@ class PlReaderView extends HTMLElement {
     );
 
     // 练习底栏章节切换
-    this.#practiceFooterPrev.addEventListener("click", () => this.#stepPracticeSection(-1), { signal });
-    this.#practiceFooterNext.addEventListener("click", () => this.#stepPracticeSection(1), { signal });
+    this.#practiceFooterPrev.addEventListener("click", () => this.#stepPracticeSection(-1), {
+      signal,
+    });
+    this.#practiceFooterNext.addEventListener("click", () => this.#stepPracticeSection(1), {
+      signal,
+    });
 
-    // 划词监听与滚动重定位、外部点击收起
-    document.addEventListener(
-      "selectionchange",
-      () => {
-        if (this.#root.hidden || this.#areaSelecting) {
-          return;
-        }
-        const sel = window.getSelection();
-        if (!sel || sel.isCollapsed || !sel.rangeCount) {
-          return;
-        }
-        const range = sel.getRangeAt(0);
-        if (this.#article.contains(range.commonAncestorContainer)) {
-          const text = sel.toString().trim();
-          if (text.length >= 2 && text.length <= 160) {
-            this.#selectedText = text;
-            this.#selectedRange = range.cloneRange();
-            this.#positionSelectionBar();
-          }
+    // 按下工具条时不让浏览器先取消选区，否则 click 会落在已隐藏的按钮上。
+    this.#selBar.addEventListener("mousedown", (event) => event.preventDefault(), { signal });
+    let dragging = false;
+    const refreshSelection = () => {
+      if (this.#root.hidden || this.#areaSelecting || dragging) {
+        return;
+      }
+      const sel = window.getSelection();
+      const range = sel?.rangeCount ? sel.getRangeAt(0) : null;
+      const selection = range && readSelection(this.#article, range);
+      if (!selection) {
+        this.#clearSelection();
+        return;
+      }
+      this.#selectedText = selection.quote;
+      this.#selectedRange = range.cloneRange();
+      this.#selectedAnchor = selection.range;
+      this.#positionSelectionBar();
+    };
+    const release = () => {
+      if (dragging) {
+        dragging = false;
+        refreshSelection();
+      }
+    };
+    document.addEventListener("selectionchange", refreshSelection, { signal });
+    document.addEventListener("pointerup", release, { signal });
+    document.addEventListener("pointercancel", release, { signal });
+    this.#readingScroll.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (!this.#selBar.contains(event.target)) {
+          dragging = event.pointerType === "mouse" && event.button === 0;
+          this.#clearSelection();
         }
       },
       { signal },
+    );
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (!this.#selectedText || event.defaultPrevented || event.isComposing) {
+          return;
+        }
+        if (event.key === "Escape") {
+          event.preventDefault();
+          this.#clearSelection(true);
+          this.#readingScroll.focus({ preventScroll: true });
+        } else if (
+          event.key === "Tab" &&
+          !event.shiftKey &&
+          !this.#selBar.hidden &&
+          [document.body, this.#readingScroll].includes(document.activeElement)
+        ) {
+          event.preventDefault();
+          this.#selHlBtn.focus({ preventScroll: true });
+        }
+      },
+      { signal, capture: true },
     );
 
     this.#readingScroll.addEventListener(
       "scroll",
       () => {
+        this.#savePosition();
         if (this.#selectedRange) {
           this.#positionSelectionBar();
         }
@@ -943,49 +1092,126 @@ class PlReaderView extends HTMLElement {
       { signal },
     );
 
-    document.addEventListener(
-      "pointerdown",
-      (event) => {
-        if (this.#root.hidden || !this.#selectedText) {
-          return;
-        }
-        if (event.target instanceof Node && !this.#readingScroll.contains(event.target)) {
-          this.#clearSelection(true);
-        }
-      },
-      { signal },
-    );
+    const dismissOutside = (event) => {
+      if (this.#selectedText && !this.#readingScroll.contains(event.target)) {
+        this.#clearSelection(true);
+      }
+    };
+    document.addEventListener("pointerdown", dismissOutside, { signal });
+    document.addEventListener("focusin", dismissOutside, { signal });
 
     window.addEventListener(
       "keydown",
       (event) => {
-        if (this.#root.hidden || event.key !== "Escape" || event.defaultPrevented || event.isComposing) {
+        if (
+          this.#root.hidden ||
+          event.key !== "Escape" ||
+          event.defaultPrevented ||
+          event.isComposing
+        ) {
           return;
         }
         if (document.querySelector("dialog[open]") || document.querySelector(":popover-open")) {
           return;
         }
-        if (this.#selectedText) {
-          this.#clearSelection(true);
+        this.#escapeReader();
+      },
+      { signal },
+    );
+  }
+
+  #escapeReader() {
+    if (this.#selectedText) {
+      this.#clearSelection(true);
+      return;
+    }
+    if (this.#areaSelecting) {
+      this.#endArea();
+      const mat = getMaterialById(this.#materialId);
+      if (mat) {
+        this.#syncToolbar(mat, getState());
+        this.#syncPdfAreaLayer(mat);
+        this.#areaSelectBtn.focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (this.#collapsed) {
+      this.#setCollapsed(null);
+    } else if (this.#activeTool === "notes" && !this.#isNarrow()) {
+      this.#toggleTool("notes");
+      this.#railNotesBtn.focus({ preventScroll: true });
+    }
+  }
+  #bindMenu(menu, selector, signal) {
+    menu.addEventListener(
+      "toggle",
+      () => {
+        if (!menu.matches(":popover-open")) {
           return;
         }
-        if (this.#areaSelecting) {
-          this.#areaSelecting = false;
-          this.#areaValue = null;
-          const mat = getMaterialById(this.#materialId);
-          if (mat) {
-            this.#syncToolbar(mat, getState());
-            this.#syncPdfAreaLayer(mat);
-          }
+        this.#clearSelection(true);
+        const buttons = [...menu.querySelectorAll(selector)];
+        const selected = buttons.find((b) => b.matches('[aria-pressed="true"],[aria-current]'));
+        (selected ?? buttons[0])?.focus();
+      },
+      { signal },
+    );
+    menu.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.isComposing || !event.target.matches(selector)) {
+          return;
+        }
+        const buttons = [...menu.querySelectorAll(selector)];
+        const index = buttons.indexOf(event.target);
+        const last = buttons.length - 1;
+        const next = {
+          ArrowLeft: index ? index - 1 : last,
+          ArrowUp: index ? index - 1 : last,
+          ArrowRight: index === last ? 0 : index + 1,
+          ArrowDown: index === last ? 0 : index + 1,
+          Home: 0,
+          End: last,
+        }[event.key];
+        if (Number.isInteger(next)) {
+          event.preventDefault();
+          buttons[next].focus();
         }
       },
       { signal },
     );
   }
 
+  #setCollapsed(side) {
+    const previous = this.#collapsed;
+    this.#collapsed = side;
+    this.#syncLayoutControls();
+    const button = side
+      ? this.#expRestoreBtn
+      : previous === "left"
+        ? this.#expLeftBtn
+        : this.#expRightBtn;
+    button.focus({ preventScroll: true });
+  }
+
+  #openDrawer(tool) {
+    if (this.#studyPane.parentElement !== this.#drawerSlot) {
+      this.#drawerSlot.append(this.#studyPane);
+    }
+    if (this.#activeTool !== tool) {
+      this.#toggleTool(tool);
+    }
+    if (!this.#drawerDialog.open) {
+      this.#drawerTrigger = tool === "notes" ? this.#mobNotesBtn : this.#mobPracticeBtn;
+      this.#drawerDialog.showModal();
+    }
+    this.#syncLayoutControls();
+  }
+
   #clearSelection(clearNative = false) {
     this.#selectedText = "";
     this.#selectedRange = null;
+    this.#selectedAnchor = null;
     this.#selBar.hidden = true;
     if (clearNative) {
       window.getSelection()?.removeAllRanges();
@@ -999,10 +1225,18 @@ class PlReaderView extends HTMLElement {
       return;
     }
     const existingHl = mat.highlights.some(
-      (h) => h.sectionIndex === mat.selectedSectionIndex && h.quote === this.#selectedText && h.style === "highlight",
+      (h) =>
+        h.sectionIndex === mat.selectedSectionIndex &&
+        h.quote === this.#selectedText &&
+        (!h.range || sameRange(h.range, this.#selectedAnchor)) &&
+        h.style === "highlight",
     );
     const existingUl = mat.highlights.some(
-      (h) => h.sectionIndex === mat.selectedSectionIndex && h.quote === this.#selectedText && h.style === "underline",
+      (h) =>
+        h.sectionIndex === mat.selectedSectionIndex &&
+        h.quote === this.#selectedText &&
+        (!h.range || sameRange(h.range, this.#selectedAnchor)) &&
+        h.style === "underline",
     );
     const existingNote = mat.notes.some(
       (n) => n.sectionIndex === mat.selectedSectionIndex && n.quote === this.#selectedText,
@@ -1012,124 +1246,208 @@ class PlReaderView extends HTMLElement {
     this.#selNoteBtn.textContent = existingNote ? "编辑笔记" : "记笔记";
 
     this.#selBar.hidden = false;
-    const rect = this.#selectedRange.getBoundingClientRect();
-    const scrollRect = this.#readingScroll.getBoundingClientRect();
-    if (
-      rect.width === 0 ||
-      rect.bottom < scrollRect.top ||
-      rect.top > scrollRect.bottom
-    ) {
+    const scroll = this.#readingScroll;
+    const bounds = scroll.getBoundingClientRect();
+    const right = bounds.left + scroll.clientWidth;
+    const bottom = bounds.top + scroll.clientHeight;
+    const lines = [...this.#selectedRange.getClientRects()].filter(
+      (line) =>
+        line.width > 0 &&
+        line.height > 0 &&
+        line.right > bounds.left &&
+        line.left < right &&
+        line.bottom > bounds.top &&
+        line.top < bottom,
+    );
+    if (!lines.length) {
       this.#selBar.hidden = true;
       return;
     }
     const pad = readCssPx("--space-2");
-    const minEdge = readCssPx("--space-1");
-    const barW = this.#selBar.offsetWidth;
-    const barH = this.#selBar.offsetHeight;
-    const center = rect.left - scrollRect.left + this.#readingScroll.scrollLeft + rect.width / 2;
-    const x = Math.max(
-      minEdge,
-      Math.min(center - barW / 2, this.#readingScroll.clientWidth - barW - minEdge),
-    );
-    const relTop = rect.top - scrollRect.top + this.#readingScroll.scrollTop;
-    const relBottom = rect.bottom - scrollRect.top + this.#readingScroll.scrollTop;
-    const above = relTop - barH - pad;
-    const y = above >= this.#readingScroll.scrollTop + minEdge ? above : relBottom + pad;
-    this.#selBar.style.setProperty("--_sel-x", `${Math.round(x)}px`);
-    this.#selBar.style.setProperty("--_sel-y", `${Math.round(y)}px`);
+    const edge = readCssPx("--space-1");
+    const width = this.#selBar.offsetWidth;
+    const height = this.#selBar.offsetHeight;
+    const above = lines[0].top - bounds.top - height - pad;
+    const last = lines.at(-1);
+    const anchor = above >= edge ? lines[0] : last;
+    const center = (Math.max(bounds.left, anchor.left) + Math.min(anchor.right, right)) / 2;
+    const left = center - bounds.left - width / 2;
+    const x = Math.max(edge, Math.min(left, scroll.clientWidth - width - edge));
+    const below = Math.min(last.bottom - bounds.top + pad, scroll.clientHeight - height - edge);
+    const y = above >= edge ? above : Math.max(0, below);
+    this.#selBar.style.setProperty("--_sel-x", `${scroll.scrollLeft + x}px`);
+    this.#selBar.style.setProperty("--_sel-y", `${scroll.scrollTop + y}px`);
   }
 
   #toggleTool(tool) {
-    if (this.#collapsed !== "right" && this.#activeTool === tool) {
-      if (tool === "notes") {
-        this.#activeTool = "practice";
-        this.#collapsed = this.#beforeNotesCollapsed;
-        this.#beforeNotesCollapsed = null;
-      } else {
-        this.#collapsed = "right";
-      }
-    } else {
-      if (tool === "notes" && this.#activeTool !== "notes") {
-        this.#beforeNotesCollapsed = this.#collapsed;
-      }
-      this.#activeTool = tool;
+    const mat = getMaterialById(this.#materialId);
+    if (!mat) {
+      return;
+    }
+    if (tool === this.#activeTool && this.#collapsed !== "right") {
       if (tool === "practice") {
-        this.#reviewingMistakes = false;
-        this.#mistakeDetailNumber = null;
+        this.#collapsed = "right";
+        this.#syncLayoutControls();
+        return;
       }
-      if (this.#collapsed === "right") {
-        this.#collapsed = null;
+      tool = "practice";
+    }
+    const leavingNotes = this.#activeTool === "notes" && tool === "practice";
+    if (tool === "notes" && this.#activeTool !== "notes") {
+      this.#beforeNotesCollapsed = this.#collapsed;
+      this.#beforeNotes = {
+        index: mat.selectedSectionIndex,
+        number: this.#activeQuestionNumber,
+        independent: this.#independent,
+        left: this.#readingScroll.scrollLeft,
+        top: this.#readingScroll.scrollTop,
+        studyTop: this.#studyScroll.scrollTop,
+      };
+    }
+    this.#activeTool = tool;
+    if (this.#collapsed === "right") {
+      this.#collapsed = null;
+    }
+    if (leavingNotes) {
+      this.#collapsed = this.#beforeNotesCollapsed;
+      this.#beforeNotesCollapsed = null;
+      const saved = this.#beforeNotes;
+      this.#beforeNotes = null;
+      if (saved) {
+        this.#restorePractice(mat, saved);
+        return;
       }
     }
     this.#syncLayoutControls();
+    this.#syncStudyPane(mat);
+  }
+
+  #restorePractice(mat, saved) {
+    this.#independent = saved.independent;
+    this.#activeQuestionNumber = saved.number;
+    this.#removeExcerpt?.();
+    if (saved.index !== mat.selectedSectionIndex) {
+      setSectionIndex(mat.id, saved.index);
+    } else {
+      this.#sync();
+    }
+    this.#readingScroll.scrollTo({ left: saved.left, top: saved.top, behavior: "instant" });
+    this.#studyScroll.scrollTop = saved.studyTop;
+    this.#savePosition();
+  }
+  #chooseGroup(group, number, focus = false) {
     const mat = getMaterialById(this.#materialId);
-    if (mat) {
-      this.#syncStudyPane(mat);
+    if (!mat || !group) {
+      return;
+    }
+    this.#independent = group.index === null ? group : null;
+    this.#activeQuestionNumber = number ?? this.#questionPages.get(group.first) ?? group.first;
+    this.#questionPages.set(group.first, this.#activeQuestionNumber);
+    if (group.index !== mat.selectedSectionIndex) {
+      this.#removeExcerpt?.();
+    }
+    this.#pendingReturnNumber = null;
+    if (group.index !== null && group.index !== mat.selectedSectionIndex) {
+      setSectionIndex(mat.id, group.index);
+    } else {
+      this.#sync();
+    }
+    this.#studyScroll.scrollTop = 0;
+    if (focus) {
+      this.#studyScroll.querySelector(".question-prompt")?.focus({ preventScroll: true });
+    }
+  }
+
+  #jumpToQuestion(number) {
+    this.#chooseGroup(this.#groups.byNumber.get(number), number, true);
+  }
+
+  #moveQuestion(step) {
+    const mat = getMaterialById(this.#materialId);
+    if (!mat) {
+      return;
+    }
+    const group = this.#groups.current(mat.selectedSectionIndex, this.#independent);
+    if (!group) {
+      return;
+    }
+    const index = group.questions.findIndex((q) => q.number === this.#activeQuestionNumber);
+    const question = group.questions[index + step];
+    if (question) {
+      this.#chooseGroup(group, question.number);
     }
   }
 
   #stepPracticeSection(delta) {
     const mat = getMaterialById(this.#materialId);
-    if (!mat || !mat.questions.length) {
+    if (!mat) {
       return;
     }
-    const uniqueSecs = [...new Set(mat.questions.map((q) => q.section))];
-    const curSec = mat.sections[mat.selectedSectionIndex]?.title;
-    const curIdx = uniqueSecs.indexOf(curSec);
-    const targetIdx = curIdx === -1 ? (delta > 0 ? 0 : uniqueSecs.length - 1) : curIdx + delta;
-    if (targetIdx < 0 || targetIdx >= uniqueSecs.length) {
-      return;
-    }
-    const targetSec = uniqueSecs[targetIdx];
-    const firstQ = mat.questions.find((q) => q.section === targetSec);
-    if (firstQ) {
-      this.#activeQuestionNumber = firstQ.number;
-    }
-    const matIdx = mat.sections.findIndex((s) => s.title === targetSec);
-    if (matIdx >= 0) {
-      setSectionIndex(mat.id, matIdx);
-    } else {
-      this.#syncStudyPane(mat);
-    }
-  }
-
-  #getSectionPool(material) {
-    const section = material.sections[material.selectedSectionIndex] || material.sections[0];
-    return material.questions.filter((q) => q.section === section.title);
+    const { previous, next } = this.#groups.adjacent(mat.selectedSectionIndex, this.#independent);
+    this.#chooseGroup(delta < 0 ? previous : next);
   }
 
   #getActiveQuestion(material) {
-    const pool = this.#getSectionPool(material);
-    if (pool.length === 0) {
+    const group = this.#groups.current(material.selectedSectionIndex, this.#independent);
+    if (!group) {
+      this.#activeQuestionNumber = null;
       return null;
     }
-    const found = pool.find((q) => q.number === this.#activeQuestionNumber);
-    if (found) {
-      return found;
-    }
-    this.#activeQuestionNumber = pool[0].number;
-    return pool[0];
+    const number = this.#questionPages.get(group.first) ?? group.first;
+    this.#activeQuestionNumber = number;
+    return group.questions.find((q) => q.number === number) ?? group.questions[0];
   }
 
-  #locateQuoteInBook(material, sectionTitle, quote, returnQuestionNumber = null) {
-    const targetIdx = material.sections.findIndex((s) => s.title === sectionTitle);
-    this.#locatedQuote = quote || "";
+  #readQuestion(material, question) {
+    const answer = getMaterialById(material.id)?.answers[question.number];
+    if (this.#mistakeDetailNumber === question.number) {
+      const group = this.#groups.byNumber.get(question.number);
+      this.#questionPages.set(group.first, question.number);
+      this.#independent = null;
+    }
+    this.#locateQuoteInBook(
+      material,
+      question.section,
+      question.quote,
+      answer?.result === "wrong" ? question.number : null,
+    );
+  }
+
+  #locateQuoteInBook(material, sectionTitle, quote, returnQuestionNumber = null, note = null) {
+    const targetIdx = note?.sectionIndex ?? this.#groups.positions.get(sectionTitle);
+    if (targetIdx == null) {
+      return;
+    }
+    this.#removeExcerpt?.();
     this.#pendingReturnNumber = returnQuestionNumber;
+    this.#returnAnswer = getMaterialById(material.id)?.answers[returnQuestionNumber] ?? null;
     if (this.#collapsed === "left") {
       this.#collapsed = null;
     }
     if (this.#drawerDialog.open) {
-      this.#drawerDialog.close();
+      this.#drawerTrigger = null;
+      this.#drawerDialog.requestClose();
     }
-    if (targetIdx >= 0 && targetIdx !== material.selectedSectionIndex) {
+    if (note?.area && getState().pdfMode === "text") {
+      setPdfDisplay({ pdfMode: "original" });
+    }
+    if (targetIdx !== material.selectedSectionIndex) {
       setSectionIndex(material.id, targetIdx);
     } else {
       this.#sync();
     }
-    window.requestAnimationFrame(() => {
-      const el = this.#article.querySelector('[data-located="true"]');
+    window.cancelAnimationFrame(this.#locateFrame);
+    this.#locateFrame = window.requestAnimationFrame(() => {
+      this.#readingScroll.focus({ preventScroll: true });
+      const el = note?.area
+        ? [...this.#article.querySelectorAll(".pdf-area-saved")].find(
+            (area) => area.dataset.note === note.id,
+          )
+        : findExcerpt(this.#article, material.sections[targetIdx].paragraphs, quote);
       if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        this.#removeExcerpt = revealExcerpt(this.#article, this.#readingScroll, el);
+      } else {
+        this.#readingScroll.scrollTo(0, 0);
       }
     });
   }
@@ -1140,20 +1458,31 @@ class PlReaderView extends HTMLElement {
       navigateTo("/library");
       return;
     }
+    if (this.#groupedQuestions !== mat.questions) {
+      this.#groupedQuestions = mat.questions;
+      this.#groups = groupQuestions(mat);
+      this.#independent = this.#groups.ordered.find((group) => group.index !== null)
+        ? null
+        : (this.#groups.ordered[0] ?? null);
+      this.#activeQuestionNumber = null;
+      this.#questionPages.clear();
+      this.#beforeNotes = null;
+    }
     const state = getState();
-    const direction =
-      this.#activeSectionIndex >= 0 && mat.selectedSectionIndex !== this.#activeSectionIndex
-        ? mat.selectedSectionIndex > this.#activeSectionIndex
-          ? 1
-          : -1
-        : 0;
+    const changed = mat.selectedSectionIndex !== this.#activeSectionIndex;
     this.#activeSectionIndex = mat.selectedSectionIndex;
-
+    if (changed) {
+      this.#clearSelection(true);
+      this.#endArea();
+    }
     this.#syncLayoutControls();
     this.#syncToolbar(mat, state);
-    this.#syncArticle(mat, state, direction);
+    this.#syncArticle(mat, state);
     this.#syncFooter(mat);
     this.#syncStudyPane(mat);
+    if (changed) {
+      this.#restorePosition(mat.readingPosition);
+    }
   }
 
   #syncLayoutControls() {
@@ -1176,16 +1505,27 @@ class PlReaderView extends HTMLElement {
       );
     }
 
-    const pracActive = this.#collapsed !== "right" && this.#activeTool === "practice";
-    const notesActive = this.#collapsed !== "right" && this.#activeTool === "notes";
-    this.#railPracticeBtn.setAttribute("aria-pressed", String(pracActive));
-    this.#railPracticeBtn.setAttribute("aria-expanded", String(pracActive));
-    this.#railNotesBtn.setAttribute("aria-pressed", String(notesActive));
-    this.#railNotesBtn.setAttribute("aria-expanded", String(notesActive));
+    this.#syncRailButton(this.#railPracticeBtn, "practice", "练习");
+    this.#syncRailButton(this.#railNotesBtn, "notes", "笔记");
 
-    this.#mobPracticeBtn.setAttribute("aria-expanded", String(this.#drawerDialog.open && this.#activeTool === "practice"));
-    this.#mobNotesBtn.setAttribute("aria-expanded", String(this.#drawerDialog.open && this.#activeTool === "notes"));
+    this.#mobPracticeBtn.setAttribute(
+      "aria-expanded",
+      String(this.#drawerDialog.open && this.#activeTool === "practice"),
+    );
+    this.#mobNotesBtn.setAttribute(
+      "aria-expanded",
+      String(this.#drawerDialog.open && this.#activeTool === "notes"),
+    );
     this.#syncDrawerTabs();
+  }
+
+  #syncRailButton(button, tool, label) {
+    const collapsed = this.#collapsed === "right";
+    const active = !collapsed && this.#activeTool === tool;
+    button.setAttribute("aria-pressed", String(active));
+    button.setAttribute("aria-expanded", String(active));
+    button.tabIndex = active || collapsed ? 0 : -1;
+    button.title = (active ? "关闭" : "打开") + label;
   }
 
   #syncDrawerTabs() {
@@ -1197,48 +1537,85 @@ class PlReaderView extends HTMLElement {
     const section = material.sections[material.selectedSectionIndex] || material.sections[0];
     const isPdf = material.format === "PDF";
     const unit = isPdf ? "页" : "节";
-    this.#barTitleText.textContent = section.title;
+    const page = `第 ${material.selectedSectionIndex + 1} 页`;
+    const prefixed = isPdf && page !== section.title;
+    const title = prefixed ? `${page} · ${section.title}` : section.title;
+    if (
+      this.#barTitleText.textContent !== title ||
+      Boolean(this.#barTitleText.firstElementChild) !== prefixed
+    ) {
+      if (prefixed) {
+        const prefix = document.createElement("span");
+        prefix.append(page, " · ");
+        this.#barTitleText.replaceChildren(prefix, section.title);
+      } else {
+        this.#barTitleText.textContent = title;
+      }
+      this.#barTitleText.title = title;
+    }
 
     const showAreaTool = isPdf && state.pdfMode !== "text";
     this.#areaSelectBtn.hidden = !showAreaTool;
     this.#areaSelectBtn.setAttribute("aria-pressed", String(this.#areaSelecting));
-    this.#areaSelectBtn.textContent = this.#areaSelecting ? "取消" : "框选";
+    updateText(this.#areaSelectBtn, this.#areaSelecting ? "取消" : "框选");
     this.#areaFullBtn.hidden = !(showAreaTool && this.#areaSelecting);
     this.#areaHintEl.hidden = !(showAreaTool && this.#areaSelecting);
 
-    this.#pdfDispBtn.hidden = !isPdf;
-    if (isPdf) {
-      const curDisp = DISPLAY_OPTIONS.find((o) => o.mode === state.pdfMode) || DISPLAY_OPTIONS[0];
-      this.#pdfDispBtnLabel.textContent = curDisp.short;
-      for (const opt of DISPLAY_OPTIONS) {
-        const active = opt.mode === curDisp.mode;
-        this.#pdfDispOptBtns.get(opt.mode)?.setAttribute("aria-pressed", String(active));
-        const chk = this.#pdfDispChecks.get(opt.mode);
-        if (chk) {
-          chk.hidden = !active;
-        }
-      }
-      const nonText = curDisp.mode !== "text";
-      this.#pdfEffectWrap.hidden = !nonText;
-      this.#pdfNightRow.hidden = !nonText;
-      if (nonText) {
-        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        for (const e of EFFECT_OPTIONS) {
-          this.#pdfEffectBtns.get(e.key)?.setAttribute("aria-pressed", String(state.pdfEffect === e.key));
-        }
-        const curEff = EFFECT_OPTIONS.find((e) => e.key === state.pdfEffect) || EFFECT_OPTIONS[0];
-        this.#pdfEffectHint.textContent = reduced
-          ? "系统已开启减少动态效果，直接切页"
-          : curEff.hint;
-        this.#pdfNightCheckbox.checked = Boolean(state.pdfNight);
-      }
-    }
-
+    this.#syncPdfControls(isPdf, state);
     this.#syncSizeMenu(material, state);
 
+    this.#syncContents(material, isPdf, unit);
+  }
+  #syncPdfControls(isPdf, state) {
+    this.#pdfDispBtn.hidden = !isPdf;
+    if (!isPdf) {
+      return;
+    }
+    const curDisp = DISPLAY_OPTIONS.find((o) => o.mode === state.pdfMode) || DISPLAY_OPTIONS[0];
+    updateText(this.#pdfDispBtnLabel, curDisp.short);
+    this.#pdfDispBtn.title = `PDF 显示方式 · ${curDisp.label}`;
+    for (const opt of DISPLAY_OPTIONS) {
+      const active = opt.mode === curDisp.mode;
+      this.#pdfDispOptBtns.get(opt.mode)?.setAttribute("aria-pressed", String(active));
+      const chk = this.#pdfDispChecks.get(opt.mode);
+      if (chk) {
+        chk.hidden = !active;
+      }
+    }
+    const nonText = curDisp.mode !== "text";
+    this.#pdfEffectWrap.hidden = !nonText;
+    this.#pdfNightRow.hidden = !nonText;
+    if (nonText) {
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      for (const e of EFFECT_OPTIONS) {
+        this.#pdfEffectBtns
+          .get(e.key)
+          ?.setAttribute("aria-pressed", String(state.pdfEffect === e.key));
+      }
+      const curEff = EFFECT_OPTIONS.find((e) => e.key === state.pdfEffect) || EFFECT_OPTIONS[0];
+      this.#pdfEffectWrap.style.setProperty("--_active", EFFECT_OPTIONS.indexOf(curEff));
+      const hint = reduced ? "系统已开启减少动态效果，直接切页" : curEff.hint;
+      if (this.#pdfEffectHint.textContent !== hint) {
+        this.#pdfEffectHint.textContent = hint;
+      }
+      this.#pdfNightCheckbox.checked = Boolean(state.pdfNight);
+    }
+  }
+
+  #syncContents(material, isPdf, unit) {
     // 目录（增量刷新列表）
     this.#tocPopover.setAttribute("aria-label", isPdf ? "页码目录" : "小节目录");
-    this.#tocCount.textContent = `共 ${material.sections.length} ${unit}`;
+    this.#tocCount.replaceChildren("共 ", String(material.sections.length), " ", unit);
+    if (this.#tocSections === material.sections) {
+      const previous = this.#tocList.querySelector("[aria-current]");
+      previous?.removeAttribute("aria-current");
+      this.#tocList.children[material.selectedSectionIndex]?.firstElementChild.setAttribute(
+        "aria-current",
+        "location",
+      );
+      return;
+    }
+    this.#tocSections = material.sections;
     const items = document.createDocumentFragment();
     material.sections.forEach((sec, idx) => {
       const li = document.createElement("li");
@@ -1249,7 +1626,7 @@ class PlReaderView extends HTMLElement {
         item.setAttribute("aria-current", "location");
       }
       const depthRaw = sec.title.split(/\s/, 1)[0]?.split(".").length ?? 1;
-      const depth = Math.min(3, Math.max(0, depthRaw - 2));
+      const depth = Math.min(4, Math.max(0, depthRaw - 2));
       const secTitle = document.createElement("span");
       secTitle.className = "toc-item__title";
       secTitle.dataset.depth = String(depth);
@@ -1260,9 +1637,16 @@ class PlReaderView extends HTMLElement {
       num.textContent = String(idx + 1);
       item.append(secTitle, num);
       item.addEventListener("click", () => {
-        this.#locatedQuote = "";
-        setSectionIndex(material.id, idx);
-        this.#tocPopover.hidePopover?.();
+        this.#removeExcerpt?.();
+        this.#turns.cancel();
+        const mat = getMaterialById(this.#materialId);
+        if (mat.selectedSectionIndex === idx) {
+          this.#readingScroll.scrollTo(0, 0);
+        } else {
+          setSectionIndex(mat.id, idx);
+        }
+        this.#tocPopover.hidePopover();
+        this.#tocBtn.focus({ preventScroll: true });
       });
       li.append(item);
       items.append(li);
@@ -1278,13 +1662,29 @@ class PlReaderView extends HTMLElement {
       return;
     }
     const pdfZoomMode = isPdf && state.pdfMode === "original";
+    this.#sizeBtn.title = pdfZoomMode ? "PDF 缩放" : "正文字号";
     this.#sizeBtn.setAttribute("aria-label", pdfZoomMode ? "PDF 缩放" : "正文字号");
-    this.#sizeBtnLabel.textContent = pdfZoomMode ? state.pdfZoom : "Aa";
-    this.#sizePopoverTitle.textContent = pdfZoomMode ? "PDF 缩放" : "正文字号";
+    this.#sizeBtnLabel.classList.toggle("t-aa-label", !pdfZoomMode);
+    updateText(this.#sizeBtnLabel, pdfZoomMode ? state.pdfZoom : "Aa");
+    updateText(this.#sizePopoverTitle, pdfZoomMode ? "PDF 缩放" : "正文字号");
     this.#sizeSeg.setAttribute("aria-label", pdfZoomMode ? "PDF 缩放" : "正文字号");
 
     const opts = pdfZoomMode ? ZOOM_OPTIONS : FONT_OPTIONS;
     const activeVal = pdfZoomMode ? state.pdfZoom : state.readingFontSize;
+    this.#sizeSeg.style.setProperty(
+      "--_active",
+      opts.findIndex((o) => o.key === activeVal),
+    );
+    if (this.#sizeOptions === opts) {
+      opts.forEach((option, index) => {
+        this.#sizeSeg.children[index].setAttribute(
+          "aria-pressed",
+          String(activeVal === option.key),
+        );
+      });
+      return;
+    }
+    this.#sizeOptions = opts;
     const btns = document.createDocumentFragment();
     for (const o of opts) {
       const b = document.createElement("button");
@@ -1292,94 +1692,166 @@ class PlReaderView extends HTMLElement {
       b.className = "demo-segment__btn";
       b.setAttribute("aria-pressed", String(activeVal === o.key));
       b.textContent = o.label;
+      if (o.key === "100%") {
+        b.title = "适宽（100%）";
+      }
       b.addEventListener("click", () => {
         if (pdfZoomMode) {
           setPdfDisplay({ pdfZoom: o.key });
         } else {
           setReadingFontSize(o.key);
         }
-        this.#sizePopover.hidePopover?.();
+        this.#sizePopover.hidePopover();
+        this.#sizeBtn.focus({ preventScroll: true });
       });
       btns.append(b);
     }
     this.#sizeSeg.replaceChildren(btns);
   }
 
-  #syncArticle(material, state, direction) {
-    const section = material.sections[material.selectedSectionIndex] || material.sections[0];
-    const isPdf = material.format === "PDF";
-    const unit = isPdf ? "页" : "节";
-    const isSimulatedPdfPage = isPdf && state.pdfMode !== "text";
-
-    this.#article.className = isSimulatedPdfPage ? "pdf-page-sheet" : "reading-article t-prose";
-    if (isSimulatedPdfPage) {
+  #syncArticle(material, state) {
+    const section = material.sections[material.selectedSectionIndex];
+    const mode = material.format === "PDF" ? state.pdfMode : "text";
+    const oldMode = this.#article.dataset.mode ?? "text";
+    if (
+      mode !== oldMode ||
+      this.#articleSection !== section ||
+      this.#articleNotes !== material.notes ||
+      this.#articleMarks !== material.highlights
+    ) {
+      this.#removeExcerpt?.();
+      this.#articleSection = section;
+      this.#articleNotes = material.notes;
+      this.#articleMarks = material.highlights;
+      this.#fillArticle(this.#article, material, material.selectedSectionIndex, state);
+      this.#heading = this.#article.querySelector("h1");
+    }
+    if (mode !== "text") {
       this.#article.dataset.zoom = state.pdfZoom;
-      this.#article.dataset.mode = state.pdfMode;
       this.#article.dataset.night = String(Boolean(state.pdfNight));
-      delete this.#article.dataset.fontSize;
-    } else {
-      delete this.#article.dataset.zoom;
-      delete this.#article.dataset.mode;
-      delete this.#article.dataset.night;
-      this.#article.dataset.fontSize = state.readingFontSize;
     }
-
-    const frag = document.createDocumentFragment();
-    if (isSimulatedPdfPage) {
-      const meta = document.createElement("div");
-      meta.className = "pdf-page-sheet__meta";
-      meta.append(
-        Object.assign(document.createElement("span"), { textContent: material.fileName }),
-        Object.assign(document.createElement("span"), {
-          textContent: `${material.selectedSectionIndex + 1} / ${material.sections.length}`,
-        }),
-      );
-      frag.append(meta);
-    } else {
-      const secIndexLabel = document.createElement("p");
-      secIndexLabel.className = "reading-article__section-index";
-      secIndexLabel.textContent = `第 ${material.selectedSectionIndex + 1} ${unit}`;
-      frag.append(secIndexLabel);
-    }
-
-    const h1 = document.createElement("h1");
-    h1.className = "t-reading-h1";
-    h1.tabIndex = -1;
-    h1.textContent = section.title;
-    this.#heading = h1;
-    frag.append(h1);
-
-    const sectionHighlights = material.highlights.filter(
-      (h) => h.sectionIndex === material.selectedSectionIndex,
-    );
-    for (const paraText of section.paragraphs) {
-      const p = document.createElement("p");
-      p.className = "reading-paragraph";
-      this.#renderAnnotatedParagraph(p, paraText, sectionHighlights, this.#locatedQuote);
-      frag.append(p);
-    }
-
-    this.#article.replaceChildren(frag);
     this.#syncPdfAreaLayer(material);
+  }
 
-    // 真实翻页动画（仅在非减弱动态效果且非 "none" 时触发）
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (direction !== 0 && !reduced && state.pdfEffect !== "none" && this.#article.animate) {
-      const dist = state.pdfEffect === "cover" ? 96 : 36;
-      this.#article.animate(
-        [
-          { transform: `translate3d(${direction * dist}px, 0, 0)`, opacity: state.pdfEffect === "cover" ? 0.92 : 0.72 },
-          { transform: "translate3d(0, 0, 0)", opacity: 1 },
-        ],
-        { duration: 160, easing: "ease-out" },
-      );
+  #linkNotes(paragraphs, material, index) {
+    const section = material.sections[index];
+    for (const note of material.notes) {
+      if (note.sectionIndex !== index || !note.quote || note.area) {
+        continue;
+      }
+      const range = uniqueRange(section.paragraphs, note.quote);
+      if (!range) {
+        continue;
+      }
+      const trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.className = "btn btn--tool btn--circle reading-note-anchor";
+      trigger.title = "查看笔记";
+      trigger.setAttribute("aria-label", `编辑摘录笔记 · ${note.quote.slice(0, 20)}`);
+      trigger.setAttribute("aria-haspopup", "dialog");
+      trigger.append(createIcon("message-square", { size: "xs" }));
+      trigger.addEventListener("click", () => {
+        window.dispatchEvent(
+          new CustomEvent("pl:open-note-dialog", {
+            detail: { ...note, materialId: material.id, trigger },
+          }),
+        );
+      });
+      paragraphs[range.endParagraph].append(trigger);
     }
   }
 
+  #routingParagraphs(section, paragraphs) {
+    if (section.paragraphs[0] !== section.title) {
+      // 旧原型未将页标题纳入标注区间，保留旧摘录的段落下标。
+      const title = document.createElement("p");
+      title.className = "reading-page-heading";
+      title.textContent = section.title;
+      paragraphs.unshift(title);
+    }
+  }
+
+  #fillArticle(article, material, index, state) {
+    const section = material.sections[index];
+    const isPdf = material.format === "PDF";
+    const isPaper = isPdf && state.pdfMode !== "text";
+    const current = article === this.#article;
+    article.className = isPaper ? "pdf-page-sheet" : "reading-article t-prose";
+    const frag = document.createDocumentFragment();
+    const routing = isPdf && section.illustration === "routing";
+    this.#pageHeader(article, frag, material, index, state, isPaper, routing);
+    const heading = document.createElement(current ? "h1" : "p");
+    heading.className = routing ? "sr-only" : "t-reading-h1";
+    heading.tabIndex = -1;
+    heading.textContent = section.title;
+    frag.append(heading);
+    const marks = sectionMarks(material, index);
+    const paragraphs = section.paragraphs.map((text, i) => renderParagraph(text, i, marks));
+    if (!isPaper && current) {
+      this.#linkNotes(paragraphs, material, index);
+    }
+    if (routing) {
+      this.#routingParagraphs(section, paragraphs);
+    }
+    if (routing && isPaper) {
+      frag.append(createRoutingPage(section, paragraphs, pageMargin(material, index)));
+    } else {
+      frag.append(...paragraphs);
+      const illustration = !isPdf && createIllustration(section);
+      if (illustration) {
+        paragraphs.at(-1).append(illustration);
+      }
+    }
+    article.replaceChildren(frag);
+  }
+
+  #pageHeader(article, frag, material, index, state, isPaper, image) {
+    const isPdf = material.format === "PDF";
+    if (isPaper) {
+      article.dataset.zoom = state.pdfZoom;
+      article.dataset.mode = state.pdfMode;
+      article.dataset.night = String(Boolean(state.pdfNight));
+      delete article.dataset.fontSize;
+      if (!image) {
+        const meta = document.createElement("div");
+        meta.className = "pdf-page-sheet__meta";
+        meta.append(
+          Object.assign(document.createElement("span"), { textContent: material.fileName }),
+          Object.assign(document.createElement("span"), {
+            textContent: `${index + 1} / ${material.sections.length}`,
+          }),
+        );
+        frag.append(meta);
+      }
+    } else {
+      delete article.dataset.zoom;
+      delete article.dataset.mode;
+      delete article.dataset.night;
+      article.dataset.fontSize = state.readingFontSize;
+      if (isPdf && image) {
+        article.dataset.reflow = "";
+        return;
+      }
+      delete article.dataset.reflow;
+      const label = document.createElement("p");
+      label.className = "reading-article__section-index";
+      label.textContent = `第 ${index + 1} ${isPdf ? "页" : "节"}`;
+      frag.append(label);
+    }
+  }
   #syncPdfAreaLayer(material) {
-    this.#article.querySelectorAll(".pdf-area-saved, .pdf-area-overlay").forEach((el) => el.remove());
-    this.#activePdfOverlay = null;
-    this.#activeAreaRect = null;
+    const state = getState();
+    const zoomed =
+      material.format === "PDF" &&
+      state.pdfMode === "original" &&
+      Number.parseInt(state.pdfZoom, 10) > 100;
+    this.#readingScroll.toggleAttribute(
+      "data-turn-enabled",
+      !zoomed && !this.#areaSelecting && material.sections.length > 1,
+    );
+    this.#article.querySelectorAll(".pdf-area-saved, .pdf-area-overlay").forEach((el) => {
+      el.remove();
+    });
 
     if (material.format !== "PDF" || getState().pdfMode === "text") {
       return;
@@ -1389,6 +1861,7 @@ class PlReaderView extends HTMLElement {
       if (note.sectionIndex === material.selectedSectionIndex && note.area) {
         const box = document.createElement("span");
         box.className = "pdf-area-saved";
+        box.dataset.note = note.id;
         box.setAttribute("aria-hidden", "true");
         box.style.setProperty("--_left", `${note.area.left / 100}%`);
         box.style.setProperty("--_top", `${note.area.top / 100}%`);
@@ -1406,20 +1879,23 @@ class PlReaderView extends HTMLElement {
     overlay.type = "button";
     overlay.className = "pdf-area-overlay";
     overlay.setAttribute("aria-label", "框选 PDF 区域");
+    overlay.setAttribute("aria-describedby", "pdf-area-hint");
     const rectEl = document.createElement("span");
     rectEl.className = "pdf-area-rect";
+    rectEl.hidden = true;
     overlay.append(rectEl);
-    this.#activePdfOverlay = overlay;
-    this.#activeAreaRect = rectEl;
 
     const applyRect = (area) => {
+      rectEl.hidden = false;
       this.#areaValue = area;
       rectEl.style.setProperty("--_left", `${area.left / 100}%`);
       rectEl.style.setProperty("--_top", `${area.top / 100}%`);
       rectEl.style.setProperty("--_width", `${(area.right - area.left) / 100}%`);
       rectEl.style.setProperty("--_height", `${(area.bottom - area.top) / 100}%`);
     };
-    applyRect(this.#areaValue || { ...INITIAL_AREA });
+    if (this.#areaValue) {
+      applyRect(this.#areaValue);
+    }
 
     const confirmArea = (area) => {
       this.#areaSelecting = false;
@@ -1441,7 +1917,10 @@ class PlReaderView extends HTMLElement {
     const toPoint = (event) => {
       const b = overlay.getBoundingClientRect();
       const clamp = (f) => Math.round(PAGE_UNITS * Math.min(1, Math.max(0, f)));
-      return { x: clamp((event.clientX - b.left) / b.width), y: clamp((event.clientY - b.top) / b.height) };
+      return {
+        x: clamp((event.clientX - b.left) / b.width),
+        y: clamp((event.clientY - b.top) / b.height),
+      };
     };
 
     overlay.addEventListener("pointerdown", (event) => {
@@ -1450,6 +1929,15 @@ class PlReaderView extends HTMLElement {
       }
       overlay.setPointerCapture(event.pointerId);
       this.#areaDragAnchor = toPoint(event);
+      this.#areaValue = null;
+      rectEl.hidden = true;
+    });
+    overlay.addEventListener("lostpointercapture", () => {
+      this.#areaDragAnchor = null;
+    });
+    overlay.addEventListener("pointercancel", () => {
+      rectEl.hidden = true;
+      this.#areaValue = null;
     });
     overlay.addEventListener("pointermove", (event) => {
       if (!this.#areaDragAnchor || !overlay.hasPointerCapture(event.pointerId)) {
@@ -1475,242 +1963,355 @@ class PlReaderView extends HTMLElement {
         bottom: Math.max(this.#areaDragAnchor.y, p.y),
       };
       this.#areaDragAnchor = null;
-      if (area.right - area.left >= 500 && area.bottom - area.top >= 500) {
+      const bounds = overlay.getBoundingClientRect();
+      if (
+        (area.right - area.left) * bounds.width >= 5 * PAGE_UNITS &&
+        (area.bottom - area.top) * bounds.height >= 5 * PAGE_UNITS
+      ) {
         confirmArea(area);
+      } else {
+        this.#areaValue = null;
+        rectEl.hidden = true;
       }
     });
     overlay.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        confirmArea(this.#areaValue || { ...INITIAL_AREA });
-        return;
-      }
-      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
-        return;
-      }
-      event.preventDefault();
-      const area = this.#areaValue || { ...INITIAL_AREA };
-      const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
-      const step = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -200 : 200;
-      const start = horizontal ? "left" : "top";
-      const end = horizontal ? "right" : "bottom";
-      const min = event.shiftKey ? area[start] + 200 - area[end] : -area[start];
-      const delta = Math.max(min, Math.min(PAGE_UNITS - area[end], step));
-      applyRect({ ...area, [start]: area[start] + (event.shiftKey ? 0 : delta), [end]: area[end] + delta });
+      this.#adjustArea(event, confirmArea, applyRect);
     });
 
     this.#article.append(overlay);
     overlay.focus({ preventScroll: true });
   }
 
-  #renderAnnotatedParagraph(container, text, highlights, locatedQuote) {
-    const spans = [];
-    if (locatedQuote) {
-      const idx = text.indexOf(locatedQuote);
-      if (idx >= 0) {
-        spans.push({ start: idx, end: idx + locatedQuote.length, kind: "located" });
-      }
-    }
-    for (const h of highlights) {
-      const idx = text.indexOf(h.quote);
-      if (idx >= 0 && !spans.some((s) => !(idx + h.quote.length <= s.start || idx >= s.end))) {
-        spans.push({ start: idx, end: idx + h.quote.length, kind: h.style });
-      }
-    }
-    if (spans.length === 0) {
-      container.textContent = text;
+  #adjustArea(event, confirmArea, applyRect) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      confirmArea(this.#areaValue || { ...INITIAL_AREA });
       return;
     }
-    spans.sort((a, b) => a.start - b.start);
-    let cursor = 0;
-    for (const span of spans) {
-      if (span.start > cursor) {
-        container.append(document.createTextNode(text.slice(cursor, span.start)));
-      }
-      const mark = document.createElement("mark");
-      if (span.kind === "located") {
-        mark.className = "text-located";
-        mark.dataset.located = "true";
-      } else if (span.kind === "underline") {
-        mark.className = "text-underline";
-      } else {
-        mark.className = "text-mark";
-      }
-      mark.textContent = text.slice(span.start, span.end);
-      container.append(mark);
-      cursor = span.end;
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+      return;
     }
-    if (cursor < text.length) {
-      container.append(document.createTextNode(text.slice(cursor)));
-    }
+    event.preventDefault();
+    const area = this.#areaValue || { ...INITIAL_AREA };
+    const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
+    const step = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -200 : 200;
+    const start = horizontal ? "left" : "top";
+    const end = horizontal ? "right" : "bottom";
+    const min = event.shiftKey ? area[start] + 200 - area[end] : -area[start];
+    const delta = Math.max(min, Math.min(PAGE_UNITS - area[end], step));
+    applyRect({
+      ...area,
+      [start]: area[start] + (event.shiftKey ? 0 : delta),
+      [end]: area[end] + delta,
+    });
+  }
+  #sectionNote(material) {
+    return material.notes.find(
+      (note) => note.sectionIndex === material.selectedSectionIndex && !note.area && !note.quote,
+    );
   }
 
   #syncFooter(material) {
+    updateText(this.#noteBtn.lastChild, this.#sectionNote(material) ? "编辑笔记" : "记笔记");
     const isPdf = material.format === "PDF";
     const unit = isPdf ? "页" : "节";
     this.#pagerNav.setAttribute("aria-label", isPdf ? "教材页码" : "教材小节");
     this.#pagerPrev.setAttribute("aria-label", `上一${unit}`);
+    const focused = document.activeElement;
     this.#pagerPrev.disabled = material.selectedSectionIndex <= 0;
-    this.#pagerStatus.textContent = `${material.selectedSectionIndex + 1} / ${material.sections.length} ${unit}`;
+    this.#pagerStatus.update(
+      material.selectedSectionIndex + 1,
+      material.sections.length,
+      "",
+      ` ${unit}`,
+    );
     this.#pagerNext.setAttribute("aria-label", `下一${unit}`);
     this.#pagerNext.disabled = material.selectedSectionIndex >= material.sections.length - 1;
 
-    const activeQuestion = this.#getActiveQuestion(material);
-    if (this.#pendingReturnNumber !== null) {
+    if ((focused === this.#pagerPrev || focused === this.#pagerNext) && focused.disabled) {
+      this.#pagerStatus.status.focus({ preventScroll: true });
+    }
+    const activeQuestion = this.#mistakeDetailNumber
+      ? material.questions.find((item) => item.number === this.#mistakeDetailNumber)
+      : this.#getActiveQuestion(material);
+    this.#syncQuestionLink(material, activeQuestion);
+  }
+
+  #syncQuestionLink(material, activeQuestion) {
+    const current = this.#footerRightSlot.firstElementChild;
+    const returnNumber = this.#pendingReturnNumber;
+    if (returnNumber !== null) {
+      if (current?.dataset.returnNumber === String(returnNumber)) {
+        return;
+      }
       const retBtn = document.createElement("button");
       retBtn.type = "button";
-      retBtn.className = "btn btn--link btn--sm";
+      retBtn.className = "btn btn--link btn--sm return-question";
+      retBtn.dataset.returnNumber = String(returnNumber);
       const label = document.createElement("span");
       const longRet = document.createElement("span");
       longRet.className = "reading-pane__footer-long";
       longRet.textContent = "重答";
-      label.append(`回第 ${this.#pendingReturnNumber} 题`, longRet);
+      label.append("回第 ", String(returnNumber), " 题", longRet);
       retBtn.append(label);
-      retBtn.addEventListener("click", () => {
-        const qNum = this.#pendingReturnNumber;
-        this.#pendingReturnNumber = null;
-        this.#activeTool = "practice";
-        this.#reviewingMistakes = false;
-        this.#activeQuestionNumber = qNum;
-        if (this.#collapsed === "right") {
-          this.#collapsed = null;
-        }
-        startRetryQuestion(material.id, qNum);
-        this.#sync();
-      });
+      retBtn.addEventListener("click", () => this.#retryMistake(this.#materialId, returnNumber));
       this.#footerRightSlot.replaceChildren(retBtn);
-    } else if (activeQuestion?.quote) {
-      const locateBtn = document.createElement("button");
-      locateBtn.type = "button";
-      locateBtn.className = "btn btn--link btn--sm";
-      locateBtn.setAttribute("aria-label", "定位到当前题目出处");
-      const label = document.createElement("span");
-      const longLoc = document.createElement("span");
-      longLoc.className = "reading-pane__footer-long";
-      longLoc.textContent = "到当前题目";
-      label.append("定位", longLoc, "出处");
-      locateBtn.append(label);
-      locateBtn.addEventListener("click", () => {
-        this.#locateQuoteInBook(material, activeQuestion.section, activeQuestion.quote);
-      });
-      this.#footerRightSlot.replaceChildren(locateBtn);
-    } else {
-      this.#footerRightSlot.replaceChildren();
-    }
-  }
-
-  #syncActiveDraftHint() {
-    if (!this.#activeWordCountEl || !this.#materialId) {
       return;
     }
-    const mat = getMaterialById(this.#materialId);
-    const rec = mat?.answers?.[this.#activeQuestionNumber];
-    if (rec && typeof rec.draft === "string") {
-      this.#activeWordCountEl.textContent = `已输入 ${Array.from(rec.draft.trim()).length} 字`;
+    if (!activeQuestion || this.#groups.byNumber.get(activeQuestion.number)?.index == null) {
+      current?.remove();
+      return;
     }
+    // 同一入口在翻题后指向新题，保留按钮及其焦点，只更新定位目标。
+    const locate = () => this.#readQuestion(material, activeQuestion);
+    if (current?.classList.contains("reading-source-link")) {
+      current.onclick = locate;
+      return;
+    }
+    const locateBtn = document.createElement("button");
+    locateBtn.type = "button";
+    locateBtn.className = "btn btn--link btn--sm reading-source-link";
+    locateBtn.setAttribute("aria-label", "定位到当前题目出处");
+    const label = document.createElement("span");
+    const longLoc = document.createElement("span");
+    longLoc.className = "reading-pane__footer-long";
+    longLoc.textContent = "到当前题目";
+    label.append("定位", longLoc, "出处");
+    locateBtn.append(label);
+    locateBtn.onclick = locate;
+    this.#footerRightSlot.replaceChildren(locateBtn);
+  }
+
+  #syncAnswer(material) {
+    if (
+      this.#pendingReturnNumber !== null &&
+      material.answers[this.#pendingReturnNumber] !== this.#returnAnswer
+    ) {
+      this.#pendingReturnNumber = null;
+      this.#syncFooter(material);
+    }
+    this.#syncStudyPane(material);
+  }
+
+  #syncStudyScroll(question, review) {
+    const empty = !review && this.#activeTool === "practice" && !question;
+    const page = review
+      ? `review-${this.#mistakeDetailNumber ?? "list"}`
+      : (question ?? this.#activeTool);
+    // 题目、错题页和笔记有各自的滚动区。同一题提交或重答时保留当前滚动区。
+    if (this.#studyPage !== null && this.#studyPage !== page) {
+      const scroll = document.createElement("section");
+      scroll.className = "study-pane__scroll";
+      this.#studyScroll.replaceWith(scroll);
+      this.#studyScroll = scroll;
+    }
+    this.#studyPage = page;
+    this.#studyScroll.classList.toggle("review-scroll", review);
+    this.#studyScroll.classList.toggle("empty-scroll", empty);
+    this.#studyScroll.setAttribute(
+      "aria-label",
+      review ? "错题回看" : this.#activeTool === "notes" ? "笔记列表" : "练习内容",
+    );
+    this.#studyScroll.tabIndex = review || empty || this.#activeTool === "notes" ? -1 : 0;
   }
 
   #syncStudyPane(material) {
-    this.#activeWordCountEl = null;
     const summary = getPracticeSummary(material);
-    this.#studyPane.setAttribute("aria-label", this.#activeTool === "notes" ? "读书笔记" : "配套练习");
+    this.#studyPane.dataset.tool = this.#activeTool;
+    const practice = this.#activeTool === "practice";
+    const review = practice && this.#reviewingMistakes;
+    const question = practice && !review ? this.#getActiveQuestion(material) : null;
+    this.#syncStudyScroll(question, review);
+    this.#practiceNavigation.element.hidden = !practice || review || !material.questions.length;
+    this.#studyContent.setAttribute(
+      "aria-label",
+      this.#activeTool === "notes" ? "笔记" : "配套练习",
+    );
 
+    this.#studyHeading(material, summary);
     if (this.#activeTool === "notes") {
-      this.#studyHeaderTitle.replaceChildren(createIcon("pencil-line", { size: "sm", tone: "accent" }), "读书笔记");
-      const closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.className = "btn btn--tool btn--circle";
-      closeBtn.setAttribute("aria-label", "关闭笔记");
-      closeBtn.append(createIcon("close", { size: "sm" }));
-      closeBtn.addEventListener("click", () => {
-        if (this.#drawerDialog.open) {
-          this.#drawerDialog.close();
-        } else {
-          this.#toggleTool("notes");
-        }
-      });
-      this.#studyHeaderAction.replaceChildren(closeBtn);
       this.#practiceFooter.hidden = true;
       this.#renderNotesPanel(material);
       return;
     }
-
-    this.#studyHeaderTitle.replaceChildren(createIcon("square-check", { size: "sm", tone: "accent" }), "配套练习");
-    if (material.questions.length > 0) {
-      const mistakeBtn = document.createElement("button");
-      mistakeBtn.type = "button";
-      mistakeBtn.className =
-        this.#reviewingMistakes || summary.mistakes > 0
-          ? "btn btn--link btn--sm"
-          : "btn btn--link-muted btn--sm";
-      mistakeBtn.textContent = this.#reviewingMistakes
-        ? "返回练习"
-        : `错题回看（${summary.mistakes}）`;
-      mistakeBtn.addEventListener("click", () => {
-        this.#reviewingMistakes = !this.#reviewingMistakes;
-        this.#mistakeDetailNumber = null;
-        this.#syncStudyPane(material);
-      });
-      this.#studyHeaderAction.replaceChildren(mistakeBtn);
-    } else {
-      this.#studyHeaderAction.replaceChildren();
-    }
-
     if (this.#reviewingMistakes) {
       this.#practiceFooter.hidden = true;
       this.#renderMistakesPanel(material);
       return;
     }
 
-    this.#renderPracticePanel(material, summary);
+    this.#renderPracticePanel(material, summary, question);
+    this.#syncPracticeFooter(material, summary);
+  }
 
+  #syncPracticeFooter(material, summary) {
     const showFooter = material.questions.length > 0;
     this.#practiceFooter.hidden = !showFooter;
-    if (showFooter) {
-      const unit = material.format === "PDF" ? "页" : "节";
-      this.#practiceFooterLabel.textContent = `全书已掌握 ${summary.mastered} / ${summary.total} 题`;
-      this.#practiceFooterNav.setAttribute("aria-label", material.format === "PDF" ? "练习页码" : "练习章节");
-      const uniqueSecs = [...new Set(material.questions.map((q) => q.section))];
-      const curSecTitle = material.sections[material.selectedSectionIndex]?.title;
-      const curIdx = uniqueSecs.indexOf(curSecTitle);
-      this.#practiceFooterPrev.setAttribute("aria-label", `上一${unit}练习`);
-      this.#practiceFooterPrev.setAttribute("aria-disabled", String(curIdx <= 0));
-      this.#practiceFooterPrev.tabIndex = curIdx <= 0 ? -1 : 0;
-      this.#practiceFooterNext.setAttribute("aria-label", `下一${unit}练习`);
-      this.#practiceFooterNext.setAttribute(
-        "aria-disabled",
-        String(curIdx >= uniqueSecs.length - 1),
-      );
-      this.#practiceFooterNext.tabIndex = curIdx >= uniqueSecs.length - 1 ? -1 : 0;
+    if (!showFooter) {
+      return;
+    }
+    const unit = material.format === "PDF" && !this.#independent ? "页" : "节";
+    updateText(this.#masteredCount, String(summary.mastered));
+    updateText(this.#questionCount, String(summary.total));
+    this.#practiceFooterNav.setAttribute("aria-label", unit === "页" ? "练习页码" : "练习章节");
+    const direction = unit === "页" ? "页码" : "章节";
+    const switchLabel = this.#practiceFooterNav.firstElementChild;
+    if (switchLabel.textContent !== `切换${direction}`) {
+      switchLabel.replaceChildren("切换", direction);
+    }
+    const { previous, next } = this.#groups.adjacent(
+      material.selectedSectionIndex,
+      this.#independent,
+    );
+    for (const [button, label, group] of [
+      [this.#practiceFooterPrev, `上一${unit}练习`, previous],
+      [this.#practiceFooterNext, `下一${unit}练习`, next],
+    ]) {
+      button.setAttribute("aria-label", label);
+      button.setAttribute("aria-disabled", String(!group));
+      button.title = group?.title ?? label;
+      button.tabIndex = group ? 0 : -1;
     }
   }
 
-  #renderPracticePanel(material, summary) {
-    const frag = document.createDocumentFragment();
+  #notesHeading() {
+    if (this.#studyHeaderTitle.textContent === "读书笔记") {
+      return;
+    }
+    this.#studyHeaderTitle.replaceChildren(
+      createIcon("pencil-line", { size: "sm", tone: "accent" }),
+      "读书笔记",
+    );
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "btn btn--tool btn--circle";
+    closeBtn.setAttribute("aria-label", "关闭笔记");
+    closeBtn.append(createIcon("close", { size: "sm" }));
+    closeBtn.addEventListener("click", () => {
+      if (this.#drawerDialog.open) {
+        this.#drawerDialog.requestClose();
+      } else {
+        this.#toggleTool("notes");
+      }
+    });
+    this.#studyHeaderAction.replaceChildren(closeBtn);
+  }
+
+  #studyHeading(material, summary) {
+    if (this.#activeTool === "notes") {
+      this.#notesHeading();
+      return;
+    }
+
+    if (this.#studyHeaderTitle.textContent !== "配套练习") {
+      this.#studyHeaderTitle.replaceChildren(
+        createIcon("square-check", { size: "sm", tone: "accent" }),
+        "配套练习",
+      );
+    }
+    if (material.questions.length > 0) {
+      const mistakeBtn =
+        this.#studyHeaderAction.querySelector("button:not(.btn--circle)") ??
+        document.createElement("button");
+      mistakeBtn.type = "button";
+      mistakeBtn.className =
+        this.#reviewingMistakes || summary.mistakes > 0
+          ? "btn btn--link btn--sm"
+          : "btn btn--link-muted btn--sm";
+      const label = this.#reviewingMistakes ? "返回练习" : `错题回看（${summary.mistakes}）`;
+      if (mistakeBtn.textContent !== label) {
+        mistakeBtn.textContent = label;
+      }
+      if (mistakeBtn.isConnected) {
+        return;
+      }
+      mistakeBtn.addEventListener("click", () => {
+        this.#reviewingMistakes = !this.#reviewingMistakes;
+        this.#mistakeDetailNumber = null;
+        this.#showReview(this.#materialId);
+      });
+      this.#studyHeaderAction.replaceChildren(mistakeBtn);
+    } else {
+      this.#studyHeaderAction.replaceChildren();
+    }
+  }
+  #retryMistake(materialId, number) {
+    this.#pendingReturnNumber = null;
+    this.#mistakeDetailNumber = null;
+    this.#activeTool = "practice";
+    this.#reviewingMistakes = false;
+    if (this.#collapsed === "right") {
+      this.#collapsed = null;
+    }
+    this.#jumpToQuestion(number);
+    if (!getMaterialById(materialId)?.answers[number]?.retrying) {
+      startRetryQuestion(materialId, number);
+    }
+    if (this.#isNarrow() && !this.#drawerDialog.open) {
+      this.#openDrawer("practice");
+    }
+    this.#studyScroll.querySelector(".question-prompt")?.focus({ preventScroll: true });
+  }
+
+  #showReview(materialId) {
+    this.#pendingReturnNumber = null;
+    const material = getMaterialById(materialId);
+    this.#syncFooter(material);
+    this.#syncStudyPane(material);
+    this.#studyScroll.scrollTop = 0;
+    this.#studyScroll.querySelector("h3")?.focus({ preventScroll: true });
+  }
+
+  #emptyGroup(material, unit) {
+    const empty = document.createElement("div");
+    empty.className = "study-empty";
+    empty.append(
+      createIcon("square-check", { size: "xl", tone: "muted" }),
+      Object.assign(document.createElement("p"), { textContent: `本${unit}暂无练习` }),
+    );
+    const { previous, next } = this.#groups.adjacent(
+      material.selectedSectionIndex,
+      this.#independent,
+    );
+    const target = next ?? previous;
+    if (target) {
+      const go = document.createElement("button");
+      go.type = "button";
+      go.className = "btn btn--link";
+      go.textContent =
+        target.index === null
+          ? "进入独立练习"
+          : `前往${next ? "下一" : "上一"}个有练习的${unit === "页" ? "页面" : "小节"}`;
+      go.addEventListener("click", () => this.#chooseGroup(target, target.first, true));
+      empty.append(go);
+    }
+    this.#studyScroll.replaceChildren(empty);
+  }
+  #renderPracticePanel(material, summary, question) {
     if (material.questions.length === 0) {
       const empty = document.createElement("div");
-      empty.className = "state-box";
+      empty.className = "study-empty";
       const aiPromptBtn = document.createElement("button");
       aiPromptBtn.type = "button";
-      aiPromptBtn.className = "btn btn--link btn--sm";
+      aiPromptBtn.className = "btn btn--link btn--xs answer-ai";
       aiPromptBtn.textContent = "AI 出题提示词";
       aiPromptBtn.addEventListener("click", () => {
         window.dispatchEvent(
           new CustomEvent("pl:open-ai-prompt", {
             detail: {
               title: "AI 出题提示词",
-              description: "把提示词和教材一起发给 AI，将返回的 JSON 保存为 .json 文件，再作为配套题库导入。",
+              description:
+                "把提示词和教材一起发给 AI，将返回的 JSON 保存为 .json 文件，再作为配套题库导入。",
               content: AI_QUIZ_PROMPT,
               trigger: aiPromptBtn,
             },
           }),
         );
       });
-      const back = document.createElement("button");
-      back.type = "button";
+      const back = document.createElement("a");
+      back.href = "#/library";
       back.className = "btn btn--link btn--sm";
       back.textContent = "前往资料库添加题库";
-      back.addEventListener("click", () => navigateTo("/library"));
       empty.append(
         createIcon("square-check", { size: "xl", tone: "muted" }),
         Object.assign(document.createElement("p"), { textContent: "尚未添加配套题库" }),
@@ -1722,770 +2323,90 @@ class PlReaderView extends HTMLElement {
     }
 
     const section = material.sections[material.selectedSectionIndex] || material.sections[0];
-    const activePool = this.#getSectionPool(material);
-    const isPdf = material.format === "PDF";
-    const unit = isPdf ? "页" : "节";
+    const active = this.#groups.current(material.selectedSectionIndex, this.#independent);
+    const activePool = active?.questions ?? [];
+    const indexInPool = activePool.findIndex((q) => q.number === question?.number);
+    const unit = material.format === "PDF" && !this.#independent ? "页" : "节";
+    this.#practiceNavigation.update(this.#groups.ordered, active, section, indexInPool, unit);
 
-    // 章节选择下拉
-    const nav = document.createElement("div");
-    nav.className = "practice-nav";
-    const secSelect = document.createElement("select");
-    secSelect.className = "select practice-section-select";
-    secSelect.setAttribute("aria-label", isPdf ? "选择页码" : "选择章节");
-    const uniqueSections = [...new Set(material.questions.map((q) => q.section))];
-    if (activePool.length === 0) {
-      const noneOpt = document.createElement("option");
-      noneOpt.value = "";
-      noneOpt.textContent = section.title;
-      noneOpt.selected = true;
-      secSelect.append(noneOpt);
-    }
-    for (const sTitle of uniqueSections) {
-      const opt = document.createElement("option");
-      opt.value = sTitle;
-      const count = material.questions.filter((q) => q.section === sTitle).length;
-      opt.textContent = `${sTitle}（${count} 题）`;
-      opt.selected = activePool.length > 0 && section.title === sTitle;
-      secSelect.append(opt);
-    }
-    secSelect.addEventListener("change", () => {
-      const targetSec = secSelect.value;
-      if (!targetSec) {
-        return;
-      }
-      const firstQ = material.questions.find((q) => q.section === targetSec);
-      if (firstQ) {
-        this.#activeQuestionNumber = firstQ.number;
-      }
-      const matIdx = material.sections.findIndex((s) => s.title === targetSec);
-      if (matIdx >= 0) {
-        setSectionIndex(material.id, matIdx);
-      } else {
-        this.#syncStudyPane(material);
-      }
-    });
-    nav.append(secSelect);
-
-    // 1:1 还原 NoQuestions 空态（例如《虚拟内存》第 3 页）
-    if (activePool.length === 0) {
-      frag.append(nav);
-      const empty = document.createElement("div");
-      empty.className = "state-box";
-      empty.append(
-        createIcon("square-check", { size: "xl", tone: "muted" }),
-        Object.assign(document.createElement("p"), { textContent: `本${unit}暂无练习` }),
-      );
-      const nearestQ = material.questions[material.questions.length - 1];
-      if (nearestQ) {
-        const targetIdx = material.sections.findIndex((s) => s.title === nearestQ.section);
-        const goBtn = document.createElement("button");
-        goBtn.type = "button";
-        goBtn.className = "btn btn--link";
-        goBtn.textContent =
-          targetIdx < 0
-            ? "进入独立练习"
-            : `前往${targetIdx > material.selectedSectionIndex ? "下一" : "上一"}个有练习的${isPdf ? "页面" : "小节"}`;
-        goBtn.addEventListener("click", () => {
-          this.#activeQuestionNumber = nearestQ.number;
-          if (targetIdx >= 0) {
-            setSectionIndex(material.id, targetIdx);
-          }
-        });
-        empty.append(goBtn);
-      }
-      frag.append(empty);
-      this.#studyScroll.replaceChildren(frag);
+    if (!question) {
+      this.#emptyGroup(material, unit);
       return;
     }
 
-    const question = this.#getActiveQuestion(material);
-    const indexInPool = activePool.findIndex((q) => q.number === question.number);
-
-    const qPager = document.createElement("div");
-    qPager.className = "pager";
-    const qStat = document.createElement("span");
-    qStat.className = "pager__status";
-    qStat.textContent = `本${unit} ${indexInPool + 1} / ${activePool.length}`;
-    const prevQ = document.createElement("button");
-    prevQ.type = "button";
-    prevQ.className = "btn btn--tool btn--circle";
-    prevQ.setAttribute("aria-label", "上一题");
-    prevQ.disabled = indexInPool <= 0;
-    prevQ.append(createIcon("chevron-left", { size: "xs" }));
-    prevQ.addEventListener("click", () => {
-      if (indexInPool > 0) {
-        this.#activeQuestionNumber = activePool[indexInPool - 1].number;
-        this.#syncStudyPane(material);
-      }
+    const previous = this.#studyScroll.querySelector(".question-card");
+    const next = this.#groups.adjacent(material.selectedSectionIndex, this.#independent).next;
+    const nextQuestion = activePool[indexInPool + 1]?.number ?? next?.first;
+    const before = previous && { ...previous.dataset };
+    const card = buildQuestionCard({
+      previous,
+      material,
+      question,
+      activePool,
+      nextQuestion,
+      finished: summary.finished,
+      independent: this.#independent,
+      jump: (number) => this.#jumpToQuestion(number),
+      locate: this.#independent ? null : () => this.#readQuestion(material, question),
+      signal: this.#abort.signal,
     });
-    const nextQ = document.createElement("button");
-    nextQ.type = "button";
-    nextQ.className = "btn btn--tool btn--circle";
-    nextQ.setAttribute("aria-label", "下一题");
-    nextQ.disabled = indexInPool >= activePool.length - 1;
-    nextQ.append(createIcon("chevron-right", { size: "xs" }));
-    nextQ.addEventListener("click", () => {
-      if (indexInPool < activePool.length - 1) {
-        this.#activeQuestionNumber = activePool[indexInPool + 1].number;
-        this.#syncStudyPane(material);
-      }
-    });
-    qPager.append(qStat, prevQ, nextQ);
-    nav.append(qPager);
-    frag.append(nav);
-
-    if (summary.finished) {
-      const doneBanner = document.createElement("div");
-      doneBanner.className = "banner banner--success";
-      doneBanner.setAttribute("role", "status");
-      doneBanner.append(
-        createIcon("check", { size: "sm", tone: "success" }),
-        "本组练习已完成！可继续回顾解析或点击「再练一次」。",
-      );
-      frag.append(doneBanner);
+    if (previous !== card) {
+      this.#studyScroll.replaceChildren(card);
     }
-
-    frag.append(this.#buildQuestionCard(material, question, activePool, indexInPool));
-    this.#studyScroll.replaceChildren(frag);
+    this.#focusAnswer(before);
   }
 
-  #buildQuestionCard(material, question, activePool, indexInPool) {
-    const card = document.createElement("div");
-    card.className = "question-card";
-
-    const record = material.answers[question.number] || {
-      submitted: null,
-      draft: null,
-      result: null,
-      retrying: false,
-      blankResults: null,
-      lockedBlanks: null,
-      history: [],
-    };
-    const isSubmitted = record.submitted !== null && !record.retrying;
-    const isWritten = question.type === "short_answer" || question.type === "essay";
-
-    // 顶部元数据行
-    const metaBar = document.createElement("div");
-    metaBar.className = "question-meta-bar";
-    const comparing = isWritten && record.result === "pending_eval" && isSubmitted;
-    metaBar.append(
-      Object.assign(document.createElement("span"), {
-        textContent: `${TYPE_LABELS[question.type] || "练习题"}${comparing ? " · 自评对照" : ""}`,
-      }),
-      Object.assign(document.createElement("span"), { textContent: "·" }),
-      Object.assign(document.createElement("span"), { textContent: `教材 ${question.section}` }),
-    );
-    metaBar.children[1].setAttribute("aria-hidden", "true");
-
-    const rightWrap = document.createElement("div");
-    rightWrap.className = "question-meta-bar__right";
-    const aiBtn = document.createElement("button");
-    aiBtn.type = "button";
-    aiBtn.className = "btn btn--link btn--xs";
-    aiBtn.textContent = "AI 答题提示词";
-    aiBtn.addEventListener("click", () => {
-      window.dispatchEvent(
-        new CustomEvent("pl:open-ai-prompt", {
-          detail: {
-            title: "AI 答题提示词",
-            description: isSubmitted
-              ? "已附带本题、你的作答、参考答案与解析，方便 AI 对照讲解。"
-              : "提交前仅附带本题与当次试答，请 AI 引导思考而不剧透答案。",
-            content: buildAnswerPrompt(question, record),
-            trigger: aiBtn,
-          },
-        }),
+  #focusAnswer(previous) {
+    const current = this.#studyScroll.querySelector(".question-card");
+    if (previous?.number !== current.dataset.number) {
+      this.#studyScroll.scrollTop = 0;
+      return;
+    }
+    if (previous.reviewing !== current.dataset.reviewing) {
+      const reviewing = current.dataset.reviewing === "true";
+      const target = current.querySelector(
+        reviewing ? ".answer-feedback, .answer-compare" : "input:checked, .answer-input:enabled",
       );
-    });
-    rightWrap.append(aiBtn);
-
-    if (activePool.length > 1) {
-      const jumpSelect = document.createElement("select");
-      jumpSelect.className = "select question-jump-select";
-      jumpSelect.setAttribute("aria-label", "跳转到题目");
-      for (const item of activePool) {
-        const opt = document.createElement("option");
-        opt.value = String(item.number);
-        const doneMark = material.answers[item.number]?.result === "correct" ? "（已完成）" : "";
-        opt.textContent =
-          item.number === question.number
-            ? `题库第 ${item.number} 题`
-            : `第 ${item.number} 题${doneMark}`;
-        opt.selected = item.number === question.number;
-        jumpSelect.append(opt);
-      }
-      jumpSelect.addEventListener("change", () => {
-        this.#activeQuestionNumber = Number(jumpSelect.value);
-        this.#syncStudyPane(material);
-      });
-      rightWrap.append(jumpSelect);
-    } else {
-      rightWrap.append(
-        Object.assign(document.createElement("span"), {
-          className: "t-num",
-          textContent: `题库第 ${question.number} 题`,
-        }),
-      );
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: reviewing ? "start" : "nearest" });
+    } else if (previous.result !== current.dataset.result) {
+      current.querySelector(".question-actions .btn--primary")?.focus();
     }
-
-    metaBar.append(rightWrap);
-
-    const prompt = document.createElement("h3");
-    prompt.className = "question-prompt";
-    prompt.textContent = question.prompt;
-    card.append(metaBar, prompt);
-
-    const validationErr = document.createElement("p");
-    validationErr.className = "field__error";
-    validationErr.setAttribute("role", "alert");
-
-    let getCurrentValue = () => null;
-
-    // 1:1 主观题提交后对照卡（<dl>）
-    if (isWritten && isSubmitted) {
-      const dl = document.createElement("dl");
-      dl.className = "mistake-record-dl";
-      dl.setAttribute("aria-label", "自评对照");
-      const dtMine = Object.assign(document.createElement("dt"), { textContent: "我的作答" });
-      const ddMine = Object.assign(document.createElement("dd"), { textContent: String(record.submitted ?? "") });
-      const dtRef = Object.assign(document.createElement("dt"), {
-        className: "mistake-record-dl__sep",
-        textContent: "参考答案",
-      });
-      const ddRef = Object.assign(document.createElement("dd"), { textContent: question.referenceAnswer || "" });
-      dl.append(dtMine, ddMine, dtRef, ddRef);
-      card.append(dl);
-
-      const evalRow = document.createElement("div");
-      evalRow.className = "self-eval-row";
-      const hasNext = indexInPool < activePool.length - 1;
-
-      if (record.result === "pending_eval") {
-        const rightBtn = document.createElement("button");
-        rightBtn.type = "button";
-        rightBtn.className = "btn btn--success";
-        rightBtn.append(createIcon("check", { size: "sm" }), hasNext ? "我答对了，下一题" : "我答对了");
-        rightBtn.addEventListener("click", () => {
-          selfEvaluateQuestion(material.id, question.number, "correct");
-          if (hasNext) {
-            this.#activeQuestionNumber = activePool[indexInPool + 1].number;
-          }
-          this.#syncStudyPane(getMaterialById(material.id));
-        });
-
-        const wrongBtn = document.createElement("button");
-        wrongBtn.type = "button";
-        wrongBtn.className = "btn btn--link btn--sm";
-        wrongBtn.textContent = "我答错了";
-        wrongBtn.addEventListener("click", () => {
-          selfEvaluateQuestion(material.id, question.number, "wrong");
-        });
-
-        const retryBtn = document.createElement("button");
-        retryBtn.type = "button";
-        retryBtn.className = "btn btn--link btn--sm";
-        retryBtn.textContent = "再练一次";
-        retryBtn.addEventListener("click", () => startRetryQuestion(material.id, question.number));
-
-        evalRow.append(rightBtn, wrongBtn, retryBtn);
-      } else {
-        const isCorrect = record.result === "correct";
-        const badge = document.createElement("span");
-        badge.className = `badge ${isCorrect ? "badge--success" : "badge--error"}`;
-        badge.setAttribute("role", "status");
-        badge.append(createIcon(isCorrect ? "check" : "close", { size: "xs" }), isCorrect ? "答对" : "答错");
-        evalRow.append(badge);
-
-        if (isCorrect && hasNext) {
-          const nextBtn = document.createElement("button");
-          nextBtn.type = "button";
-          nextBtn.className = "btn btn--primary btn--sm";
-          nextBtn.textContent = "下一题";
-          nextBtn.addEventListener("click", () => {
-            this.#activeQuestionNumber = activePool[indexInPool + 1].number;
-            this.#syncStudyPane(getMaterialById(material.id));
-          });
-          evalRow.append(nextBtn);
-        }
-
-        const retryBtn = document.createElement("button");
-        retryBtn.type = "button";
-        retryBtn.className = isCorrect && hasNext ? "btn btn--link btn--sm" : "btn btn--primary btn--sm";
-        retryBtn.textContent = isCorrect ? "再练一次" : "重新作答";
-        retryBtn.addEventListener("click", () => startRetryQuestion(material.id, question.number));
-        evalRow.append(retryBtn);
-
-        const flipBtn = document.createElement("button");
-        flipBtn.type = "button";
-        flipBtn.className = "btn btn--link-muted btn--sm";
-        flipBtn.textContent = isCorrect ? "改评为答错" : "改评为答对";
-        flipBtn.addEventListener("click", () =>
-          selfEvaluateQuestion(material.id, question.number, isCorrect ? "wrong" : "correct"),
-        );
-        evalRow.append(flipBtn);
-      }
-
-      if (question.quote) {
-        const locateBtn = document.createElement("button");
-        locateBtn.type = "button";
-        locateBtn.className = "btn btn--link btn--sm";
-        locateBtn.textContent = record.result === "wrong" ? "回看原文" : "回到教材原文";
-        locateBtn.addEventListener("click", () =>
-          this.#locateQuoteInBook(material, question.section, question.quote),
-        );
-        evalRow.append(locateBtn);
-      }
-
-      card.append(evalRow);
-      return card;
-    }
-
-    if (question.type === "single_choice") {
-      const currentVal = record.draft ?? "";
-      const list = document.createElement("div");
-      list.className = "choice-list choice-list--single";
-      list.setAttribute("role", "radiogroup");
-      list.setAttribute("aria-label", "单选题选项");
-
-      for (const [key, text] of Object.entries(question.options || {})) {
-        const label = document.createElement("label");
-        label.className = "choice-item";
-        if (isSubmitted) {
-          if (key === question.answer) {
-            label.dataset.state = "correct";
-          } else if (key === record.submitted && record.result === "wrong") {
-            label.dataset.state = "wrong";
-          }
-        }
-        const keyEl = Object.assign(document.createElement("span"), { className: "choice-item__key", textContent: key });
-        const textEl = Object.assign(document.createElement("span"), { className: "choice-item__text", textContent: text });
-        const input = document.createElement("input");
-        input.type = "radio";
-        input.className = "choice-item__input";
-        input.name = `q-${question.number}`;
-        input.value = key;
-        input.checked = currentVal === key;
-        input.disabled = isSubmitted;
-        input.addEventListener("change", () => {
-          validationErr.textContent = "";
-          updateDraft(material.id, question.number, key);
-        });
-        label.append(keyEl, textEl, input);
-        list.append(label);
-      }
-      card.append(list);
-      getCurrentValue = () => list.querySelector("input:checked")?.value || "";
-    } else if (question.type === "multiple_choice") {
-      const selectedSet = new Set(Array.isArray(record.draft) ? record.draft : []);
-      const list = document.createElement("div");
-      list.className = "choice-list";
-      list.setAttribute("role", "group");
-      list.setAttribute("aria-label", "多选题选项");
-
-      for (const [key, text] of Object.entries(question.options || {})) {
-        const label = document.createElement("label");
-        label.className = "choice-item";
-        if (isSubmitted) {
-          const isExpected = (question.answer || []).includes(key);
-          const wasPicked = (record.submitted || []).includes(key);
-          if (isExpected) {
-            label.dataset.state = "correct";
-          } else if (wasPicked) {
-            label.dataset.state = "wrong";
-          }
-        }
-        const keyEl = Object.assign(document.createElement("span"), { className: "choice-item__key", textContent: key });
-        const textEl = Object.assign(document.createElement("span"), { className: "choice-item__text", textContent: text });
-        const input = document.createElement("input");
-        input.type = "checkbox";
-        input.className = "choice-item__input";
-        input.name = `q-${question.number}`;
-        input.value = key;
-        input.checked = selectedSet.has(key);
-        input.disabled = isSubmitted;
-        input.addEventListener("change", () => {
-          validationErr.textContent = "";
-          if (input.checked) {
-            selectedSet.add(key);
-          } else {
-            selectedSet.delete(key);
-          }
-          updateDraft(material.id, question.number, [...selectedSet]);
-        });
-        label.append(keyEl, textEl, input);
-        list.append(label);
-      }
-      card.append(list);
-      getCurrentValue = () => [...selectedSet];
-    } else if (question.type === "fill_blank") {
-      const blanks = question.labels || (question.answer || []).map((_, i) => `空位 ${i + 1}`);
-      const values = Array.isArray(record.draft) ? [...record.draft] : blanks.map(() => "");
-      const lockedBlanks = record.retrying && Array.isArray(record.lockedBlanks) ? record.lockedBlanks : [];
-      const inputs = [];
-
-      const stack = document.createElement("div");
-      stack.className = "card-stack";
-      blanks.forEach((lbl, idx) => {
-        const locked = Boolean(lockedBlanks[idx]);
-        const field = document.createElement("div");
-        field.className = "field";
-        const label = document.createElement("label");
-        label.className = "field__label";
-        label.htmlFor = `q-${question.number}-blank-${idx}`;
-        label.textContent = `第 ${idx + 1} 空 · ${lbl}`;
-        if (locked) {
-          label.append(
-            Object.assign(document.createElement("span"), {
-              className: "t-caption",
-              textContent: " · 已答对",
-            }),
-          );
-        }
-        const input = document.createElement("input");
-        input.id = `q-${question.number}-blank-${idx}`;
-        input.type = "text";
-        input.className = "input";
-        input.value = values[idx] || "";
-        input.disabled = isSubmitted || locked;
-        input.placeholder = `填写${lbl}`;
-        if (isSubmitted && Array.isArray(record.blankResults) && record.blankResults[idx] === false) {
-          input.setAttribute("aria-invalid", "true");
-        }
-        input.addEventListener("input", () => {
-          validationErr.textContent = "";
-          values[idx] = input.value;
-          updateDraft(material.id, question.number, [...values]);
-        });
-        attachImeEnterGuard(
-          input,
-          () => {
-            if (!isSubmitted) {
-              handleSubmit();
-            }
-          },
-          { signal: this.#abort?.signal },
-        );
-        inputs.push(input);
-        field.append(label, input);
-        stack.append(field);
-      });
-      card.append(stack);
-      getCurrentValue = () => inputs.map((el) => el.value.trim());
-    } else {
-      const field = document.createElement("div");
-      field.className = "field";
-      const label = document.createElement("label");
-      label.className = "field__label";
-      label.htmlFor = `q-${question.number}-written`;
-      label.textContent = question.type === "essay" ? "论述作答" : "简答作答";
-
-      const textarea = document.createElement("textarea");
-      textarea.id = `q-${question.number}-written`;
-      textarea.className = "textarea";
-      textarea.rows = question.type === "essay" ? 7 : 4;
-      textarea.placeholder =
-        question.type === "essay"
-          ? "输入你的论述要点（支持分条作答，提交后可对照参考答案自评）…"
-          : "用自己的话写下回答…";
-      textarea.value = typeof record.draft === "string" ? record.draft : "";
-
-      const countHint = document.createElement("span");
-      countHint.className = "field__hint t-num";
-      countHint.textContent = `已输入 ${Array.from(textarea.value.trim()).length} 字`;
-      this.#activeWordCountEl = countHint;
-
-      textarea.addEventListener("input", () => {
-        validationErr.textContent = "";
-        textarea.removeAttribute("aria-invalid");
-        updateDraft(material.id, question.number, textarea.value);
-      });
-
-      field.append(label, textarea, countHint);
-      card.append(field);
-      getCurrentValue = () => textarea.value.trim();
-    }
-
-    card.append(validationErr);
-
-    const handleSubmit = () => {
-      const value = getCurrentValue();
-      const isEmpty =
-        (typeof value === "string" && !value) ||
-        (Array.isArray(value) && (value.length === 0 || value.every((v) => !v)));
-      if (isEmpty) {
-        validationErr.textContent =
-          question.type === "multiple_choice"
-            ? "请至少选择一个选项后再提交。"
-            : "请先完成作答后再提交。";
-        return;
-      }
-      submitQuestion(material.id, question.number, value);
-    };
-
-    const actions = document.createElement("div");
-    actions.className = "question-actions";
-
-    if (!isSubmitted) {
-      const submitBtn = document.createElement("button");
-      submitBtn.type = "button";
-      submitBtn.className = "btn btn--primary";
-      submitBtn.textContent = isWritten ? "提交并对照参考答案" : "提交答案";
-      submitBtn.addEventListener("click", handleSubmit);
-      actions.append(submitBtn);
-
-      if (record.retrying) {
-        const cancelBtn = document.createElement("button");
-        cancelBtn.type = "button";
-        cancelBtn.className = "btn btn--secondary";
-        cancelBtn.textContent = "取消重答";
-        cancelBtn.addEventListener("click", () => cancelRetryQuestion(material.id, question.number));
-        actions.append(cancelBtn);
-      }
-    } else {
-      const retryBtn = document.createElement("button");
-      retryBtn.type = "button";
-      retryBtn.className = record.result === "wrong" ? "btn btn--primary" : "btn btn--secondary";
-      retryBtn.textContent = record.result === "wrong" ? "重新作答" : "再练一次";
-      retryBtn.addEventListener("click", () => startRetryQuestion(material.id, question.number));
-      actions.append(retryBtn);
-
-      if (record.result === "correct" && indexInPool < activePool.length - 1) {
-        const nextBtn = document.createElement("button");
-        nextBtn.type = "button";
-        nextBtn.className = "btn btn--primary";
-        nextBtn.textContent = "下一题";
-        nextBtn.addEventListener("click", () => {
-          this.#activeQuestionNumber = activePool[indexInPool + 1].number;
-          this.#syncStudyPane(material);
-        });
-        actions.append(nextBtn);
-      }
-    }
-
-    if (question.quote) {
-      const locateBtn = document.createElement("button");
-      locateBtn.type = "button";
-      locateBtn.className = "btn btn--link btn--sm";
-      locateBtn.textContent = record.result === "wrong" ? "回看原文" : "回到教材原文";
-      locateBtn.addEventListener("click", () =>
-        this.#locateQuoteInBook(material, question.section, question.quote),
-      );
-      actions.append(locateBtn);
-    }
-
-    card.append(actions);
-
-    if (isSubmitted) {
-      if (record.result === "correct") {
-        const banner = document.createElement("div");
-        banner.className = "banner banner--success";
-        banner.setAttribute("role", "status");
-        banner.append(createIcon("check", { size: "sm", tone: "success" }), "回答正确，已计入掌握进度。");
-        card.append(banner);
-      } else if (record.result === "wrong") {
-        const banner = document.createElement("div");
-        banner.className = "banner banner--error";
-        banner.setAttribute("role", "alert");
-        const msgWrap = document.createElement("div");
-        if (question.type === "multiple_choice") {
-          const { missing, extra } = compareChoices(record.submitted, question.answer);
-          const parts = [`已选 ${(record.submitted || []).join("、")}`];
-          if (missing.length) {
-            parts.push(`漏选 ${missing.join("、")}`);
-          }
-          if (extra.length) {
-            parts.push(`多选 ${extra.join("、")}`);
-          }
-          msgWrap.append(
-            "回答有误。",
-            Object.assign(document.createElement("span"), {
-              className: "choice-summary",
-              textContent: parts.join("，"),
-            }),
-          );
-        } else if (question.type === "fill_blank" && Array.isArray(record.blankResults)) {
-          const missed = record.blankResults.flatMap((ok, i) => (ok ? [] : [i + 1]));
-          msgWrap.textContent = `第 ${missed.join("、")} 空回答有误，已加入「错题回看」。`;
-        } else {
-          msgWrap.textContent = "作答有误，已自动加入「错题回看」。建议回到教材原文核对后重新作答。";
-        }
-        banner.append(createIcon("x-circle", { size: "sm", tone: "error" }), msgWrap);
-        card.append(banner);
-      }
-
-      if (question.referenceAnswer || question.explanation) {
-        const refBox = document.createElement("div");
-        refBox.className = "reference-box";
-        refBox.append(
-          Object.assign(document.createElement("span"), {
-            className: "t-caption",
-            textContent: question.referenceAnswer ? "参考答案与解析" : "答案解析",
-          }),
-          Object.assign(document.createElement("p"), {
-            className: "reference-box__text",
-            textContent: [question.referenceAnswer, question.explanation].filter(Boolean).join("\n\n"),
-          }),
-        );
-        card.append(refBox);
-      }
-    }
-
-    return card;
   }
 
   #renderMistakesPanel(material) {
     const frag = document.createDocumentFragment();
-    const mistakes = material.questions.filter((q) => material.answers[q.number]?.result === "wrong");
+    const mistakes = material.questions.filter(
+      (q) => material.answers[q.number]?.result === "wrong",
+    );
     const detailQ =
       this.#mistakeDetailNumber !== null
         ? mistakes.find((q) => q.number === this.#mistakeDetailNumber)
         : null;
 
     if (detailQ) {
-      const rec = material.answers[detailQ.number];
-      const topBar = document.createElement("div");
-      topBar.className = "question-meta-bar";
-      const backBtn = document.createElement("button");
-      backBtn.type = "button";
-      backBtn.className = "btn btn--link btn--xs";
-      backBtn.append(createIcon("chevron-left", { size: "xs" }), "错题列表");
-      backBtn.addEventListener("click", () => {
-        this.#mistakeDetailNumber = null;
-        this.#syncStudyPane(material);
-      });
-      topBar.append(
-        backBtn,
-        Object.assign(document.createElement("span"), {
-          textContent: `第 ${detailQ.number} 题 · ${TYPE_LABELS[detailQ.type] || "错题"}`,
-        }),
-        Object.assign(document.createElement("span"), { textContent: detailQ.section }),
+      this.#showMistake(material, detailQ, frag);
+      return;
+    }
+
+    const heading = document.createElement("h3");
+    heading.tabIndex = -1;
+    heading.className = "mistake-heading";
+    heading.append("错题列表 · ", String(mistakes.length), " 题待订正");
+    frag.append(heading);
+    if (mistakes.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "study-empty";
+      empty.append(
+        createIcon("square-check", { size: "xl" }),
+        Object.assign(document.createElement("p"), { textContent: "暂无错题" }),
       );
-
-      const prompt = Object.assign(document.createElement("h3"), {
-        className: "question-prompt",
-        textContent: detailQ.prompt,
-      });
-
-      const dl = document.createElement("dl");
-      dl.className = "mistake-record-dl";
-      dl.append(
-        Object.assign(document.createElement("dt"), { textContent: "我的作答" }),
-        Object.assign(document.createElement("dd"), {
-          textContent: Array.isArray(rec.submitted) ? rec.submitted.join("、") : String(rec.submitted ?? ""),
-        }),
-        Object.assign(document.createElement("dt"), {
-          className: "mistake-record-dl__sep",
-          textContent: "参考答案",
-        }),
-        Object.assign(document.createElement("dd"), {
-          textContent:
-            detailQ.referenceAnswer ||
-            (Array.isArray(detailQ.answer) ? detailQ.answer.join("、") : String(detailQ.answer ?? "")),
-        }),
-      );
-      if (detailQ.explanation) {
-        dl.append(
-          Object.assign(document.createElement("dt"), { textContent: "解析" }),
-          Object.assign(document.createElement("dd"), { textContent: detailQ.explanation }),
-        );
-      }
-
-      frag.append(topBar, prompt, dl);
-
-      // 1:1 补齐历史作答折叠列表
-      if (Array.isArray(rec.history) && rec.history.length > 0) {
-        const details = document.createElement("details");
-        details.className = "mistake-history";
-        const summary = document.createElement("summary");
-        summary.textContent = `历史作答（${rec.history.length} 次）`;
-        const ol = document.createElement("ol");
-        ol.className = "mistake-history__list";
-        rec.history.forEach((h, i) => {
-          const li = document.createElement("li");
-          const round = h.round ?? rec.history.length - i;
-          const label = h.result === "correct" ? "答对" : h.result === "wrong" ? "答错" : "未自评";
-          li.append(
-            Object.assign(document.createElement("p"), {
-              className: "t-caption",
-              textContent: `第 ${round} 次 · ${label}${h.time ? ` · ${h.time}` : ""}`,
-            }),
-            Object.assign(document.createElement("p"), {
-              className: "mistake-history__val",
-              textContent: Array.isArray(h.value) ? h.value.join("、") : String(h.value ?? ""),
-            }),
-          );
-          ol.append(li);
-        });
-        details.append(summary, ol);
-        frag.append(details);
-      }
-
-      const actions = document.createElement("div");
-      actions.className = "question-actions";
-      const retryBtn = document.createElement("button");
-      retryBtn.type = "button";
-      retryBtn.className = "btn btn--primary";
-      retryBtn.textContent = rec.retrying ? "继续作答" : "重新作答";
-      retryBtn.addEventListener("click", () => {
-        this.#reviewingMistakes = false;
-        this.#mistakeDetailNumber = null;
-        this.#activeQuestionNumber = detailQ.number;
-        startRetryQuestion(material.id, detailQ.number);
-        this.#sync();
-      });
-      actions.append(retryBtn);
-      if (detailQ.quote) {
-        const readBtn = document.createElement("button");
-        readBtn.type = "button";
-        readBtn.className = "btn btn--link";
-        readBtn.append(createIcon("book", { size: "xs" }), "回看原文");
-        readBtn.addEventListener("click", () =>
-          this.#locateQuoteInBook(material, detailQ.section, detailQ.quote, detailQ.number),
-        );
-        actions.append(readBtn);
-      }
-      const aiBtn = document.createElement("button");
-      aiBtn.type = "button";
-      aiBtn.className = "btn btn--link btn--xs";
-      aiBtn.textContent = "AI 答题提示词";
-      aiBtn.addEventListener("click", () => {
-        window.dispatchEvent(
-          new CustomEvent("pl:open-ai-prompt", {
-            detail: {
-              title: "AI 答题提示词",
-              description: "提交前请 AI 给提示，提交后请它讲解。",
-              content: buildAnswerPrompt(detailQ, rec),
-              trigger: aiBtn,
-            },
-          }),
-        );
-      });
-      actions.append(aiBtn);
-      frag.append(actions);
+      frag.append(empty);
       this.#studyScroll.replaceChildren(frag);
       return;
     }
 
-    if (mistakes.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "state-box";
-      empty.append(
-        createIcon("square-check", { size: "xl", tone: "muted" }),
-        Object.assign(document.createElement("p"), { textContent: "暂无错题" }),
-      );
-      this.#studyScroll.replaceChildren(empty);
-      return;
-    }
-
-    frag.append(
-      Object.assign(document.createElement("h3"), {
-        className: "t-h3",
-        textContent: `错题列表 · ${mistakes.length} 题待订正`,
-      }),
-    );
-
-    const list = document.createElement("div");
+    const list = document.createElement("ul");
     list.className = "mistake-list";
     for (const q of mistakes) {
       const item = document.createElement("button");
@@ -2493,11 +2414,18 @@ class PlReaderView extends HTMLElement {
       item.className = "mistake-list-item";
       const body = document.createElement("span");
       body.className = "mistake-list-item__body";
+      const meta = document.createElement("span");
+      meta.className = "mistake-list-item__meta";
+      meta.append(
+        "第 ",
+        String(q.number),
+        " 题 · ",
+        TYPE_LABELS[q.type] || "错题",
+        " · ",
+        q.section,
+      );
       body.append(
-        Object.assign(document.createElement("span"), {
-          className: "mistake-list-item__meta",
-          textContent: `第 ${q.number} 题 · ${TYPE_LABELS[q.type] || "错题"} · ${q.section}`,
-        }),
+        meta,
         Object.assign(document.createElement("span"), {
           className: "mistake-list-item__prompt",
           textContent: q.prompt,
@@ -2506,29 +2434,319 @@ class PlReaderView extends HTMLElement {
       item.append(body, createIcon("chevron-right", { size: "xs", tone: "muted" }));
       item.addEventListener("click", () => {
         this.#mistakeDetailNumber = q.number;
-        this.#syncStudyPane(material);
+        this.#showReview(material.id);
       });
-      list.append(item);
+      const row = document.createElement("li");
+      row.append(item);
+      list.append(row);
     }
     frag.append(list);
     this.#studyScroll.replaceChildren(frag);
   }
 
+  #showMistake(material, detailQ, frag) {
+    const rec = material.answers[detailQ.number];
+    const topBar = document.createElement("div");
+    topBar.className = "question-meta-bar";
+    const backBtn = document.createElement("button");
+    backBtn.type = "button";
+    backBtn.className = "btn btn--link btn--sm";
+    backBtn.append(createIcon("chevron-left", { size: "xs" }), "错题列表");
+    backBtn.addEventListener("click", () => {
+      this.#mistakeDetailNumber = null;
+      this.#showReview(material.id);
+    });
+    const number = document.createElement("span");
+    number.append("第 ", String(detailQ.number), " 题 · ", TYPE_LABELS[detailQ.type] || "错题");
+    topBar.append(
+      backBtn,
+      number,
+      Object.assign(document.createElement("span"), {
+        textContent: detailQ.section,
+        title: detailQ.section,
+      }),
+    );
+
+    const prompt = Object.assign(document.createElement("h3"), {
+      className: "question-prompt",
+      tabIndex: -1,
+      textContent: detailQ.prompt,
+    });
+
+    const dl = document.createElement("dl");
+    dl.className = "mistake-record-dl";
+    dl.append(
+      Object.assign(document.createElement("dt"), { textContent: "我的作答" }),
+      Object.assign(document.createElement("dd"), {
+        textContent: submittedText(detailQ, rec.submitted),
+      }),
+      Object.assign(document.createElement("dt"), {
+        className: "mistake-record-dl__sep",
+        textContent: "参考答案",
+      }),
+      Object.assign(document.createElement("dd"), {
+        textContent: referenceText(detailQ),
+      }),
+    );
+    if (detailQ.explanation) {
+      dl.append(
+        Object.assign(document.createElement("dt"), { textContent: "解析" }),
+        Object.assign(document.createElement("dd"), { textContent: detailQ.explanation }),
+      );
+    }
+
+    frag.append(topBar, prompt, dl);
+
+    this.#appendHistory(rec, frag, detailQ);
+    const actions = document.createElement("div");
+    actions.className = "question-actions";
+    const retryBtn = document.createElement("button");
+    retryBtn.type = "button";
+    retryBtn.className = "btn btn--primary";
+    retryBtn.textContent = rec.retrying ? "继续作答" : "重新作答";
+    retryBtn.addEventListener("click", () => this.#retryMistake(material.id, detailQ.number));
+    actions.append(retryBtn);
+    if (this.#groups.byNumber.get(detailQ.number)?.index != null) {
+      const readBtn = document.createElement("button");
+      readBtn.type = "button";
+      readBtn.className = "btn btn--link";
+      readBtn.append(createIcon("book", { size: "xs" }), "回看原文");
+      readBtn.addEventListener("click", () => this.#readQuestion(material, detailQ));
+      actions.append(readBtn);
+    } else {
+      actions.append(
+        Object.assign(document.createElement("span"), {
+          className: "study-caption",
+          textContent: "独立练习",
+        }),
+      );
+    }
+    actions.append(answerPromptButton(material, detailQ, "mistake"));
+    frag.append(actions);
+    this.#studyScroll.replaceChildren(frag);
+  }
+  #appendHistory(rec, frag, question) {
+    if (Array.isArray(rec.history) && rec.history.length > 0) {
+      const details = document.createElement("details");
+      details.className = "mistake-history";
+      const summary = document.createElement("summary");
+      summary.append("历史作答（", String(rec.history.length), " 次）");
+      const ol = document.createElement("ol");
+      ol.className = "mistake-history__list";
+      rec.history.toReversed().forEach((h) => {
+        this.#appendAttempt(h, question, ol);
+      });
+      details.append(summary, ol);
+      frag.append(details);
+    }
+  }
+  #appendAttempt(h, question, ol) {
+    const li = document.createElement("li");
+    const round = h.round;
+    const label = h.result === "correct" ? "答对" : h.result === "wrong" ? "答错" : "未自评";
+    const caption = document.createElement("p");
+    caption.className = "t-caption";
+    caption.append("第 ", String(round), " 次 · ", label);
+    li.append(
+      caption,
+      Object.assign(document.createElement("p"), {
+        className: "mistake-history__val",
+        textContent: submittedText(question, h.value),
+      }),
+    );
+    ol.append(li);
+  }
   #renderNotesPanel(material) {
     const frag = document.createDocumentFragment();
     const unit = material.format === "PDF" ? "页" : "节";
     const drafts = getNoteDraftsForMaterial(material.id);
 
-    const summaryBar = document.createElement("div");
+    const first = material.notes[0];
+    const chapter = first && material.sections[first.sectionIndex]?.title.match(/^(\d+)\./)?.[1];
+    const scope =
+      chapter &&
+      material.notes.every((note) =>
+        material.sections[note.sectionIndex]?.title.startsWith(`${chapter}.`),
+      )
+        ? `第 ${chapter} 章`
+        : material.title;
+    const summaryBar = document.createElement("p");
     summaryBar.className = "notes-summary";
     summaryBar.append(
-      Object.assign(document.createElement("span"), {
-        className: "t-caption t-num",
-        textContent: `共 ${material.notes.length} 条笔记${drafts.length ? ` · ${drafts.length} 份草稿` : ""} · ${material.title}`,
-      }),
+      "共 ",
+      String(material.notes.length),
+      " 条笔记",
+      drafts.length ? ` · ${drafts.length} 份草稿` : "",
+      " ·",
+      " ",
+      scope,
     );
     frag.append(summaryBar);
 
+    this.#appendDrafts(frag, material, drafts);
+    if (material.notes.length) {
+      this.#appendSavedNotes(frag, material, unit);
+    } else {
+      this.#appendEmptyNotes(frag, material, unit, drafts);
+    }
+    this.#studyScroll.replaceChildren(frag);
+  }
+
+  #appendEmptyNotes(frag, material, unit, drafts) {
+    const empty = document.createElement("div");
+    empty.className = "study-empty";
+    const addBtn =
+      this.#studyScroll.querySelector(".notes-empty-actions .btn--primary") ??
+      document.createElement("button");
+    addBtn.type = "button";
+    addBtn.className = "btn btn--primary";
+    addBtn.setAttribute("aria-haspopup", "dialog");
+    addBtn.textContent = `记本${unit}笔记`;
+    addBtn.onclick = () => {
+      window.dispatchEvent(
+        new CustomEvent("pl:open-note-dialog", {
+          detail: {
+            materialId: material.id,
+            sectionIndex: material.selectedSectionIndex,
+            quote: "",
+            trigger: addBtn,
+          },
+        }),
+      );
+    };
+    const narrow = this.#isNarrow();
+    if (drafts.length) {
+      empty.append(
+        Object.assign(document.createElement("p"), {
+          className: "study-caption",
+          textContent: "草稿只在当前窗口保留，请在退出前保存。",
+        }),
+      );
+    } else {
+      const textHelp = narrow ? "回到教材后，选中原文即可添加批注。" : "选中教材文字即可添加批注。";
+      empty.append(
+        createIcon("pencil-line", { size: "xl" }),
+        Object.assign(document.createElement("p"), { textContent: "还没有读书笔记" }),
+        Object.assign(document.createElement("p"), {
+          className: "study-caption",
+          textContent: unit === "页" ? "可用「框选」摘录图片，或选中文字添加批注。" : textHelp,
+        }),
+      );
+    }
+    const actions = document.createElement("div");
+    actions.className = "notes-empty-actions";
+    actions.append(addBtn);
+    if (narrow) {
+      const back = document.createElement("button");
+      back.type = "button";
+      back.className = "btn btn--link";
+      back.textContent = "回到教材";
+      back.addEventListener("click", () => this.#drawerDialog.requestClose());
+      actions.append(back);
+    }
+    empty.append(actions);
+    frag.append(empty);
+  }
+
+  #appendSavedNotes(frag, material, unit) {
+    const list = document.createElement("ol");
+    list.className = "notes-list";
+    for (const note of material.notes) {
+      const li = document.createElement("li");
+      li.className = "note-row";
+
+      const head = document.createElement("div");
+      head.className = "note-row__head";
+      const location = sourceLabel(material, null, note.sectionIndex);
+      const kind = note.quote ? "原文批注" : `整${unit}笔记`;
+      head.append(
+        Object.assign(document.createElement("span"), {
+          className: "note-kind",
+          textContent: note.area ? "图片摘录" : kind,
+        }),
+        Object.assign(document.createElement("span"), {
+          className: "note-location",
+          textContent:
+            location === note.sectionTitle ? location : `${location} · ${note.sectionTitle}`,
+        }),
+      );
+
+      const acts = document.createElement("div");
+      acts.className = "note-row__actions";
+      const jumpBtn = document.createElement("button");
+      jumpBtn.type = "button";
+      jumpBtn.className = "btn btn--link btn--sm";
+      jumpBtn.textContent = "跳到原文";
+      jumpBtn.addEventListener("click", () =>
+        this.#locateQuoteInBook(material, note.sectionTitle, note.quote, null, note),
+      );
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "btn btn--link btn--sm";
+      editBtn.setAttribute("aria-haspopup", "dialog");
+      editBtn.textContent = "编辑";
+      editBtn.addEventListener("click", () => {
+        window.dispatchEvent(
+          new CustomEvent("pl:open-note-dialog", {
+            detail: {
+              materialId: material.id,
+              id: note.id,
+              sectionIndex: note.sectionIndex,
+              quote: note.quote,
+              area: note.area,
+              content: note.content,
+              trigger: editBtn,
+            },
+          }),
+        );
+      });
+      acts.append(jumpBtn, editBtn);
+      head.append(acts);
+      li.append(head);
+
+      if (note.area) {
+        this.#appendImageNote(li, material.sections[note.sectionIndex], note.area);
+      }
+      if (note.quote) {
+        li.append(
+          Object.assign(document.createElement("blockquote"), {
+            className: "note-row__quote",
+            textContent: note.quote,
+          }),
+        );
+      }
+      if (note.content) {
+        li.append(
+          Object.assign(document.createElement("p"), {
+            className: "note-row__content",
+            textContent: note.content,
+          }),
+        );
+      }
+      list.append(li);
+    }
+    frag.append(list);
+  }
+
+  #appendImageNote(li, section, area) {
+    const preview = document.createElement("div");
+    preview.className = "clip-frame";
+    preview.setAttribute("role", "img");
+    preview.setAttribute("aria-label", `第 ${section.lineNumber} 页图片摘录`);
+    const canvas = document.createElement("canvas");
+    canvas.className = "clip-image";
+    preview.append(canvas);
+    li.append(preview);
+    drawClip(canvas, section, area, this.#abort.signal)
+      .then(() => preview.style.setProperty("--_ratio", canvas.width / canvas.height))
+      .catch(() => {
+        if (preview.isConnected) {
+          preview.textContent = "图片摘录加载失败，请返回原页查看。";
+        }
+      });
+  }
+
+  #appendDrafts(frag, material, drafts) {
     // 1:1 会话笔记草稿列表
     if (drafts.length > 0) {
       const draftBox = document.createElement("fieldset");
@@ -2537,16 +2755,17 @@ class PlReaderView extends HTMLElement {
       for (const d of drafts) {
         const row = document.createElement("div");
         row.className = "note-drafts__row";
-        const sec = material.sections[d.sectionIndex];
+        const location = sourceLabel(material, null, d.sectionIndex);
         row.append(
           Object.assign(document.createElement("span"), {
             className: "note-drafts__text",
-            textContent: `${sec ? sec.title : `第 ${d.sectionIndex + 1} ${unit}`} · ${d.content || "未保存的修改"}`,
+            textContent: `${location} · ${d.content || "未保存的修改"}`,
           }),
         );
         const resumeBtn = document.createElement("button");
         resumeBtn.type = "button";
-        resumeBtn.className = "btn btn--link btn--xs";
+        resumeBtn.className = "btn btn--link btn--sm";
+        resumeBtn.setAttribute("aria-haspopup", "dialog");
         resumeBtn.textContent = "继续草稿";
         resumeBtn.addEventListener("click", () => {
           window.dispatchEvent(
@@ -2568,135 +2787,6 @@ class PlReaderView extends HTMLElement {
       }
       frag.append(draftBox);
     }
-
-    if (material.notes.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "state-box";
-      const addBtn = document.createElement("button");
-      addBtn.type = "button";
-      addBtn.className = "btn btn--primary btn--sm";
-      addBtn.textContent = `记本${unit}笔记`;
-      addBtn.addEventListener("click", () => {
-        window.dispatchEvent(
-          new CustomEvent("pl:open-note-dialog", {
-            detail: {
-              materialId: material.id,
-              sectionIndex: material.selectedSectionIndex,
-              quote: "",
-              trigger: addBtn,
-            },
-          }),
-        );
-      });
-      empty.append(
-        createIcon("pencil-line", { size: "xl", tone: "muted" }),
-        Object.assign(document.createElement("p"), { textContent: "还没有读书笔记" }),
-        Object.assign(document.createElement("p"), {
-          className: "t-caption",
-          textContent: unit === "页" ? "可用「框选」摘录图片，或选中文字添加批注。" : "选中教材文字即可添加批注。",
-        }),
-        addBtn,
-      );
-      frag.append(empty);
-      this.#studyScroll.replaceChildren(frag);
-      return;
-    }
-
-    const list = document.createElement("ol");
-    list.className = "notes-list";
-    for (const note of material.notes) {
-      const li = document.createElement("li");
-      li.className = "note-row";
-
-      const head = document.createElement("div");
-      head.className = "note-row__head";
-      head.append(
-        Object.assign(document.createElement("span"), {
-          textContent: `第 ${note.sectionIndex + 1} ${unit} · ${note.sectionTitle}`,
-        }),
-      );
-
-      const acts = document.createElement("div");
-      acts.className = "note-row__actions";
-      const jumpBtn = document.createElement("button");
-      jumpBtn.type = "button";
-      jumpBtn.className = "btn btn--link btn--xs";
-      jumpBtn.textContent = "跳到原文";
-      jumpBtn.addEventListener("click", () =>
-        this.#locateQuoteInBook(material, note.sectionTitle, note.quote),
-      );
-      const editBtn = document.createElement("button");
-      editBtn.type = "button";
-      editBtn.className = "btn btn--link btn--xs";
-      editBtn.textContent = "编辑";
-      editBtn.addEventListener("click", () => {
-        window.dispatchEvent(
-          new CustomEvent("pl:open-note-dialog", {
-            detail: {
-              materialId: material.id,
-              id: note.id,
-              sectionIndex: note.sectionIndex,
-              quote: note.quote,
-              area: note.area,
-              content: note.content,
-              trigger: editBtn,
-            },
-          }),
-        );
-      });
-      const delBtn = document.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "btn btn--tool btn--xs";
-      delBtn.setAttribute("aria-label", "删除此条笔记");
-      delBtn.append(createIcon("trash", { size: "xs" }));
-      delBtn.addEventListener("click", () => {
-        const removed = deleteNote(material.id, note.id);
-        if (removed) {
-          window.dispatchEvent(
-            new CustomEvent("pl:toast", {
-              detail: {
-                message: "已删除一条笔记",
-                tone: "neutral",
-                undoLabel: "撤销",
-                onUndo: () => restoreNote(material.id, removed),
-              },
-            }),
-          );
-        }
-      });
-      acts.append(jumpBtn, editBtn, delBtn);
-      head.append(acts);
-      li.append(head);
-
-      if (note.area) {
-        const pct = (v) => `${Math.round(v / 100)}%`;
-        li.append(
-          Object.assign(document.createElement("p"), {
-            className: "dialog-summary-box",
-            textContent: `图片摘录（横向 ${pct(note.area.left)}–${pct(note.area.right)}，纵向 ${pct(note.area.top)}–${pct(note.area.bottom)}）`,
-          }),
-        );
-      }
-      if (note.quote) {
-        li.append(
-          Object.assign(document.createElement("blockquote"), {
-            className: "note-row__quote",
-            textContent: note.quote,
-          }),
-        );
-      }
-      if (note.content) {
-        li.append(
-          Object.assign(document.createElement("p"), {
-            className: "note-row__content",
-            textContent: note.content,
-          }),
-        );
-      }
-      list.append(li);
-    }
-    frag.append(list);
-    this.#studyScroll.replaceChildren(frag);
   }
 }
 

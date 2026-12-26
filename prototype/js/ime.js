@@ -5,7 +5,7 @@
 export function attachImeEnterGuard(element, onSubmit, options = {}) {
   const { allowShiftNewline = false, signal } = options;
   let composing = false;
-  let lastCompositionEnd = 0;
+  let lastCompositionEnd = -Infinity;
 
   element.addEventListener(
     "compositionstart",
@@ -41,6 +41,7 @@ export function attachImeEnterGuard(element, onSubmit, options = {}) {
         event.keyCode === 229 ||
         withinCooldown
       ) {
+        event.preventDefault();
         return;
       }
       event.preventDefault();

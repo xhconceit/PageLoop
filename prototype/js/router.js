@@ -21,7 +21,7 @@ export function parseRoute(hash) {
     return {
       view: "reader",
       materialId: readerMatch[1],
-      panel: readerMatch[2] || "practice",
+      panel: readerMatch[2] || null,
     };
   }
   return { view: "library", materialId: null, panel: null };
@@ -63,8 +63,7 @@ export function createRouter(onRouteChange) {
       return;
     }
     const route = parseRoute(h);
-    const nextKey =
-      route.view === "reader" ? `reader:${route.materialId}` : route.view;
+    const nextKey = route.view === "reader" ? `reader:${route.materialId}` : route.view;
     onRouteChange(route, { isInitial, prevKey: currentKey, nextKey });
     currentKey = nextKey;
     initialized = true;

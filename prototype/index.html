@@ -7,17 +7,17 @@
     <title>资料库 · 循页 PageLoop</title>
     <link rel="icon" type="image/svg+xml" href="./assets/icons/favicon.svg" />
     <script>
-      (function () {
+      (() => {
         try {
-          var params = new URLSearchParams(window.location.search);
-          var q = params.get("theme");
-          var key = document.documentElement.dataset.themeKey || "pageloop-theme-v1";
-          var stored = window.localStorage.getItem(key);
-          var dark = q === "dark" ? true : q === "light" ? false : stored === "dark";
+          const params = new URLSearchParams(window.location.search);
+          const q = params.get("theme");
+          const key = document.documentElement.dataset.themeKey || "pageloop-theme-v1";
+          const stored = window.localStorage.getItem(key);
+          const dark = q === "dark" ? true : q === "light" ? false : stored === "dark";
           if (dark) {
             document.documentElement.classList.add("theme-dark");
           }
-        } catch (e) {}
+        } catch {}
       })();
     </script>
     <style>
@@ -30,6 +30,15 @@
     <link rel="stylesheet" href="./css/icons.css" />
     <link rel="stylesheet" href="./css/ui.css" />
     <link rel="stylesheet" href="./css/layout.css" />
+    <link rel="stylesheet" href="./css/reading.css" />
+    <link rel="stylesheet" href="./css/illustration.css" />
+    <link rel="stylesheet" href="./css/examples.css" />
+    <link rel="stylesheet" href="./css/import.css" />
+    <link rel="stylesheet" href="./css/catalog.css" />
+    <link rel="stylesheet" href="./css/study.css" />
+    <link rel="stylesheet" href="./css/reader-tools.css" />
+    <link rel="stylesheet" href="./css/surfaces.css" />
+    <link rel="stylesheet" href="./css/device-bounds.css" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">跳至主要内容</a>
@@ -64,6 +73,7 @@
                   href="#/library"
                   data-nav-back
                   aria-label="返回资料库首页"
+                  title="返回资料库"
                   hidden
                 >
                   <span data-icon-slot="chevron-left"></span>
@@ -129,7 +139,9 @@
         data-demo-fab
         data-edge="right"
         aria-label="原型演示控制与设备框切换（可拖拽贴边）"
+        aria-keyshortcuts="Alt+Shift+D"
         aria-controls="demo-controls-popover"
+        aria-expanded="false"
         data-icon-slot="sliders"
       ></button>
       <div
@@ -137,10 +149,10 @@
         popover="auto"
         class="popover-panel popover-panel--demo"
       >
-        <div class="demo-panel" role="region" aria-label="原型演示控制">
+        <section class="demo-panel" aria-label="原型演示控制">
           <div class="demo-section">
             <span class="demo-section__label">页面视图</span>
-            <div class="demo-segment" role="group" aria-label="页面视图切换">
+            <fieldset class="demo-segment" aria-label="页面视图切换">
               <button
                 type="button"
                 class="demo-segment__btn"
@@ -168,12 +180,12 @@
               >
                 组件示例
               </button>
-            </div>
+            </fieldset>
           </div>
 
           <div class="demo-section">
             <span class="demo-section__label">设备视口</span>
-            <div class="demo-grid" role="group" aria-label="设备视口切换">
+            <fieldset class="demo-grid" aria-label="设备视口切换">
               <button
                 type="button"
                 class="demo-tile"
@@ -214,12 +226,12 @@
                 <span data-icon-slot="smartphone"></span>
                 <span>手机</span>
               </button>
-            </div>
+            </fieldset>
           </div>
 
           <div class="demo-section">
             <span class="demo-section__label">界面状态</span>
-            <div class="demo-segment" role="group" aria-label="界面状态预览">
+            <fieldset class="demo-segment" aria-label="界面状态预览">
               <button
                 type="button"
                 class="demo-segment__btn"
@@ -244,12 +256,20 @@
               >
                 异常
               </button>
-            </div>
+            </fieldset>
+          </div>
+
+          <div class="demo-section">
+            <button type="button" class="btn btn--secondary btn--xs" data-action="demo-exit" hidden>退出预览，返回我的资料</button>
+            <fieldset class="demo-segment" aria-label="运行环境">
+              <button type="button" class="demo-segment__btn" data-action="set-platform" data-platform="desktop" aria-pressed="true">桌面版</button>
+              <button type="button" class="demo-segment__btn" data-action="set-platform" data-platform="web" title="Web 版收起演示按钮，按 Alt + Shift + D 重新打开" aria-pressed="false">Web 版</button>
+            </fieldset>
           </div>
 
           <div class="demo-section">
             <span class="demo-section__label">外观</span>
-            <div class="demo-segment" role="group" aria-label="浅色或深色外观">
+            <fieldset class="demo-segment" aria-label="浅色或深色外观">
               <button
                 type="button"
                 class="demo-segment__btn"
@@ -268,7 +288,7 @@
               >
                 深色
               </button>
-            </div>
+            </fieldset>
           </div>
 
           <div class="demo-actions">
@@ -287,7 +307,7 @@
               题库模板
             </button>
           </div>
-        </div>
+        </section>
       </div>
     </div>
 

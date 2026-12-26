@@ -34,17 +34,11 @@ function applyThemeClass(dark) {
 export function toggleTheme() {
   const nextDark = !isDarkTheme();
   const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (typeof document.startViewTransition === "function" && !prefersReduced) {
-    try {
-      document.startViewTransition(() => {
-        applyThemeClass(nextDark);
-      });
-      return nextDark;
-    } catch {
-      // 回退为直接切换
-    }
+  if (prefersReduced) {
+    applyThemeClass(nextDark);
+  } else {
+    document.startViewTransition(() => applyThemeClass(nextDark));
   }
-  applyThemeClass(nextDark);
   return nextDark;
 }
 

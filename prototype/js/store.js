@@ -1,6 +1,27 @@
+import { buildSnapshotSummary, createBackup, readBackupFile } from "./backup-zip.js";
+import {
+  validateLibrary,
+  validateMaterial,
+  validatePreviousGenerations,
+  validRange,
+} from "./library-data.js";
+import {
+  gradeObjectiveAnswer,
+  isSameQuiz,
+  parseCheckedJson,
+  parseQuizJson,
+  validAnswerValue,
+} from "./quiz.js";
+
+export { gradeObjectiveAnswer, isSameQuiz, parseQuizJson, readBackupFile };
+
+export const STORAGE_CONFLICT =
+  "其他窗口已修改资料库。已暂停写入，请先保留本窗口中未保存的内容，再重新打开应用。";
 const STORAGE_KEY = "pageloop-state-v2";
-const KEY_PREFIX = "pageloop-";
-const isPreviewMode = new URLSearchParams(window.location.search).get("preview") === "1";
+const params = new URLSearchParams(window.location.search);
+// 单独打开的 Web 版与正式版同为会话内学习，桌面演示库保持独立。
+let webPlatform = params.get("platform") === "web";
+const isPreviewMode = () => webPlatform || params.get("preview") === "1";
 
 function createSeedMaterials() {
   return [
@@ -46,7 +67,8 @@ function createSeedMaterials() {
             D: "每次收到新的数据包时",
           },
           answer: "B",
-          explanation: "路由器先查找与目的地址匹配的具体路由。找不到更具体的匹配时，才会使用默认路由。",
+          explanation:
+            "路由器先查找与目的地址匹配的具体路由。找不到更具体的匹配时，才会使用默认路由。",
         },
         {
           number: 2,
@@ -61,7 +83,8 @@ function createSeedMaterials() {
             D: "应按路由表顺序选择第一条匹配项",
           },
           answer: ["A", "C"],
-          explanation: "前缀越长，匹配的地址范围越小。三条路由中 /24 最具体，删去它后，/16 比 /8 更具体。",
+          explanation:
+            "前缀越长，匹配的地址范围越小。三条路由中 /24 最具体，删去它后，/16 比 /8 更具体。",
         },
         {
           number: 3,
@@ -87,7 +110,8 @@ function createSeedMaterials() {
           section: "1.2 最长前缀匹配",
           type: "essay",
           quote: "当目的地址同时匹配多条路由时，路由器优先选择前缀最长的那一条。",
-          prompt: "一台路由器有默认路由、/16 和 /24 三条路由。请分情况论述路由器如何选择转发路径，并解释为什么不能总是优先使用默认路由。",
+          prompt:
+            "一台路由器有默认路由、/16 和 /24 三条路由。请分情况论述路由器如何选择转发路径，并解释为什么不能总是优先使用默认路由。",
           referenceAnswer:
             "1. 目的地址同时匹配 /16 和 /24 时，选择前缀更长的 /24。\n2. 目的地址匹配 /16 但不匹配 /24 时，选择 /16。\n3. 两条具体路由都不匹配时，才使用默认路由。若总是优先使用默认路由，就会忽略指向具体目的网络的转发路径。",
         },
@@ -144,7 +168,8 @@ function createSeedMaterials() {
           sectionIndex: 1,
           sectionTitle: "1.2 最长前缀匹配",
           quote: "而不受路由表录入先后顺序的影响。",
-          content: "容易和防火墙 ACL 规则混淆：ACL 通常自上而下首条命中，而路由转发严格按最长前缀匹配。",
+          content:
+            "容易和防火墙 ACL 规则混淆：ACL 通常自上而下首条命中，而路由转发严格按最长前缀匹配。",
           area: null,
           updatedAt: "昨天 21:20",
         },
@@ -198,7 +223,8 @@ function createSeedMaterials() {
             D: "协商路由器之间的最长前缀规则",
           },
           answer: "B",
-          explanation: "三次握手使服务端能够确认客户端确实收到了 SYN+ACK，从而过滤延迟到达的旧 SYN。",
+          explanation:
+            "三次握手使服务端能够确认客户端确实收到了 SYN+ACK，从而过滤延迟到达的旧 SYN。",
         },
         {
           number: 2,
@@ -207,7 +233,10 @@ function createSeedMaterials() {
           quote: "接收方通过在 TCP 首部的窗口字段通告当前可用接收窗口 rwnd。",
           prompt: "TCP 流量控制依赖接收方通告的（1）字段，而拥塞控制由发送方维护（2）窗口。",
           labels: ["接收窗口", "拥塞窗口"],
-          answer: [["rwnd", "接收窗口"], ["cwnd", "拥塞窗口"]],
+          answer: [
+            ["rwnd", "接收窗口"],
+            ["cwnd", "拥塞窗口"],
+          ],
           referenceAnswer: "rwnd；cwnd",
           explanation: "发送方允许发送的数据量受 min(rwnd, cwnd) 共同约束。",
         },
@@ -217,7 +246,8 @@ function createSeedMaterials() {
           type: "short_answer",
           quote: "当达到慢开始门限 ssthresh 后进入拥塞避免阶段，改为线性加性增。",
           prompt: "请简述慢开始与拥塞避免阶段 cwnd 增长方式的区别。",
-          referenceAnswer: "慢开始阶段每个 RTT 内 cwnd 按指数规律翻倍增长；达到 ssthresh 后进入拥塞避免阶段，每个 RTT 仅线性增加 1 个 MSS。",
+          referenceAnswer:
+            "慢开始阶段每个 RTT 内 cwnd 按指数规律翻倍增长；达到 ssthresh 后进入拥塞避免阶段，每个 RTT 仅线性增加 1 个 MSS。",
         },
       ],
       answers: {
@@ -365,9 +395,9 @@ function createInitialPreviousGenerations() {
 function createDefaultState() {
   return {
     version: 2,
-    revision: 24,
-    nextMaterialId: 4,
-    generation: "gen-20261226-r24",
+    revision: 0,
+    nextMaterialId: 1,
+    generation: crypto.randomUUID(),
     materials: [],
     selectedMaterialId: null,
     readingFontSize: "md",
@@ -379,6 +409,8 @@ function createDefaultState() {
     librarySort: "recent",
     librarySortDir: -1,
     libraryQuery: "",
+    demoPreview: null,
+    loadError: null,
     simulatedError: false,
     recoveredBanner: null,
     lastSavedAt: "已自动保存",
@@ -386,92 +418,18 @@ function createDefaultState() {
     // 会话级内存态（不写入 localStorage）
     noteDrafts: {},
     backupState: { phase: "idle", summary: null, message: "" },
-    previousGenerations: createInitialPreviousGenerations(),
-    availableBytes: 42819485696,
-  };
-}
-
-function isPlainObject(value) {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-function sanitizeMaterial(raw) {
-  if (!isPlainObject(raw) || typeof raw.id !== "string" || typeof raw.title !== "string") {
-    return null;
-  }
-  if (!Array.isArray(raw.sections) || raw.sections.length === 0) {
-    return null;
-  }
-  const sections = raw.sections.filter(
-    (s) => isPlainObject(s) && typeof s.title === "string" && Array.isArray(s.paragraphs),
-  );
-  if (sections.length === 0) {
-    return null;
-  }
-  const rawIdx = typeof raw.selectedSectionIndex === "number" && Number.isFinite(raw.selectedSectionIndex)
-    ? Math.trunc(raw.selectedSectionIndex)
-    : 0;
-  const selectedSectionIndex = Math.max(0, Math.min(rawIdx, sections.length - 1));
-  const questions = Array.isArray(raw.questions)
-    ? raw.questions.filter((q) => isPlainObject(q) && typeof q.prompt === "string")
-    : [];
-  const answers = isPlainObject(raw.answers) ? raw.answers : {};
-  const highlights = Array.isArray(raw.highlights)
-    ? raw.highlights.filter(
-        (h) =>
-          isPlainObject(h) &&
-          typeof h.id === "string" &&
-          typeof h.quote === "string" &&
-          (h.style === "highlight" || h.style === "underline"),
-      )
-    : [];
-  const notes = Array.isArray(raw.notes)
-    ? raw.notes
-        .filter(
-          (n) =>
-            isPlainObject(n) &&
-            typeof n.id === "string" &&
-            typeof n.content === "string",
-        )
-        .map((n) => ({
-          ...n,
-          sectionIndex: Math.max(
-            0,
-            Math.min(
-              typeof n.sectionIndex === "number" && Number.isFinite(n.sectionIndex)
-                ? Math.trunc(n.sectionIndex)
-                : 0,
-              sections.length - 1,
-            ),
-          ),
-          sectionTitle: typeof n.sectionTitle === "string" ? n.sectionTitle : sections[0].title,
-          quote: typeof n.quote === "string" ? n.quote : "",
-          area: isPlainObject(n.area) ? n.area : null,
-          updatedAt: typeof n.updatedAt === "string" ? n.updatedAt : "",
-        }))
-    : [];
-
-  return {
-    id: raw.id,
-    title: raw.title,
-    fileName: typeof raw.fileName === "string" ? raw.fileName : `${raw.title}.txt`,
-    format: typeof raw.format === "string" ? raw.format : "TXT",
-    updatedAt: typeof raw.updatedAt === "number" && Number.isFinite(raw.updatedAt) ? raw.updatedAt : Date.now(),
-    selectedSectionIndex,
-    sections,
-    quizFileName: typeof raw.quizFileName === "string" ? raw.quizFileName : null,
-    questions,
-    answers,
-    highlights,
-    notes,
+    previousGenerations: [],
   };
 }
 
 function validateLoadedState(raw) {
-  if (!isPlainObject(raw) || !Array.isArray(raw.materials)) {
-    return null;
+  if (raw?.version !== 2) {
+    throw new Error("无法识别本地资料库版本。");
   }
-  const validMaterials = raw.materials.map(sanitizeMaterial).filter(Boolean);
+  validateLibrary(raw);
+  const generation = raw.generation ?? "gen-20261226-r24";
+  const previousGenerations = raw.previousGenerations ?? [];
+  validatePreviousGenerations(previousGenerations, generation);
   const validFilter = ["all", "needs_practice", "mastered"].includes(raw.libraryFilter)
     ? raw.libraryFilter
     : "all";
@@ -481,32 +439,21 @@ function validateLoadedState(raw) {
   const validFont = ["sm", "md", "lg", "xl"].includes(raw.readingFontSize)
     ? raw.readingFontSize
     : "md";
-  const validPdfMode = ["original", "fit", "text"].includes(raw.pdfMode)
-    ? raw.pdfMode
-    : "original";
-  const validPdfZoom = ["75%", "100%", "150%", "200%"].includes(raw.pdfZoom)
-    ? raw.pdfZoom
-    : "100%";
+  const validPdfMode = ["original", "fit", "text"].includes(raw.pdfMode) ? raw.pdfMode : "original";
+  const validPdfZoom = ["75%", "100%", "150%", "200%"].includes(raw.pdfZoom) ? raw.pdfZoom : "100%";
   const validPdfEffect = ["slide", "cover", "none"].includes(raw.pdfEffect)
     ? raw.pdfEffect
     : "slide";
   const validSortDir = raw.librarySortDir === 1 ? 1 : -1;
-  const selectedExists = validMaterials.some((m) => m.id === raw.selectedMaterialId);
-  const revision =
-    typeof raw.revision === "number" && Number.isFinite(raw.revision) && raw.revision >= 1
-      ? Math.trunc(raw.revision)
-      : 24;
-  const nextMaterialId =
-    typeof raw.nextMaterialId === "number" && Number.isFinite(raw.nextMaterialId)
-      ? Math.max(1, Math.trunc(raw.nextMaterialId))
-      : validMaterials.length + 1;
-
+  const selectedExists = raw.materials.some((m) => m.id === raw.selectedMaterialId);
   return {
     ...createDefaultState(),
-    revision,
-    nextMaterialId,
-    materials: validMaterials,
-    selectedMaterialId: selectedExists ? raw.selectedMaterialId : validMaterials[0]?.id || null,
+    generation,
+    previousGenerations,
+    revision: raw.revision,
+    nextMaterialId: raw.nextMaterialId,
+    materials: raw.materials,
+    selectedMaterialId: selectedExists ? raw.selectedMaterialId : raw.materials[0]?.id || null,
     readingFontSize: validFont,
     pdfMode: validPdfMode,
     pdfZoom: validPdfZoom,
@@ -519,26 +466,35 @@ function validateLoadedState(raw) {
   };
 }
 
+// 保存前核对最近一次读取的内容，避免旧窗口、旧库或陈旧的 pagehide 覆盖当前资料。
+let lastStored = null;
 function loadInitialState() {
-  if (isPreviewMode) {
+  if (isPreviewMode()) {
     return createDefaultState();
   }
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
+    lastStored = window.localStorage.getItem(STORAGE_KEY);
+    if (lastStored === null) {
       return createDefaultState();
     }
-    const parsed = JSON.parse(raw);
-    return validateLoadedState(parsed) || createDefaultState();
-  } catch {
-    return createDefaultState();
+    return validateLoadedState(parseCheckedJson(lastStored, "本地资料库"));
+  } catch (err) {
+    const message = `无法读取资料库。${err.message} 原始数据已保留，请检查后重试。`;
+    return {
+      ...createDefaultState(),
+      loadError: message,
+      simulatedError: true,
+      storageError: message,
+    };
   }
 }
 
 let state = loadInitialState();
 const listeners = new Set();
 let saveTimer = null;
-let backupTimer = null;
+let originalState = null;
+let parkedSession = null;
+let backupTask = null;
 
 function notify(meta = { reason: "state" }) {
   for (const listener of listeners) {
@@ -546,79 +502,144 @@ function notify(meta = { reason: "state" }) {
   }
 }
 
-function persistNow() {
-  if (isPreviewMode) {
-    return true;
+function writeLibrary(candidate, reset = false) {
+  if (isPreviewMode() || candidate.demoPreview) {
+    return;
   }
-  const payload = {
-    version: state.version,
-    revision: state.revision,
-    nextMaterialId: state.nextMaterialId,
-    materials: state.materials,
-    selectedMaterialId: state.selectedMaterialId,
-    readingFontSize: state.readingFontSize,
-    pdfMode: state.pdfMode,
-    pdfZoom: state.pdfZoom,
-    pdfEffect: state.pdfEffect,
-    pdfNight: state.pdfNight,
-    libraryFilter: state.libraryFilter,
-    librarySort: state.librarySort,
-    librarySortDir: state.librarySortDir,
-    libraryQuery: state.libraryQuery,
-  };
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    if (state.storageError) {
-      state = { ...state, storageError: null, lastSavedAt: "已自动保存" };
-      notify({ reason: "storage" });
-    }
-    return true;
-  } catch {
-    state = {
-      ...state,
-      storageError: "本地存储空间不足或处于受限模式，当前改动仅保留在内存中。",
-      lastSavedAt: "保存未完成",
-    };
-    notify({ reason: "storage" });
+  // 写入前先按启动时的规则验证，避免新数据使整个本地资料库无法重读。
+  validateLibrary(candidate);
+  validatePreviousGenerations(candidate.previousGenerations, candidate.generation);
+  const {
+    version,
+    generation,
+    previousGenerations,
+    revision,
+    nextMaterialId,
+    materials,
+    selectedMaterialId,
+    readingFontSize,
+    pdfMode,
+    pdfZoom,
+    pdfEffect,
+    pdfNight,
+    libraryFilter,
+    librarySort,
+    librarySortDir,
+    libraryQuery,
+  } = candidate;
+  const payload = JSON.stringify({
+    version,
+    generation,
+    previousGenerations,
+    revision,
+    nextMaterialId,
+    materials,
+    selectedMaterialId,
+    readingFontSize,
+    pdfMode,
+    pdfZoom,
+    pdfEffect,
+    pdfNight,
+    libraryFilter,
+    librarySort,
+    librarySortDir,
+    libraryQuery,
+  });
+  if (!reset && window.localStorage.getItem(STORAGE_KEY) !== lastStored) {
+    throw new Error(STORAGE_CONFLICT);
+  }
+  window.localStorage.setItem(STORAGE_KEY, payload);
+  lastStored = payload;
+}
+
+function saveError(err) {
+  return err instanceof DOMException
+    ? "本地存储空间不足或处于受限模式，当前改动仅保留在内存中。"
+    : err.message;
+}
+
+function persistNow() {
+  if (state.loadError) {
     return false;
   }
+  if (saveTimer === null && !state.storageError) {
+    return true;
+  }
+  window.clearTimeout(saveTimer);
+  saveTimer = null;
+  try {
+    writeLibrary(state);
+    state = { ...state, storageError: null, lastSavedAt: "已自动保存" };
+  } catch (err) {
+    state = { ...state, storageError: saveError(err), lastSavedAt: "保存未完成" };
+  }
+  notify({ reason: "storage" });
+  return !state.storageError;
 }
 
 function schedulePersist() {
-  if (saveTimer !== null) {
-    window.clearTimeout(saveTimer);
+  window.clearTimeout(saveTimer);
+  if (state.storageError) {
+    return;
   }
-  saveTimer = window.setTimeout(() => {
-    saveTimer = null;
-    persistNow();
-  }, 180);
+  state = { ...state, lastSavedAt: "正在保存…" };
+  saveTimer = window.setTimeout(persistNow, 180);
+}
+
+export function switchLibraryPlatform(platform) {
+  const nextWeb = platform === "web";
+  if (webPlatform === nextWeb) {
+    return "";
+  }
+  if (backupTask) {
+    return "请先完成或取消当前备份。";
+  }
+  if (!state.loadError && !persistNow()) {
+    return "当前改动尚未保存，请重试保存后再切换。";
+  }
+  // 两端的原资料库和演示数据成对暂存，只有桌面端可以读写本地资料库。
+  const previous = { state, originalState };
+  webPlatform = nextWeb;
+  state = parkedSession?.state ?? loadInitialState();
+  originalState = parkedSession?.originalState ?? null;
+  parkedSession = previous;
+  notify({ reason: "reset" });
+  return "";
+}
+
+function containsDrafts(library) {
+  if (Object.keys(library.noteDrafts).length > 0) {
+    return true;
+  }
+  return library.materials.some((m) => Object.values(m.answers || {}).some((r) => r?.retrying));
 }
 
 export function hasUnsavedDrafts() {
-  if (Object.keys(state.noteDrafts).length > 0) {
-    return true;
-  }
-  return state.materials.some((m) =>
-    Object.values(m.answers || {}).some((r) => r && r.retrying),
-  );
+  return containsDrafts(state);
 }
 
 window.addEventListener("beforeunload", (event) => {
-  if (hasUnsavedDrafts()) {
+  if (saveTimer !== null) {
+    persistNow();
+  }
+  if (
+    [state, originalState, parkedSession?.state, parkedSession?.originalState].some(
+      (library) => library && containsDrafts(library),
+    ) ||
+    (state.storageError && !state.loadError)
+  ) {
     event.preventDefault();
   }
 });
 
 window.addEventListener("pagehide", () => {
   if (saveTimer !== null) {
-    window.clearTimeout(saveTimer);
-    saveTimer = null;
+    persistNow();
   }
-  persistNow();
 });
 
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") {
+  if (document.visibilityState === "hidden" && saveTimer !== null) {
     persistNow();
   }
 });
@@ -631,10 +652,21 @@ function formatNowLabel() {
 }
 
 function updateState(updater, options = { persist: true, reason: "state" }) {
+  if (state.loadError && options.persist) {
+    return;
+  }
+  const previous = state;
   state = updater(state);
+  if (previous === state) {
+    return;
+  }
   if (options.persist) {
-    state = { ...state, lastSavedAt: "已自动保存" };
-    schedulePersist();
+    if (state.materials !== previous.materials && state.revision === previous.revision) {
+      state = { ...state, revision: previous.revision + 1 };
+    }
+    if (!state.demoPreview && !isPreviewMode()) {
+      schedulePersist();
+    }
   }
   notify({ reason: options.reason || "state" });
 }
@@ -649,6 +681,11 @@ export function subscribe(listener) {
 }
 
 export function retryPersist() {
+  if (state.loadError) {
+    state = loadInitialState();
+    notify({ reason: "reset" });
+    return !state.loadError;
+  }
   return persistNow();
 }
 
@@ -658,28 +695,14 @@ export function getMaterialById(id) {
 
 export function getPracticeSummary(material) {
   const total = material.questions.length;
-  let completed = 0;
-  let mastered = 0;
-  let mistakes = 0;
-  let hasDraft = false;
-
-  for (const q of material.questions) {
-    const rec = material.answers[q.number];
-    if (!rec) {
-      continue;
-    }
-    if (rec.submitted !== null && rec.submitted !== undefined) {
-      completed += 1;
-      if (rec.result === "correct") {
-        mastered += 1;
-      } else if (rec.result === "wrong") {
-        mistakes += 1;
-      }
-    }
-    if (rec.retrying || (rec.submitted === null && hasNonEmptyDraft(rec.draft))) {
-      hasDraft = true;
-    }
-  }
+  const records = Object.values(material.answers);
+  const submitted = records.filter((record) => record.submitted != null);
+  const completed = submitted.length;
+  const mastered = submitted.filter((record) => record.result === "correct").length;
+  const mistakes = submitted.filter((record) => record.result === "wrong").length;
+  const hasDraft = records.some(
+    (record) => record.retrying || (record.submitted === null && hasNonEmptyDraft(record.draft)),
+  );
 
   const ratio = total > 0 ? Math.round((mastered / total) * 100) : 0;
   const finished = total > 0 && mastered === total && !hasDraft;
@@ -732,14 +755,24 @@ export function setLibraryControls(patch) {
 }
 
 export function selectMaterial(id) {
-  updateState((prev) => ({ ...prev, selectedMaterialId: id }), { persist: true, reason: "library-select" });
+  updateState((prev) => ({ ...prev, selectedMaterialId: id }), {
+    persist: true,
+    reason: "library-select",
+  });
 }
 
 export function touchMaterial(id) {
+  const current = getMaterialById(id);
+  if (!current) {
+    return;
+  }
   updateState((prev) => ({
     ...prev,
     selectedMaterialId: id,
-    materials: prev.materials.map((m) => (m.id === id ? { ...m, updatedAt: Date.now() } : m)),
+    materials: [
+      { ...current, updatedAt: Date.now() },
+      ...prev.materials.filter((m) => m.id !== id),
+    ],
   }));
 }
 
@@ -747,7 +780,10 @@ export function setReadingFontSize(size) {
   if (!["sm", "md", "lg", "xl"].includes(size)) {
     return;
   }
-  updateState((prev) => ({ ...prev, readingFontSize: size }), { persist: true, reason: "reading-font" });
+  updateState((prev) => ({ ...prev, readingFontSize: size }), {
+    persist: true,
+    reason: "reading-font",
+  });
 }
 
 export function setPdfDisplay(patch) {
@@ -755,54 +791,85 @@ export function setPdfDisplay(patch) {
 }
 
 export function setSectionIndex(materialId, index) {
+  const material = getMaterialById(materialId);
+  if (!material || !Number.isInteger(index)) {
+    return;
+  }
+  const clamped = Math.max(0, Math.min(index, material.sections.length - 1));
+  if (material.selectedSectionIndex === clamped) {
+    return;
+  }
   updateState(
     (prev) => ({
       ...prev,
-      materials: prev.materials.map((m) => {
-        if (m.id !== materialId) {
-          return m;
-        }
-        const clamped = Math.max(0, Math.min(index, m.sections.length - 1));
-        return { ...m, selectedSectionIndex: clamped, updatedAt: Date.now() };
-      }),
+      materials: prev.materials.map((m) =>
+        m.id === materialId
+          ? { ...m, selectedSectionIndex: clamped, readingPosition: null, updatedAt: Date.now() }
+          : m,
+      ),
     }),
     { persist: true, reason: "section" },
   );
 }
 
-export function addAnnotation(materialId, sectionIndex, quote, style) {
-  const cleanQuote = quote.trim();
-  if (!cleanQuote) {
-    return false;
+export function setReadingPosition(id, sectionIndex, x, y) {
+  const material = getMaterialById(id);
+  if (
+    !material ||
+    material.selectedSectionIndex !== sectionIndex ||
+    !Number.isFinite(x) ||
+    !Number.isFinite(y)
+  ) {
+    return;
   }
-  let added = true;
+  const ratio = (value) => Math.round(Math.max(0, Math.min(1, value)) * 1000000) / 1000000;
+  const pos = { x: ratio(x), y: ratio(y) };
+  if (
+    (material.readingPosition?.x ?? 0) === pos.x &&
+    (material.readingPosition?.y ?? 0) === pos.y
+  ) {
+    return;
+  }
   updateState(
     (prev) => ({
       ...prev,
-      materials: prev.materials.map((m) => {
-        if (m.id !== materialId) {
-          return m;
-        }
-        const existsIndex = m.highlights.findIndex(
-          (h) => h.sectionIndex === sectionIndex && h.quote === cleanQuote && h.style === style,
-        );
-        if (existsIndex >= 0) {
-          added = false;
-          return { ...m, highlights: m.highlights.filter((_, idx) => idx !== existsIndex) };
-        }
-        return {
-          ...m,
-          highlights: [
-            ...m.highlights.filter((h) => !(h.sectionIndex === sectionIndex && h.quote === cleanQuote)),
-            {
-              id: `hl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              sectionIndex,
-              quote: cleanQuote,
-              style,
-            },
-          ],
-        };
-      }),
+      materials: prev.materials.map((m) =>
+        m.id === id ? { ...m, readingPosition: pos.x || pos.y ? pos : null } : m,
+      ),
+    }),
+    { persist: true, reason: "reading-position" },
+  );
+}
+
+export function addAnnotation(materialId, sectionIndex, quote, style, range = null) {
+  const material = getMaterialById(materialId);
+  const cleanQuote = quote.trim();
+  if (!material || !cleanQuote || (range && !validRange(material.sections[sectionIndex], range))) {
+    return false;
+  }
+  const same = (mark) =>
+    mark.sectionIndex === sectionIndex &&
+    mark.quote === cleanQuote &&
+    (!mark.range ||
+      (range &&
+        ["startParagraph", "endParagraph", "startOffset", "endOffset"].every(
+          (key) => mark.range[key] === range[key],
+        )));
+  const added = !material.highlights.some((mark) => same(mark) && mark.style === style);
+  const highlights = material.highlights.filter((mark) => !same(mark) || mark.style !== style);
+  if (added) {
+    highlights.push({
+      id: `hl-${crypto.randomUUID()}`,
+      sectionIndex,
+      quote: cleanQuote,
+      style,
+      range,
+    });
+  }
+  updateState(
+    (prev) => ({
+      ...prev,
+      materials: prev.materials.map((m) => (m.id === materialId ? { ...m, highlights } : m)),
     }),
     { persist: true, reason: "annotation" },
   );
@@ -814,7 +881,14 @@ export function makeNoteDraftKey(materialId, sectionIndex, quote = "", area = nu
   return `${materialId}::${sectionIndex}::${areaKey || quote.trim()}`;
 }
 
-export function setNoteDraft({ materialId, sectionIndex, quote = "", area = null, noteId = null, content }) {
+export function setNoteDraft({
+  materialId,
+  sectionIndex,
+  quote = "",
+  area = null,
+  noteId = null,
+  content,
+}) {
   const key = makeNoteDraftKey(materialId, sectionIndex, quote, area);
   updateState(
     (prev) => {
@@ -840,8 +914,13 @@ export function saveNote(materialId, noteData) {
   if (!content && !hasArea) {
     return null;
   }
-  const noteId = noteData.id || `note-${Date.now()}`;
-  const draftKey = makeNoteDraftKey(materialId, noteData.sectionIndex, noteData.quote || "", noteData.area || null);
+  const noteId = noteData.id || `note-${crypto.randomUUID()}`;
+  const draftKey = makeNoteDraftKey(
+    materialId,
+    noteData.sectionIndex,
+    noteData.quote || "",
+    noteData.area || null,
+  );
   updateState(
     (prev) => {
       const nextDrafts = { ...prev.noteDrafts };
@@ -913,6 +992,10 @@ export function restoreNote(materialId, note) {
 }
 
 export function updateDraft(materialId, questionNumber, draft) {
+  const question = getMaterialById(materialId)?.questions[questionNumber - 1];
+  if (!question || !validAnswerValue(question, draft, true)) {
+    return;
+  }
   updateState(
     (prev) => ({
       ...prev,
@@ -942,35 +1025,15 @@ export function updateDraft(materialId, questionNumber, draft) {
   );
 }
 
-export function gradeObjectiveAnswer(question, value) {
-  if (question.type === "single_choice") {
-    return { correct: value === question.answer, blankResults: null };
-  }
-  if (question.type === "multiple_choice") {
-    const expected = [...(question.answer || [])].sort();
-    const actual = [...(Array.isArray(value) ? value : [])].sort();
-    const correct =
-      expected.length === actual.length && expected.every((v, idx) => v === actual[idx]);
-    return { correct, blankResults: null };
-  }
-  if (question.type === "fill_blank") {
-    const inputs = Array.isArray(value) ? value : [];
-    const blankResults = (question.answer || []).map((expected, idx) => {
-      const actual = String(inputs[idx] || "").trim().toLowerCase();
-      if (Array.isArray(expected)) {
-        return expected.some((candidate) => candidate.trim().toLowerCase() === actual);
-      }
-      return String(expected).trim().toLowerCase() === actual;
-    });
-    return { correct: blankResults.length > 0 && blankResults.every(Boolean), blankResults };
-  }
-  return { correct: null, blankResults: null };
-}
-
 export function submitQuestion(materialId, questionNumber, value) {
   const mat = getMaterialById(materialId);
   const question = mat?.questions.find((q) => q.number === questionNumber);
-  if (!question) {
+  const previous = mat?.answers[questionNumber];
+  if (
+    !question ||
+    (previous?.submitted != null && !previous.retrying) ||
+    !validAnswerValue(question, value)
+  ) {
     return null;
   }
 
@@ -999,11 +1062,20 @@ export function submitQuestion(materialId, questionNumber, value) {
           lockedBlanks: null,
           history: [],
         };
-        const round = (existing.history?.length || 0) + 1;
+        // 只有再次提交时才归档上一轮，沿用本地记录的倒序存储格式。
+        const history = existing.history ?? [];
         const nextHistory =
-          result === "pending_eval"
-            ? existing.history || []
-            : [{ round, value, result, time: formatNowLabel() }, ...(existing.history || [])].slice(0, 8);
+          existing.submitted === null
+            ? history
+            : [
+                {
+                  round: (history[0]?.round || 0) + 1,
+                  value: existing.submitted,
+                  result: existing.result,
+                  time: formatNowLabel(),
+                },
+                ...history,
+              ];
         return {
           ...m,
           updatedAt: Date.now(),
@@ -1045,11 +1117,6 @@ export function selfEvaluateQuestion(materialId, questionNumber, result) {
         if (!existing) {
           return m;
         }
-        const round = (existing.history?.length || 0) + 1;
-        const nextHistory = [
-          { round, value: existing.submitted, result, time: formatNowLabel() },
-          ...(existing.history || []),
-        ].slice(0, 8);
         return {
           ...m,
           updatedAt: Date.now(),
@@ -1059,7 +1126,6 @@ export function selfEvaluateQuestion(materialId, questionNumber, result) {
               ...existing,
               result,
               retrying: false,
-              history: nextHistory,
             },
           },
         };
@@ -1134,126 +1200,215 @@ export function cancelRetryQuestion(materialId, questionNumber) {
   );
 }
 
-export function buildSnapshotSummary(materials = state.materials, revision = state.revision) {
-  const objectCount = materials.reduce((acc, m) => acc + (m.quizFileName ? 2 : 1), 0);
-  const rawBytes = JSON.stringify(materials).length * 2 + objectCount * 1024;
-  return {
-    createdAt: new Date().toISOString(),
-    sourceRevision: revision,
-    materialCount: materials.length,
-    objectCount,
-    totalBytes: rawBytes,
-  };
+function setBackupState(phase, summary = null, message = "") {
+  updateState((prev) => ({ ...prev, backupState: { phase, summary, message } }), {
+    persist: false,
+    reason: "backup",
+  });
 }
 
-export function startBackupPrepare() {
-  if (backupTimer) {
-    window.clearTimeout(backupTimer);
-    backupTimer = null;
+export async function startBackupPrepare(directory) {
+  if (backupTask) {
+    return;
   }
-  const summary = buildSnapshotSummary();
-  updateState(
-    (prev) => ({
-      ...prev,
-      backupState: { phase: "validating", summary, message: "" },
-    }),
-    { persist: false, reason: "backup" },
-  );
-  backupTimer = window.setTimeout(() => {
-    backupTimer = null;
-    updateState(
-      (prev) => ({
-        ...prev,
-        backupState: { phase: "review", summary, message: "" },
-      }),
-      { persist: false, reason: "backup" },
-    );
-  }, 600);
+  if (!persistNow()) {
+    setBackupState("failed", null, "请先完成学习记录保存，再备份资料库。");
+    return;
+  }
+  // 任务对象同时标识当前操作。取消、重置或切换资料库后，旧回调不能再发布。
+  const task = { directory };
+  backupTask = task;
+  setBackupState("validating");
+  try {
+    const { file, summary } = await createBackup(state);
+    if (backupTask !== task) {
+      return;
+    }
+    task.file = file;
+    if (directory) {
+      summary.fileName = `PageLoop-${crypto.randomUUID()}.zip`;
+    }
+    setBackupState("review", summary);
+  } catch (err) {
+    if (backupTask !== task) {
+      return;
+    }
+    backupTask = null;
+    setBackupState("failed", null, `无法生成原型备份。${err.message}`);
+  }
 }
 
-export function publishBackupSnapshot() {
-  const snapshot = {
-    app: "PageLoop-Prototype",
-    version: 1,
-    exportedAt: new Date().toISOString(),
+async function writeBackupFile(task, name) {
+  const { file, directory } = task;
+  const target = await directory.getFileHandle(name, { create: true });
+  if (backupTask !== task) {
+    return;
+  }
+  const stream = await target.createWritable();
+  try {
+    await stream.write(file);
+    if (backupTask !== task) {
+      await stream.abort();
+      return;
+    }
+    await stream.close();
+  } catch (error) {
+    await stream.abort().catch(() => {});
+    throw error;
+  }
+  const written = await target.getFile();
+  if (written.size !== file.size) {
+    throw new Error("备份文件大小不一致");
+  }
+  const bytes = new Uint8Array(await written.arrayBuffer());
+  const original = new Uint8Array(await file.arrayBuffer());
+  if (!bytes.every((value, index) => value === original[index])) {
+    throw new Error("备份文件内容不一致");
+  }
+  await readBackupFile(written);
+}
+
+export async function publishBackupSnapshot() {
+  if (!backupTask?.file || state.backupState.phase !== "review") {
+    return;
+  }
+  const task = backupTask;
+  const { file, directory } = task;
+  const { summary } = state.backupState;
+  if (directory) {
+    setBackupState("publishing", summary);
+    try {
+      await writeBackupFile(task, summary.fileName);
+      if (backupTask === task) {
+        setBackupState("complete", summary, "备份已导出到所选文件夹。");
+      }
+    } catch {
+      if (backupTask === task) {
+        setBackupState("failed", summary, "无法写入或核对备份。请检查文件夹权限和可用空间后重试。");
+      }
+    } finally {
+      if (backupTask === task) {
+        backupTask = null;
+      }
+    }
+    return;
+  }
+  backupTask = null;
+  downloadBackup(file, summary);
+}
+
+function downloadBackup(file, summary) {
+  const link = document.createElement("a");
+  let url;
+  try {
+    url = URL.createObjectURL(file);
+    link.href = url;
+    link.download = `PageLoop-Prototype-${crypto.randomUUID()}.zip`;
+    document.body.append(link);
+    link.click();
+    setBackupState("complete", summary);
+  } catch {
+    setBackupState("failed", summary, "无法发起下载，请检查浏览器的下载权限后重试。");
+  } finally {
+    link.remove();
+    if (url) {
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  }
+}
+
+export function cancelBackupTask() {
+  backupTask = null;
+  setBackupState("idle");
+}
+
+export function commitRecoverySwitch(target, expected, confirmEmpty) {
+  if (
+    state.loadError ||
+    state.storageError ||
+    state.simulatedError ||
+    backupTask ||
+    Object.keys(state.noteDrafts).length
+  ) {
+    throw new Error("请先处理保存错误、未确认的笔记或备份任务。");
+  }
+  if (
+    state.generation !== expected.generation ||
+    state.revision !== expected.revision ||
+    state.nextMaterialId !== expected.nextMaterialId
+  ) {
+    throw new Error("当前资料库已更改，请重新预检。");
+  }
+  validateLibrary(target);
+  if (target.materials.length === 0 && !confirmEmpty) {
+    throw new Error("请先确认切换到空库。");
+  }
+  if (!persistNow()) {
+    throw new Error("学习记录未保存，请先重试保存。");
+  }
+  const createdAt = new Date().toISOString();
+  const previous = {
+    ...buildSnapshotSummary(state.materials, state.revision, createdAt),
+    generation: state.generation,
     revision: state.revision,
     nextMaterialId: state.nextMaterialId,
     materials: state.materials,
   };
-  const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `PageLoop-备份快照-${new Date().toISOString().slice(0, 10)}.json`;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  const summary = state.backupState.summary || buildSnapshotSummary();
-  updateState(
-    (prev) => ({
-      ...prev,
-      backupState: { phase: "complete", summary, message: "" },
-    }),
-    { persist: false, reason: "backup" },
-  );
-}
-
-export function cancelBackupTask() {
-  if (backupTimer) {
-    window.clearTimeout(backupTimer);
-    backupTimer = null;
+  const candidate = {
+    ...state,
+    previousGenerations: [previous, ...state.previousGenerations],
+    generation: crypto.randomUUID(),
+    revision: 0,
+    nextMaterialId: Math.max(state.nextMaterialId, target.nextMaterialId),
+    materials: target.materials,
+    selectedMaterialId: target.materials[0]?.id ?? null,
+    libraryFilter: "all",
+    libraryQuery: "",
+    backupState: { phase: "idle", summary: null, message: "" },
+    recoveredBanner: null,
+    noteDrafts: {},
+  };
+  // 同一存储键中原子替换活动库和回退点。配额不足时不更新内存中的当前库。
+  try {
+    writeLibrary(candidate);
+  } catch (err) {
+    throw new Error(
+      err instanceof DOMException
+        ? "浏览器空间不足或存储受限，请释放空间后重新预检。"
+        : err.message,
+    );
   }
-  updateState(
-    (prev) => ({
-      ...prev,
-      backupState: { phase: "idle", summary: null, message: "" },
-    }),
-    { persist: false, reason: "backup" },
-  );
+  state = candidate;
+  notify({ reason: "recovery" });
 }
 
-export function commitRecoverySwitch({ kind, materials, revision, nextMaterialId }) {
-  const sanitized = Array.isArray(materials) ? materials.map(sanitizeMaterial).filter(Boolean) : [];
-  updateState(
-    (prev) => ({
-      ...prev,
-      previousGenerations: [
-        {
-          generation: prev.generation,
-          revision: prev.revision,
-          materialCount: prev.materials.length,
-          nextMaterialId: prev.nextMaterialId,
-          objectCount: prev.materials.reduce((acc, m) => acc + (m.quizFileName ? 2 : 1), 0),
-          totalBytes: JSON.stringify(prev.materials).length * 2,
-          createdAt: new Date().toISOString(),
-          materials: prev.materials,
-        },
-        ...prev.previousGenerations,
-      ].slice(0, 4),
-      generation: `gen-${Date.now().toString(36)}`,
-      revision: typeof revision === "number" ? revision : prev.revision + 1,
-      nextMaterialId: typeof nextMaterialId === "number" ? nextMaterialId : sanitized.length + 1,
-      materials: sanitized,
-      selectedMaterialId: sanitized[0]?.id || null,
-      simulatedError: false,
-      noteDrafts: {},
-      recoveredBanner: kind === "rollback" ? "rollback" : "restore",
-    }),
-    { persist: true, reason: "recovery" },
-  );
+export function verifyRecovery(kind) {
+  if (state.demoPreview || isPreviewMode()) {
+    validateLibrary(state);
+  } else {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw !== lastStored) {
+      throw new Error("资料库已更改，请重新检查。");
+    }
+    state = validateLoadedState(parseCheckedJson(raw, "本地资料库"));
+  }
+  state = { ...state, recoveredBanner: kind };
+  notify({ reason: "storage" });
 }
 
 export function clearRecoveredBanner() {
-  updateState((prev) => ({ ...prev, recoveredBanner: null }), { persist: false, reason: "storage" });
+  updateState((prev) => ({ ...prev, recoveredBanner: null }), {
+    persist: false,
+    reason: "storage",
+  });
 }
 
 export function parseTextbookText(rawText, fallbackTitle) {
   const lines = rawText
     .replace(/\r\n/g, "\n")
     .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
+    .map((line, index) => ({ line: line.trim(), number: index + 1 }))
+    .filter(({ line }) => line);
   if (lines.length === 0) {
     return null;
   }
@@ -1263,20 +1418,33 @@ export function parseTextbookText(rawText, fallbackTitle) {
   let current = null;
 
   for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
+    const { line, number } = lines[i];
     if (i === 0 && !headingPattern.test(line) && line.length <= 40) {
       title = fallbackTitle || line;
       continue;
     }
     if (headingPattern.test(line)) {
-      current = { id: `sec-${sections.length + 1}`, title: line, paragraphs: [] };
+      current = {
+        id: `sec-${sections.length + 1}`,
+        title: line,
+        paragraphs: [],
+        lineNumber: number,
+        lines: [],
+      };
       sections.push(current);
     } else {
       if (!current) {
-        current = { id: "sec-1", title: "1.1 正文节选", paragraphs: [] };
+        current = {
+          id: "sec-1",
+          title: "1.1 正文节选",
+          paragraphs: [],
+          lineNumber: number,
+          lines: [],
+        };
         sections.push(current);
       }
       current.paragraphs.push(line);
+      current.lines.push(number);
     }
   }
 
@@ -1284,96 +1452,90 @@ export function parseTextbookText(rawText, fallbackTitle) {
   if (validSections.length === 0) {
     return {
       title: title || "未命名教材",
-      sections: [{ id: "sec-1", title: "1.1 教材正文", paragraphs: lines }],
+      sections: [
+        {
+          id: "sec-1",
+          title: "1.1 教材正文",
+          paragraphs: lines.map((item) => item.line),
+          lineNumber: lines[0].number,
+          lines: lines.map((item) => item.number),
+        },
+      ],
     };
   }
   return { title: title || "未命名教材", sections: validSections };
 }
 
-export function parseQuizJson(rawJson) {
-  if (!rawJson || !rawJson.trim()) {
-    return { questions: [], error: null };
-  }
-  try {
-    const parsed = JSON.parse(rawJson);
-    const list = Array.isArray(parsed) ? parsed : parsed?.questions;
-    if (!Array.isArray(list) || list.length === 0) {
-      return { questions: [], error: "题库 JSON 需包含非空的 questions 数组。" };
-    }
-    const questions = list.map((item, idx) => {
-      if (!item || typeof item.prompt !== "string" || !item.prompt.trim()) {
-        throw new Error(`第 ${idx + 1} 题缺少题干（prompt）。`);
-      }
-      const type = item.type || "short_answer";
-      return {
-        number: idx + 1,
-        section: typeof item.section === "string" && item.section.trim() ? item.section.trim() : "独立练习",
-        type,
-        quote: typeof item.quote === "string" ? item.quote.trim() : "",
-        prompt: item.prompt.trim(),
-        options: item.options || null,
-        labels: item.labels || null,
-        answer: item.answer ?? null,
-        referenceAnswer: item.referenceAnswer || "",
-        explanation: item.explanation || "",
-      };
-    });
-    return { questions, error: null };
-  } catch (err) {
-    return { questions: [], error: err instanceof Error ? err.message : "题库 JSON 格式无效。" };
-  }
-}
-
-export function importMaterial({ title, fileName, format, rawText, quizFileName, rawQuizJson, reuseBook, reuseQuiz }) {
+function readTextbook({ title, fileName, format, rawText, reuseBook, sections: suppliedSections }) {
   let sections;
   let bookTitle = title.trim();
   let finalFileName = fileName;
   let finalFormat = format || "TXT";
 
   if (reuseBook) {
-    sections = reuseBook.sections.map((s) => ({ ...s, paragraphs: [...s.paragraphs] }));
+    sections = structuredClone(reuseBook.sections);
     bookTitle = bookTitle || reuseBook.title;
     finalFileName = reuseBook.fileName;
     finalFormat = reuseBook.format;
+  } else if (suppliedSections?.length) {
+    sections = structuredClone(suppliedSections);
+    bookTitle ||= fileName?.replace(/\.[^.]+$/, "") || sections[0].title;
   } else {
     const parsedBook = parseTextbookText(rawText, bookTitle);
     if (!parsedBook) {
-      return { error: "教材正文不能为空。" };
+      throw new Error("教材正文不能为空。");
     }
     sections = parsedBook.sections;
     bookTitle = bookTitle || parsedBook.title;
     finalFileName = finalFileName || `${bookTitle}.txt`;
   }
 
+  return { title: bookTitle, fileName: finalFileName, format: finalFormat, sections };
+}
+
+function readQuiz({ reuseQuiz, quizFileName, rawQuizJson }) {
   let questions = [];
   let finalQuizFileName = null;
   if (reuseQuiz) {
     questions = reuseQuiz.questions.map((q) => ({ ...q }));
     finalQuizFileName = reuseQuiz.quizFileName;
-  } else {
-    const parsedQuiz = parseQuizJson(rawQuizJson);
+  } else if (quizFileName || rawQuizJson) {
+    const parsedQuiz = parseQuizJson(rawQuizJson, quizFileName);
     if (parsedQuiz.error) {
-      return { error: parsedQuiz.error };
+      throw new Error(parsedQuiz.error);
     }
     questions = parsedQuiz.questions;
     finalQuizFileName = questions.length ? quizFileName || "配套题库.json" : null;
   }
 
-  const id = `mat-${Date.now()}`;
-  const material = {
-    id,
-    title: bookTitle,
-    fileName: finalFileName,
-    format: finalFormat,
-    updatedAt: Date.now(),
-    selectedSectionIndex: 0,
-    sections,
-    quizFileName: finalQuizFileName,
-    questions,
-    answers: {},
-    highlights: [],
-    notes: [],
-  };
+  return { questions, quizFileName: finalQuizFileName };
+}
+
+export function importMaterial(input) {
+  if (state.loadError || state.simulatedError) {
+    return { error: "请先重新打开资料库。" };
+  }
+  if (state.materials.length >= 2048 || !Number.isSafeInteger(state.nextMaterialId + 1)) {
+    return { error: "当前资料库已达到容量限制。" };
+  }
+  const id = `book-${state.nextMaterialId}`;
+  let material;
+  try {
+    material = {
+      id,
+      ...readTextbook(input),
+      ...(input.bookTitle ? { bookTitle: input.bookTitle } : {}),
+      ...readQuiz(input),
+      updatedAt: Date.now(),
+      selectedSectionIndex: 0,
+      answers: {},
+      highlights: [],
+      notes: [],
+    };
+    validateMaterial(material);
+  } catch (err) {
+    return { error: err.message };
+  }
 
   updateState((prev) => ({
     ...prev,
@@ -1383,6 +1545,8 @@ export function importMaterial({ title, fileName, format, rawText, quizFileName,
     selectedMaterialId: id,
     libraryFilter: "all",
     libraryQuery: "",
+    librarySort: "recent",
+    librarySortDir: -1,
     simulatedError: false,
   }));
 
@@ -1398,15 +1562,26 @@ export function removeMaterial(materialId) {
       ...prev,
       revision: prev.revision + 1,
       materials: remaining,
+      noteDrafts: Object.fromEntries(
+        Object.entries(prev.noteDrafts).filter(([, draft]) => draft.materialId !== materialId),
+      ),
       selectedMaterialId: nextSelected,
     };
   });
 }
 
 export function replaceQuiz(materialId, { quizFileName, rawQuizJson }) {
-  const parsed = parseQuizJson(rawQuizJson);
+  const parsed = parseQuizJson(rawQuizJson, quizFileName);
   if (parsed.error) {
     return { error: parsed.error };
+  }
+  const current = getMaterialById(materialId);
+  if (!current) {
+    return { error: "原教材已移除，请重新选择。" };
+  }
+  const same = isSameQuiz(current, parsed.questions);
+  if (same && current.quizFileName === quizFileName) {
+    return { count: parsed.questions.length, error: null };
   }
   updateState((prev) => ({
     ...prev,
@@ -1417,7 +1592,7 @@ export function replaceQuiz(materialId, { quizFileName, rawQuizJson }) {
             ...m,
             quizFileName: quizFileName || "配套题库.json",
             questions: parsed.questions,
-            answers: {},
+            answers: same ? m.answers : {},
             updatedAt: Date.now(),
           }
         : m,
@@ -1426,51 +1601,70 @@ export function replaceQuiz(materialId, { quizFileName, rawQuizJson }) {
   return { count: parsed.questions.length, error: null };
 }
 
+function startDemoPreview(mode) {
+  if (!originalState) {
+    if (!state.loadError && !persistNow()) {
+      return false;
+    }
+    originalState = state;
+    if (state.backupState.phase !== "idle") {
+      originalState = { ...state, backupState: { phase: "idle", summary: null, message: "" } };
+    }
+  }
+  backupTask = null;
+  const materials = mode === "seeded" ? createSeedMaterials() : [];
+  state = {
+    ...createDefaultState(),
+    demoPreview: mode,
+    simulatedError: mode === "error",
+    previousGenerations: mode === "seeded" ? createInitialPreviousGenerations() : [],
+    materials,
+    selectedMaterialId: materials[0]?.id ?? null,
+  };
+  notify({ reason: "state" });
+  return true;
+}
+
+export function exitDemoPreview() {
+  if (!originalState) {
+    return;
+  }
+  backupTask = null;
+  state = originalState;
+  originalState = null;
+  notify({ reason: "reset" });
+}
+
 export function setSimulatedError(flag) {
-  updateState((prev) => ({ ...prev, simulatedError: Boolean(flag) }), { persist: false, reason: "error" });
+  if (flag) {
+    return startDemoPreview("error");
+  }
+  if (state.demoPreview === "error") {
+    exitDemoPreview();
+  }
+  return true;
 }
 
 export function loadSeedDemoData() {
-  const seeds = createSeedMaterials();
-  updateState((prev) => ({
-    ...prev,
-    materials: seeds,
-    selectedMaterialId: seeds[0].id,
-    libraryFilter: "all",
-    libraryQuery: "",
-    simulatedError: false,
-    recoveredBanner: null,
-  }));
+  return startDemoPreview("seeded");
 }
 
 export function setEmptyDemoState() {
-  updateState((prev) => ({
-    ...prev,
-    materials: [],
-    selectedMaterialId: null,
-    simulatedError: false,
-    recoveredBanner: null,
-  }));
+  return startDemoPreview("empty");
 }
 
 export function resetDemoData() {
-  if (!isPreviewMode) {
-    try {
-      const keysToRemove = [];
-      for (let i = 0; i < window.localStorage.length; i += 1) {
-        const key = window.localStorage.key(i);
-        if (key && key.startsWith(KEY_PREFIX)) {
-          keysToRemove.push(key);
-        }
-      }
-      for (const key of keysToRemove) {
-        window.localStorage.removeItem(key);
-      }
-    } catch {
-      // 忽略存储受限异常
-    }
+  const clean = createDefaultState();
+  try {
+    writeLibrary(clean, true);
+  } catch {
+    return false;
   }
-  state = createDefaultState();
-  persistNow();
+  window.clearTimeout(saveTimer);
+  saveTimer = null;
+  backupTask = null;
+  originalState = null;
+  state = clean;
   notify({ reason: "reset" });
+  return true;
 }

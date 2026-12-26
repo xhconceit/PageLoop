@@ -1,0 +1,36 @@
+@layer layout {
+  [data-framed] :is(.dialog, .drawer-dialog),
+  [data-framed] :is(.dialog, .drawer-dialog)::backdrop {
+    inset: var(--_screen-top) var(--_screen-right) var(--_screen-bottom) var(--_screen-left);
+  }
+
+  [data-framed] .dialog {
+    max-width: calc(var(--_screen-width) - var(--space-8));
+    max-height: calc(var(--_screen-height) - var(--space-8));
+    margin: auto;
+  }
+
+  [data-framed] .drawer-dialog {
+    max-width: var(--_screen-width);
+    height: var(--_screen-height);
+    max-height: var(--_screen-height);
+    margin: 0 0 0 auto;
+  }
+
+  [data-framed] .device-stage .popover-panel {
+    position-area: none;
+    position-anchor: auto;
+    position-try-fallbacks: none;
+    inset: var(--_pop-top) auto auto var(--_pop-left);
+    margin: 0;
+    max-width: calc(var(--_screen-width) - var(--space-4));
+    max-height: calc(var(--_screen-height) - var(--space-4));
+    overflow-y: auto;
+  }
+
+  [data-framed] .toast-region {
+    inset-block-start: calc(var(--_screen-top) + var(--header-height) + var(--space-3));
+    inset-inline-end: calc(var(--_screen-right) + var(--space-4));
+    max-width: calc(var(--_screen-width) - var(--space-8));
+  }
+}

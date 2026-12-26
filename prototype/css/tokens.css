@@ -1,10 +1,19 @@
 /*
  * PageLoop Design Tokens（唯一业务消费源）
  * 标准断点契约表（@media / @container 直接使用下方固定像素，禁止 @media 内写 var()）：
- *   --bp-sm: 640px         （表单与操作栏横排分界）
+ *   练习面板容器: 256px / 352px / 400px / 480px / 760px
+ *   --bp-reader-compact: 320px （阅读工具栏图标收纳）
+ *   --bp-footer: 384px     （原项目阅读页脚 @sm）
+ *   --bp-modal: 407px      （441px 扣除两侧各 16px 外距、1px 边框）
+ *   --bp-xs: 441px         （导入表单横排和资料库列数）
+ *   --bp-empty: 512px      （资料库空态横排，原项目 @lg）
+ *   --bp-art: 576px        （空态插图最小档，原项目 @xl）
+ *   --bp-sm: 640px         （操作栏横排）
  *   --bp-md-header: 768px  （顶栏与组件示例目录折叠分界）
  *   --bp-md: 960px         （桌面端双栏阅读/练习分界）
- *   --bp-lg: 1200px        （宽屏容器留白分界）
+ *   --bp-lg: 1024px        （宽屏阅读与插图）
+ *   --bp-xl: 1280px        （大屏阅读与插图）
+ *   --bp-2xl: 1536px       （超宽屏留白）
  */
 
 @layer tokens {
@@ -19,6 +28,7 @@
     --color-bg-stage: var(--neutral-200);
     --color-bg-hover: var(--neutral-100);
     --color-bg-pressed: var(--neutral-200);
+    --color-bg-choice-hover: var(--neutral-150);
     --color-bg-selected: var(--vermilion-100);
     --color-bg-accent-soft: var(--vermilion-100);
     --color-bg-control: var(--neutral-0);
@@ -30,16 +40,24 @@
     --color-bg-strong: var(--vermilion-700);
     --color-bg-strong-hover: var(--vermilion-800);
     --color-bg-strong-pressed: var(--vermilion-900);
-    --color-bg-strong-disabled: color-mix(in srgb, var(--vermilion-700) var(--opacity-45), var(--neutral-0));
+    --color-bg-strong-disabled: color-mix(
+      in srgb,
+      var(--color-bg-strong) var(--opacity-45),
+      var(--color-bg-canvas)
+    );
     --color-fg-on-strong: var(--neutral-0);
-    --color-fg-on-strong-disabled: color-mix(in srgb, var(--neutral-0) var(--opacity-80), var(--vermilion-700));
+    --color-fg-on-strong-disabled: color-mix(
+      in srgb,
+      var(--color-fg-on-strong) var(--opacity-45),
+      var(--color-bg-canvas)
+    );
     --color-bg-row-selected: var(--vermilion-100);
 
     --color-bg-ink: var(--neutral-900);
     --color-bg-ink-hover: var(--neutral-800);
     --color-bg-ink-pressed: var(--neutral-700);
     --color-fg-on-ink: var(--neutral-0);
-    --color-border-ink: var(--neutral-900);
+    --color-border-ink: transparent;
 
     /* 前景文字与图标语义色 */
     --color-fg-primary: var(--neutral-900);
@@ -47,10 +65,42 @@
     --color-fg-muted: var(--neutral-500);
     --color-fg-disabled: var(--neutral-500);
     --color-fg-accent: var(--vermilion-700);
-    --color-cover-ink-dark: var(--neutral-900);
+    --color-fg-reading-link: var(--color-fg-accent);
+    --color-bg-segment-track: color-mix(
+      in oklab,
+      var(--color-fg-secondary) var(--opacity-15),
+      transparent
+    );
+    --color-bg-segment-active: var(--color-bg-control);
+    --color-bg-group: color-mix(in oklab, var(--color-bg-surface) var(--opacity-60), transparent);
+    --color-bg-feedback: color-mix(in oklab, currentColor var(--opacity-10), transparent);
+    --color-bg-pager: color-mix(
+      in oklab,
+      var(--color-border-default) var(--opacity-65),
+      transparent
+    );
+    --color-bg-study-rail: color-mix(
+      in oklab,
+      var(--color-bg-surface) var(--opacity-65),
+      transparent
+    );
+    --color-border-choice: color-mix(
+      in oklab,
+      var(--color-fg-secondary) var(--opacity-75),
+      transparent
+    );
+    --color-fg-cover: var(--neutral-900);
+    --color-bg-paper: var(--neutral-0);
+    --color-fg-paper: var(--neutral-900);
+    --color-fg-paper-meta: var(--neutral-600);
+    --color-bg-paper-inverted: var(--neutral-900);
+    --color-fg-paper-inverted: var(--neutral-100);
+    --color-fg-paper-meta-inverted: var(--neutral-400);
 
     /* 边框与焦点语义色 */
     --color-border-default: var(--neutral-200);
+    --color-border-control: var(--neutral-500);
+    --color-border-control-hover: var(--neutral-700);
     --color-border-strong: var(--neutral-300);
     --color-border-subtle: var(--neutral-150);
     --color-border-disabled: var(--neutral-200);
@@ -67,8 +117,10 @@
     --color-success-solid-hover: var(--sage-600);
     --color-success-solid-pressed: var(--sage-900);
     --color-success-solid-fg: var(--neutral-0);
+    --color-success-solid-fg-pressed: var(--neutral-0);
 
     --color-error-fg: var(--red-700);
+    --color-bg-error-soft: color-mix(in srgb, var(--color-error-fg) var(--opacity-10), transparent);
     --color-error-bg: var(--red-50);
     --color-error-border: var(--red-200);
 
@@ -87,19 +139,24 @@
 
     /* 遮罩与阴影透明度 */
     --color-scrim: color-mix(in srgb, var(--neutral-900) var(--opacity-24), transparent);
-    --color-shadow-xs: color-mix(in srgb, var(--neutral-900) var(--opacity-6), transparent);
-    --color-shadow-sm: color-mix(in srgb, var(--neutral-900) var(--opacity-10), transparent);
-    --color-shadow-md: color-mix(in srgb, var(--neutral-900) var(--opacity-16), transparent);
+    --color-shadow-xs: var(--neutral-900-a6);
+    --color-shadow-sm: var(--neutral-900-a10);
+    --color-shadow-md: var(--neutral-900-a16);
 
     /* 排版字体族与数字特性 */
-    --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --font-display: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", STSong, SimSun, Georgia, serif;
-    --font-serif: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", STSong, SimSun, Georgia, serif;
+    --font-sans:
+      "Noto Sans SC", "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont,
+      "Segoe UI", sans-serif;
+    --font-display:
+      "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", STSong, SimSun, Georgia, serif;
+    --font-serif:
+      "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     --font-numeric: tabular-nums;
 
-    /* 字号档位（整数 px 与复刻源项目流式展示字阶 clamp()） */
-    --text-xxs: 12px;
+    /* 流式标题按应用内屏宽度缩放，设备预览和全宽使用相同字阶。 */
+    /* theme.css 的辅助字阶等于 23px 的一半。 */
+    --text-xxs: calc(23px / 2);
     --text-xs: 13px;
     --text-sm: 14px;
     --text-md: 16px;
@@ -107,12 +164,15 @@
     --text-xl: 20px;
     --text-2xl: 24px;
     --text-3xl: 26px;
-    --text-4xl: clamp(26px, 2.5vw, 34px);
-    --text-5xl: clamp(29px, 2.8vw, 39px);
+    --text-4xl: clamp(26px, 2.5cqi, 34px);
+    --text-5xl: clamp(29px, 2.8cqi, 39px);
 
     /* 行高（无单位） */
+    --leading-none: 1;
     --leading-tight: 1.3;
     --leading-snug: 1.4;
+    --leading-caption: var(--leading-snug);
+    --leading-control: 1.5;
     --leading-normal: 1.55;
     --leading-loose: 1.75;
 
@@ -120,17 +180,25 @@
     --weight-regular: 400;
     --weight-medium: 500;
     --weight-semibold: 600;
-    --tracking-tight: -0.01em;
+    --weight-bold: 700;
+    --tracking-caption: normal;
+    --tracking-reading: 0.025em;
+    --tracking-tight: -0.025em;
     --tracking-display: 0.015em;
     --underline-offset: 2px;
 
     /* 容器与阅读宽度 */
-    --container-reading: 65ch;
+    --container-reading: 672px;
+    --dialog-prompt-height: 288px;
+    --dialog-excerpt-height: 96px;
     --container-dialog-sm: 448px;
-    --container-dialog-md: 540px;
+    --container-dialog-md: 512px;
+    --control-label-width: 68px;
+    --control-row-gap: 17px;
     --container-recovery: 672px;
     --container-content: 1140px;
     --container-examples: 1152px;
+    --empty-art-xs: 160px;
     --empty-art-sm: 186px;
     --empty-art-md: 224px;
     --empty-art-lg: 264px;
@@ -169,16 +237,49 @@
 
     /* 控件与图标尺寸（整数 px） */
     --control-h-xs: 28px;
-    --control-h-sm: 32px;
-    --control-h-md: 36px;
+    --control-h-sm: 30px;
+    --control-h-md: 34px;
+    --control-h-field: 35px;
+    --control-h-practice-menu: var(--space-8);
+    --control-radius-field: var(--radius-md);
+    --control-h-circle: 32px;
+    --control-padding-xs: 10px;
+    --control-padding-md: 14px;
+    --control-padding-choice: 9px;
+    --control-radio-inset: 3px;
+    --control-gap: 6px;
+    --control-gap-xs: 5px;
+    --control-progress-sm: 38px;
+    --control-progress-md: 110px;
+    --control-track-sm: 3px;
+    --control-track-md: 6px;
+    --container-heading-inset: 22px;
+    --container-empty-start: 26px;
+    --container-empty-end: 56px;
+    --macos-controls-inset: 72px;
+    --container-header-side: 140px;
+    --container-header-title: 540px;
+    --container-header-side-sm: 232px;
+    --container-header-side-md: 288px;
     --control-h-lg: 40px;
     --header-height: 44px;
-    --rail-width: 48px;
+    --rail-width: 46px;
+    --control-rail: 36px;
+    --control-choice: 42px;
+    --control-toolbar: 50px;
+    --control-practice: 44px;
+    --container-study: 720px;
+    --container-study-inset: 18px;
+    --container-reading-inset: 28px;
+    --container-reading-wide: 36px;
+    --control-prompt-gap: 15px;
+    --control-action-gap: 19px;
+    --control-tool-gap: 2px;
     --icon-xs: 14px;
     --icon-sm: 16px;
     --icon-md: 18px;
     --icon-lg: 20px;
-    --icon-xl: 28px;
+    --icon-xl: 24px;
 
     /* 圆角档位（同心圆角） */
     --radius-xs: 4px;
@@ -194,18 +295,86 @@
     --focus-ring-width: 2px;
     --focus-ring-offset: 2px;
 
-    /* 阴影、模糊与层级 */
-    --shadow-xs: 0 2px 8px var(--color-shadow-xs);
-    --shadow-sm: 0 4px 12px var(--color-shadow-sm);
-    --shadow-md: 0 8px 24px var(--color-shadow-sm);
-    --shadow-lg: 0 16px 48px var(--color-shadow-md);
-    --blur-sm: 4px;
+    /* 阴影与层级 */
+    --alpha-field-disabled: 1;
+    --alpha-disabled: var(--opacity-45);
+    --shadow-xs: 0 2px 9px var(--color-shadow-xs);
+    --shadow-sm: 0 3px 12px var(--color-shadow-xs);
+    --shadow-md: 0 7px 24px var(--color-shadow-sm);
+    --shadow-segment-elevated: var(--shadow-md);
+    --color-cover-edge: color-mix(in oklab, var(--color-bg-ink) var(--opacity-25), transparent);
+    --color-cover-spine: color-mix(in oklab, var(--color-bg-ink) var(--opacity-35), transparent);
+    --color-cover-glint: color-mix(
+      in oklab,
+      var(--color-fg-on-strong) var(--opacity-10),
+      transparent
+    );
+    --color-cover-mini: color-mix(in oklab, var(--color-bg-ink) var(--opacity-15), transparent);
+    --color-cover-mini-edge: color-mix(
+      in oklab,
+      var(--color-fg-on-strong) var(--opacity-15),
+      transparent
+    );
+    --color-cover-outline: color-mix(
+      in oklab,
+      var(--color-fg-primary) var(--opacity-15),
+      transparent
+    );
+    --color-border-catalog: color-mix(
+      in oklab,
+      var(--color-border-control) var(--opacity-70),
+      transparent
+    );
+    --color-reading-source: color-mix(
+      in oklab,
+      var(--color-fg-accent) var(--opacity-25),
+      transparent
+    );
+    --color-reading-selection: color-mix(
+      in oklab,
+      var(--color-fg-accent) var(--opacity-18),
+      transparent
+    );
+    --color-bg-answer-hover: color-mix(
+      in oklab,
+      var(--color-border-default) var(--opacity-50),
+      transparent
+    );
+    --color-focus-entry: color-mix(in oklab, var(--color-fg-accent) var(--opacity-14), transparent);
+    --color-answer-success-hover: color-mix(
+      in oklab,
+      var(--color-success-fg) calc(100% - var(--opacity-10)),
+      transparent
+    );
+    --color-pdf-saved: color-mix(in oklab, var(--color-fg-accent) var(--opacity-65), transparent);
+    --color-pdf-located: color-mix(in oklab, var(--color-fg-accent) var(--opacity-20), transparent);
+    --color-pdf-selection: color-mix(
+      in oklab,
+      var(--color-fg-accent) var(--opacity-30),
+      transparent
+    );
+    --color-pdf-area: color-mix(in oklab, var(--color-fg-accent) var(--opacity-15), transparent);
+    --color-pdf-highlight: color-mix(in oklab, var(--amber-200) var(--opacity-55), transparent);
+    --shadow-field-error: 0 0 0 3px
+      color-mix(in oklab, var(--color-error-fg) var(--opacity-14), transparent);
+    --color-choice-disabled: var(--neutral-500);
+    --color-text-mark: color-mix(in oklab, var(--amber-200) var(--opacity-65), transparent);
+    --shadow-choice: 0 3px 12px
+      color-mix(in oklab, var(--color-fg-accent) var(--opacity-7), transparent);
+    --shadow-field-focus: 0 0 0 3px var(--color-focus-entry);
+    --shadow-xl: 0 15px 64px var(--color-shadow-md);
+    --shadow-lg: 0 15px 50px var(--color-shadow-md);
     --z-floating: 20;
     --z-toast: 40;
     --z-skip: 50;
 
     /* 动效时长（ms）与缓动（1:1 继承源项目主题曲线） */
     --duration-fast: 120ms;
+    --duration-page-turn: 160ms;
+    --duration-page-swipe-min: 150ms;
+    --duration-page-swipe-max: 270ms;
+    --duration-page-return-min: 145ms;
+    --duration-page-return-max: 260ms;
     --duration-control: 170ms;
     --duration-layout: 210ms;
     --duration-spring: 420ms;
@@ -236,12 +405,18 @@
       1.0028,
       1
     );
-    --scale-popup-from: 0.97;
+    --scale-popup-from: 0.95;
   }
 
   /* 深色主题：100% 对称覆写全部直接绑定色阶或独立透明度的语义颜色，零尺寸变动 */
   :root.theme-dark {
     color-scheme: dark;
+    --alpha-field-disabled: var(--opacity-60);
+    --shadow-segment-elevated: none;
+    /* 正式版 field-styles.ts 为深色单行输入框单独指定 h-8.25 与 rounded-sm。 */
+    --control-h-field: 33px;
+    --control-h-practice-menu: var(--control-h-field);
+    --control-radius-field: var(--radius-sm);
 
     /* 界面背景语义色（外框最深 → 画布次深 → 面板略亮 → 浮层更亮） */
     --color-bg-canvas: var(--neutral-900);
@@ -251,6 +426,7 @@
     --color-bg-stage: var(--neutral-950);
     --color-bg-hover: var(--neutral-800);
     --color-bg-pressed: var(--neutral-750);
+    --color-bg-choice-hover: var(--neutral-800);
     --color-bg-selected: var(--vermilion-950);
     --color-bg-accent-soft: var(--neutral-850);
     --color-bg-control: var(--neutral-800);
@@ -262,13 +438,25 @@
     --color-bg-strong: var(--vermilion-600);
     --color-bg-strong-hover: var(--vermilion-700);
     --color-bg-strong-pressed: var(--vermilion-800);
-    --color-bg-strong-disabled: color-mix(in srgb, var(--vermilion-600) var(--opacity-45), var(--neutral-850));
+    --color-bg-strong-disabled: color-mix(
+      in srgb,
+      var(--color-bg-strong) var(--opacity-45),
+      var(--color-bg-canvas)
+    );
     --color-fg-on-strong: var(--neutral-0);
-    --color-fg-on-strong-disabled: color-mix(in srgb, var(--neutral-0) var(--opacity-60), var(--neutral-850));
-    --color-bg-row-selected: color-mix(in srgb, var(--vermilion-400) var(--opacity-15), transparent);
+    --color-fg-on-strong-disabled: color-mix(
+      in srgb,
+      var(--color-fg-on-strong) var(--opacity-45),
+      var(--color-bg-canvas)
+    );
+    --color-bg-row-selected: color-mix(
+      in srgb,
+      var(--vermilion-400) var(--opacity-15),
+      transparent
+    );
 
     --color-bg-ink: var(--neutral-800);
-    --color-bg-ink-hover: var(--neutral-750);
+    --color-bg-ink-hover: var(--neutral-700);
     --color-bg-ink-pressed: var(--neutral-700);
     --color-fg-on-ink: var(--neutral-200);
     --color-border-ink: var(--neutral-700);
@@ -279,10 +467,38 @@
     --color-fg-muted: var(--neutral-400);
     --color-fg-disabled: var(--neutral-500);
     --color-fg-accent: var(--vermilion-400);
-    --color-cover-ink-dark: var(--neutral-900);
+    --color-bg-group: color-mix(in oklab, var(--color-bg-surface) var(--opacity-60), transparent);
+    --color-bg-feedback: color-mix(in oklab, currentColor var(--opacity-10), transparent);
+    --color-bg-pager: color-mix(
+      in oklab,
+      var(--color-border-default) var(--opacity-65),
+      transparent
+    );
+    --color-bg-study-rail: color-mix(
+      in oklab,
+      var(--color-bg-surface) var(--opacity-65),
+      transparent
+    );
+    --color-border-choice: color-mix(
+      in oklab,
+      var(--color-fg-secondary) var(--opacity-75),
+      transparent
+    );
+    --color-fg-reading-link: var(--color-fg-secondary);
+    --color-bg-segment-track: var(--color-bg-surface);
+    --color-bg-segment-active: var(--color-border-default);
+    --color-fg-cover: var(--neutral-900);
+    --color-bg-paper: var(--neutral-0);
+    --color-fg-paper: var(--neutral-900);
+    --color-fg-paper-meta: var(--neutral-600);
+    --color-bg-paper-inverted: var(--neutral-900);
+    --color-fg-paper-inverted: var(--neutral-100);
+    --color-fg-paper-meta-inverted: var(--neutral-400);
 
     /* 边框与焦点语义色 */
     --color-border-default: var(--neutral-700);
+    --color-border-control: var(--neutral-400);
+    --color-border-control-hover: var(--neutral-200);
     --color-border-strong: var(--neutral-600);
     --color-border-subtle: var(--neutral-800);
     --color-border-disabled: var(--neutral-750);
@@ -299,8 +515,10 @@
     --color-success-solid-hover: var(--sage-200);
     --color-success-solid-pressed: var(--sage-600);
     --color-success-solid-fg: var(--neutral-900);
+    --color-success-solid-fg-pressed: var(--neutral-0);
 
     --color-error-fg: var(--red-400);
+    --color-bg-error-soft: color-mix(in srgb, var(--color-error-fg) var(--opacity-10), transparent);
     --color-error-bg: var(--red-950);
     --color-error-border: var(--red-700);
 
@@ -315,12 +533,90 @@
     --color-warning-border: var(--amber-700);
 
     --color-highlight-bg: var(--amber-900);
+    --color-cover-edge: color-mix(in oklab, var(--color-bg-ink) var(--opacity-25), transparent);
+    --color-cover-spine: color-mix(in oklab, var(--color-bg-ink) var(--opacity-35), transparent);
+    --color-cover-glint: color-mix(
+      in oklab,
+      var(--color-fg-on-strong) var(--opacity-10),
+      transparent
+    );
+    --color-cover-mini: color-mix(in oklab, var(--color-bg-ink) var(--opacity-15), transparent);
+    --color-cover-mini-edge: color-mix(
+      in oklab,
+      var(--color-fg-on-strong) var(--opacity-15),
+      transparent
+    );
+    --color-cover-outline: color-mix(
+      in oklab,
+      var(--color-fg-primary) var(--opacity-15),
+      transparent
+    );
+    --color-border-catalog: color-mix(
+      in oklab,
+      var(--color-border-control) var(--opacity-70),
+      transparent
+    );
+    --color-reading-source: color-mix(
+      in oklab,
+      var(--color-fg-accent) var(--opacity-25),
+      transparent
+    );
+    --color-reading-selection: color-mix(
+      in oklab,
+      var(--color-fg-accent) var(--opacity-18),
+      transparent
+    );
+    --color-bg-answer-hover: color-mix(
+      in oklab,
+      var(--color-border-default) var(--opacity-50),
+      transparent
+    );
+    --color-focus-entry: color-mix(in oklab, var(--color-fg-accent) var(--opacity-14), transparent);
+    --color-answer-success-hover: color-mix(
+      in oklab,
+      var(--color-success-fg) calc(100% - var(--opacity-10)),
+      transparent
+    );
+    --color-pdf-saved: color-mix(in oklab, var(--color-fg-accent) var(--opacity-65), transparent);
+    --color-pdf-located: color-mix(in oklab, var(--color-fg-accent) var(--opacity-20), transparent);
+    --color-pdf-selection: color-mix(
+      in oklab,
+      var(--color-fg-accent) var(--opacity-30),
+      transparent
+    );
+    --color-pdf-area: color-mix(in oklab, var(--color-fg-accent) var(--opacity-15), transparent);
+    --color-pdf-highlight: color-mix(in oklab, var(--amber-200) var(--opacity-55), transparent);
+    --color-choice-disabled: var(--neutral-500);
+    --color-text-mark: var(--amber-900);
     --color-highlight-fg: var(--neutral-200);
 
     /* 遮罩与阴影透明度 */
     --color-scrim: color-mix(in srgb, var(--neutral-950) var(--opacity-65), transparent);
-    --color-shadow-xs: color-mix(in srgb, var(--neutral-950) var(--opacity-24), transparent);
-    --color-shadow-sm: color-mix(in srgb, var(--neutral-950) var(--opacity-32), transparent);
-    --color-shadow-md: color-mix(in srgb, var(--neutral-950) var(--opacity-48), transparent);
+    --color-shadow-xs: var(--neutral-900-a6);
+    --color-shadow-sm: var(--neutral-900-a10);
+    --color-shadow-md: var(--neutral-900-a16);
+  }
+
+  /* Web 与正式版共用控件边框。桌面演示与增强对比度偏好保留醒目的边界。 */
+  @media (prefers-contrast: no-preference) {
+    :root[data-platform="web"] {
+      --color-border-control: var(--color-border-default);
+      --color-border-control-hover: var(--color-fg-secondary);
+    }
+  }
+
+  /* 让所有控件的时长在减少动态效果时归零，包括与 JS 翻页共享的变量。 */
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --duration-fast: 0ms;
+      --duration-page-turn: 0ms;
+      --duration-page-swipe-min: 0ms;
+      --duration-page-swipe-max: 0ms;
+      --duration-page-return-min: 0ms;
+      --duration-page-return-max: 0ms;
+      --duration-control: 0ms;
+      --duration-layout: 0ms;
+      --duration-spring: 0ms;
+    }
   }
 }
