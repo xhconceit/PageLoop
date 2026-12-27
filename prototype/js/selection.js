@@ -59,6 +59,11 @@ function renderChoices(field, menu, choose) {
     item.tabIndex = -1;
     item.textContent = option.label;
     item.disabled = option.matches(":disabled");
+    viewport.append(item);
+    if (item.disabled) {
+      continue;
+    }
+    items.push(item);
     item.addEventListener("pointermove", (event) => {
       if (event.pointerType === "mouse") {
         item.focus({ preventScroll: true });
@@ -79,10 +84,6 @@ function renderChoices(field, menu, choose) {
         choose(option);
       }
     });
-    viewport.append(item);
-    if (!item.disabled) {
-      items.push(item);
-    }
   }
   if (!viewport.childElementCount) {
     viewport.textContent = "暂无其他选项";

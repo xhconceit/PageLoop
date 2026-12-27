@@ -12,6 +12,7 @@
  *   --bp-md-header: 768px  （顶栏与组件示例目录折叠分界）
  *   --bp-md: 960px         （桌面端双栏阅读/练习分界）
  *   --bp-lg: 1024px        （宽屏阅读与插图）
+ *   题库制作帮助: 1152px 侧栏布局，容器宽度不足 384px 时字段分行，高度不足 352px 时合并标题栏
  *   --bp-xl: 1280px        （大屏阅读与插图）
  *   --bp-2xl: 1536px       （超宽屏留白）
  */
@@ -194,8 +195,6 @@
     --dialog-excerpt-height: 96px;
     --container-dialog-sm: 448px;
     --container-dialog-md: 512px;
-    --control-label-width: 68px;
-    --control-row-gap: 17px;
     --container-recovery: 672px;
     --container-content: 1140px;
     --container-examples: 1152px;

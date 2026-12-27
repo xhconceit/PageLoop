@@ -1,10 +1,12 @@
 import { buildSnapshotSummary, createBackup, readBackupFile } from "./backup-zip.js";
 import {
+  isTextbookHeading,
   validateLibrary,
   validateMaterial,
   validatePreviousGenerations,
   validRange,
 } from "./library-data.js";
+import { initialPractice, selectPractice } from "./practice-progress.js";
 import {
   gradeObjectiveAnswer,
   isSameQuiz,
@@ -18,6 +20,7 @@ export { gradeObjectiveAnswer, isSameQuiz, parseQuizJson, readBackupFile };
 export const STORAGE_CONFLICT =
   "其他窗口已修改资料库。已暂停写入，请先保留本窗口中未保存的内容，再重新打开应用。";
 const STORAGE_KEY = "pageloop-state-v2";
+const ACTIVE_KEY = "pageloop-active-v1";
 const params = new URLSearchParams(window.location.search);
 // 单独打开的 Web 版与正式版同为会话内学习，桌面演示库保持独立。
 let webPlatform = params.get("platform") === "web";
@@ -413,7 +416,6 @@ function createDefaultState() {
     loadError: null,
     simulatedError: false,
     recoveredBanner: null,
-    lastSavedAt: "已自动保存",
     storageError: null,
     // 会话级内存态（不写入 localStorage）
     noteDrafts: {},
@@ -467,14 +469,45 @@ function validateLoadedState(raw) {
 }
 
 // 保存前核对最近一次读取的内容，避免旧窗口、旧库或陈旧的 pagehide 覆盖当前资料。
+let activeKey = null;
 let lastStored = null;
+
+function selectedKey() {
+  const key = window.localStorage.getItem(ACTIVE_KEY);
+  if (key === null) {
+    return STORAGE_KEY;
+  }
+  if (!/^pageloop-recovered-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u.test(key)) {
+    throw new Error("无法识别当前资料库位置。");
+  }
+  return key;
+}
+
+function currentPayload() {
+  if (
+    !activeKey ||
+    selectedKey() !== activeKey ||
+    window.localStorage.getItem(activeKey) !== lastStored
+  ) {
+    throw new Error(STORAGE_CONFLICT);
+  }
+  return lastStored;
+}
+
 function loadInitialState() {
   if (isPreviewMode()) {
     return createDefaultState();
   }
+  activeKey = null;
   try {
-    lastStored = window.localStorage.getItem(STORAGE_KEY);
-    if (lastStored === null) {
+    const key = selectedKey();
+    const raw = window.localStorage.getItem(key);
+    activeKey = key;
+    lastStored = raw;
+    if (raw === null && key !== STORAGE_KEY) {
+      throw new Error("未找到已切换的资料库。");
+    }
+    if (raw === null) {
       return createDefaultState();
     }
     return validateLoadedState(parseCheckedJson(lastStored, "本地资料库"));
@@ -502,8 +535,22 @@ function notify(meta = { reason: "state" }) {
   }
 }
 
-function writeLibrary(candidate, reset = false) {
-  if (isPreviewMode() || candidate.demoPreview) {
+export function isSessionOnly(library = state) {
+  return isPreviewMode() || Boolean(library.demoPreview);
+}
+
+export function saveStatus() {
+  if (state.storageError) {
+    return "failed";
+  }
+  if (isSessionOnly()) {
+    return "session";
+  }
+  return saveTimer === null ? "saved" : "saving";
+}
+
+function writeLibrary(candidate, { recoverDamaged = false } = {}) {
+  if (isSessionOnly(candidate)) {
     return;
   }
   // 写入前先按启动时的规则验证，避免新数据使整个本地资料库无法重读。
@@ -545,10 +592,33 @@ function writeLibrary(candidate, reset = false) {
     librarySortDir,
     libraryQuery,
   });
-  if (!reset && window.localStorage.getItem(STORAGE_KEY) !== lastStored) {
-    throw new Error(STORAGE_CONFLICT);
+  currentPayload();
+  if (recoverDamaged) {
+    // 故障库原样保留。先在独立位置写入并重读，最后一次写入才切换活动库。
+    const key = `pageloop-recovered-${candidate.generation}`;
+    const storage = window.localStorage;
+    if (storage.getItem(key) !== null) {
+      throw new Error(STORAGE_CONFLICT);
+    }
+    storage.setItem(key, payload);
+    try {
+      const stored = storage.getItem(key);
+      if (stored !== payload) {
+        throw new Error("新资料库写入不完整。");
+      }
+      validateLoadedState(parseCheckedJson(stored, "新资料库"));
+      currentPayload();
+      storage.setItem(ACTIVE_KEY, key);
+      activeKey = key;
+    } catch (err) {
+      if (storage.getItem(ACTIVE_KEY) !== key && storage.getItem(key) === payload) {
+        storage.removeItem(key);
+      }
+      throw err;
+    }
+  } else {
+    window.localStorage.setItem(activeKey, payload);
   }
-  window.localStorage.setItem(STORAGE_KEY, payload);
   lastStored = payload;
 }
 
@@ -569,9 +639,9 @@ function persistNow() {
   saveTimer = null;
   try {
     writeLibrary(state);
-    state = { ...state, storageError: null, lastSavedAt: "已自动保存" };
+    state = { ...state, storageError: null };
   } catch (err) {
-    state = { ...state, storageError: saveError(err), lastSavedAt: "保存未完成" };
+    state = { ...state, storageError: saveError(err) };
   }
   notify({ reason: "storage" });
   return !state.storageError;
@@ -582,7 +652,6 @@ function schedulePersist() {
   if (state.storageError) {
     return;
   }
-  state = { ...state, lastSavedAt: "正在保存…" };
   saveTimer = window.setTimeout(persistNow, 180);
 }
 
@@ -664,7 +733,7 @@ function updateState(updater, options = { persist: true, reason: "state" }) {
     if (state.materials !== previous.materials && state.revision === previous.revision) {
       state = { ...state, revision: previous.revision + 1 };
     }
-    if (!state.demoPreview && !isPreviewMode()) {
+    if (!isSessionOnly()) {
       schedulePersist();
     }
   }
@@ -793,23 +862,47 @@ export function setPdfDisplay(patch) {
 export function setSectionIndex(materialId, index) {
   const material = getMaterialById(materialId);
   if (!material || !Number.isInteger(index)) {
-    return;
+    return false;
   }
   const clamped = Math.max(0, Math.min(index, material.sections.length - 1));
   if (material.selectedSectionIndex === clamped) {
-    return;
+    return false;
   }
+  return changeStudyPosition(material, clamped, material.practice ?? initialPractice(material));
+}
+
+export function setPracticePosition(materialId, group, number) {
+  const material = getMaterialById(materialId);
+  // 替换题库或恢复资料库后，旧题卡的同一题号不能修改新题库。
+  if (!material || !group || group.questions[0] !== material.questions[group.first - 1]) {
+    return false;
+  }
+  const previous = material.practice ?? initialPractice(material);
+  const practice = selectPractice(previous, group, number);
+  const index = group.index ?? material.selectedSectionIndex;
+  if (!practice || (practice === previous && index === material.selectedSectionIndex)) {
+    return false;
+  }
+  return changeStudyPosition(material, index, practice);
+}
+
+// 跨节跳题时，阅读小节和练习位置在同一份快照中生效。
+function changeStudyPosition(material, index, practice) {
+  const next = {
+    ...material,
+    selectedSectionIndex: index,
+    readingPosition: material.selectedSectionIndex === index ? material.readingPosition : null,
+    practice,
+    updatedAt: Date.now(),
+  };
   updateState(
     (prev) => ({
       ...prev,
-      materials: prev.materials.map((m) =>
-        m.id === materialId
-          ? { ...m, selectedSectionIndex: clamped, readingPosition: null, updatedAt: Date.now() }
-          : m,
-      ),
+      materials: prev.materials.map((m) => (m === material ? next : m)),
     }),
     { persist: true, reason: "section" },
   );
+  return true;
 }
 
 export function setReadingPosition(id, sectionIndex, x, y) {
@@ -876,27 +969,31 @@ export function addAnnotation(materialId, sectionIndex, quote, style, range = nu
   return added;
 }
 
-export function makeNoteDraftKey(materialId, sectionIndex, quote = "", area = null) {
-  const areaKey = area ? `${area.left}-${area.top}-${area.right}-${area.bottom}` : "";
-  return `${materialId}::${sectionIndex}::${areaKey || quote.trim()}`;
+export function makeNoteDraftKey({ materialId, sectionIndex = 0, id, area, range }) {
+  if (id) {
+    return `${materialId}::note::${id}`;
+  }
+  const section = `${materialId}::${sectionIndex}`;
+  if (area) {
+    return `${section}::area::${area.left}-${area.top}-${area.right}-${area.bottom}`;
+  }
+  if (range) {
+    const { startParagraph, startOffset, endParagraph, endOffset } = range;
+    return `${section}::text::${startParagraph}-${startOffset}-${endParagraph}-${endOffset}`;
+  }
+  return section;
 }
 
-export function setNoteDraft({
-  materialId,
-  sectionIndex,
-  quote = "",
-  area = null,
-  noteId = null,
-  content,
-}) {
-  const key = makeNoteDraftKey(materialId, sectionIndex, quote, area);
+export function setNoteDraft(data) {
+  const { materialId, sectionIndex = 0, quote = "", area, range, id: noteId, content } = data;
+  const key = makeNoteDraftKey(data);
   updateState(
     (prev) => {
       const nextDrafts = { ...prev.noteDrafts };
       if (content === null || content === undefined) {
         delete nextDrafts[key];
       } else {
-        nextDrafts[key] = { key, materialId, sectionIndex, quote, area, noteId, content };
+        nextDrafts[key] = { key, materialId, sectionIndex, quote, area, range, noteId, content };
       }
       return { ...prev, noteDrafts: nextDrafts };
     },
@@ -915,12 +1012,7 @@ export function saveNote(materialId, noteData) {
     return null;
   }
   const noteId = noteData.id || `note-${crypto.randomUUID()}`;
-  const draftKey = makeNoteDraftKey(
-    materialId,
-    noteData.sectionIndex,
-    noteData.quote || "",
-    noteData.area || null,
-  );
+  const draftKey = makeNoteDraftKey({ materialId, ...noteData });
   updateState(
     (prev) => {
       const nextDrafts = { ...prev.noteDrafts };
@@ -940,6 +1032,7 @@ export function saveNote(materialId, noteData) {
             sectionIndex: noteData.sectionIndex,
             sectionTitle,
             quote: (noteData.quote || "").trim(),
+            range: noteData.range ?? existing?.range,
             area: noteData.area || existing?.area || null,
             content,
             updatedAt: formatNowLabel(),
@@ -954,41 +1047,6 @@ export function saveNote(materialId, noteData) {
     { persist: true, reason: "notes" },
   );
   return noteId;
-}
-
-export function deleteNote(materialId, noteId) {
-  const mat = getMaterialById(materialId);
-  const target = mat?.notes.find((n) => n.id === noteId) || null;
-  if (!target) {
-    return null;
-  }
-  updateState(
-    (prev) => ({
-      ...prev,
-      revision: prev.revision + 1,
-      materials: prev.materials.map((m) =>
-        m.id === materialId ? { ...m, notes: m.notes.filter((n) => n.id !== noteId) } : m,
-      ),
-    }),
-    { persist: true, reason: "notes" },
-  );
-  return target;
-}
-
-export function restoreNote(materialId, note) {
-  updateState(
-    (prev) => ({
-      ...prev,
-      revision: prev.revision + 1,
-      materials: prev.materials.map((m) => {
-        if (m.id !== materialId || m.notes.some((n) => n.id === note.id)) {
-          return m;
-        }
-        return { ...m, notes: [note, ...m.notes] };
-      }),
-    }),
-    { persist: true, reason: "notes" },
-  );
 }
 
 export function updateDraft(materialId, questionNumber, draft) {
@@ -1234,7 +1292,7 @@ export async function startBackupPrepare(directory) {
       return;
     }
     backupTask = null;
-    setBackupState("failed", null, `无法生成原型备份。${err.message}`);
+    setBackupState("failed", null, `无法生成备份。${err.message}`);
   }
 }
 
@@ -1303,7 +1361,7 @@ function downloadBackup(file, summary) {
   try {
     url = URL.createObjectURL(file);
     link.href = url;
-    link.download = `PageLoop-Prototype-${crypto.randomUUID()}.zip`;
+    link.download = `PageLoop-Web-${crypto.randomUUID()}.zip`;
     document.body.append(link);
     link.click();
     setBackupState("complete", summary);
@@ -1323,13 +1381,8 @@ export function cancelBackupTask() {
 }
 
 export function commitRecoverySwitch(target, expected, confirmEmpty) {
-  if (
-    state.loadError ||
-    state.storageError ||
-    state.simulatedError ||
-    backupTask ||
-    Object.keys(state.noteDrafts).length
-  ) {
+  const damaged = state.simulatedError;
+  if ((!damaged && state.storageError) || backupTask || Object.keys(state.noteDrafts).length) {
     throw new Error("请先处理保存错误、未确认的笔记或备份任务。");
   }
   if (
@@ -1343,7 +1396,7 @@ export function commitRecoverySwitch(target, expected, confirmEmpty) {
   if (target.materials.length === 0 && !confirmEmpty) {
     throw new Error("请先确认切换到空库。");
   }
-  if (!persistNow()) {
+  if (!damaged && !persistNow()) {
     throw new Error("学习记录未保存，请先重试保存。");
   }
   const createdAt = new Date().toISOString();
@@ -1356,7 +1409,11 @@ export function commitRecoverySwitch(target, expected, confirmEmpty) {
   };
   const candidate = {
     ...state,
-    previousGenerations: [previous, ...state.previousGenerations],
+    demoPreview: state.demoPreview === "error" ? "recovered" : state.demoPreview,
+    loadError: null,
+    storageError: null,
+    simulatedError: false,
+    previousGenerations: damaged ? [] : [previous, ...state.previousGenerations],
     generation: crypto.randomUUID(),
     revision: 0,
     nextMaterialId: Math.max(state.nextMaterialId, target.nextMaterialId),
@@ -1368,9 +1425,9 @@ export function commitRecoverySwitch(target, expected, confirmEmpty) {
     recoveredBanner: null,
     noteDrafts: {},
   };
-  // 同一存储键中原子替换活动库和回退点。配额不足时不更新内存中的当前库。
+  // 写入成功后才替换内存中的资料库，正常库的回退点随同当前库一次写入。
   try {
-    writeLibrary(candidate);
+    writeLibrary(candidate, { recoverDamaged: damaged });
   } catch (err) {
     throw new Error(
       err instanceof DOMException
@@ -1383,13 +1440,10 @@ export function commitRecoverySwitch(target, expected, confirmEmpty) {
 }
 
 export function verifyRecovery(kind) {
-  if (state.demoPreview || isPreviewMode()) {
+  if (isSessionOnly()) {
     validateLibrary(state);
   } else {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw !== lastStored) {
-      throw new Error("资料库已更改，请重新检查。");
-    }
+    const raw = currentPayload();
     state = validateLoadedState(parseCheckedJson(raw, "本地资料库"));
   }
   state = { ...state, recoveredBanner: kind };
@@ -1405,70 +1459,44 @@ export function clearRecoveredBanner() {
 
 export function parseTextbookText(rawText, fallbackTitle) {
   const lines = rawText
-    .replace(/\r\n/g, "\n")
+    .replace(/\r\n?/g, "\n")
     .split("\n")
-    .map((line, index) => ({ line: line.trim(), number: index + 1 }))
-    .filter(({ line }) => line);
+    .map((line, index) => ({ line, number: index + 1 }))
+    .filter(({ line }) => line.trim());
   if (lines.length === 0) {
     return null;
   }
-  const headingPattern = /^(\d+(\.\d+)*\s+.+|第\s*\d+\s*[章节页].*)$/;
+  // 与正式版一致，只有首个编号小节之前的首个非空行才是书名。
+  // 无编号的纯文本整篇作为正文，保留首行和正文里的数字列表。
+  const firstHeading = lines.findIndex(({ line }) => isTextbookHeading(line));
+  const title = firstHeading > 0 ? lines[0].line.trim() : fallbackTitle || "未命名教材";
+  const introTitle = firstHeading < 0 ? "正文" : "前言";
   const sections = [];
-  let title = fallbackTitle;
-  let current = null;
-
-  for (let i = 0; i < lines.length; i += 1) {
+  for (let i = firstHeading > 0 ? 1 : 0; i < lines.length; i += 1) {
     const { line, number } = lines[i];
-    if (i === 0 && !headingPattern.test(line) && line.length <= 40) {
-      title = fallbackTitle || line;
-      continue;
-    }
-    if (headingPattern.test(line)) {
-      current = {
+    const heading = isTextbookHeading(line);
+    if (heading || !sections.length) {
+      sections.push({
         id: `sec-${sections.length + 1}`,
-        title: line,
+        title: heading ? line.trim() : introTitle,
         paragraphs: [],
         lineNumber: number,
         lines: [],
-      };
-      sections.push(current);
-    } else {
-      if (!current) {
-        current = {
-          id: "sec-1",
-          title: "1.1 正文节选",
-          paragraphs: [],
-          lineNumber: number,
-          lines: [],
-        };
-        sections.push(current);
-      }
+      });
+    }
+    if (!heading) {
+      const current = sections.at(-1);
       current.paragraphs.push(line);
       current.lines.push(number);
     }
   }
-
-  const validSections = sections.filter((s) => s.paragraphs.length > 0);
-  if (validSections.length === 0) {
-    return {
-      title: title || "未命名教材",
-      sections: [
-        {
-          id: "sec-1",
-          title: "1.1 教材正文",
-          paragraphs: lines.map((item) => item.line),
-          lineNumber: lines[0].number,
-          lines: lines.map((item) => item.number),
-        },
-      ],
-    };
-  }
-  return { title: title || "未命名教材", sections: validSections };
+  return { title, sections };
 }
 
-function readTextbook({ title, fileName, format, rawText, reuseBook, sections: suppliedSections }) {
+function readTextbook(input) {
+  const { fileName, format, rawText, reuseBook, sections: suppliedSections } = input;
   let sections;
-  let bookTitle = title.trim();
+  let bookTitle = input.title.trim() || input.bookTitle;
   let finalFileName = fileName;
   let finalFormat = format || "TXT";
 
@@ -1521,10 +1549,12 @@ export function importMaterial(input) {
   const id = `book-${state.nextMaterialId}`;
   let material;
   try {
+    const { bookDigest } = input.reuseBook ?? input;
     material = {
       id,
       ...readTextbook(input),
       ...(input.bookTitle ? { bookTitle: input.bookTitle } : {}),
+      ...(bookDigest === undefined ? {} : { bookDigest }),
       ...readQuiz(input),
       updatedAt: Date.now(),
       selectedSectionIndex: 0,
@@ -1532,6 +1562,7 @@ export function importMaterial(input) {
       highlights: [],
       notes: [],
     };
+    material.practice = initialPractice(material);
     validateMaterial(material);
   } catch (err) {
     return { error: err.message };
@@ -1583,20 +1614,20 @@ export function replaceQuiz(materialId, { quizFileName, rawQuizJson }) {
   if (same && current.quizFileName === quizFileName) {
     return { count: parsed.questions.length, error: null };
   }
+  const next = {
+    ...current,
+    quizFileName: quizFileName || "配套题库.json",
+    updatedAt: Date.now(),
+  };
+  if (!same) {
+    next.questions = parsed.questions;
+    next.answers = {};
+    next.practice = initialPractice(next);
+  }
   updateState((prev) => ({
     ...prev,
     revision: prev.revision + 1,
-    materials: prev.materials.map((m) =>
-      m.id === materialId
-        ? {
-            ...m,
-            quizFileName: quizFileName || "配套题库.json",
-            questions: parsed.questions,
-            answers: same ? m.answers : {},
-            updatedAt: Date.now(),
-          }
-        : m,
-    ),
+    materials: prev.materials.map((m) => (m === current ? next : m)),
   }));
   return { count: parsed.questions.length, error: null };
 }
@@ -1654,9 +1685,15 @@ export function setEmptyDemoState() {
 }
 
 export function resetDemoData() {
+  if (state.demoPreview) {
+    return startDemoPreview("empty");
+  }
+  if (state.loadError) {
+    return false;
+  }
   const clean = createDefaultState();
   try {
-    writeLibrary(clean, true);
+    writeLibrary(clean);
   } catch {
     return false;
   }

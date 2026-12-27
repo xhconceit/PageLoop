@@ -23,6 +23,7 @@
     "./components/tabs": "./src/components/tabs.tsx",
     "./components/textarea": "./src/components/textarea.tsx",
     "./hooks/use-dark-mode": "./src/hooks/use-dark-mode.ts",
+    "./hooks/use-overlay-touch-guard": "./src/hooks/use-overlay-touch-guard.ts",
     "./lib/focus-on-hide": "./src/lib/focus-on-hide.ts",
     "./lib/utils": "./src/lib/utils.ts",
     "./pages/component-examples": "./src/pages/component-examples.tsx"

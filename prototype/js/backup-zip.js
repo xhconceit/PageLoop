@@ -9,6 +9,7 @@ export class InvalidBackupArchive extends Error {
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
+const unreadableBackup = "无法读取这份备份。请重新选择有效的 JSON 或 ZIP 备份。";
 const maxBytes = 8 * 1024 * 1024;
 const filename = encoder.encode("library.json");
 const checksumName = encoder.encode("library.sha256");
@@ -80,22 +81,28 @@ async function decodeZip(archive) {
   const length = new DataView(archive.buffer).getUint32(18, true);
   const start = 30 + filename.length;
   if (!length || length > maxBytes || start + length > archive.length) {
-    throw new Error("原型 ZIP 中的资料清单长度无效。");
+    throw new Error("备份中的资料清单长度无效，请选择其他备份。");
   }
   const data = archive.subarray(start, start + length);
   // 仅接受本原型写出的固定布局。按实测清单重新生成目录、文件名、长度、CRC 和摘要后逐字节核对。
   const expected = encodeZip(data, await checksum(data));
   if (expected.length !== archive.length || !expected.every((byte, i) => archive[i] === byte)) {
-    throw new Error("文件不是本原型导出的 ZIP，或备份内容已损坏。");
+    throw new Error("备份与当前版本不兼容或已损坏，请选择当前版本导出的 ZIP 文件。");
   }
   return data;
 }
 
 function readSnapshot(data) {
   if (data.length > maxBytes) {
-    throw new Error("原型资料清单不能超过 8 MiB。");
+    throw new Error("备份中的资料清单不能超过 8 MiB。");
   }
-  const snapshot = parseCheckedJson(decoder.decode(data), "备份");
+  let text;
+  try {
+    text = decoder.decode(data);
+  } catch {
+    throw new Error(unreadableBackup);
+  }
+  const snapshot = parseCheckedJson(text, "备份");
   if (
     snapshot?.app !== "PageLoop-Prototype" ||
     snapshot.version !== 1 ||
@@ -118,7 +125,7 @@ function readSnapshot(data) {
         ].includes(key),
     )
   ) {
-    throw new Error("请使用本原型导出的版本 1 备份。");
+    throw new Error("请选择与当前版本兼容的备份文件（格式版本 1）。");
   }
   validateLibrary(snapshot);
   const { revision, nextMaterialId, exportedAt, materials } = snapshot;
@@ -134,7 +141,11 @@ function readSnapshot(data) {
 export function buildSnapshotSummary(materials, revision, createdAt, totalBytes) {
   const objects = new Set();
   for (const material of materials) {
-    objects.add(JSON.stringify(material.sections));
+    // 旧资料未记录源文件摘要，使用文件名和正文区分不同教材。
+    objects.add(
+      material.bookDigest ??
+        JSON.stringify([material.format, material.fileName, material.sections]),
+    );
     if (material.questions.length) {
       objects.add(JSON.stringify(material.questions));
     }
@@ -162,7 +173,7 @@ export async function createBackup({ revision, nextMaterialId, materials, genera
     }),
   );
   if (data.length > maxBytes) {
-    throw new Error("原型资料清单不能超过 8 MiB。");
+    throw new Error("备份中的资料清单不能超过 8 MiB。");
   }
   const archive = encodeZip(data, await checksum(data));
   const verified = readSnapshot(await decodeZip(archive));
@@ -180,12 +191,17 @@ export async function createBackup({ revision, nextMaterialId, materials, genera
 export async function readBackupFile(file) {
   const zip = /\.zip$/i.test(file.name);
   if (!zip && !/\.json$/i.test(file.name)) {
-    throw new Error("请选择原型 ZIP 或旧版原型 JSON 备份。");
+    throw new Error("请选择当前版本导出的 ZIP 备份或旧版 JSON 备份。");
   }
   if (!file.size || file.size > maxBytes + 1024) {
-    throw new Error("文件为空或超出原型备份大小限制。");
+    throw new Error("文件为空或超出备份大小限制，请选择其他备份。");
   }
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  let bytes;
+  try {
+    bytes = new Uint8Array(await file.arrayBuffer());
+  } catch {
+    throw new Error(unreadableBackup);
+  }
   const data = zip ? await decodeZip(bytes) : bytes;
   const snapshot = readSnapshot(data);
   const summary = buildSnapshotSummary(

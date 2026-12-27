@@ -317,6 +317,10 @@
     color: var(--color-fg-accent);
   }
 
+  .app-header__save[data-session] {
+    flex-shrink: 0;
+  }
+
   .app-header__center {
     min-width: 0;
     max-width: min(100%, var(--container-header-title));
@@ -595,7 +599,8 @@
     color: var(--color-fg-accent);
   }
 
-  .pdf-area-hint {
+  .pdf-area-hint,
+  .reading-source-hint {
     width: 100%;
     padding-block-end: var(--space-2);
     color: var(--color-fg-secondary);
@@ -1333,267 +1338,6 @@
     padding-block-start: var(--space-2);
   }
 
-  /* 导入表单与正式版一致，由系统按需为滚动条留位。 */
-  pl-import-dialog .dialog {
-    container-type: inline-size;
-    --_inset: var(--container-heading-inset);
-  }
-
-  pl-import-dialog :is(.dialog__header, .dialog__body, .dialog__footer) {
-    padding-inline: var(--_inset);
-  }
-
-  pl-import-dialog .dialog__body {
-    gap: var(--control-row-gap);
-    padding-block: var(--control-padding-md) var(--space-5);
-    scrollbar-gutter: auto;
-    scrollbar-width: auto;
-    scrollbar-color: auto;
-  }
-
-  pl-import-dialog .dialog__body > :not([hidden]) {
-    flex-shrink: 0;
-  }
-
-  :where(.import-dropzone) + .import-row {
-    margin-block-start: calc(var(--space-5) - var(--control-row-gap));
-  }
-
-  .import-row__controls {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  .import-row__controls > .select {
-    flex: 1;
-  }
-
-  .import-row__controls > .btn--secondary {
-    min-height: var(--control-h-md);
-    padding-inline: var(--control-padding-md);
-  }
-
-  .import-row__controls > .btn--tool {
-    width: var(--space-6);
-    height: var(--space-6);
-    min-height: var(--space-6);
-    padding: 0;
-  }
-
-  /* 文件名与移除按钮共享一格，原生下拉框保留独立的展开按钮。 */
-  .import-row__controls:has(> .import-file-box:not([hidden])) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .import-file-box,
-  .import-row__controls:has(> .import-file-box:not([hidden])) > .btn--tool {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .import-row__controls:has(> .import-file-box:not([hidden])) > .btn--tool {
-    justify-self: end;
-    margin-inline-end: calc(var(--control-gap) + var(--border-width-1));
-  }
-
-  :where(.import-row__controls:has([data-action="clear-quiz"]:not([hidden])))
-    + .import-row__meta
-    > span:where(:first-child) {
-    flex-basis: 100%;
-  }
-
-  .import-row__controls > :is(.select, .import-file-box) {
-    overflow-wrap: anywhere;
-  }
-
-  .import-row__meta > button {
-    white-space: nowrap;
-  }
-
-  .import-dropzone {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    padding-block: var(--space-3);
-    padding-inline: var(--space-3);
-    border: var(--border-width-1) dashed var(--color-border-control);
-    border-radius: var(--radius-sm);
-    background-color: var(--color-bg-surface);
-    color: var(--color-fg-secondary);
-    text-align: center;
-    cursor: pointer;
-    user-select: none;
-    transition:
-      border-color var(--duration-fast) var(--ease-out),
-      background-color var(--duration-fast) var(--ease-out),
-      color var(--duration-fast) var(--ease-out);
-  }
-
-  .import-dropzone:where(:not(:disabled, [aria-disabled="true"])):hover {
-    background-color: var(--color-bg-accent-soft);
-    color: var(--color-fg-primary);
-  }
-
-  .import-dropzone[data-dragging="true"] {
-    border-color: var(--color-border-accent);
-    background-color: var(--color-bg-accent-soft);
-    color: var(--color-fg-accent);
-  }
-
-  .import-dropzone:where(:not(:disabled, [aria-disabled="true"])):active {
-    background-color: var(--color-bg-pressed);
-    color: var(--color-fg-primary);
-  }
-
-  .import-dropzone:focus-visible {
-    outline: var(--focus-ring-width) solid var(--color-border-focus);
-    outline-offset: var(--focus-ring-offset);
-  }
-
-  .import-dropzone:disabled,
-  .import-dropzone[aria-disabled="true"] {
-    background-color: var(--color-bg-disabled);
-    color: var(--color-fg-disabled);
-    border-color: var(--color-border-disabled);
-    cursor: default;
-    opacity: 1;
-  }
-
-  .import-meta-link {
-    display: inline-block;
-    padding: 0;
-    border: 0;
-    background-color: transparent;
-    color: var(--color-fg-secondary);
-    text-decoration: underline;
-    text-underline-offset: var(--underline-offset);
-    cursor: pointer;
-  }
-
-  .import-meta-link:hover {
-    color: var(--color-fg-accent);
-  }
-
-  .import-meta-link:focus-visible {
-    outline: var(--focus-ring-width) solid var(--color-border-focus);
-    outline-offset: var(--focus-ring-offset);
-    border-radius: var(--radius-xs);
-  }
-
-  .import-meta-link--accent {
-    min-height: var(--space-6);
-    display: inline-block;
-    padding: 0;
-    border: 0;
-    background-color: transparent;
-    color: var(--color-fg-accent);
-    cursor: pointer;
-  }
-
-  .import-meta-link--accent:hover {
-    text-decoration: underline;
-    text-underline-offset: var(--underline-offset);
-  }
-
-  .import-meta-link--accent:focus-visible {
-    outline: var(--focus-ring-width) solid var(--color-border-focus);
-    outline-offset: var(--focus-ring-offset);
-    border-radius: var(--radius-xs);
-  }
-
-  .import-example-details {
-    display: contents;
-  }
-
-  .import-example-details::details-content {
-    flex-basis: 100%;
-  }
-
-  .import-example-details:not([open])::details-content {
-    display: none;
-  }
-
-  .import-example-details > summary {
-    list-style: none;
-    white-space: nowrap;
-  }
-
-  .import-example-body {
-    flex-basis: 100%;
-    margin-block-start: var(--space-1);
-    color: var(--color-fg-secondary);
-  }
-
-  .import-example-pre {
-    margin-block-start: var(--space-2);
-    padding: var(--space-3);
-    border-radius: var(--radius-sm);
-    background-color: var(--color-bg-surface);
-    color: var(--color-fg-primary);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-
-  .import-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1) var(--space-3);
-    align-items: start;
-  }
-
-  .import-row__label {
-    color: var(--color-fg-primary);
-    padding-block-start: var(--control-gap);
-  }
-
-  .import-row__body {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    min-width: 0;
-  }
-
-  .import-file-box {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    flex: 1;
-    min-width: 0;
-    min-height: var(--control-h-md);
-    padding-inline: var(--control-padding-xs);
-    border: var(--border-width-1) solid var(--color-border-default);
-    border-radius: var(--radius-sm);
-    background-color: var(--color-bg-surface);
-    color: var(--color-fg-primary);
-  }
-
-  .import-file-box:has(~ .btn--tool:not([hidden])) {
-    padding-inline-end: var(--space-8);
-  }
-
-  .import-file-box__name {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .import-file-box__placeholder {
-    color: var(--color-fg-secondary);
-  }
-
-  .import-row__meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-1) var(--control-padding-xs);
-    color: var(--color-fg-secondary);
-  }
-
   .import-footer-status {
     margin-inline-end: auto;
     color: var(--color-fg-secondary);
@@ -2211,34 +1955,21 @@
     max-width: var(--container-dialog-md);
   }
 
-  @container (width >= 407px) {
-    .import-row {
-      grid-template-columns: var(--control-label-width) minmax(0, 1fr);
-    }
-  }
-
-  @container (width < 407px) {
-    pl-import-dialog :is(.dialog__header, .dialog__body, .dialog__footer) {
-      --_inset: var(--space-4);
-    }
-
-    .import-row__label {
-      padding-block-start: 0;
-    }
-  }
-
-  [data-device="mobile"] ~ pl-import-dialog .import-dropzone__formats {
-    display: none;
-  }
-
-  @media (width < 640px) {
-    .import-dropzone__formats {
-      display: none;
-    }
-  }
-
   /* 容器查询响应式断点 */
   @container (width < 384px) {
+    [data-host-window] .app-header:has([data-session]) {
+      gap: 0;
+      padding-inline: var(--space-1);
+    }
+
+    [data-host-window] .app-header__right:has([data-session]) {
+      gap: var(--space-1);
+    }
+
+    [data-host-window] .app-header__right:has([data-session]) .btn--header-pill {
+      padding-inline: var(--space-1);
+    }
+
     /* 极窄桌面预览时从返回区借出空间，始终保留可辨识的截断标题。 */
     .device-stage[data-platform="desktop"]:not([data-host-window]) .app-header__left {
       flex-shrink: 1;
@@ -2294,8 +2025,18 @@
   @container (width < 640px) {
     [data-nav-back] > span:last-child,
     .app-header__brand,
-    .app-header__save,
+    .app-header__save:not([data-session]),
     .app-header__restore-prefix {
+      display: none;
+    }
+
+    .app-header:has([data-session]) :is(.app-header__left, .app-header__right) {
+      flex-basis: auto;
+    }
+  }
+
+  @container (width < 448px) {
+    .app-header:has([data-session]) .window-lights {
       display: none;
     }
   }
@@ -2334,7 +2075,7 @@
     }
 
     .device-stage[data-platform="web"] .app-header {
-      --_side-width: calc(var(--space-16) + var(--space-8));
+      --_side-width: calc(var(--container-header-side) + var(--space-4));
     }
   }
 

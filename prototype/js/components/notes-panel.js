@@ -160,9 +160,9 @@ export function createNotesPanel({ close, read, fallback }) {
     }
   }
 
-  function edit(materialId, trigger, { id, sectionIndex, quote = "", area, content }) {
-    const restoreFocus = () => focusEditor(id);
-    const detail = { materialId, trigger, id, sectionIndex, quote, area, content, restoreFocus };
+  function edit(materialId, trigger, note) {
+    const restoreFocus = () => focusEditor(note.id);
+    const detail = { ...note, materialId, trigger, restoreFocus };
     window.dispatchEvent(new CustomEvent("pl:open-note-dialog", { detail }));
   }
 

@@ -10,21 +10,11 @@ const routingText = `路由选择入门
 1.2 最长前缀匹配
 
 当目的地址同时匹配多条路由时，路由器优先选择前缀最长的那一条。`;
-const binarySamples = {
-  PDF: { size: 50136, digest: "776d8319d2fc3e5f2a4603c77278fb0660c966c2fb673e5bd26cd7bb1aa6829d" },
-  EPUB: { size: 3110, digest: "d9b91623b7da742b251bd04b9e5ea1f64a76769f588ef9dfabc1115a40371050" },
-  DOCX: { size: 36991, digest: "9bd83ae28d9bba3e6d7d48c837acce78f6b98d331c0e0c40b1e7d1e6f826bfba" },
-};
 
-// 插图版在原 EPUB 两节末尾各嵌入同名示例 PDF 的一张原页图片。
-const illustratedBook = {
-  size: 162841,
-  digest: "0cde532fa42e2b730e5eeecc69c808c8cc59886ade9d836c7a50687c5610b447",
-};
-
-function sampleBook(name, format, illustrated) {
+// 每次生成独立的正文，避免翻页或标注影响其他资料。
+function sampleBook(name, format) {
   const { sections } = parseTextbookText(routingText, name);
-  if (illustrated) {
+  if (format === "EPUB") {
     for (const section of sections) {
       section.illustration = "routing";
     }
@@ -39,31 +29,69 @@ function sampleBook(name, format, illustrated) {
       section.aliases = [`第 ${index + 1} 页`];
     });
   }
-  return { sections, format, title: "路由选择入门" };
+  return { sections, format, title: name || "未命名教材" };
 }
 
-export async function readBook(file) {
+async function digest(bytes) {
+  try {
+    return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  } catch {
+    throw new Error("无法校验教材，请重新选择文件。");
+  }
+}
+
+// 固定分块后再汇总摘要，避免把大教材完整读入内存。摘要只用于来源判重。
+async function readSource(file, binary, isCurrent) {
+  const chunkSize = 8 * 1024 * 1024;
+  const hashes = new Uint8Array(32 * Math.ceil(file.size / chunkSize));
+  const decoder = binary ? null : new TextDecoder("utf-8", { fatal: true });
+  const text = [];
+  async function readChunk(offset) {
+    if (!isCurrent()) {
+      return;
+    }
+    const end = Math.min(file.size, offset + chunkSize);
+    let bytes;
+    try {
+      bytes = await file.slice(offset, end).arrayBuffer();
+    } catch {
+      throw new Error("无法读取教材，请重新选择文件。");
+    }
+    if (decoder) {
+      try {
+        text.push(decoder.decode(bytes, { stream: end < file.size }));
+      } catch {
+        throw new Error("教材须使用 UTF-8 编码，请转换后重新选择。");
+      }
+    }
+    hashes.set(await digest(bytes), (offset / chunkSize) * 32);
+    if (end < file.size) {
+      return readChunk(end);
+    }
+  }
+  await readChunk(0);
+  if (!isCurrent()) {
+    return null;
+  }
+  return { bookDigest: (await digest(hashes)).toHex(), text: text.join("") };
+}
+
+export async function readBook(file, isCurrent = () => true) {
+  if (!file.size) {
+    throw new Error("教材文件为空，请选择包含正文的文件。");
+  }
   const format = file.name.split(".").at(-1).toUpperCase();
   const name = file.name.replace(/\.[^.]+$/, "");
-  const illustrated = format === "EPUB" && file.size === illustratedBook.size;
-  const sample = illustrated ? illustratedBook : binarySamples[format];
-  if (sample) {
-    const hash =
-      sample.size === file.size
-        ? await crypto.subtle.digest("SHA-256", await file.arrayBuffer())
-        : null;
-    if (hash && new Uint8Array(hash).toHex() === sample.digest) {
-      return sampleBook(name, format, illustrated);
-    }
-    throw new Error(
-      `原型的 ${format} 预览仅支持 examples 中的《路由选择入门》样本。其他教材请使用 TXT。`,
-    );
+  const binary = ["PDF", "DOCX", "EPUB"].includes(format);
+  const source = await readSource(file, binary, isCurrent);
+  if (!source || !isCurrent()) {
+    return null;
   }
-  const book = parseTextbookText(await file.text(), name);
+  const book = binary ? sampleBook(name.trim(), format) : parseTextbookText(source.text, name);
   if (!book) {
-    throw new Error("教材正文不能为空。");
+    throw new Error("教材正文不能为空，请选择包含正文的文件。");
   }
-  return { ...book, format };
+  return { ...book, format, bookDigest: source.bookDigest };
 }
 
 const typeNames = {

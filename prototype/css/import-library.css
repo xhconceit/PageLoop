@@ -1,0 +1,113 @@
+@layer typography {
+  .import-library :is(h3, small, p) {
+    font-size: var(--text-xxs);
+    line-height: var(--leading-normal);
+  }
+
+  .import-library h3 {
+    font-weight: var(--weight-semibold);
+  }
+}
+
+@layer layout {
+  .import-library-trigger {
+    anchor-name: --import-library-trigger;
+  }
+
+  .import-library-trigger:has(+ :popover-open),
+  .import-library__item[aria-current="true"] {
+    color: var(--color-fg-accent);
+    background-color: var(--color-bg-selected);
+  }
+
+  .import-library {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    position-anchor: --import-library-trigger;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block;
+    place-self: start end;
+    margin-block: var(--space-2);
+    width: min(calc(var(--space-16) * 5), calc(var(--_overlay-width) - var(--space-16)));
+    max-height: min(var(--container-dialog-sm), calc(100% - var(--space-4)));
+    overflow: clip;
+    overscroll-behavior: contain;
+  }
+
+  [data-framed] .import-library {
+    max-height: min(
+      var(--container-dialog-sm),
+      calc(100% - var(--_screen-bottom) - var(--space-4))
+    );
+  }
+
+  .import-library:popover-open,
+  .import-library > section {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* 长列表分摊剩余高度，短列表只取自身高度，避免大量教材挤掉唯一的题库。 */
+  .import-library > section {
+    flex-basis: var(--container-dialog-sm);
+    max-height: max-content;
+  }
+
+  .import-library > section + section {
+    margin-block-start: var(--space-2);
+    padding-block-start: var(--space-2);
+    border-top: var(--border-width-1) solid var(--color-border-default);
+  }
+
+  .import-library :is(h3, p) {
+    padding: var(--space-1) var(--space-2);
+    color: var(--color-fg-secondary);
+  }
+
+  .import-library__list {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+  }
+
+  .import-library__item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--space-4);
+    gap: 0 var(--space-2);
+    width: 100%;
+    padding: var(--control-gap) var(--space-2);
+    color: var(--color-fg-primary);
+    text-align: start;
+  }
+
+  @media (hover: hover) {
+    .import-library__item:hover {
+      background-color: var(--color-bg-control-hover);
+    }
+  }
+
+  .import-library__item:active {
+    background-color: var(--color-bg-control-pressed);
+  }
+
+  .import-library__item > :not(.icon) {
+    grid-column: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .import-library__item small {
+    color: var(--color-fg-secondary);
+  }
+
+  .import-library__item .icon {
+    grid-area: 1 / 2 / 3;
+  }
+
+  .import-library__item:focus-visible {
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+}

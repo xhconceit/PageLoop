@@ -170,8 +170,7 @@
     overflow-wrap: anywhere;
   }
   /* 外部首次点击仅收起菜单，不激活下面的字段、按钮或其他选择框。 */
-  .app-shell:has(.pl-select__menu:popover-open),
-  .import-modal[open] > .dialog:has(.pl-select__menu:popover-open) {
+  .app-shell:has(.pl-select__menu:popover-open) {
     pointer-events: none;
   }
 
@@ -816,42 +815,6 @@
   @container application (width >= 1280px) {
     .hero-card[data-multiple="true"] .hero-card__title {
       min-height: calc(var(--space-16) + var(--space-8));
-    }
-  }
-}
-
-@layer layout {
-  .import-row__controls:has(> .pl-select:not([hidden])) {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    row-gap: var(--control-gap);
-  }
-  .import-row__controls .pl-select {
-    flex: 1;
-  }
-  .import-row__controls .pl-select__trigger {
-    height: auto;
-    min-height: calc(var(--control-h-md) + var(--border-width-1));
-    padding-block: var(--control-gap);
-  }
-  .import-row__controls .pl-select__value {
-    overflow-wrap: anywhere;
-    white-space: normal;
-  }
-  .import-row__controls > .btn--link {
-    font-weight: var(--weight-regular);
-    color: var(--color-fg-secondary);
-    padding-inline: var(--control-gap);
-  }
-  .import-row__controls > .btn--link:hover {
-    color: var(--color-fg-primary);
-    background-color: transparent;
-    text-decoration: underline;
-    text-underline-offset: var(--underline-offset);
-  }
-  @container (width < 407px) {
-    .import-row__controls .pl-select[data-filled] {
-      flex-basis: 100%;
     }
   }
 }

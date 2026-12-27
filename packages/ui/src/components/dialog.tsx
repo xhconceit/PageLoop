@@ -1,5 +1,6 @@
 import { Dialog as Primitive } from "radix-ui";
 import { type ComponentProps, type ReactNode, useState } from "react";
+import { useOverlayTouchGuard } from "../hooks/use-overlay-touch-guard";
 import type { WithSlot } from "../lib/slot-props";
 import { cn } from "../lib/utils";
 import {
@@ -62,9 +63,11 @@ function DialogSurface(props: ComponentProps<"div"> & { "data-state"?: string })
 
 function DialogContent({ size = "md", className, children, ...props }: DialogContentProps) {
   const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
+  const touchGuard = useOverlayTouchGuard();
   return (
     <Primitive.Portal>
       <Primitive.Overlay
+        {...touchGuard}
         ref={setOverlay}
         data-slot="dialog-overlay"
         className={cn(

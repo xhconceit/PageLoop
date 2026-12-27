@@ -1,4 +1,5 @@
 import { Button } from "@pageloop/ui/components/button";
+import { useOverlayTouchGuard } from "@pageloop/ui/hooks/use-overlay-touch-guard";
 import { type Ref, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { NoteSource } from "../../../state/material";
 import { currentNote } from "../../../state/selectors";
@@ -153,6 +154,7 @@ function useTextSelection(
 }
 
 export function SelectionTools({ passage, scrollRef, material, marks, onNote }: ToolsProps) {
+  const touchGuard = useOverlayTouchGuard();
   const toolbar = useRef<HTMLFieldSetElement>(null);
   const firstAction = useRef<HTMLButtonElement>(null);
   const { selected, setSelected } = useTextSelection(passage, toolbar);
@@ -238,6 +240,7 @@ export function SelectionTools({ passage, scrollRef, material, marks, onNote }: 
 
   return (
     <fieldset
+      {...touchGuard}
       ref={toolbar}
       aria-label="阅读标注"
       className="bg-background border-control-border absolute z-40 w-max rounded-lg border p-1 shadow-md select-none"

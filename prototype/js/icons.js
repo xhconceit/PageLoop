@@ -6,10 +6,40 @@ const ICON_PATHS = {
     "M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z",
   ],
   upload: ["M12 3v12", "m17 8-5-5-5 5", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"],
+  download: ["M12 3v12", "m7 10 5 5 5-5", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"],
   "circle-question": [
     ["circle", { cx: "12", cy: "12", r: "10" }],
     "M9 9.5a3 2.5 0 016 0c0 2-2 2-3 3.5",
     "M12 17h.01",
+  ],
+  library: ["M4 4v16", "M8 4v16", "M12 4v16", "m16 4 4 16"],
+  "circle-check": [["circle", { cx: "12", cy: "12", r: "10" }], "m9 12 2 2 4-4"],
+  "import-files": [
+    [
+      "rect",
+      {
+        x: "6",
+        y: "11",
+        width: "31",
+        height: "38",
+        rx: "5",
+        transform: "rotate(-10 6 11)",
+        class: "import-illustration__back",
+      },
+    ],
+    [
+      "path",
+      {
+        d: "M21 6h16l10 10v27a5 5 0 0 1-5 5H21a5 5 0 0 1-5-5V11a5 5 0 0 1 5-5Z",
+        class: "import-illustration__sheet",
+      },
+    ],
+    "M37 6v7a3 3 0 0 0 3 3h7M23 22h16M23 28h13M23 34h8",
+    [
+      "circle",
+      { cx: "43", cy: "42", r: "12", class: "import-illustration__badge", "stroke-width": "2.5" },
+    ],
+    ["path", { d: "M43 36v12m-6-6h12", class: "import-illustration__plus", "stroke-width": "2" }],
   ],
   "book-open": [
     "M2 4.5A2.5 2.5 0 0 1 4.5 2H10a2 2 0 0 1 2 2v14.5a1.5 1.5 0 0 0-1.5-1.5H4.5A2.5 2.5 0 0 0 2 19.5z",
@@ -45,6 +75,10 @@ const ICON_PATHS = {
   "chevron-right": ["m9 18 6-6-6-6"],
   list: ["M8 6h13", "M8 12h13", "M8 18h13", "M3 6h.01", "M3 12h.01", "M3 18h.01"],
   close: ["M18 6 6 18", "m6 6 12 12"],
+  copy: [
+    ["rect", { x: "8", y: "8", width: "13", height: "13", rx: "2" }],
+    "M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2",
+  ],
   check: ["M20 6 9 17l-5-5"],
   "alert-circle": ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "M12 8v4", "M12 16h.01"],
   trash: [
@@ -138,7 +172,7 @@ export function createIcon(name, options = {}) {
   wrapper.setAttribute("aria-hidden", "true");
 
   const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("viewBox", name === "import-files" ? "0 0 58 58" : "0 0 24 24");
   svg.setAttribute("fill", "none");
   svg.setAttribute("stroke", "currentColor");
   svg.setAttribute("stroke-width", "1.5");

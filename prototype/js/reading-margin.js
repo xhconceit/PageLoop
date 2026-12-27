@@ -107,7 +107,7 @@ export function syncTextNotes(article, material, index) {
     if (note.sectionIndex !== index || !note.quote || note.area) {
       continue;
     }
-    const range = uniqueRange(section.paragraphs, note.quote);
+    const range = note.range ?? uniqueRange(section.paragraphs, note.quote);
     if (!range) {
       continue;
     }
@@ -188,10 +188,12 @@ export function pageMargin(material, index) {
     if (note.area) {
       entries.push({ note, quote: "图片摘录", start: note.area.top, end: note.area.bottom });
     } else if (note.quote) {
-      const range = uniqueRange(section.paragraphs, note.quote);
+      const range = note.range ?? uniqueRange(section.paragraphs, note.quote);
       if (range) {
         const line = range.endParagraph + Number(section.paragraphs[0] !== section.title);
-        const start = section.paragraphs.join("\n").indexOf(note.quote);
+        const start = section.paragraphs
+          .slice(0, range.startParagraph)
+          .reduce((offset, text) => offset + text.length + 1, range.startOffset);
         entries.push({ note, quote: note.quote, line, start, end: start + note.quote.length });
       }
     }

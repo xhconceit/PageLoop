@@ -14,11 +14,13 @@ import {
   exitDemoPreview,
   getMaterialById,
   getState,
+  isSessionOnly,
   loadSeedDemoData,
   publishBackupSnapshot,
   resetDemoData,
   retryPersist,
   STORAGE_CONFLICT,
+  saveStatus,
   setEmptyDemoState,
   setSimulatedError,
   subscribe,
@@ -236,6 +238,7 @@ function initDraggableDemoFab(corner, fab, popover) {
 
 function syncStateMenu(state = getState()) {
   document.querySelector('[data-action="demo-exit"]').hidden = !state.demoPreview;
+  document.querySelector('[data-action="demo-reset"]').disabled = Boolean(state.loadError);
   document.querySelector('[data-action="open-backup"]').disabled = state.simulatedError;
   const activeAction = state.simulatedError
     ? "demo-error"
@@ -278,7 +281,7 @@ function renderBackupProgress(slot, state) {
     msg.textContent = "备份校验通过。请核对快照，生成快照后的修改不在本次备份中。";
   } else if (backupState.phase === "complete") {
     msg.dataset.tone = "success";
-    msg.textContent = backupState.message || "已发起原型备份 ZIP 下载，请到浏览器下载列表核对。";
+    msg.textContent = backupState.message || "已发起 ZIP 备份下载，请到浏览器下载列表核对。";
   } else {
     msg.dataset.tone = "error";
     msg.textContent = backupState.message || "备份未能完成。";
@@ -319,7 +322,7 @@ function createBackupActions(backupState) {
     exportBtn.className = "btn btn--primary btn--sm";
     exportBtn.textContent = "确认导出";
     exportBtn.disabled = backupState.phase === "publishing";
-    exportBtn.title = "原型 ZIP 仅能在本原型中恢复";
+    exportBtn.title = "备份仅可在当前版本恢复";
     exportBtn.addEventListener("click", () => publishBackupSnapshot());
     actions.append(exportBtn);
   }
@@ -364,7 +367,10 @@ function renderStorageNotice(slot, state) {
     banner.className = "banner banner--success";
     banner.setAttribute("role", "status");
     const msg = document.createElement("span");
-    msg.textContent = `${state.recoveredBanner === "rollback" ? "旧库回退成功" : "资料库恢复成功"}。已重新打开全部学习记录，可以继续学习。`;
+    const result = state.recoveredBanner === "rollback" ? "旧库回退成功" : "资料库恢复成功";
+    msg.textContent = isSessionOnly(state)
+      ? `${result}。资料仅在当前窗口保留，刷新后清空。`
+      : `${result}。已重新打开全部学习记录，可以继续学习。`;
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "btn btn--link btn--xs";
@@ -431,7 +437,7 @@ function bootstrap() {
     demoFab.hidden = web || standaloneDesktop;
     stage.toggleAttribute("data-host-window", standaloneDesktop && !web);
     for (const control of appHeader.querySelectorAll(
-      '.window-lights, [data-save-indicator], [data-action="open-backup"], [data-action="open-restore"]',
+      '.window-lights, [data-action="open-backup"], [data-action="open-restore"]',
     )) {
       control.hidden = web || (standaloneDesktop && control.classList.contains("window-lights"));
     }
@@ -458,10 +464,17 @@ function bootstrap() {
     syncPreflight(s);
     const warning = savingWarning(s);
     const errorInBanner = standaloneDesktop && savingErrorOnly(s);
-    saveIndicator.hidden =
-      errorInBanner ||
-      (!warning && !s.demoPreview && (stage.dataset.platform === "web" || !s.revision));
-    saveIndicator.textContent = warning || (s.demoPreview ? "预览中，未写入资料库" : s.lastSavedAt);
+    const status = saveStatus();
+    saveIndicator.hidden = errorInBanner || (!warning && status !== "session" && !s.revision);
+    saveIndicator.toggleAttribute("data-session", status === "session");
+    saveIndicator.textContent =
+      warning ||
+      {
+        session: "刷新后清空",
+        saving: "正在保存…",
+        saved: "已自动保存",
+        failed: "尚未保存",
+      }[status];
     if (warning) {
       saveIndicator.dataset.tone = "accent";
     } else {
@@ -486,6 +499,9 @@ function bootstrap() {
       renderBackupProgress(backupSlot, s);
     }
     if (lastNotice !== notice) {
+      if (s.storageError) {
+        document.querySelector("[data-toast-region]")?.replaceChildren();
+      }
       renderStorageNotice(storageSlot, s);
     }
     lastBackup = backup;
@@ -530,11 +546,38 @@ function bootstrap() {
     main?.focus({ preventScroll: true });
   });
 
-  // 捕获阶段双拦截 [aria-disabled="true"] 的鼠标点击与键盘激活（Chrome 约束 #4）
+  // Chrome 会把留白处的轻触吸附到附近按钮，连 click 坐标也会改变。
+  // 在按下时核对弹窗内的实际落点，只拦截这一次触摸产生的误操作。
+  let missedTouchId = null;
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (event.pointerType !== "touch" || !event.isPrimary || !(event.target instanceof Element)) {
+        return;
+      }
+      missedTouchId = null;
+      const control = event.target.closest("button, a[href], summary, label");
+      if (!control?.closest("dialog[open], :popover-open, .selection-popover")) {
+        return;
+      }
+      const hit = document.elementFromPoint(event.clientX, event.clientY);
+      if (!control.contains(hit)) {
+        // 阻止兼容鼠标事件把焦点移到相邻的确认按钮。
+        event.preventDefault();
+        missedTouchId = event.pointerId;
+      }
+    },
+    true,
+  );
+
+  // 禁用控件同时拦截点击与键盘激活。
   document.addEventListener(
     "click",
     (event) => {
-      if (event.target instanceof Element && event.target.closest('[aria-disabled="true"]')) {
+      if (
+        (event.pointerType === "touch" && event.pointerId === missedTouchId) ||
+        (event.target instanceof Element && event.target.closest('[aria-disabled="true"]'))
+      ) {
         event.preventDefault();
         event.stopPropagation();
       }
@@ -615,12 +658,15 @@ function bootstrap() {
     },
     "demo-reset": () => {
       demoPopover.hidePopover();
+      const library = getState();
+      const temporary = isSessionOnly(library);
       window.dispatchEvent(
         new CustomEvent("pl:open-confirm", {
           detail: {
-            title: "重置原型资料库？",
-            message:
-              "将删除此浏览器中的原型资料、学习记录、草稿和保留的旧库。请先备份需要保留的数据。此操作无法撤销。",
+            title: temporary ? "重置当前窗口的资料？" : "重置本地资料库？",
+            message: temporary
+              ? "仅清空当前窗口的资料、学习记录和草稿。本地资料库不受影响。"
+              : `将删除本地资料库中的 ${library.materials.length} 份资料、学习记录、草稿和 ${library.previousGenerations.length} 个保留的旧库。请先备份，此操作无法撤销。`,
             danger: true,
             trigger: demoFab,
             confirmLabel: "确认重置",
@@ -629,11 +675,11 @@ function bootstrap() {
                 showToast({ message: "重置失败，原资料库已保留。", tone: "error" });
                 return;
               }
-              if (isDarkTheme()) {
+              if (!temporary && isDarkTheme()) {
                 toggleTheme();
               }
               navigateTo("/library");
-              showToast({ message: "已重置为新用户冷启动状态", tone: "success" });
+              showToast({ message: "资料库已重置", tone: "success" });
             },
           },
         }),
@@ -660,7 +706,11 @@ function bootstrap() {
     if (Object.hasOwn(actions, action)) {
       actions[action](trigger);
     } else if (Object.hasOwn(previewActions, action)) {
-      previewActions[action]();
+      if (previewActions[action]() === false) {
+        showToast({ message: "当前改动尚未保存，请先重试保存。", tone: "error" });
+        return;
+      }
+      document.querySelector("[data-toast-region]")?.replaceChildren();
       demoPopover.hidePopover();
       navigateTo("/library");
     } else if (["open-import", "open-backup", "open-restore"].includes(action)) {

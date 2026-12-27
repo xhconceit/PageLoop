@@ -340,7 +340,6 @@
   .practice-nav,
   .practice-section-select,
   .question-jump-select,
-  .import-file-box,
   .note-drafts__text,
   .note-row__head {
     font-size: var(--text-xs);
@@ -380,7 +379,6 @@
   }
 
   .reading-pane__bar-group > .btn,
-  .import-row__controls > .btn--secondary,
   .mobile-study-bar > .btn {
     font-size: var(--text-xs);
     letter-spacing: normal;
@@ -417,7 +415,6 @@
   }
 
   .mistake-history,
-  .import-dropzone,
   .pdf-night-row,
   .toc-item,
   .components-nav__link {
@@ -456,31 +453,11 @@
     font-weight: var(--weight-semibold);
   }
 
-  .import-meta-link,
-  .import-meta-link--accent {
-    font-size: var(--text-xxs);
-    font-weight: var(--weight-regular);
-    letter-spacing: inherit;
-  }
-
-  .import-example-body {
-    font-size: var(--text-xxs);
-    line-height: var(--leading-normal);
-  }
-
-  .import-example-pre {
-    font-family: var(--font-mono);
-    font-size: var(--text-xxs);
-    line-height: var(--leading-normal);
-  }
-
-  .import-row__label,
   .display-option__label {
     font-size: var(--text-sm);
     font-weight: var(--weight-medium);
   }
 
-  .import-row__meta,
   .import-footer-status {
     font-size: var(--text-xxs);
     letter-spacing: var(--tracking-caption);
@@ -618,14 +595,6 @@
   .components-nav__link > .t-caption {
     font-weight: var(--weight-semibold);
     letter-spacing: normal;
-  }
-
-  .import-file-box {
-    line-height: var(--leading-snug);
-  }
-
-  .import-remove-label {
-    font-weight: var(--weight-regular);
   }
 
   .import-error {

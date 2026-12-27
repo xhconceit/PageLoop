@@ -1,5 +1,6 @@
 import { Select as Menu } from "radix-ui";
 import { type ComponentProps, type SelectHTMLAttributes, useContext, useRef } from "react";
+import { useOverlayTouchGuard } from "../hooks/use-overlay-touch-guard";
 import { type SelectOption, useDropdown, useSelectField } from "../hooks/use-select-field";
 import { isFieldDisabled } from "../lib/disabled";
 import { singleLineFieldStyles } from "../lib/field-styles";
@@ -98,6 +99,7 @@ function Dropdown({
     "aria-disabled": triggerProps["aria-disabled"],
   });
   const portal = useContext(OverlayContainer);
+  const touchGuard = useOverlayTouchGuard();
   const { attach, options, selected, choose, handleChange } = useDropdown(ref, value);
   const choices = options.filter((item) => !item.hidden && item.id !== selected?.id);
   // 受控值暂时不在选项中时，原生字段和触发器共用同一个后备项，跳过整个禁用分组。
@@ -135,6 +137,7 @@ function Dropdown({
         </Menu.Trigger>
         <Menu.Portal container={portal}>
           <Menu.Content
+            {...touchGuard}
             position="popper"
             align="start"
             sideOffset={4}

@@ -34,6 +34,7 @@
     <link rel="stylesheet" href="./css/illustration.css" />
     <link rel="stylesheet" href="./css/examples.css" />
     <link rel="stylesheet" href="./css/import.css" />
+    <link rel="stylesheet" href="./css/import-library.css" />
     <link rel="stylesheet" href="./css/catalog.css" />
     <link rel="stylesheet" href="./css/study.css" />
     <link rel="stylesheet" href="./css/reader-tools.css" />
@@ -84,7 +85,7 @@
               <div class="app-header__center" data-header-title>循页 · 资料库</div>
 
               <div class="app-header__right">
-                <span class="app-header__save" data-save-indicator role="status">已自动保存</span>
+                <span class="app-header__save" data-save-indicator role="status" hidden></span>
                 <button
                   type="button"
                   class="btn btn--header-pill btn--xs btn--pill"
@@ -138,7 +139,7 @@
         class="demo-fab"
         data-demo-fab
         data-edge="right"
-        aria-label="原型演示控制与设备框切换（可拖拽贴边）"
+        aria-label="界面调试与设备框切换（可拖拽贴边）"
         aria-keyshortcuts="Alt+Shift+D"
         aria-controls="demo-controls-popover"
         aria-expanded="false"
@@ -149,7 +150,7 @@
         popover="auto"
         class="popover-panel popover-panel--demo"
       >
-        <section class="demo-panel" aria-label="原型演示控制">
+        <section class="demo-panel" aria-label="界面调试">
           <div class="demo-section">
             <span class="demo-section__label">页面视图</span>
             <fieldset class="demo-segment" aria-label="页面视图切换">
@@ -297,7 +298,7 @@
               class="btn btn--secondary btn--xs"
               data-action="demo-reset"
             >
-              重置冷启动
+              重置资料库
             </button>
             <button
               type="button"

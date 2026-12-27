@@ -2,6 +2,7 @@ import { Button } from "@pageloop/ui/components/button";
 import { Checkbox } from "@pageloop/ui/components/checkbox";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Segment, Segments } from "@pageloop/ui/components/segments";
+import { useOverlayTouchGuard } from "@pageloop/ui/hooks/use-overlay-touch-guard";
 import { cn } from "@pageloop/ui/lib/utils";
 import { type KeyboardEvent, type Ref, useRef } from "react";
 import { nextRow, useListFocus } from "../../../hooks/use-list-focus";
@@ -111,6 +112,7 @@ const displayOptions = [
 ] as const;
 
 function DisplayMenu({ display }: { display: PdfDisplay }) {
+  const touchGuard = useOverlayTouchGuard();
   const menu = useRef<HTMLFieldSetElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const { register, focus } = useListFocus<PdfMode>();
@@ -149,6 +151,7 @@ function DisplayMenu({ display }: { display: PdfDisplay }) {
         <Icon name="chevron-down" size="sm" />
       </Button>
       <fieldset
+        {...touchGuard}
         ref={menu}
         id="pdf-display"
         popover="auto"
@@ -254,6 +257,7 @@ function SizeMenu({
 }: Pick<ToolbarProps, "size" | "onSizeChange"> & { pdf: boolean }) {
   const sizeLabel = pdf ? "PDF 缩放" : "正文字号";
   const options = pdf ? zooms : sizes;
+  const touchGuard = useOverlayTouchGuard();
   const fontMenu = useRef<HTMLDivElement>(null);
   const fontButton = useRef<HTMLButtonElement>(null);
   const activeSize = useRef<HTMLButtonElement>(null);
@@ -292,6 +296,7 @@ function SizeMenu({
         </span>
       </Button>
       <div
+        {...touchGuard}
         ref={fontMenu}
         id="reader-size"
         className={`${popoverStyle} w-57 pt-4`}
@@ -340,6 +345,7 @@ function SectionDirectory({
   const { book, selectedSectionIndex: index } = material;
   const pdf = book.format === "PDF";
   const selectSection = useStudyStore((state) => state.selectSection);
+  const touchGuard = useOverlayTouchGuard();
   const directory = useRef<HTMLElement>(null);
   const directoryButton = useRef<HTMLButtonElement>(null);
   const { register, focus } = useListFocus<number>();
@@ -393,6 +399,7 @@ function SectionDirectory({
         目录
       </Button>
       <nav
+        {...touchGuard}
         ref={directory}
         id="reader-directory"
         aria-label={pdf ? "页码目录" : "小节目录"}

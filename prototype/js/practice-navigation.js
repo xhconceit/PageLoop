@@ -1,63 +1,6 @@
 import { enhanceSelect } from "./selection.js";
 
-// 同名教材小节不能唯一定位时保留题库的章节。PDF 页码和页内标题可指向同一页。
-export function groupQuestions({ format, sections, questions }) {
-  const positions = new Map();
-  function register(title, index) {
-    if (positions.has(title) && positions.get(title) !== index) {
-      positions.set(title, null);
-    } else {
-      positions.set(title, index);
-    }
-  }
-  sections.forEach((section, index) => {
-    register(section.title, index);
-    if (format === "PDF") {
-      register(`第 ${index + 1} 页`, index);
-      for (const line of section.paragraphs) {
-        if (/^\d+(?:\.\d+)+\s+/.test(line)) {
-          register(line.trim(), index);
-        }
-      }
-    }
-  });
-  const groups = new Map();
-  const byNumber = new Map();
-
-  for (const question of questions) {
-    const index = positions.get(question.section) ?? null;
-    const key = index ?? question.section;
-    if (!groups.has(key)) {
-      const group = {
-        index,
-        title: sections[index]?.title ?? question.section,
-        first: question.number,
-        questions: [],
-      };
-      groups.set(key, group);
-    }
-    const group = groups.get(key);
-    group.questions.push(question);
-    byNumber.set(question.number, group);
-  }
-  const ordered = [...groups.values()].sort(
-    (a, b) => (a.index ?? sections.length) - (b.index ?? sections.length),
-  );
-  function current(index, independent) {
-    return independent ?? ordered.find((group) => group.index === index);
-  }
-  function adjacent(index, independent) {
-    if (independent) {
-      const i = ordered.indexOf(independent);
-      return { previous: ordered[i - 1], next: ordered[i + 1] };
-    }
-    return {
-      previous: ordered.findLast((item) => item.index !== null && item.index < index),
-      next: ordered.find((item) => item.index === null || item.index > index),
-    };
-  }
-  return { ordered, byNumber, current, adjacent, positions };
-}
+export { groupQuestions } from "./practice-progress.js";
 
 export function sourceLabel(material, independent, index = material.selectedSectionIndex) {
   if (independent) {

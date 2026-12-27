@@ -56,7 +56,39 @@ export function uniqueRange(paragraphs, quote) {
   if (start < 0 || text.indexOf(quote, start + 1) >= 0) {
     return null;
   }
-  const end = start + quote.length;
+  return rangeFromOffsets(text, start, start + quote.length);
+}
+
+// 题库摘录与教材可能使用不同的换行和空格。只在匹配时忽略空白，标亮原文仍用原始位置。
+export function questionSource(paragraphs, quote) {
+  const target = quote?.replace(/\s/g, "");
+  if (!target) {
+    return { notice: "本题未提供原文摘录。" };
+  }
+  const body = paragraphs.join("\n");
+  const text = body.replace(/\s/g, "");
+  const start = text.indexOf(target);
+  if (start < 0) {
+    return { notice: "未找到摘录。" };
+  }
+  if (text.indexOf(target, start + 1) >= 0) {
+    return { notice: "摘录出现多次。" };
+  }
+  let first = 0;
+  let index = 0;
+  for (const match of body.matchAll(/\S/g)) {
+    if (index === start) {
+      first = match.index;
+    }
+    index += 1;
+    if (index === start + target.length) {
+      return { range: rangeFromOffsets(body, first, match.index + 1) };
+    }
+  }
+  return { notice: "未找到摘录。" };
+}
+
+function rangeFromOffsets(text, start, end) {
   const before = text.slice(0, start).split("\n");
   const until = text.slice(0, end).split("\n");
   return {
@@ -142,8 +174,7 @@ function textBoundary(paragraph, offset, end) {
   return null;
 }
 
-export function findExcerpt(article, paragraphs, quote) {
-  const position = uniqueRange(paragraphs, quote);
+export function findExcerpt(article, position) {
   if (!position) {
     return null;
   }

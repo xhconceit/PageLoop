@@ -6,6 +6,7 @@ import { enhanceSelect } from "../selection.js";
 import {
   cancelRetryQuestion,
   getMaterialById,
+  saveStatus,
   selfEvaluateQuestion,
   startRetryQuestion,
   submitQuestion,
@@ -379,6 +380,20 @@ function blankFields({ card, material, question, record, isSubmitted, signal }, 
   return () => inputs.map((el) => el.value);
 }
 
+const DRAFT_STATUS = {
+  session: "草稿仅在本次会话保留",
+  saving: "正在保存草稿…",
+  saved: "草稿已自动保存",
+  failed: "草稿尚未保存",
+};
+
+export function syncDraftStatus(root) {
+  const status = root.querySelector("[data-draft-status]");
+  if (status) {
+    status.textContent = DRAFT_STATUS[saveStatus()];
+  }
+}
+
 function writtenField({ card, material, question, record }) {
   const essay = question.type === "essay";
   const textarea = element(
@@ -406,13 +421,13 @@ function writtenField({ card, material, question, record }) {
   function showDraft() {
     const length = Array.from(textarea.value.trim()).length;
     count.replaceChildren(String(length), " 字");
-    const browser = document.documentElement.dataset.platform === "web";
-    status.textContent = length ? (browser ? "草稿已保留在本次会话" : "草稿已自动保存") : "";
+    status.toggleAttribute("data-draft-status", length > 0);
+    status.textContent = length ? DRAFT_STATUS[saveStatus()] : "";
   }
   showDraft();
   textarea.addEventListener("input", () => {
-    showDraft();
     updateDraft(material.id, question.number, textarea.value);
+    showDraft();
   });
   card.append(textarea, draft);
   return () => textarea.value;

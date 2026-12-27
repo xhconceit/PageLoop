@@ -11,6 +11,7 @@ import { navigateTo } from "../router.js";
 import {
   commitRecoverySwitch,
   getState,
+  isSessionOnly,
   readBackupFile,
   retryPersist,
   subscribe,
@@ -50,7 +51,9 @@ function errorBanner(message) {
 function currentLibrary(state) {
   if (state.simulatedError) {
     return errorBanner(
-      "当前库无法完整读取，版本、资料数和下一编号未知。将保留故障目录，仅在独立目录建立新库。",
+      isSessionOnly(state)
+        ? "当前库无法完整读取。可以从备份恢复到当前窗口。"
+        : "当前库无法完整读取。将原样保留现有数据，验证新库后再切换。",
     );
   }
   return renderPointDetails({
@@ -308,14 +311,14 @@ class PlRecoveryView extends HTMLElement {
       currentLibrary(state),
       Object.assign(document.createElement("p"), {
         className: "t-caption t-num",
-        textContent: state.demoPreview
-          ? "当前是演示预览，切换结果仅在本次预览中保留。"
+        textContent: isSessionOnly(state)
+          ? "切换结果仅在当前窗口保留，刷新后清空。"
           : "浏览器空间受限。空间不足时保留当前资料库。",
       }),
     );
 
     const space = this.#currentSlot.lastElementChild;
-    if (!state.demoPreview && navigator.storage?.estimate) {
+    if (!isSessionOnly(state) && navigator.storage?.estimate) {
       navigator.storage
         .estimate()
         .then(({ quota, usage }) => {

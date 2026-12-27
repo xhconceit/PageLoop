@@ -1,3 +1,4 @@
+import { groupQuestions } from "./practice-progress.js";
 import { isRecord, isText, readQuestion, validQuizFileName, validRecord } from "./quiz.js";
 
 const validName = (name) => isText(name) && !/[\\/:\p{Cc}]/u.test(name);
@@ -14,12 +15,19 @@ function distinctIds(list) {
   );
 }
 
-function validSection(section) {
+export const isTextbookHeading = (line) => /^\d+(?:\.\d+)+\s+\S/.test(line.trim());
+
+function validSection(section, format) {
   const { title, paragraphs, lineNumber, lines, illustration, aliases } = section;
   return (
     isText(title) &&
     Array.isArray(paragraphs) &&
-    paragraphs.length > 0 &&
+    (paragraphs.length > 0 ||
+      (["TXT", "MD"].includes(format) &&
+        isTextbookHeading(title) &&
+        positive(lineNumber) &&
+        Array.isArray(lines) &&
+        illustration === undefined)) &&
     paragraphs.every(isText) &&
     (lineNumber === undefined || positive(lineNumber)) &&
     (lines === undefined ||
@@ -56,10 +64,50 @@ export function validRange(section, range) {
   );
 }
 
+function validPages(pages, counts) {
+  return (
+    isRecord(pages) &&
+    Object.entries(pages).every(([key, page]) => positive(page) && page <= counts.get(key))
+  );
+}
+
+function validPractice(material) {
+  const { practice } = material;
+  if (
+    !isRecord(practice) ||
+    Object.keys(practice).some((k) => k !== "pages" && k !== "independent")
+  ) {
+    return false;
+  }
+  const linked = new Map();
+  const custom = new Map();
+  for (const group of groupQuestions(material).ordered) {
+    const counts = group.index === null ? custom : linked;
+    counts.set(String(group.pageKey), group.questions.length);
+  }
+  if (!validPages(practice.pages, linked)) {
+    return false;
+  }
+  const { independent } = practice;
+  if (!custom.size) {
+    return !("independent" in practice);
+  }
+  if (!isRecord(independent) || Object.keys(independent).length !== 2) {
+    return false;
+  }
+  const { activeGroup, pages } = independent;
+  const active =
+    activeGroup === null
+      ? linked.size > 0
+      : positive(activeGroup) && custom.has(String(activeGroup));
+  return active && validPages(pages, custom);
+}
+
 export function validateMaterial(material, index = 0) {
   const {
     title,
     fileName,
+    bookDigest,
     format,
     sections,
     selectedSectionIndex,
@@ -82,7 +130,12 @@ export function validateMaterial(material, index = 0) {
     "名称、格式或时间无效",
   );
   check(
-    distinctIds(sections) && sections.length && sections.every(validSection),
+    bookDigest === undefined ||
+      (typeof bookDigest === "string" && /^[0-9a-f]{64}$/.test(bookDigest)),
+    "教材来源标识无效",
+  );
+  check(
+    distinctIds(sections) && sections.length && sections.every((s) => validSection(s, format)),
     "章节内容或编号无效",
   );
   check(within(selectedSectionIndex, sections.length), "阅读章节越界");
@@ -98,6 +151,7 @@ export function validateMaterial(material, index = 0) {
     "题库文件和题目不一致",
   );
   const verified = questions.map((question, i) => readQuestion(question, i, true));
+  check(!("practice" in material) || validPractice(material), "练习分组或题序无效");
   check(isRecord(answers), "作答记录格式无效");
   for (const [number, record] of Object.entries(answers)) {
     const q = verified[Number(number) - 1];
@@ -107,6 +161,17 @@ export function validateMaterial(material, index = 0) {
     );
   }
   validateNotes(material, check);
+}
+
+function validNoteRange(section, { range, quote, area }) {
+  if (area || !validRange(section, range) || !isText(quote)) {
+    return false;
+  }
+  const { startParagraph, startOffset, endParagraph, endOffset } = range;
+  const lines = section.paragraphs.slice(startParagraph, endParagraph + 1);
+  lines[lines.length - 1] = lines.at(-1).slice(0, endOffset);
+  lines[0] = lines[0].slice(startOffset);
+  return lines.join("\n") === quote;
 }
 
 function validateNotes({ notes, highlights, sections, format }, check) {
@@ -121,6 +186,9 @@ function validateNotes({ notes, highlights, sections, format }, check) {
         (note.area == null ? isText(note.content) : format === "PDF" && validArea(note.area)),
       "笔记或图片摘录无效",
     );
+    if (note.range != null) {
+      check(validNoteRange(sections[note.sectionIndex], note), "笔记摘录位置与原文不符");
+    }
   }
   for (const mark of highlights) {
     check(

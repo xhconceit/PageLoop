@@ -5,15 +5,18 @@ import {
   createPracticeNavigation,
   groupQuestions,
 } from "../practice-navigation.js";
+import { activePractice } from "../practice-progress.js";
 import { pageMargin, syncTextNotes } from "../reading-margin.js";
 import { createRoutingPage } from "../reading-routing.js";
 import {
   findExcerpt,
+  questionSource,
   readSelection,
   renderParagraph,
   revealExcerpt,
   sameRange,
   sectionMarks,
+  uniqueRange,
 } from "../reading-selection.js";
 import { bindPager, bindPageTurns } from "../reading-turns.js";
 import { navigateTo } from "../router.js";
@@ -23,6 +26,7 @@ import {
   getPracticeSummary,
   getState,
   setPdfDisplay,
+  setPracticePosition,
   setReadingFontSize,
   setReadingPosition,
   setSectionIndex,
@@ -36,6 +40,7 @@ import {
   buildQuestionCard,
   referenceText,
   submittedText,
+  syncDraftStatus,
   TYPE_LABELS,
 } from "./practice-card.js";
 
@@ -109,6 +114,7 @@ class PlReaderView extends HTMLElement {
   #areaSelectBtn = null;
   #areaFullBtn = null;
   #areaHintEl = null;
+  #sourceHint = null;
   #pdfDispBtn = null;
   #pdfDispBtnLabel = null;
   #pdfDispPopover = null;
@@ -178,7 +184,7 @@ class PlReaderView extends HTMLElement {
   #returnAnswer = null;
   #collapsed = null; // null | "left" | "right"
   #beforeNotesCollapsed = null;
-  #activeQuestionNumber = null;
+  #activeQuestion = null;
   #questionTarget = null;
   #selectedText = "";
   #selectedRange = null;
@@ -187,7 +193,6 @@ class PlReaderView extends HTMLElement {
   #groups = null;
   #groupedQuestions = null;
   #independent = null;
-  #questionPages = new Map();
   #beforeNotes = null;
   #pageBuffer = null;
   #turns = null;
@@ -230,7 +235,11 @@ class PlReaderView extends HTMLElement {
       if (this.#root.hidden || !this.#materialId) {
         return;
       }
-      if (["backup", "storage", "reading-position"].includes(meta.reason)) {
+      if (meta.reason === "storage") {
+        syncDraftStatus(this.#root);
+        return;
+      }
+      if (["backup", "reading-position"].includes(meta.reason)) {
         return;
       }
 
@@ -285,7 +294,12 @@ class PlReaderView extends HTMLElement {
   }
 
   getActiveQuestionNumber(materialId) {
-    return this.#materialId === materialId ? this.#activeQuestionNumber : null;
+    const material = getMaterialById(materialId);
+    if (!material) {
+      return null;
+    }
+    const groups = material.questions === this.#groupedQuestions ? this.#groups : undefined;
+    return activePractice(material, groups).question?.number ?? null;
   }
 
   open(materialId, panel = null, shouldFocusHeading = false) {
@@ -569,6 +583,10 @@ class PlReaderView extends HTMLElement {
     this.#areaHintEl.textContent =
       "拖动框选图片或识别文字。方向键移动，Shift + 方向键调整大小，回车确认。";
     this.#areaHintEl.hidden = true;
+    this.#sourceHint = document.createElement("p");
+    this.#sourceHint.className = "reading-source-hint t-caption";
+    this.#sourceHint.setAttribute("role", "status");
+    this.#sourceHint.hidden = true;
 
     barGroup.append(
       this.#areaSelectBtn,
@@ -580,7 +598,7 @@ class PlReaderView extends HTMLElement {
       this.#tocBtn,
       this.#tocPopover,
     );
-    bar.append(titleWrap, barGroup, this.#areaHintEl);
+    bar.append(titleWrap, barGroup, this.#areaHintEl, this.#sourceHint);
 
     // 正文滚动容器 + 持久划词浮动条
     this.#readingScroll = document.createElement("div");
@@ -915,9 +933,8 @@ class PlReaderView extends HTMLElement {
           return;
         }
         const quote = this.#selectedText;
-        const existing = mat.notes.find(
-          (n) => n.sectionIndex === mat.selectedSectionIndex && n.quote === quote,
-        );
+        const range = this.#selectedAnchor;
+        const existing = this.#selectedNote(mat);
         this.#clearSelection(true);
         this.#readingScroll.focus({ preventScroll: true });
         window.dispatchEvent(
@@ -927,6 +944,7 @@ class PlReaderView extends HTMLElement {
               id: existing?.id,
               sectionIndex: mat.selectedSectionIndex,
               quote,
+              range,
               content: existing?.content || "",
               trigger: this.#readingScroll,
             },
@@ -1216,6 +1234,17 @@ class PlReaderView extends HTMLElement {
     }
   }
 
+  #selectedNote(material) {
+    const index = material.selectedSectionIndex;
+    const { paragraphs } = material.sections[index];
+    return material.notes.find(
+      (note) =>
+        note.sectionIndex === index &&
+        note.quote === this.#selectedText &&
+        sameRange(note.range ?? uniqueRange(paragraphs, note.quote), this.#selectedAnchor),
+    );
+  }
+
   #positionSelectionBar() {
     const mat = getMaterialById(this.#materialId);
     if (!mat || !this.#selectedRange || !this.#selectedText) {
@@ -1236,9 +1265,7 @@ class PlReaderView extends HTMLElement {
         (!h.range || sameRange(h.range, this.#selectedAnchor)) &&
         h.style === "underline",
     );
-    const existingNote = mat.notes.some(
-      (n) => n.sectionIndex === mat.selectedSectionIndex && n.quote === this.#selectedText,
-    );
+    const existingNote = this.#selectedNote(mat);
     this.#selHlBtn.textContent = existingHl ? "取消高亮" : "高亮";
     this.#selUlBtn.textContent = existingUl ? "取消下划线" : "下划线";
     this.#selNoteBtn.textContent = existingNote ? "编辑笔记" : "记笔记";
@@ -1295,8 +1322,6 @@ class PlReaderView extends HTMLElement {
       this.#beforeNotesCollapsed = this.#collapsed;
       this.#beforeNotes = {
         index: mat.selectedSectionIndex,
-        number: this.#activeQuestionNumber,
-        independent: this.#independent,
         left: this.#readingScroll.scrollLeft,
         top: this.#readingScroll.scrollTop,
         studyTop: this.#studyScroll.scrollTop,
@@ -1321,8 +1346,6 @@ class PlReaderView extends HTMLElement {
   }
 
   #restorePractice(mat, saved) {
-    this.#independent = saved.independent;
-    this.#activeQuestionNumber = saved.number;
     this.#removeExcerpt?.();
     if (saved.index !== mat.selectedSectionIndex) {
       setSectionIndex(mat.id, saved.index);
@@ -1338,16 +1361,11 @@ class PlReaderView extends HTMLElement {
     if (!mat || !group) {
       return;
     }
-    this.#independent = group.index === null ? group : null;
-    this.#activeQuestionNumber = number ?? this.#questionPages.get(group.first) ?? group.first;
-    this.#questionPages.set(group.first, this.#activeQuestionNumber);
     if (group.index !== mat.selectedSectionIndex) {
       this.#removeExcerpt?.();
     }
     this.#pendingReturnNumber = null;
-    if (group.index !== null && group.index !== mat.selectedSectionIndex) {
-      setSectionIndex(mat.id, group.index);
-    } else {
+    if (!setPracticePosition(mat.id, group, number)) {
       this.#sync();
     }
     this.#studyScroll.scrollTop = 0;
@@ -1369,7 +1387,7 @@ class PlReaderView extends HTMLElement {
     if (!group) {
       return;
     }
-    const index = group.questions.findIndex((q) => q.number === this.#activeQuestionNumber);
+    const index = group.questions.indexOf(this.#activeQuestion);
     const question = group.questions[index + step];
     if (question) {
       this.#chooseGroup(group, question.number);
@@ -1385,24 +1403,8 @@ class PlReaderView extends HTMLElement {
     this.#chooseGroup(delta < 0 ? previous : next);
   }
 
-  #getActiveQuestion(material) {
-    const group = this.#groups.current(material.selectedSectionIndex, this.#independent);
-    if (!group) {
-      this.#activeQuestionNumber = null;
-      return null;
-    }
-    const number = this.#questionPages.get(group.first) ?? group.first;
-    this.#activeQuestionNumber = number;
-    return group.questions.find((q) => q.number === number) ?? group.questions[0];
-  }
-
   #readQuestion(material, question) {
     const answer = getMaterialById(material.id)?.answers[question.number];
-    if (this.#mistakeDetailNumber === question.number) {
-      const group = this.#groups.byNumber.get(question.number);
-      this.#questionPages.set(group.first, question.number);
-      this.#independent = null;
-    }
     this.#locateQuoteInBook(
       material,
       question.section,
@@ -1429,25 +1431,52 @@ class PlReaderView extends HTMLElement {
     if (note?.area && getState().pdfMode === "text") {
       setPdfDisplay({ pdfMode: "original" });
     }
-    if (targetIdx !== material.selectedSectionIndex) {
-      setSectionIndex(material.id, targetIdx);
-    } else {
+    const changed =
+      returnQuestionNumber && returnQuestionNumber === this.#mistakeDetailNumber
+        ? setPracticePosition(
+            material.id,
+            this.#groups.byNumber.get(returnQuestionNumber),
+            returnQuestionNumber,
+          )
+        : setSectionIndex(material.id, targetIdx);
+    if (!changed) {
       this.#sync();
     }
     window.cancelAnimationFrame(this.#locateFrame);
     this.#locateFrame = window.requestAnimationFrame(() => {
-      this.#readingScroll.focus({ preventScroll: true });
-      const el = note?.area
-        ? [...this.#article.querySelectorAll(".pdf-area-saved")].find(
-            (area) => area.dataset.note === note.id,
-          )
-        : findExcerpt(this.#article, material.sections[targetIdx].paragraphs, quote);
-      if (el) {
-        this.#removeExcerpt = revealExcerpt(this.#article, this.#readingScroll, el);
-      } else {
-        this.#readingScroll.scrollTo(0, 0);
+      const section = material.sections[targetIdx];
+      if (this.#root.hidden || this.#articleSection !== section) {
+        return;
       }
+      this.#readingScroll.focus({ preventScroll: true });
+      this.#showSource(section.paragraphs, material.format, quote, note);
     });
+  }
+
+  #showSource(paragraphs, format, quote, note) {
+    const source = note
+      ? { range: note.range ?? uniqueRange(paragraphs, quote) }
+      : questionSource(paragraphs, quote);
+    const el = note?.area
+      ? [...this.#article.querySelectorAll(".pdf-area-saved")].find(
+          (area) => area.dataset.note === note.id,
+        )
+      : findExcerpt(this.#article, source.range);
+    if (el) {
+      this.#removeExcerpt = revealExcerpt(this.#article, this.#readingScroll, el);
+      return;
+    }
+    this.#readingScroll.scrollTo(0, 0);
+    if (note && !quote) {
+      return;
+    }
+    const unit = format === "PDF" ? "页" : "节";
+    const notice = source.notice ?? "无法定位摘录。";
+    this.#sourceHint.textContent = `${notice}已定位到本${unit}开头。`;
+    this.#sourceHint.hidden = false;
+    this.#removeExcerpt = () => {
+      this.#sourceHint.hidden = true;
+    };
   }
 
   #sync() {
@@ -1459,13 +1488,11 @@ class PlReaderView extends HTMLElement {
     if (this.#groupedQuestions !== mat.questions) {
       this.#groupedQuestions = mat.questions;
       this.#groups = groupQuestions(mat);
-      this.#independent = this.#groups.ordered.find((group) => group.index !== null)
-        ? null
-        : (this.#groups.ordered[0] ?? null);
-      this.#activeQuestionNumber = null;
-      this.#questionPages.clear();
       this.#beforeNotes = null;
     }
+    const { independent, question } = activePractice(mat, this.#groups);
+    this.#independent = independent;
+    this.#activeQuestion = question;
     const state = getState();
     const changed = mat.selectedSectionIndex !== this.#activeSectionIndex;
     this.#activeSectionIndex = mat.selectedSectionIndex;
@@ -2040,13 +2067,16 @@ class PlReaderView extends HTMLElement {
     }
     const activeQuestion = this.#mistakeDetailNumber
       ? material.questions.find((item) => item.number === this.#mistakeDetailNumber)
-      : this.#getActiveQuestion(material);
+      : this.#activeQuestion;
     this.#syncQuestionLink(material, activeQuestion);
   }
 
   #syncQuestionLink(material, activeQuestion) {
     const current = this.#footerRightSlot.firstElementChild;
     const returnNumber = this.#pendingReturnNumber;
+    if (returnNumber === null || returnNumber !== activeQuestion?.number) {
+      this.#sourceHint.hidden = true;
+    }
     if (returnNumber !== null) {
       if (current?.dataset.returnNumber === String(returnNumber)) {
         return;
@@ -2127,7 +2157,7 @@ class PlReaderView extends HTMLElement {
       return;
     }
     const summary = getPracticeSummary(material);
-    const question = this.#reviewingMistakes ? null : this.#getActiveQuestion(material);
+    const question = this.#reviewingMistakes ? null : this.#activeQuestion;
     this.#syncStudyScroll(question, this.#reviewingMistakes);
     this.#practiceNavigation.element.hidden = this.#reviewingMistakes || !material.questions.length;
     this.#studyHeading(material, summary);
