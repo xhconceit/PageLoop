@@ -67,7 +67,10 @@ export function createFileRow(kind) {
   const row = document.createElement("div");
   row.className = `import-file import-file--${kind}`;
   row.hidden = true;
-  const icon = span("import-file__icon", createIcon(book ? "book-open" : "list", { size: "md" }));
+  const icon = span(
+    "import-file__icon",
+    createIcon(book ? "book-open" : "list", { size: book ? "lg" : "md" }),
+  );
   const prefix = span("import-file__prefix");
   const suffix = span("import-file__suffix");
   const name = span("import-file__name", prefix, suffix);
@@ -86,15 +89,23 @@ export function createFileRow(kind) {
   clear.setAttribute("aria-label", book ? "移除教材文件" : "移除配套题库");
   clear.setAttribute("aria-describedby", name.id);
   clear.title = clear.getAttribute("aria-label");
+  const progressBar = span("import-file__progress-bar");
+  const progress = span("import-file__progress", progressBar);
+  progress.setAttribute("aria-hidden", "true");
+  progress.hidden = true;
   const helpSlot = span("import-quiz-heading");
   const info = span("import-file__info import-caption", meta, hint);
   if (!book) {
     info.append(helpSlot);
   }
-  row.append(icon, name, span("import-file__actions", replace, clear), info);
+  row.append(icon, name, span("import-file__actions", replace, clear), info, progress);
 
-  function sync(file, { loading, summary, error, description = "" }) {
+  function sync(
+    file,
+    { loading, busy = false, progress: ratio = null, statusText = "", summary, error, description = "" },
+  ) {
     const fileName = file?.name || "";
+    const isLoading = Boolean(loading);
     row.hidden = !fileName;
     // 只截短前段，保留文件名末尾的版次等标识和扩展名。
     const ending = fileName.match(/.{0,3}\.([a-z0-9]{1,5})$/iu);
@@ -106,15 +117,36 @@ export function createFileRow(kind) {
     meta.textContent = [format, size].filter(Boolean).join(" · ");
     meta.hidden = !meta.textContent;
     const valid = Boolean(summary) && !error;
-    row.toggleAttribute("data-loading", Boolean(loading));
+    row.toggleAttribute("data-loading", isLoading);
     row.toggleAttribute("data-valid", valid);
     row.toggleAttribute("data-invalid", Boolean(error));
+    replace.hidden = isLoading;
+    replace.disabled = Boolean(busy) && !isLoading;
+    clear.disabled = Boolean(busy) && !isLoading;
+    const clearLabel = isLoading
+      ? book
+        ? "取消读取教材"
+        : "取消校验题库"
+      : book
+        ? "移除教材文件"
+        : "移除配套题库";
+    clear.setAttribute("aria-label", clearLabel);
+    clear.title = clearLabel;
+    progress.hidden = !isLoading;
+    if (isLoading && typeof ratio === "number" && Number.isFinite(ratio)) {
+      const pct = Math.max(4, Math.min(100, Math.round(ratio * 100)));
+      row.setAttribute("data-progress", "determinate");
+      row.style.setProperty("--_progress", `${pct}%`);
+    } else {
+      row.removeAttribute("data-progress");
+      row.style.removeProperty("--_progress");
+    }
     hint.setAttribute("role", error ? "alert" : "status");
     check.hidden = !valid;
     replace.setAttribute("aria-invalid", String(Boolean(error)));
     hint.title = valid ? description : "";
-    const progress = book ? "读取中" : "校验中";
-    const text = error || summary || (loading ? progress : "");
+    const fallbackProgress = book ? "正在读取…" : "正在校验…";
+    const text = error || summary || (isLoading ? statusText || fallbackProgress : "");
     hint.hidden = !text;
     if (message.textContent !== text) {
       message.textContent = text;

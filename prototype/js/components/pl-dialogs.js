@@ -58,6 +58,8 @@ class PlImportDialog extends HTMLElement {
   #errorEl = null;
   #statusEl = null;
   #submitBtn = null;
+  #submitSpinner = null;
+  #submitLabel = null;
   #quizHelp = null;
   #pending = null;
   #errors = new Map();
@@ -227,7 +229,11 @@ class PlImportDialog extends HTMLElement {
     submitBtn.className = "btn btn--primary";
     submitBtn.setAttribute("form", "import-material-form");
     submitBtn.disabled = true;
-    submitBtn.textContent = "开始学习";
+    const submitSpinner = createIcon("loader", { size: "xs", className: "import-submit__spinner" });
+    submitSpinner.hidden = true;
+    const submitLabel = document.createElement("span");
+    submitLabel.textContent = "开始学习";
+    submitBtn.append(submitSpinner, submitLabel);
     footer.append(statusEl, cancelBtn, submitBtn);
 
     surface.append(header, form, footer);
@@ -243,6 +249,8 @@ class PlImportDialog extends HTMLElement {
     this.#errorEl = errorEl;
     this.#statusEl = statusEl;
     this.#submitBtn = submitBtn;
+    this.#submitSpinner = submitSpinner;
+    this.#submitLabel = submitLabel;
   }
 
   #updateTitle(name) {
@@ -279,7 +287,7 @@ class PlImportDialog extends HTMLElement {
     this.#syncStatus();
   }
 
-  async #readFile(kind, selection, isCurrent) {
+  async #readFile(kind, selection, isCurrent, onProgress) {
     // 纠正其中一份文件时，保留另一份已经成功解析的内容。
     if (!selection || selection.data) {
       return;
@@ -287,7 +295,7 @@ class PlImportDialog extends HTMLElement {
     try {
       let data = selection.material;
       if (!data && kind === "book") {
-        data = await readBook(selection.file, isCurrent);
+        data = await readBook(selection.file, isCurrent, onProgress);
       } else if (!data) {
         const text = await readQuizText(selection.file);
         if (!isCurrent()) {
@@ -424,6 +432,9 @@ class PlImportDialog extends HTMLElement {
     this.#dialog.addEventListener(
       "dragover",
       (event) => {
+        if (this.#pending) {
+          return;
+        }
         if (event.dataTransfer.types.includes("Files")) {
           event.preventDefault();
           if (overSurface(event.target)) {
@@ -448,7 +459,7 @@ class PlImportDialog extends HTMLElement {
       "drop",
       (event) => {
         resetDrag();
-        if (!event.dataTransfer.types.includes("Files")) {
+        if (this.#pending || !event.dataTransfer.types.includes("Files")) {
           return;
         }
         event.preventDefault();
@@ -528,13 +539,38 @@ class PlImportDialog extends HTMLElement {
   }
 
   async #startImport() {
-    const task = { saving: false };
+    const task = { saving: false, bookProgress: null, bookStatus: "" };
     const isCurrent = () => this.#pending === task && this.#dialog.open;
+    const updateBookProgress = ({ stage, done, total }) => {
+      if (!isCurrent()) {
+        return;
+      }
+      let ratio = null;
+      let statusText = "";
+      if (stage === "read" && total) {
+        const pct = Math.round((done / total) * 100);
+        ratio = 0.04 + 0.16 * (done / total);
+        statusText = `正在读取… ${pct}%`;
+      } else if (stage === "pages") {
+        ratio = 0.2 + 0.65 * (total ? done / total : 0);
+        statusText = total ? `正在解析 ${done} / ${total} 页` : "正在解析…";
+      } else if (stage === "images") {
+        ratio = 0.85 + 0.1 * (total ? done / total : 0);
+        statusText = total ? `正在处理图片 ${done} / ${total}` : "正在处理图片…";
+      }
+      const nextPct = ratio === null ? -1 : Math.round(ratio * 100);
+      const prevPct = task.bookProgress === null ? -1 : Math.round(task.bookProgress * 100);
+      if (statusText !== task.bookStatus || nextPct !== prevPct) {
+        task.bookProgress = ratio;
+        task.bookStatus = statusText;
+        this.#syncStatus();
+      }
+    };
     this.#pending = task;
     this.#errors.clear();
     this.#syncStatus();
     await Promise.all([
-      this.#readFile("book", this.#selectedBook, isCurrent),
+      this.#readFile("book", this.#selectedBook, isCurrent, updateBookProgress),
       this.#readFile("quiz", this.#selectedQuiz, isCurrent),
     ]);
     if (!isCurrent()) {
@@ -552,6 +588,8 @@ class PlImportDialog extends HTMLElement {
       return;
     }
     task.saving = true;
+    task.bookProgress = 0.96;
+    task.bookStatus = "正在保存图片…";
     this.#syncStatus();
     try {
       await commitWithMedia({
@@ -585,8 +623,17 @@ class PlImportDialog extends HTMLElement {
     const batchError = this.#errors.get("batch");
     this.#form.setAttribute("aria-busy", String(busy));
     this.#submitBtn.disabled = busy || !hasBook || Boolean(batchError);
+    this.#submitBtn.setAttribute("aria-busy", String(busy));
     const retry = (bookError || quizError) && !this.#submitBtn.disabled;
-    this.#submitBtn.textContent = busy ? "导入中…" : retry ? "重试导入" : "开始学习";
+    this.#submitSpinner.hidden = !busy;
+    this.#submitLabel.textContent = busy ? "导入中…" : retry ? "重试导入" : "开始学习";
+    this.#titleInput.disabled = busy;
+    this.#quizPicker.add.disabled = busy;
+    this.#library.trigger.disabled = busy;
+    if (busy) {
+      this.#library.close();
+      this.#quizHelp.close();
+    }
     if (retry) {
       const target = bookError ? "import-book-hint" : "import-quiz-hint";
       this.#submitBtn.setAttribute("aria-describedby", target);
@@ -598,8 +645,13 @@ class PlImportDialog extends HTMLElement {
     this.#dropzone.hidden = hasBook;
     const unit = book?.format === "PDF" ? " 页" : " 个小节";
     this.#book.sync(this.#selectedBook, {
-      loading: busy && this.#selectedBook?.file && !book && !bookError,
-      summary: book ? `已识别 ${book.sections.length}${unit}` : "",
+      loading:
+        busy &&
+        ((this.#selectedBook?.file && !book && !bookError) || Boolean(this.#pending?.saving)),
+      busy,
+      progress: this.#pending?.bookProgress ?? null,
+      statusText: this.#pending?.bookStatus ?? "",
+      summary: !this.#pending?.saving && book ? `已识别 ${book.sections.length}${unit}` : "",
       error: bookError,
     });
     const helpHost = hasQuiz ? this.#quiz.helpSlot : this.#quizPicker.heading;
@@ -610,6 +662,7 @@ class PlImportDialog extends HTMLElement {
     this.#quizPicker.empty.hidden = hasQuiz;
     this.#quiz.sync(this.#selectedQuiz, {
       loading: busy && this.#selectedQuiz?.file && !questions && !quizError,
+      busy,
       summary: this.#quizSummary(questions, book),
       error: quizError,
       description: questions ? describeQuiz(questions) : "",
@@ -633,8 +686,11 @@ class PlImportDialog extends HTMLElement {
     if (this.#pending?.saving) {
       return "正在保存教材图片…";
     }
-    if (this.#pending || this.#errors.has("batch") || this.#errors.has("book")) {
+    if (this.#errors.has("batch") || this.#errors.has("book")) {
       return "";
+    }
+    if (this.#pending) {
+      return "正在读取资料，可随时取消";
     }
     if (this.#errors.has("quiz")) {
       return hasBook ? "可移除题库后继续" : "";

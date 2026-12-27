@@ -138,8 +138,8 @@
   .import-modal > .dialog {
     container-type: inline-size;
     --_inset: var(--container-heading-inset);
-    --_book-height: calc(var(--space-16) + var(--control-choice));
-    --_quiz-height: calc(var(--space-16) + var(--border-width-1));
+    --_book-height: calc(var(--space-16) + var(--space-6));
+    --_quiz-height: calc(var(--space-16) + var(--space-4));
   }
 
   :is(.import-modal, .surface-modal)[open] > .dialog {
@@ -208,16 +208,16 @@
 
   .import-dropzone,
   .import-file--book {
+    min-height: var(--_book-height);
     background-color: var(--color-bg-surface);
   }
 
   .import-dropzone {
     display: flex;
-    min-height: var(--_book-height);
     justify-content: center;
     align-items: center;
     gap: var(--space-4);
-    padding: var(--space-3);
+    padding: var(--space-3) var(--space-4);
     border: var(--border-width-1) dashed var(--color-border-control);
     border-radius: var(--radius-lg);
     text-align: start;
@@ -255,7 +255,8 @@
     pointer-events: none;
   }
 
-  .import-quiz-empty {
+  .import-quiz-empty,
+  .import-file--quiz {
     min-height: var(--_quiz-height);
   }
 
@@ -296,6 +297,8 @@
   }
 
   .import-file {
+    position: relative;
+    overflow: clip;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
@@ -305,10 +308,17 @@
     align-items: center;
     column-gap: var(--space-3);
     min-width: 0;
-    min-height: calc(var(--space-16) + var(--space-4));
-    padding: var(--space-2) var(--space-3);
+    padding-block: var(--space-2);
+    padding-inline: var(--space-4) var(--space-3);
     border: var(--border-width-1) solid var(--color-border-default);
     border-radius: var(--radius-lg);
+  }
+
+  .import-file--book {
+    grid-template-areas:
+      "icon name actions"
+      "icon info actions";
+    row-gap: var(--space-1);
   }
 
   .import-file__icon {
@@ -323,8 +333,14 @@
   }
 
   .import-file--book .import-file__icon {
+    width: calc(var(--space-10) + var(--space-1));
+    height: calc(var(--space-10) + var(--space-1));
     background-color: var(--color-bg-accent-soft);
     color: var(--color-fg-accent);
+  }
+
+  .import-file--book .import-file__info {
+    min-height: 0;
   }
 
   .import-file__name {
@@ -370,15 +386,54 @@
     gap: var(--space-1);
   }
 
-  .import-file[data-loading] .import-file__hint::before {
-    content: "";
-    flex: none;
-    align-self: center;
-    width: var(--icon-xs);
-    height: var(--icon-xs);
-    border: var(--border-width-2) solid var(--color-border-default);
-    border-top-color: var(--color-fg-accent);
+  .import-file[data-loading] {
+    border-color: var(--color-border-loading);
+  }
+
+  .import-file[data-loading] .import-file__meta:not([hidden]) + .import-file__hint:not([hidden])::before {
+    content: "·";
+    color: var(--color-fg-secondary);
+  }
+
+  .import-file[data-loading] .import-file__hint {
+    color: var(--color-fg-accent);
+    font-weight: var(--weight-medium);
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  .import-file__progress {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    height: var(--control-track-sm);
+    background-color: var(--color-bg-progress-track);
+    pointer-events: none;
+  }
+
+  .import-file__progress-bar {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 38%;
     border-radius: var(--radius-full);
+    background-color: var(--color-fg-accent);
+  }
+
+  .import-file[data-progress="determinate"] .import-file__progress-bar {
+    width: var(--_progress);
+    transition: width var(--duration-control) var(--ease-out);
+  }
+
+  @keyframes import-progress-sweep {
+    0% {
+      transform: translateX(-100%);
+    }
+    55% {
+      transform: translateX(95%);
+    }
+    100% {
+      transform: translateX(280%);
+    }
   }
 
   @keyframes import-file-spin {
@@ -388,9 +443,33 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .import-file[data-loading] .import-file__hint::before {
+    .import-file[data-loading]:not([data-progress="determinate"]) .import-file__progress-bar {
+      animation: import-progress-sweep calc(7 * var(--duration-layout)) var(--ease-standard) infinite;
+    }
+
+    .import-submit__spinner {
       animation: import-file-spin calc(4 * var(--duration-layout)) linear infinite;
     }
+  }
+
+  .import-modal .dialog__body[aria-busy="true"] > :is(.import-quiz-empty, .import-title, .import-file:not([data-loading])) {
+    opacity: var(--alpha-busy-muted);
+    transition: opacity var(--duration-control) var(--ease-standard);
+  }
+
+  .import-modal .dialog__footer .btn--primary {
+    min-inline-size: calc(var(--space-16) + var(--space-10));
+  }
+
+  .import-modal .dialog__footer .btn--primary[aria-busy="true"] {
+    background-color: var(--color-bg-strong);
+    color: var(--color-fg-on-strong);
+    opacity: 1;
+    cursor: progress;
+  }
+
+  .import-submit__spinner .icon-loader__track {
+    stroke: var(--color-spinner-track-on-strong);
   }
 
   .import-file__hint .icon {
@@ -440,7 +519,7 @@
     }
 
     .import-modal .dialog__body {
-      --_book-height: calc(var(--space-16) + var(--space-5));
+      --_book-height: calc(var(--space-16) + var(--space-4));
       gap: var(--space-2);
       padding-block: var(--space-3);
     }
@@ -466,6 +545,15 @@
     .import-file {
       padding-block: var(--space-1);
     }
+
+    .import-file__info {
+      min-height: 0;
+    }
+
+    .import-file--book .import-file__icon {
+      width: var(--control-rail);
+      height: var(--control-rail);
+    }
   }
 
   @container (width < 440px) {
@@ -477,6 +565,10 @@
       column-gap: var(--space-2);
     }
 
+    .import-file--book {
+      row-gap: 0;
+    }
+
     .import-file__icon {
       display: none;
     }
@@ -485,7 +577,6 @@
   @container (width < 407px) {
     .import-modal :is(.dialog__header, .dialog__body, .dialog__footer) {
       --_inset: var(--control-padding-md);
-      --_quiz-height: calc(var(--space-16) + var(--space-4));
     }
 
     .import-modal .dialog__header,

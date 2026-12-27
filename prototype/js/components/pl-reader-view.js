@@ -151,6 +151,8 @@ class PlReaderView extends HTMLElement {
   #pagerPrev = null;
   #pagerStatus = null;
   #pagerNext = null;
+  #barGroup = null;
+  #hudTools = null;
   #footerRightSlot = null;
   #expLeftBtn = null;
   #expRightBtn = null;
@@ -441,12 +443,13 @@ class PlReaderView extends HTMLElement {
 
     const barGroup = document.createElement("div");
     barGroup.className = "reading-pane__bar-group";
+    this.#barGroup = barGroup;
 
     // PDF 框选摘录按钮
     this.#areaSelectBtn = document.createElement("button");
     this.#areaSelectBtn.type = "button";
     this.#areaSelectBtn.className = "btn btn--tool btn--sm";
-    this.#areaSelectBtn.textContent = "框选";
+    this.#areaSelectBtn.append(createIcon("box-select", { size: "xs" }), "框选");
     this.#areaSelectBtn.title = "框选图片或识别文字";
     this.#areaSelectBtn.setAttribute("aria-pressed", "false");
     this.#areaSelectBtn.hidden = true;
@@ -589,7 +592,7 @@ class PlReaderView extends HTMLElement {
     this.#tocBtn.type = "button";
     this.#tocBtn.className = "btn btn--tool btn--sm toc-anchor-btn";
     this.#tocBtn.setAttribute("popovertarget", tocId);
-    this.#tocBtn.textContent = "目录";
+    this.#tocBtn.append(createIcon("list", { size: "xs" }), "目录");
 
     this.#tocPopover = document.createElement("nav");
     this.#tocPopover.id = tocId;
@@ -678,7 +681,15 @@ class PlReaderView extends HTMLElement {
     this.#noteBtn.type = "button";
     this.#noteBtn.className = "btn btn--tool btn--sm";
     this.#noteBtn.setAttribute("aria-haspopup", "dialog");
-    this.#noteBtn.append(createIcon("pencil-line", { size: "xs" }), "记笔记");
+    this.#noteBtn.setAttribute("aria-label", "记笔记");
+    this.#noteBtn.title = "记笔记";
+    this.#noteBtn.append(
+      createIcon("pencil-line", { size: "xs" }),
+      Object.assign(document.createElement("span"), {
+        className: "reading-pane__note-label",
+        textContent: "记笔记",
+      }),
+    );
     footerLeft.append(this.#noteBtn);
 
     this.#pagerNav = document.createElement("nav");
@@ -694,9 +705,13 @@ class PlReaderView extends HTMLElement {
     this.#pagerNext.append(createIcon("chevron-right", { size: "xs" }));
     this.#pagerNav.append(this.#pagerPrev, this.#pagerStatus.element, this.#pagerNext);
 
+    this.#hudTools = document.createElement("div");
+    this.#hudTools.className = "reading-pane__hud-tools";
+    this.#hudTools.hidden = true;
+
     this.#footerRightSlot = document.createElement("div");
     this.#footerRightSlot.className = "reading-pane__footer-right";
-    footer.append(footerLeft, this.#pagerNav, this.#footerRightSlot);
+    footer.append(footerLeft, this.#pagerNav, this.#hudTools, this.#footerRightSlot);
 
     this.#readingPane.append(bar, viewport, footer);
 
@@ -1690,6 +1705,31 @@ class PlReaderView extends HTMLElement {
     this.#syncContents(material, isPdf, unit);
   }
   #syncPdfControls(isPdf, state) {
+    const isHud = isPdf && state.pdfMode !== "text";
+    this.#readingPane.toggleAttribute("data-pdf-hud", isHud);
+    this.#hudTools.hidden = !isHud;
+    const targetHost = isHud ? this.#hudTools : this.#barGroup;
+    if (this.#pdfDispBtn.parentElement !== targetHost) {
+      if (this.#pdfDispPopover.matches(":popover-open")) {
+        this.#pdfDispPopover.hidePopover();
+      }
+      if (this.#sizePopover.matches(":popover-open")) {
+        this.#sizePopover.hidePopover();
+      }
+      if (isHud) {
+        this.#hudTools.append(
+          this.#pdfDispBtn,
+          this.#pdfDispPopover,
+          this.#sizeBtn,
+          this.#sizePopover,
+        );
+      } else {
+        this.#barGroup.insertBefore(this.#pdfDispBtn, this.#tocBtn);
+        this.#barGroup.insertBefore(this.#pdfDispPopover, this.#tocBtn);
+        this.#barGroup.insertBefore(this.#sizeBtn, this.#tocBtn);
+        this.#barGroup.insertBefore(this.#sizePopover, this.#tocBtn);
+      }
+    }
     this.#pdfDispBtn.hidden = !isPdf;
     if (!isPdf) {
       return;

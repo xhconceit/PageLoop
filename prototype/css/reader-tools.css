@@ -32,6 +32,14 @@
   .reading-pane .demo-segment__btn[aria-pressed="true"] {
     font-weight: var(--weight-semibold);
   }
+
+  .reading-pane[data-pdf-hud] .reading-pane__hud-tools > .btn,
+  .reading-pane[data-pdf-hud] .reading-pane__hud-tools .size-anchor-btn > span {
+    font-size: var(--text-xs);
+    line-height: var(--leading-snug);
+    font-weight: var(--weight-regular);
+    font-variant-numeric: var(--font-numeric);
+  }
 }
 
 @layer layout {
@@ -606,5 +614,150 @@
     padding-inline-start: var(--space-2);
     border-inline-start: var(--border-width-2) solid var(--color-fg-accent);
     color: var(--color-fg-secondary);
+  }
+
+  /* 方案 B：PDF 原版/整页沉浸阅读（浅灰纸台 + 清晰纸边 + 底部悬浮毛玻璃胶囊） */
+  .reading-pane:not([data-pdf-hud]) .toc-anchor-btn > .icon {
+    display: none;
+  }
+
+  .reading-pane[data-pdf-hud] > .reading-pane__bar {
+    min-height: var(--header-height);
+  }
+
+  .reading-pane[data-pdf-hud] .reading-viewport > :is(.reading-pane__scroll, .page-buffer) {
+    background-color: var(--color-bg-pdf-stage);
+    padding-block: var(--space-4) calc(var(--space-16) + var(--space-2));
+  }
+
+  .reading-pane[data-pdf-hud] .pdf-page-sheet {
+    border: var(--border-width-1) solid var(--color-border-paper);
+    border-radius: var(--radius-xs);
+    box-shadow: var(--shadow-md);
+  }
+
+  .reading-pane[data-pdf-hud] .pdf-page-clip {
+    border-radius: inherit;
+  }
+
+  .reading-pane[data-pdf-hud] > .reading-pane__footer {
+    position: absolute;
+    inset-block-end: var(--space-3);
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+    z-index: var(--z-floating);
+    width: max-content;
+    max-width: calc(100% - var(--space-6));
+    min-height: var(--control-choice);
+    padding-block: var(--space-1);
+    padding-inline: var(--space-2);
+    gap: var(--space-1);
+    border: var(--border-width-1) solid var(--color-border-hud);
+    border-radius: var(--radius-full);
+    background-color: var(--color-bg-hud);
+    backdrop-filter: blur(var(--space-3));
+    box-shadow: var(--shadow-md);
+    container-type: normal;
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .reading-pane[data-pdf-hud] > .reading-pane__footer {
+      background-color: var(--color-bg-elevated);
+      backdrop-filter: none;
+    }
+  }
+
+  .reading-pane[data-pdf-hud] > .reading-pane__footer > div {
+    flex: 0 0 auto;
+  }
+
+  .reading-pane[data-pdf-hud] .reading-pane__footer-right:empty {
+    display: none;
+  }
+
+  .reading-pane[data-pdf-hud] .reading-pane__hud-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--control-tool-gap);
+  }
+
+  .reading-pane[data-pdf-hud]
+    > .reading-pane__footer
+    > :is(.pager, .reading-pane__hud-tools, .reading-pane__footer-right:not(:empty)) {
+    padding-inline-start: var(--space-1);
+    margin-inline-start: var(--control-tool-gap);
+    border-inline-start: var(--border-width-1) solid var(--color-border-default);
+  }
+
+  .reading-pane[data-pdf-hud] > .reading-pane__footer .btn:where(:not(.btn--circle)) {
+    min-height: var(--control-h-circle);
+    padding-inline: var(--space-2);
+    border-radius: var(--radius-full);
+  }
+
+  .reading-pane[data-pdf-hud] .reading-pane__hud-tools > .btn:where(:has(+ :popover-open)) {
+    background-color: var(--color-bg-accent-soft);
+    color: var(--color-fg-accent);
+  }
+
+  .reading-pane[data-pdf-hud] > .reading-pane__footer .pager .btn {
+    width: var(--control-h-xs);
+    height: var(--control-h-xs);
+    min-height: var(--control-h-xs);
+    background-color: transparent;
+  }
+
+  .reading-pane[data-pdf-hud]
+    > .reading-pane__footer
+    .pager
+    .btn:where(:not(:disabled, [aria-disabled="true"])):hover {
+    background-color: var(--color-bg-hover);
+  }
+
+  .reading-pane[data-pdf-hud]
+    > .reading-pane__footer
+    .pager
+    .btn:is(:disabled, [aria-disabled="true"]) {
+    color: var(--color-fg-muted);
+    opacity: var(--alpha-busy-muted);
+  }
+
+  :root:not([data-framed]) .reading-pane[data-pdf-hud] .popover-panel--pdf-display {
+    position-anchor: --pdf-display-anchor;
+    position-area: block-start span-inline-start;
+    position-try-fallbacks: flip-inline;
+    inset: auto;
+    margin: 0;
+    margin-block-end: var(--space-2);
+  }
+
+  :root:not([data-framed]) .reading-pane[data-pdf-hud] .popover-panel--size {
+    position-anchor: --size-anchor;
+    position-area: block-start span-inline-start;
+    position-try-fallbacks: flip-inline;
+    inset: auto;
+    margin: 0;
+    margin-block-end: var(--space-2);
+  }
+
+  @container (width < 512px) {
+    .reading-pane[data-pdf-hud] .reading-pane__footer-long {
+      display: none;
+    }
+  }
+
+  @container (width < 480px) {
+    .reading-pane[data-pdf-hud] > .reading-pane__footer {
+      padding-inline: var(--space-1);
+      gap: var(--control-tool-gap);
+    }
+
+    .reading-pane[data-pdf-hud] > .reading-pane__footer .btn:where(:not(.btn--circle)) {
+      padding-inline: var(--control-gap);
+    }
+
+    .reading-pane[data-pdf-hud] .reading-pane__note-label {
+      display: none;
+    }
   }
 }

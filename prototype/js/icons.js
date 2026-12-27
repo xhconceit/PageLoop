@@ -157,6 +157,24 @@ const ICON_PATHS = {
   "arrow-up": ["m12 19V5", "m5 12 7-7 7 7"],
   "arrow-down": ["M12 5v14", "m19 12-7 7-7-7"],
   "arrow-up-down": ["m7 15 5 5 5-5", "m7 9 5-5 5 5"],
+  "box-select": [
+    "M5 3a2 2 0 0 0-2 2",
+    "M19 3a2 2 0 0 1 2 2",
+    "M21 19a2 2 0 0 1-2 2",
+    "M5 21a2 2 0 0 1-2-2",
+    "M9 3h1",
+    "M9 21h1",
+    "M14 3h1",
+    "M14 21h1",
+    "M3 9v1",
+    "M21 9v1",
+    "M3 14v1",
+    "M21 14v1",
+  ],
+  loader: [
+    ["circle", { cx: "12", cy: "12", r: "9", class: "icon-loader__track", "stroke-width": "2.4" }],
+    ["path", { d: "M12 3a9 9 0 0 1 9 9", "stroke-width": "2.4" }],
+  ],
   "x-circle": ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "m15 9-6 6", "m9 9 6 6"],
 };
 

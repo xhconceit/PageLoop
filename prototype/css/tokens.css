@@ -27,6 +27,14 @@
     --color-bg-elevated: var(--neutral-0);
     --color-bg-subtle: var(--neutral-150);
     --color-bg-stage: var(--neutral-200);
+    --color-bg-pdf-stage: var(--neutral-150);
+    --color-border-paper: color-mix(in oklab, var(--neutral-900) var(--opacity-10), transparent);
+    --color-bg-hud: color-mix(
+      in oklab,
+      var(--color-bg-elevated) calc(100% - var(--opacity-10)),
+      transparent
+    );
+    --color-border-hud: color-mix(in oklab, var(--neutral-900) var(--opacity-10), transparent);
     --color-bg-hover: var(--neutral-100);
     --color-bg-pressed: var(--neutral-200);
     --color-bg-choice-hover: var(--neutral-150);
@@ -108,6 +116,17 @@
     --color-border-subtle: var(--neutral-150);
     --color-border-disabled: var(--neutral-200);
     --color-border-accent: var(--vermilion-700);
+    --color-border-loading: color-mix(
+      in oklab,
+      var(--color-border-accent) var(--opacity-30),
+      var(--color-border-default)
+    );
+    --color-bg-progress-track: var(--vermilion-100);
+    --color-spinner-track-on-strong: color-mix(
+      in oklab,
+      var(--color-fg-on-strong) var(--opacity-35),
+      transparent
+    );
     --color-border-focus: var(--vermilion-700);
     --color-bezel-shell: var(--neutral-900);
     --color-bezel-rim: var(--neutral-700);
@@ -301,6 +320,7 @@
     /* 阴影与层级 */
     --alpha-field-disabled: 1;
     --alpha-disabled: var(--opacity-45);
+    --alpha-busy-muted: var(--opacity-50);
     --shadow-xs: 0 2px 9px var(--color-shadow-xs);
     --shadow-sm: 0 3px 12px var(--color-shadow-xs);
     --shadow-md: 0 7px 24px var(--color-shadow-sm);
@@ -426,6 +446,14 @@
     --color-bg-elevated: var(--neutral-800);
     --color-bg-subtle: var(--neutral-800);
     --color-bg-stage: var(--neutral-950);
+    --color-bg-pdf-stage: var(--neutral-950);
+    --color-border-paper: color-mix(in oklab, var(--neutral-0) var(--opacity-10), transparent);
+    --color-bg-hud: color-mix(
+      in oklab,
+      var(--color-bg-elevated) calc(100% - var(--opacity-10)),
+      transparent
+    );
+    --color-border-hud: color-mix(in oklab, var(--neutral-0) var(--opacity-15), transparent);
     --color-bg-hover: var(--neutral-800);
     --color-bg-pressed: var(--neutral-750);
     --color-bg-choice-hover: var(--neutral-800);
@@ -507,6 +535,21 @@
     --color-border-subtle: var(--neutral-800);
     --color-border-disabled: var(--neutral-750);
     --color-border-accent: var(--vermilion-400);
+    --color-border-loading: color-mix(
+      in oklab,
+      var(--color-border-accent) var(--opacity-35),
+      var(--color-border-default)
+    );
+    --color-bg-progress-track: color-mix(
+      in oklab,
+      var(--vermilion-400) var(--opacity-18),
+      transparent
+    );
+    --color-spinner-track-on-strong: color-mix(
+      in oklab,
+      var(--color-fg-on-strong) var(--opacity-35),
+      transparent
+    );
     --color-border-focus: var(--vermilion-400);
     --color-bezel-shell: var(--neutral-950);
     --color-bezel-rim: var(--neutral-700);

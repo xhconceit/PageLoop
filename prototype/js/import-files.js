@@ -15,7 +15,7 @@ async function digest(bytes) {
 }
 
 // 固定分块后再汇总摘要，避免把大教材完整读入内存。同样的来源标识也用于查找随附字形。
-async function readSource(file, binary, isCurrent) {
+async function readSource(file, binary, isCurrent, onProgress) {
   const chunkSize = 8 * 1024 * 1024;
   const hashes = new Uint8Array(32 * Math.ceil(file.size / chunkSize));
   const decoder = binary ? null : new TextDecoder("utf-8", { fatal: true });
@@ -39,6 +39,9 @@ async function readSource(file, binary, isCurrent) {
       }
     }
     hashes.set(await digest(bytes), (offset / chunkSize) * 32);
+    if (file.size > chunkSize) {
+      onProgress?.({ stage: "read", done: end, total: file.size });
+    }
     if (end < file.size) {
       return readChunk(end);
     }
@@ -53,19 +56,33 @@ async function readSource(file, binary, isCurrent) {
   };
 }
 
-async function binaryBook(file, format, source, isCurrent) {
+async function binaryBook(file, format, source, isCurrent, onProgress) {
   try {
     if (format !== "PDF") {
       return await readReflow(file, format, isCurrent);
     }
     const { readPdf } = await import("./pdf-book.js");
-    const book = await readPdf(file, isCurrent);
-    await sequential(book?.sections ?? [], async (section) => {
+    const book = await readPdf(file, isCurrent, onProgress);
+    const sections = book?.sections ?? [];
+    const imageTotal =
+      source.bookDigest === routingPdf ? 0 : sections.filter((section) => section.image).length;
+    let stagedCount = 0;
+    let lastEmit = 0;
+    if (imageTotal > 0) {
+      onProgress?.({ stage: "images", done: 0, total: imageTotal });
+    }
+    await sequential(sections, async (section) => {
       if (source.bookDigest === routingPdf) {
         section.illustration = "routing";
         delete section.image;
       } else if (isCurrent() && section.image) {
         section.image = await stageImage(section, section.image);
+        stagedCount += 1;
+        const now = performance.now();
+        if (stagedCount === 1 || stagedCount === imageTotal || now - lastEmit >= 80) {
+          onProgress?.({ stage: "images", done: stagedCount, total: imageTotal });
+          lastEmit = now;
+        }
       }
     });
     return book;
@@ -80,19 +97,19 @@ async function binaryBook(file, format, source, isCurrent) {
   }
 }
 
-export async function readBook(file, isCurrent = () => true) {
+export async function readBook(file, isCurrent = () => true, onProgress) {
   if (!file.size) {
     throw new Error("教材文件为空，请选择包含正文的文件。");
   }
   const format = file.name.split(".").at(-1).toUpperCase();
   const name = file.name.replace(/\.[^.]+$/, "");
   const binary = ["PDF", "DOCX", "EPUB"].includes(format);
-  const source = await readSource(file, binary, isCurrent);
+  const source = await readSource(file, binary, isCurrent, onProgress);
   if (!source || !isCurrent()) {
     return null;
   }
   const book = binary
-    ? await binaryBook(file, format, source, isCurrent)
+    ? await binaryBook(file, format, source, isCurrent, onProgress)
     : parseTextbookText(source.text, name);
   if (!isCurrent()) {
     return null;

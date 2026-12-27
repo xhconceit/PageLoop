@@ -51,7 +51,7 @@ function section(content, number) {
   };
 }
 
-export async function readPdf(file, isCurrent = () => true) {
+export async function readPdf(file, isCurrent = () => true, onProgress) {
   const sections = [];
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -65,10 +65,22 @@ export async function readPdf(file, isCurrent = () => true) {
     const author = pdfString(resolve(info?.Author)).trim();
     const font = fontReader(document);
     const pages = orderedPages(document);
+    let lastYield = performance.now();
+    let lastEmit = 0;
+    onProgress?.({ stage: "pages", done: 0, total: pages.length });
     await sequential(pages, async (page) => {
       check(isCurrent());
       const content = await pageContent(document, page, font);
       sections.push(section(content, sections.length + 1));
+      const now = performance.now();
+      if (sections.length === 1 || sections.length === pages.length || now - lastEmit >= 80) {
+        onProgress?.({ stage: "pages", done: sections.length, total: pages.length });
+        lastEmit = now;
+      }
+      if (now - lastYield >= 24) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        lastYield = performance.now();
+      }
     });
     check(isCurrent());
     if (!sections.length) {
