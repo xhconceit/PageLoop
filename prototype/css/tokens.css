@@ -101,7 +101,8 @@
 
     /* 边框与焦点语义色 */
     --color-border-default: var(--neutral-200);
-    --color-border-control: var(--neutral-500);
+    --color-border-field: var(--neutral-500);
+    --color-border-control: var(--color-border-field);
     --color-border-control-hover: var(--neutral-700);
     --color-border-strong: var(--neutral-300);
     --color-border-subtle: var(--neutral-150);
@@ -141,9 +142,11 @@
 
     /* 遮罩与阴影透明度 */
     --color-scrim: color-mix(in srgb, var(--neutral-900) var(--opacity-24), transparent);
-    --color-shadow-xs: var(--neutral-900-a6);
-    --color-shadow-sm: var(--neutral-900-a10);
-    --color-shadow-md: var(--neutral-900-a16);
+    --color-shadow-xs: color-mix(in srgb, var(--neutral-900) var(--opacity-6), transparent);
+    --color-shadow-sm: color-mix(in srgb, var(--neutral-900) var(--opacity-10), transparent);
+    --color-shadow-md: color-mix(in srgb, var(--neutral-900) var(--opacity-16), transparent);
+    --color-shadow-field-error: color-mix(in oklab, var(--color-error-fg) var(--opacity-14), transparent);
+    --color-shadow-choice: color-mix(in oklab, var(--color-fg-accent) var(--opacity-7), transparent);
 
     /* 排版字体族与数字特性 */
     --font-sans:
@@ -355,12 +358,10 @@
     );
     --color-pdf-area: color-mix(in oklab, var(--color-fg-accent) var(--opacity-15), transparent);
     --color-pdf-highlight: color-mix(in oklab, var(--amber-200) var(--opacity-55), transparent);
-    --shadow-field-error: 0 0 0 3px
-      color-mix(in oklab, var(--color-error-fg) var(--opacity-14), transparent);
+    --shadow-field-error: 0 0 0 3px var(--color-shadow-field-error);
     --color-choice-disabled: var(--neutral-500);
     --color-text-mark: color-mix(in oklab, var(--amber-200) var(--opacity-65), transparent);
-    --shadow-choice: 0 3px 12px
-      color-mix(in oklab, var(--color-fg-accent) var(--opacity-7), transparent);
+    --shadow-choice: 0 3px 12px var(--color-shadow-choice);
     --shadow-field-focus: 0 0 0 3px var(--color-focus-entry);
     --shadow-xl: 0 15px 64px var(--color-shadow-md);
     --shadow-lg: 0 15px 50px var(--color-shadow-md);
@@ -412,6 +413,7 @@
   :root.theme-dark {
     color-scheme: dark;
     --alpha-field-disabled: var(--opacity-60);
+    --alpha-disabled: var(--opacity-45);
     --shadow-segment-elevated: none;
     /* 正式版 field-styles.ts 为深色单行输入框单独指定 h-8.25 与 rounded-sm。 */
     --control-h-field: 33px;
@@ -498,7 +500,8 @@
 
     /* 边框与焦点语义色 */
     --color-border-default: var(--neutral-700);
-    --color-border-control: var(--neutral-400);
+    --color-border-field: var(--neutral-400);
+    --color-border-control: var(--color-border-field);
     --color-border-control-hover: var(--neutral-200);
     --color-border-strong: var(--neutral-600);
     --color-border-subtle: var(--neutral-800);
@@ -593,12 +596,14 @@
 
     /* 遮罩与阴影透明度 */
     --color-scrim: color-mix(in srgb, var(--neutral-950) var(--opacity-65), transparent);
-    --color-shadow-xs: var(--neutral-900-a6);
-    --color-shadow-sm: var(--neutral-900-a10);
-    --color-shadow-md: var(--neutral-900-a16);
+    --color-shadow-xs: color-mix(in srgb, var(--neutral-900) var(--opacity-6), transparent);
+    --color-shadow-sm: color-mix(in srgb, var(--neutral-900) var(--opacity-10), transparent);
+    --color-shadow-md: color-mix(in srgb, var(--neutral-900) var(--opacity-16), transparent);
+    --color-shadow-field-error: color-mix(in oklab, var(--color-error-fg) var(--opacity-14), transparent);
+    --color-shadow-choice: color-mix(in oklab, var(--color-fg-accent) var(--opacity-7), transparent);
   }
 
-  /* Web 与正式版共用控件边框。桌面演示与增强对比度偏好保留醒目的边界。 */
+  /* Web 沿用轻描边，输入和选择区域始终保留可辨认的边界。 */
   @media (prefers-contrast: no-preference) {
     :root[data-platform="web"] {
       --color-border-control: var(--color-border-default);

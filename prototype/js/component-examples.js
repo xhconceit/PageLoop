@@ -1,5 +1,5 @@
 import { componentDocs } from "./component-docs.js";
-import { openModalDialog, requestCloseDialog } from "./dialog.js";
+import { afterDialogExit, openModalDialog, requestCloseDialog } from "./dialog.js";
 import { createIcon } from "./icons.js";
 import { attachImeEnterGuard } from "./ime.js";
 import { enhanceSelect } from "./selection.js";
@@ -788,7 +788,9 @@ function dialogs(host, sample) {
       ),
     );
     host.append(dialog);
-    dialog.addEventListener("close", () => dialog.remove(), { once: true });
+    dialog.addEventListener("close", () => afterDialogExit(dialog, () => dialog.remove()), {
+      once: true,
+    });
     openModalDialog(dialog, { trigger: rename, initialFocus: input });
     input.select();
   });

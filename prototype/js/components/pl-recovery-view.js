@@ -1,5 +1,6 @@
 import { InvalidBackupArchive } from "../backup-zip.js";
 import {
+  afterDialogExit,
   bindDialogFocusRestore,
   openModalDialog,
   renderSnapshotDetails,
@@ -9,6 +10,7 @@ import { createIcon } from "../icons.js";
 import { validateLibrary } from "../library-data.js";
 import { navigateTo } from "../router.js";
 import {
+  checkRecoverySpace,
   commitRecoverySwitch,
   getState,
   isSessionOnly,
@@ -74,15 +76,16 @@ class PlRecoveryView extends HTMLElement {
   #currentSlot = null;
   #reopenBtn = null;
   #preflightError = null;
+  #previousHint = null;
   #previousSlot = null;
   #receiptSlot = null;
+  #receipt = null;
   #fileInput = null;
   #dialog = null;
   #dialogTitle = null;
   #dialogBody = null;
   #dialogFooter = null;
   #preflightId = 0;
-  #availableBytes = null;
 
   connectedCallback() {
     this.#abort = new AbortController();
@@ -100,6 +103,11 @@ class PlRecoveryView extends HTMLElement {
       () => {
         if (!this.#dialog.open) {
           this.#preflightId++;
+          this.#dialogBody.removeAttribute("aria-busy");
+          void afterDialogExit(this.#dialog, () => {
+            this.#dialogBody.replaceChildren();
+            this.#dialogFooter.replaceChildren();
+          });
         }
       },
       { signal },
@@ -113,8 +121,8 @@ class PlRecoveryView extends HTMLElement {
           return;
         }
         const trigger = this.#root.querySelector('[data-role="choose-backup-btn"]');
-        void this.#startPreflight(async () => {
-          const snapshot = await readBackupFile(file);
+        void this.#startPreflight(async (isCurrent) => {
+          const snapshot = await readBackupFile(file, isCurrent);
           return {
             ...snapshot,
             kind: "restore",
@@ -230,16 +238,16 @@ class PlRecoveryView extends HTMLElement {
     // 回退到保留的旧库区
     const prevSec = document.createElement("section");
     prevSec.className = "recovery-section";
+    this.#previousHint = document.createElement("p");
+    this.#previousHint.className = "t-caption";
+    this.#previousHint.textContent =
+      "最近保留的旧库排在前面。回退前会复制并试读，当前库也会保留。";
     prevSec.append(
       Object.assign(document.createElement("h2"), {
         className: "t-h3",
         textContent: "回退到保留的旧库",
       }),
-      Object.assign(document.createElement("p"), {
-        className: "t-caption",
-        textContent:
-          "只列出可以预检的旧库，最近保留的排在前面。回退前会复制并试读，当前库也会保留。",
-      }),
+      this.#previousHint,
     );
     this.#previousSlot = document.createElement("div");
     prevSec.append(this.#previousSlot);
@@ -301,40 +309,44 @@ class PlRecoveryView extends HTMLElement {
 
   #sync() {
     const state = getState();
-    this.#receiptSlot.hidden = true;
+    const pending = state.pendingRecovery;
+    const onlyReceipt = pending && !state.recoveryFailed;
     for (const sibling of this.#receiptSlot.parentElement.children) {
-      sibling.hidden = sibling === this.#receiptSlot;
+      if (sibling !== this.#heading && sibling !== this.#receiptSlot) {
+        sibling.hidden = Boolean(onlyReceipt) || (Boolean(pending) && sibling.tagName === "FOOTER");
+      }
+    }
+    this.#receiptSlot.hidden = !pending;
+    if (state.checkingRecovery) {
+      this.#receiptSlot.replaceChildren(
+        Object.assign(document.createElement("p"), {
+          role: "status",
+          textContent: "正在检查待验证的资料库…",
+        }),
+      );
+      return;
+    }
+    if (this.#receipt !== pending) {
+      this.#receipt = pending;
+      if (pending) {
+        this.#showReceipt(pending, state.recoveryFailed);
+      }
+    }
+    if (onlyReceipt) {
+      return;
     }
     this.#reopenBtn.hidden = state.simulatedError;
-    this.#availableBytes = null;
     this.#currentSlot.replaceChildren(
       currentLibrary(state),
       Object.assign(document.createElement("p"), {
         className: "t-caption t-num",
         textContent: isSessionOnly(state)
           ? "切换结果仅在当前窗口保留，刷新后清空。"
-          : "浏览器空间受限。空间不足时保留当前资料库。",
+          : "预检会核对保留新旧资料库所需的空间。",
       }),
     );
 
-    const space = this.#currentSlot.lastElementChild;
-    if (!isSessionOnly(state) && navigator.storage?.estimate) {
-      navigator.storage
-        .estimate()
-        .then(({ quota, usage }) => {
-          if (space.isConnected && Number.isFinite(quota) && Number.isFinite(usage)) {
-            this.#availableBytes = Math.max(0, quota - usage);
-            space.replaceChildren(
-              "可用空间 ",
-              this.#availableBytes.toLocaleString("zh-CN"),
-              " 字节",
-            );
-          }
-        })
-        .catch(() => {
-          space.textContent = "暂时无法查询浏览器可用空间。";
-        });
-    }
+    this.#previousHint.hidden = !state.previousGenerations.length;
     if (!state.previousGenerations.length) {
       this.#previousSlot.replaceChildren(
         Object.assign(document.createElement("p"), {
@@ -357,9 +369,8 @@ class PlRecoveryView extends HTMLElement {
       btn.textContent = "预检旧库";
       btn.addEventListener("click", () => {
         void this.#startPreflight(() => {
-          const point = structuredClone(prev);
-          validateLibrary(point);
-          return { ...point, kind: "rollback", sourceGeneration: point.generation };
+          validateLibrary(prev);
+          return { ...prev, kind: "rollback", sourceGeneration: prev.generation };
         }, btn);
       });
       li.append(renderPointDetails(prev), btn);
@@ -391,11 +402,16 @@ class PlRecoveryView extends HTMLElement {
     this.#dialogBody.setAttribute("aria-busy", "true");
     this.#dialogBody.firstChild.setAttribute("aria-live", "polite");
     try {
-      const target = await readTarget();
+      const isCurrent = () => this.#preflightId === id && this.#dialog.open && this.isConnected;
+      const target = await readTarget(isCurrent);
       if (this.#preflightId !== id || !this.#dialog.open || !this.isConnected) {
         return;
       }
-      this.#showReviewModal(target, expected);
+      await checkRecoverySpace(target, expected);
+      if (!isCurrent()) {
+        return;
+      }
+      this.#showReviewModal(target, expected, isCurrent);
     } catch (err) {
       if (this.#preflightId !== id || !this.#dialog.open || !this.isConnected) {
         return;
@@ -429,7 +445,7 @@ class PlRecoveryView extends HTMLElement {
     close.focus({ preventScroll: true });
   }
 
-  #showReviewModal(target, state) {
+  #showReviewModal(target, state, isCurrent) {
     const isRollback = target.kind === "rollback";
     const isEmpty = target.materialCount === 0;
 
@@ -458,8 +474,8 @@ class PlRecoveryView extends HTMLElement {
       String(Math.max(target.nextMaterialId, state.nextMaterialId)),
       "。",
     );
-    if (this.#availableBytes != null) {
-      preview.append("可用空间", " ", this.#availableBytes.toLocaleString("zh-CN"), " 字节。");
+    if (!isSessionOnly(state)) {
+      preview.append("已核对教材图片及保存新旧资料库所需的空间。");
     }
 
     const curBox = document.createElement("section");
@@ -504,47 +520,84 @@ class PlRecoveryView extends HTMLElement {
     cancelBtn.textContent = "取消";
     cancelBtn.addEventListener("click", () => requestCloseDialog(this.#dialog));
 
-    confirmBtn.addEventListener("click", () => {
-      try {
-        commitRecoverySwitch(target, state, confirmEmpty);
-      } catch (err) {
-        this.#showError(`切换未完成。${err.message}当前资料库未更改。`);
+    confirmBtn.addEventListener("click", async () => {
+      if (!isCurrent() || confirmBtn.disabled) {
         return;
       }
-      this.#dialog.close();
-      for (const child of this.#receiptSlot.parentElement.children) {
-        child.hidden = child !== this.#heading && child !== this.#receiptSlot;
+      confirmBtn.disabled = true;
+      this.#dialogBody.setAttribute("aria-busy", "true");
+      const checkbox = this.#dialogBody.querySelector('input[type="checkbox"]');
+      if (checkbox) {
+        checkbox.disabled = true;
       }
-      const banner = document.createElement("p");
-      banner.setAttribute("role", "status");
-      banner.setAttribute("aria-live", "polite");
-      banner.append(
-        `${isRollback ? "回退" : "恢复"}切换已提交。请重新启动 PageLoop 验证全部学习记录。`,
-      );
-      const launchBtn = document.createElement("button");
-      launchBtn.type = "button";
-      launchBtn.className = "btn btn--primary";
-      launchBtn.textContent = "重新启动并验证";
-      launchBtn.addEventListener("click", () => {
-        try {
-          verifyRecovery(target.kind);
-          navigateTo("/library");
-        } catch {
-          banner.className = "banner banner--error";
-          banner.setAttribute("role", "alert");
-          banner.textContent = "新库未能重新打开，请保留当前数据，重试验证。";
+      try {
+        await commitRecoverySwitch(target, state, confirmEmpty, isCurrent);
+        if (!isCurrent()) {
+          return;
         }
-      });
-      const wrap = document.createElement("div");
-      wrap.className = "recovery-receipt";
-      wrap.append(banner, launchBtn);
-      this.#receiptSlot.replaceChildren(wrap);
-      launchBtn.focus({ preventScroll: true });
+        this.#dialog.close();
+        this.#receiptSlot.querySelector("button").focus({ preventScroll: true });
+      } catch (err) {
+        if (isCurrent()) {
+          this.#showError(`切换未完成。${err.message}当前资料库未更改。`);
+        }
+      } finally {
+        if (isCurrent()) {
+          this.#dialogBody.removeAttribute("aria-busy");
+        }
+      }
     });
 
     this.#dialogBody.replaceChildren(bodyFrag);
     this.#dialogFooter.replaceChildren(cancelBtn, confirmBtn);
     cancelBtn.focus({ preventScroll: true });
+  }
+
+  #showReceipt({ kind }, failed) {
+    const banner = document.createElement("p");
+    banner.setAttribute("role", "status");
+    banner.setAttribute("aria-live", "polite");
+    banner.textContent = `${kind === "rollback" ? "回退" : "恢复"}切换已提交。请重新启动 PageLoop 验证全部学习记录。`;
+    function showFailure() {
+      banner.className = "banner banner--error";
+      banner.setAttribute("role", "alert");
+      banner.textContent =
+        "新库未能重新打开，数据已保留。请重试验证，或在下方重新预检备份、回退到旧库。";
+    }
+    if (failed) {
+      showFailure();
+    }
+    const launchBtn = document.createElement("button");
+    launchBtn.type = "button";
+    launchBtn.className = "btn btn--primary";
+    launchBtn.textContent = "重新启动并验证";
+    launchBtn.addEventListener("click", async () => {
+      launchBtn.disabled = true;
+      launchBtn.setAttribute("aria-busy", "true");
+      for (const section of this.#root.querySelectorAll(".recovery-section")) {
+        section.inert = true;
+      }
+      banner.className = "";
+      banner.setAttribute("role", "status");
+      banner.textContent = "正在重新启动，请等待资料库完整打开…";
+      try {
+        await verifyRecovery();
+        navigateTo("/library");
+      } catch {
+        showFailure();
+        launchBtn.disabled = false;
+        launchBtn.removeAttribute("aria-busy");
+        launchBtn.focus({ preventScroll: true });
+      } finally {
+        for (const section of this.#root.querySelectorAll(".recovery-section")) {
+          section.inert = false;
+        }
+      }
+    });
+    const wrap = document.createElement("div");
+    wrap.className = "recovery-receipt";
+    wrap.append(banner, launchBtn);
+    this.#receiptSlot.replaceChildren(wrap);
   }
 }
 

@@ -23,7 +23,7 @@
     min-width: 0;
     height: var(--control-h-field);
     padding: 0 var(--space-3);
-    border: var(--border-width-1) solid var(--color-border-control);
+    border: var(--border-width-1) solid var(--color-border-field);
     border-radius: var(--control-radius-field);
     color: var(--color-fg-primary);
     background-color: var(--color-bg-canvas);

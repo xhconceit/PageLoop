@@ -1,5 +1,5 @@
 import { openModalDialog, requestCloseDialog } from "./dialog.js";
-import { getState, retryPersist, STORAGE_CONFLICT } from "./store.js";
+import { backupBlocksLeave, getState, retryPersist, STORAGE_CONFLICT } from "./store.js";
 
 function action(label, variant) {
   const button = document.createElement("button");
@@ -69,13 +69,21 @@ export function registerLeaveDialog() {
     retry.remove();
     showWarning();
   }
-  function flush(approved) {
+  let saving = false;
+  async function flush(approved) {
     const state = getState();
-    if (state.loadError) {
+    if (state.loadError || saving) {
       return;
     }
     // 遇到版本冲突只允许返回核对或模拟离开，禁止重试写入另一个窗口的资料库。
-    if (state.storageError === STORAGE_CONFLICT || !retryPersist()) {
+    const fromDialog = dialog.open;
+    saving = true;
+    const saved = state.storageError !== STORAGE_CONFLICT && (await retryPersist());
+    saving = false;
+    if (signal.aborted || (fromDialog && !dialog.open)) {
+      return;
+    }
+    if (!saved) {
       if (command === "finish_close") {
         warnSave(getState().storageError);
       } else {
@@ -92,7 +100,12 @@ export function registerLeaveDialog() {
     finish(command);
   }
   function request(event) {
-    if (document.documentElement.dataset.platform !== "desktop" || dialog.open) {
+    if (
+      document.documentElement.dataset.platform !== "desktop" ||
+      saving ||
+      dialog.open ||
+      backupBlocksLeave()
+    ) {
       return;
     }
     command = event.type === "pageloop-reload" ? "finish_reload" : "finish_close";

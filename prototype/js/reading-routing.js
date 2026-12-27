@@ -85,128 +85,22 @@ function paintPaths(context, drawing) {
   }
 }
 
-function pageIndex(section) {
-  return section.title.includes("1.2 ") ? 1 : 0;
-}
-
-export async function paintRoutingClip(canvas, section, area, signal) {
+export async function routingSheet(section) {
   const book = await pages();
-  signal?.throwIfAborted();
-  const index = pageIndex(section);
-  const copy = document.createElement("canvas");
-  paintPage(copy, book, index, 1, area);
-  canvas.width = copy.width;
-  canvas.height = copy.height;
-  canvas.getContext("2d").drawImage(copy, 0, 0);
-  // 只在整页使用随教材保存的本机 OCR 样本，原始误识别也保留给用户校对。
-  if (!area.left && !area.top && area.right === 10000 && area.bottom === 10000) {
-    return book.pages[index].ocr;
-  }
-  return null;
-}
-
-// 将真实正文叠在纸面上。选区以字符偏移记录，随翻页与缩放复用已有标注。
-function positionText(container, runs) {
-  const midlines = [];
-  const measure = document.createElement("canvas").getContext("2d");
-  for (const [i, line] of container.querySelectorAll("p").entries()) {
-    const { x, size, glyphs, baseline } = runs[i];
-    measure.font = `${size}px sans-serif`;
-    const metrics = measure.measureText(line.textContent);
-    const ascent = metrics.fontBoundingBoxAscent;
-    const top = baseline - (size * ascent) / (ascent + metrics.fontBoundingBoxDescent);
-    const width = glyphs.at(-1)[1] + size;
-    midlines.push(top + size / 2);
-    line.style.setProperty("--_x", `${x}px`);
-    line.style.setProperty("--_y", `${top}px`);
-    line.style.setProperty("--_size", `${size}px`);
-    line.style.setProperty("--_stretch", width / metrics.width);
-  }
-  return midlines;
-}
-
-class RoutingPage extends HTMLElement {
-  #observer = null;
-  #layout = null;
-  #margin = null;
-
-  set margin(render) {
-    this.#margin = render;
-    this.toggleAttribute("data-margin", Boolean(render));
-    if (!render) {
-      for (const button of this.querySelectorAll(".pdf-note-anchor")) {
-        button.remove();
-      }
-    } else if (this.#layout) {
-      const { scale, height, midlines } = this.#layout;
-      render(this, scale, height, midlines);
-    }
-  }
-
-  connectedCallback() {
-    const surface = this.querySelector(".reading-page-image");
-    const host = this.closest("article");
-    const index = Number(this.dataset.page) - 1;
-    const observer = new ResizeObserver(([entry]) => {
-      const width = entry.contentRect.width;
-      if (!width) {
-        return;
-      }
-      pages()
-        .then((book) => {
-          if (observer !== this.#observer) {
-            return;
-          }
-          const scale = width / book.width;
-          surface.style.setProperty("--_scale", scale);
-          surface.style.setProperty("--_width", `${book.width}px`);
-          surface.style.setProperty("--_height", `${book.height}px`);
-          const canvas = document.createElement("canvas");
-          paintPage(canvas, book, index, scale);
-          canvas.setAttribute("aria-hidden", "true");
-          surface.querySelector("canvas").replaceWith(canvas);
-          const midlines = positionText(surface, book.pages[index].text);
-          this.#layout = { scale, height: book.height, midlines };
-          this.#margin?.(this, scale, book.height, midlines);
-        })
-        .catch(() => {
-          if (observer === this.#observer) {
-            const fallback = document.createElement("img");
-            fallback.src = index ? "./assets/routing-2.png" : "./assets/routing-1.png";
-            fallback.className = "reading-page-image";
-            fallback.alt = this.getAttribute("aria-label");
-            this.replaceChildren(fallback);
-            observer.disconnect();
-          }
-        });
-    });
-    observer.observe(host);
-    this.#observer = observer;
-  }
-
-  disconnectedCallback() {
-    this.#observer?.disconnect();
-    this.#observer = null;
-    this.#layout = null;
-  }
-}
-
-customElements.define("pl-routing-page", RoutingPage);
-
-export function createRoutingPage(section, paragraphs, margin) {
-  const page = document.createElement("pl-routing-page");
-  page.dataset.page = String(pageIndex(section) + 1);
-  page.setAttribute("role", "figure");
-  page.setAttribute("aria-label", `PDF 原版第 ${page.dataset.page} 页`);
-  const surface = document.createElement("div");
-  surface.className = "reading-page-image";
-  const picture = document.createElement("canvas");
-  picture.setAttribute("aria-hidden", "true");
-  surface.append(picture, ...paragraphs);
-  const clip = document.createElement("div");
-  clip.className = "pdf-page-clip";
-  clip.append(surface);
-  page.append(clip);
-  page.margin = margin;
-  return page;
+  const index = section.lineNumber - 1;
+  const { text } = book.pages[index];
+  const boxes = text.map(({ x, size, glyphs, baseline }) => ({
+    x,
+    y: baseline - size * 0.8,
+    size,
+    width: glyphs.at(-1)[1] + size,
+    glyphs,
+    baseline,
+  }));
+  return {
+    width: book.width,
+    height: book.height,
+    boxes,
+    paint: (canvas, scale, area) => paintPage(canvas, book, index, scale, area),
+  };
 }

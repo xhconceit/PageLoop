@@ -106,7 +106,11 @@ export function createQuizHelp() {
   const views = [ai, manual.view];
 
   const note = element("span", "quiz-help__privacy");
-  const copy = button("btn quiz-help__copy");
+  // 两个操作各自保留样式，切换标签时不继承另一按钮的颜色过渡。
+  const copyPrompt = button("btn btn--primary quiz-help__copy");
+  const copyJson = button("btn btn--secondary quiz-help__copy");
+  copyPrompt.setAttribute("aria-label", "复制提示词");
+  copyJson.setAttribute("aria-label", "复制 JSON");
   const download = button(
     "btn btn--primary",
     createIcon("download", { size: "xs" }),
@@ -115,7 +119,15 @@ export function createQuizHelp() {
   download.dataset.action = "download-tpl";
   const feedback = element("span", "sr-only");
   feedback.setAttribute("aria-live", "polite");
-  const footer = element("div", "quiz-help__footer", note, copy, download, feedback);
+  const footer = element(
+    "div",
+    "quiz-help__footer",
+    note,
+    copyPrompt,
+    copyJson,
+    download,
+    feedback,
+  );
   const panel = element("section", "popover-panel quiz-help", header, tablist, ...views, footer);
   panel.popover = "auto";
   // 点击说明文字或留白时，让焦点留在帮助内，避免外层 dialog 误判为离开。
@@ -147,11 +159,10 @@ export function createQuizHelp() {
   function resetCopy() {
     pending = null;
     window.clearTimeout(timer);
+    const copy = ai.hidden ? copyJson : copyPrompt;
     copy.removeAttribute("aria-disabled");
-    const name = ai.hidden ? "复制 JSON" : "复制提示词";
-    copy.setAttribute("aria-label", name);
-    copy.replaceChildren(createIcon("copy", { size: "xs" }), name);
-    note.textContent = "提示词不含你的教材";
+    copy.replaceChildren(createIcon("copy", { size: "xs" }), copy.ariaLabel);
+    note.textContent = "";
     if (!manual.code.hidden) {
       manual.title.textContent = "JSON 示例";
     }
@@ -165,13 +176,13 @@ export function createQuizHelp() {
       views[i].hidden = i !== index;
     }
     note.hidden = ai.hidden;
+    copyPrompt.hidden = ai.hidden;
+    copyJson.hidden = !ai.hidden;
     download.hidden = !ai.hidden;
     if (ai.hidden && !manualReady) {
       manual.showCode(false);
       manualReady = true;
     }
-    copy.classList.toggle("btn--primary", !ai.hidden);
-    copy.classList.toggle("btn--secondary", ai.hidden);
     resetCopy();
   }
 
@@ -211,15 +222,16 @@ export function createQuizHelp() {
     feedback.textContent = "已全选，请按 ⌘C 或 Ctrl+C 手动复制。";
   }
 
-  copy.addEventListener("click", async () => {
-    if (pending || !panel.matches(":popover-open")) {
+  async function copyToClipboard(event) {
+    const copy = event.currentTarget;
+    if (pending || copy.hidden || !panel.matches(":popover-open")) {
       return;
     }
     resetCopy();
     const ticket = Symbol();
     pending = ticket;
     copy.setAttribute("aria-disabled", "true");
-    const copied = await writeClipboard(ai.hidden ? SAMPLE_QUIZ_TEMPLATE : prompt.value);
+    const copied = await writeClipboard(copy === copyJson ? SAMPLE_QUIZ_TEMPLATE : prompt.value);
     // 切换视图或关闭浮层后，旧请求不能再改变选区或焦点。
     if (pending !== ticket || !panel.matches(":popover-open")) {
       return;
@@ -233,7 +245,9 @@ export function createQuizHelp() {
     copy.replaceChildren(createIcon("check", { size: "xs" }), "已复制");
     feedback.textContent = "已复制";
     timer = window.setTimeout(resetCopy, 2000);
-  });
+  }
+  copyPrompt.addEventListener("click", copyToClipboard);
+  copyJson.addEventListener("click", copyToClipboard);
 
   panel.addEventListener("beforetoggle", (event) => {
     if (event.newState === "open") {

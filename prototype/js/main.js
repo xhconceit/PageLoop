@@ -1,32 +1,36 @@
-import { registerComponentsView } from "./components/pl-components-view.js";
 import { downloadQuizTemplate, registerDialogs } from "./components/pl-dialogs.js";
 import { registerLibraryView } from "./components/pl-library-view.js";
 import { registerReaderView } from "./components/pl-reader-view.js";
 import { registerRecoveryView } from "./components/pl-recovery-view.js";
 import { observeDeviceBounds } from "./device-bounds.js";
-import { renderSnapshotDetails } from "./dialog.js";
+import { closePageDialogs, renderSnapshotDetails } from "./dialog.js";
 import { createIcon } from "./icons.js";
 import { registerLeaveDialog } from "./leave-dialog.js";
-import { createRouter, navigateTo, restoreScrollPosition, saveScrollPosition } from "./router.js";
+import {
+  createRouter,
+  linkHref,
+  navigateTo,
+  restoreScrollPosition,
+  saveScrollPosition,
+  setRouteLink,
+} from "./router.js";
 import {
   cancelBackupTask,
   clearRecoveredBanner,
-  exitDemoPreview,
   getMaterialById,
   getState,
   isSessionOnly,
-  loadSeedDemoData,
+  libraryPlatform,
+  librarySwitchBlocker,
   publishBackupSnapshot,
-  resetDemoData,
   retryPersist,
   STORAGE_CONFLICT,
   saveStatus,
-  setEmptyDemoState,
-  setSimulatedError,
   subscribe,
+  switchDemoPreview,
   switchLibraryPlatform,
 } from "./store.js";
-import { initTheme, isDarkTheme, toggleTheme } from "./theme.js";
+import { isDarkTheme, syncThemeScope, toggleTheme } from "./theme.js";
 
 function readCssPx(varName) {
   const raw = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
@@ -39,9 +43,7 @@ function mountStaticIcons() {
   for (const slot of slots) {
     const name = slot.getAttribute("data-icon-slot");
     if (name) {
-      slot.replaceChildren(
-        createIcon(name, { size: ["chevron-left", "panel-left"].includes(name) ? "sm" : "xs" }),
-      );
+      slot.replaceChildren(createIcon(name, { size: name === "chevron-left" ? "sm" : "xs" }));
     }
   }
 }
@@ -111,10 +113,11 @@ function initDraggableDemoFab(corner, fab, popover) {
   }
   const margin = readCssPx("--space-4");
   const gap = readCssPx("--space-2");
+  const narrow = window.matchMedia("(width < 960px)");
   let edge = "right";
-  const initialRect = fab.getBoundingClientRect();
-  let posY = Math.max(margin, window.innerHeight - (initialRect.height || 0) - margin);
-  let posX = Math.max(0, window.innerWidth - (initialRect.width || 0));
+  let positionedByUser = false;
+  let posX = 0;
+  let posY = 0;
 
   const applyFabPosition = () => {
     if (fab.hidden) {
@@ -124,37 +127,38 @@ function initDraggableDemoFab(corner, fab, popover) {
     const fabW = rect.width;
     const fabH = rect.height;
     const maxY = Math.max(margin, window.innerHeight - fabH - margin);
-    posY = Math.max(margin, Math.min(posY, maxY));
+    if (positionedByUser) {
+      posY = Math.max(margin, Math.min(posY, maxY));
+    } else if (narrow.matches) {
+      // 阅读时停靠在底栏按钮外侧的空隙，避免遮住正文行尾。
+      const toolbar = document.querySelector(".mobile-study-bar")?.getBoundingClientRect();
+      posY = toolbar?.height
+        ? toolbar.top + (toolbar.height - fabH) / 2
+        : (window.innerHeight - fabH) / 2;
+    } else {
+      posY = maxY;
+    }
     posX = edge === "left" ? 0 : Math.max(0, window.innerWidth - fabW);
-    corner.dataset.positioned = "true";
     corner.dataset.edge = edge;
     fab.dataset.edge = edge;
     corner.style.setProperty("--_fab-x", `${Math.round(posX)}px`);
     corner.style.setProperty("--_fab-y", `${Math.round(posY)}px`);
-  };
 
-  const positionPopoverInward = () => {
-    const fabRect = fab.getBoundingClientRect();
-    const panelRect = popover.getBoundingClientRect();
-    const panelW = panelRect.width;
-    const panelH = panelRect.height;
-    const x =
-      edge === "left"
-        ? Math.min(window.innerWidth - panelW - margin, fabRect.right + gap)
-        : Math.max(margin, fabRect.left - panelW - gap);
-    const idealY = fabRect.top + fabRect.height / 2 - panelH / 2;
+    if (!popover.matches(":popover-open")) {
+      return;
+    }
+    // 按钮还在过渡时，浮层也应按目标位置贴边。
+    const { width: panelW, height: panelH } = popover.getBoundingClientRect();
+    const idealX = edge === "left" ? posX + fabW + gap : posX - panelW - gap;
+    const idealY = posY + (fabH - panelH) / 2;
+    const x = Math.max(margin, Math.min(idealX, window.innerWidth - panelW - margin));
     const y = Math.max(margin, Math.min(idealY, window.innerHeight - panelH - margin));
     popover.style.setProperty("--_panel-x", `${Math.round(x)}px`);
     popover.style.setProperty("--_panel-y", `${Math.round(y)}px`);
   };
 
   applyFabPosition();
-  window.addEventListener("resize", () => {
-    applyFabPosition();
-    if (popover.matches(":popover-open")) {
-      positionPopoverInward();
-    }
-  });
+  window.addEventListener("resize", applyFabPosition);
 
   let pointerId = null;
   let startClientX = 0;
@@ -206,6 +210,7 @@ function initDraggableDemoFab(corner, fab, popover) {
     }
     pointerId = null;
     if (moved) {
+      positionedByUser = true;
       const rect = fab.getBoundingClientRect();
       edge = posX + rect.width / 2 < window.innerWidth / 2 ? "left" : "right";
       delete corner.dataset.dragging;
@@ -229,26 +234,30 @@ function initDraggableDemoFab(corner, fab, popover) {
     if (popover.matches(":popover-open")) {
       popover.hidePopover();
     } else {
-      applyFabPosition();
       popover.showPopover();
-      window.requestAnimationFrame(positionPopoverInward);
+      applyFabPosition();
     }
   });
+  return applyFabPosition;
 }
 
-function syncStateMenu(state = getState()) {
+const DEMO_MODES = {
+  "demo-new-user": "empty",
+  "demo-seeded": "seeded",
+  "demo-error": "error",
+  "demo-exit": null,
+};
+
+function syncStateMenu(state) {
+  document.querySelector("[data-own-library]").hidden = Boolean(state.demoPreview);
   document.querySelector('[data-action="demo-exit"]').hidden = !state.demoPreview;
-  document.querySelector('[data-action="demo-reset"]').disabled = Boolean(state.loadError);
-  document.querySelector('[data-action="open-backup"]').disabled = state.simulatedError;
-  const activeAction = state.simulatedError
-    ? "demo-error"
-    : state.materials.length === 0
-      ? "demo-new-user"
-      : "demo-seeded";
+  const reset = document.querySelector('[data-action="demo-reset"]');
+  reset.disabled = !state.demoPreview;
+  reset.title = reset.disabled ? "请先选择演示场景" : "清空演示资料，返回新用户状态";
   for (const item of document.querySelectorAll(
     '[data-action="demo-new-user"], [data-action="demo-seeded"], [data-action="demo-error"]',
   )) {
-    item.setAttribute("aria-pressed", String(item.dataset.action === activeAction));
+    item.setAttribute("aria-pressed", String(DEMO_MODES[item.dataset.action] === state.demoPreview));
   }
 }
 
@@ -293,6 +302,7 @@ function renderBackupProgress(slot, state) {
   if (["validating", "review", "publishing"].includes(backupState.phase)) {
     const hint = document.createElement("p");
     hint.className = "backup-progress__hint";
+    hint.setAttribute("role", "status");
     hint.textContent = "请在备份任务结束后关闭或刷新窗口。";
     body.append(hint);
   }
@@ -354,7 +364,19 @@ function renderStorageNotice(slot, state) {
       retryBtn.type = "button";
       retryBtn.className = "btn btn--link btn--sm";
       retryBtn.textContent = "重试保存";
-      retryBtn.addEventListener("click", retryPersist);
+      retryBtn.addEventListener("click", async () => {
+        if (retryBtn.hasAttribute("aria-busy")) {
+          return;
+        }
+        retryBtn.setAttribute("aria-busy", "true");
+        retryBtn.textContent = "正在保存";
+        try {
+          await retryPersist();
+        } finally {
+          retryBtn.removeAttribute("aria-busy");
+          retryBtn.textContent = "重试保存";
+        }
+      });
       msg.append(retryBtn);
     }
     banner.append(createIcon("close"), msg);
@@ -402,12 +424,9 @@ function bootstrap() {
   registerLibraryView();
   registerReaderView();
   registerRecoveryView();
-  registerComponentsView();
   registerDialogs();
   registerLeaveDialog();
   mountStaticIcons();
-  initTheme();
-  syncThemeButton();
 
   const appHeader = document.querySelector("[data-app-header]");
   const backupSlot = document.querySelector("[data-backup-progress]");
@@ -415,18 +434,73 @@ function bootstrap() {
   const libraryView = document.querySelector("pl-library-view");
   const readerView = document.querySelector("pl-reader-view");
   const recoveryView = document.querySelector("pl-recovery-view");
-  const componentsView = document.querySelector("pl-components-view");
   const navBackLink = document.querySelector("[data-nav-back]");
-  const headerBrand = document.querySelector("[data-header-brand]");
   const saveIndicator = document.querySelector("[data-save-indicator]");
   const headerTitle = document.querySelector("[data-header-title]");
+  const appName = headerTitle.textContent;
   const demoCorner = document.querySelector("[data-demo-corner]");
   const demoFab = document.querySelector("[data-demo-fab]");
   const demoPopover = document.getElementById("demo-controls-popover");
 
-  initDraggableDemoFab(demoCorner, demoFab, demoPopover);
+  const updateDemoPosition = initDraggableDemoFab(demoCorner, demoFab, demoPopover);
 
-  let currentRouteTitle = "循页 · 资料库";
+  let currentRouteTitle = appName;
+  let importOpen = false;
+  let feedback;
+  let feedbackTimer;
+  let nextFeedback;
+
+  function syncHeaderTitle() {
+    const subject = !importOpen && feedback?.subject;
+    const title = importOpen ? "循页 · 导入学习资料" : feedback?.message || currentRouteTitle;
+    if (subject) {
+      const label = document.createElement("span");
+      label.className = "app-header__subject";
+      label.textContent = subject;
+      headerTitle.replaceChildren(label, title);
+    } else if (headerTitle.firstElementChild || headerTitle.textContent !== title) {
+      headerTitle.textContent = title;
+    }
+    headerTitle.title = headerTitle.textContent;
+  }
+
+  function clearFeedback() {
+    window.clearTimeout(feedbackTimer);
+    feedback = null;
+    document.querySelector("[data-toast-region]")?.replaceChildren();
+  }
+
+  // 普通操作结果在原有标题位置短暂显示。带操作的通知与错误仍保留各自的语义和控件。
+  function showFeedback(detail) {
+    clearFeedback();
+    if (appHeader.hidden || detail.tone === "error" || detail.onUndo) {
+      showToast({ ...detail, message: (detail.subject ?? "") + detail.message });
+    } else {
+      feedback = detail;
+      feedbackTimer = window.setTimeout(() => {
+        feedback = null;
+        syncHeaderTitle();
+      }, 3000);
+    }
+    syncHeaderTitle();
+  }
+
+  function navigateWithFeedback(path, message) {
+    nextFeedback = { hash: `#${path}`, message };
+    navigateTo(path);
+  }
+
+  function showSwitchError(message) {
+    const hint = backupSlot.querySelector(".backup-progress__hint");
+    if (!backupSlot.hidden && hint) {
+      // 就地提示，避免浮层挡住取消、导出按钮。
+      hint.dataset.tone = "error";
+      hint.textContent = message + "备份期间请勿关闭或刷新窗口。";
+      return;
+    }
+    showFeedback({ message, tone: "error" });
+  }
+
   const stage = document.querySelector("[data-device-stage]");
   const updateBounds = observeDeviceBounds(stage);
   const standaloneDesktop = new URLSearchParams(location.search).get("platform") === "desktop";
@@ -441,12 +515,11 @@ function bootstrap() {
     )) {
       control.hidden = web || (standaloneDesktop && control.classList.contains("window-lights"));
     }
-    headerBrand.hidden = web || !navBackLink.hidden;
     for (const choice of demoPopover.querySelectorAll('[data-action="set-platform"]')) {
       choice.setAttribute("aria-pressed", String(choice.dataset.platform === platform));
     }
   };
-  setPlatform(new URLSearchParams(location.search).get("platform") === "web" ? "web" : "desktop");
+  setPlatform(libraryPlatform);
 
   let lastBackup;
   let lastNotice;
@@ -482,9 +555,13 @@ function bootstrap() {
     }
   };
   let standalonePage = false;
-  const syncFromStore = (s) => {
-    appHeader.hidden = standalonePage || Boolean(s.simulatedError);
-    syncStateMenu(s);
+  const syncFromStore = (s, meta) => {
+    syncThemeScope(libraryPlatform, Boolean(s.demoPreview));
+    if (meta?.reason === "cleanup-error") {
+      showFeedback({ message: "部分未使用的图片未能清理，请稍后重新打开资料库。", tone: "error" });
+    }
+    appHeader.hidden = standalonePage || Boolean(s.simulatedError || s.pendingRecovery);
+    demoFab.disabled = Boolean(s.pendingRecovery);
     syncSaving(s);
     const backupBusy = !["idle", "confirm"].includes(s.backupState.phase);
     document.querySelector('[data-action="open-backup"]').disabled = s.simulatedError || backupBusy;
@@ -500,7 +577,8 @@ function bootstrap() {
     }
     if (lastNotice !== notice) {
       if (s.storageError) {
-        document.querySelector("[data-toast-region]")?.replaceChildren();
+        clearFeedback();
+        syncHeaderTitle();
       }
       renderStorageNotice(storageSlot, s);
     }
@@ -509,6 +587,7 @@ function bootstrap() {
   };
 
   syncFromStore(getState());
+  syncThemeButton();
   subscribe(syncFromStore);
 
   const showPlatformLibrary = (platform) => {
@@ -530,13 +609,12 @@ function bootstrap() {
     }
   });
 
-  function setHeaderTitle(title) {
-    headerTitle.textContent = title;
-    headerTitle.title = title;
-  }
-
   window.addEventListener("pl:import-dialog-toggle", (event) => {
-    setHeaderTitle(event.detail?.open ? "循页 · 导入学习资料" : currentRouteTitle);
+    importOpen = Boolean(event.detail?.open);
+    if (importOpen) {
+      clearFeedback();
+    }
+    syncHeaderTitle();
   });
 
   const skipLink = document.querySelector(".skip-link");
@@ -599,6 +677,13 @@ function bootstrap() {
     true,
   );
 
+  // 退场期间保留当前菜单的布局，下次打开前再同步预览选项。
+  demoPopover.addEventListener("beforetoggle", (event) => {
+    if (event.newState === "open") {
+      syncStateMenu(getState());
+    }
+  });
+
   // Web 模式让出完整视口。键盘可随时唤回演示工具，关闭面板后自动收起。
   demoPopover.addEventListener("toggle", (event) => {
     if (event.newState === "closed" && (stage.dataset.platform === "web" || standaloneDesktop)) {
@@ -642,7 +727,7 @@ function bootstrap() {
       }
       const error = switchLibraryPlatform(platform);
       if (error) {
-        showToast({ message: error, tone: "error" });
+        showSwitchError(error);
         return;
       }
       setPlatform(platform);
@@ -652,34 +737,33 @@ function bootstrap() {
       const target = el.dataset.deviceTarget || "full";
       stage.dataset.device = target;
       updateBounds();
+      updateDemoPosition?.();
       for (const item of document.querySelectorAll('[data-action="set-device"]')) {
         item.setAttribute("aria-pressed", String(item.dataset.deviceTarget === target));
       }
     },
     "demo-reset": () => {
       demoPopover.hidePopover();
-      const library = getState();
-      const temporary = isSessionOnly(library);
+      const blocker = librarySwitchBlocker();
+      if (blocker) {
+        showSwitchError(blocker);
+        return;
+      }
       window.dispatchEvent(
         new CustomEvent("pl:open-confirm", {
           detail: {
-            title: temporary ? "重置当前窗口的资料？" : "重置本地资料库？",
-            message: temporary
-              ? "仅清空当前窗口的资料、学习记录和草稿。本地资料库不受影响。"
-              : `将删除本地资料库中的 ${library.materials.length} 份资料、学习记录、草稿和 ${library.previousGenerations.length} 个保留的旧库。请先备份，此操作无法撤销。`,
+            title: "重置演示资料？",
+            message: "将清空当前演示的资料、学习记录和草稿，回到新用户状态。你的资料库不受影响。",
             danger: true,
             trigger: demoFab,
             confirmLabel: "确认重置",
             onConfirm: () => {
-              if (!resetDemoData()) {
-                showToast({ message: "重置失败，原资料库已保留。", tone: "error" });
+              const error = switchDemoPreview("empty", { reset: true });
+              if (error) {
+                showSwitchError(error);
                 return;
               }
-              if (!temporary && isDarkTheme()) {
-                toggleTheme();
-              }
-              navigateTo("/library");
-              showToast({ message: "资料库已重置", tone: "success" });
+              navigateWithFeedback("/library", "演示资料已重置");
             },
           },
         }),
@@ -688,14 +772,8 @@ function bootstrap() {
     "download-template": () => {
       downloadQuizTemplate();
       demoPopover.hidePopover();
-      showToast({ message: "已开始下载题库模板 JSON", tone: "success" });
+      showFeedback({ message: "已开始下载题库模板 JSON", tone: "success" });
     },
-  };
-  const previewActions = {
-    "demo-seeded": loadSeedDemoData,
-    "demo-exit": exitDemoPreview,
-    "demo-error": () => setSimulatedError(true),
-    "demo-new-user": setEmptyDemoState,
   };
   document.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) {
@@ -705,13 +783,17 @@ function bootstrap() {
     const action = trigger?.dataset.action;
     if (Object.hasOwn(actions, action)) {
       actions[action](trigger);
-    } else if (Object.hasOwn(previewActions, action)) {
-      if (previewActions[action]() === false) {
-        showToast({ message: "当前改动尚未保存，请先重试保存。", tone: "error" });
+    } else if (Object.hasOwn(DEMO_MODES, action)) {
+      demoPopover.hidePopover();
+      const mode = DEMO_MODES[action];
+      if (getState().demoPreview === mode) {
         return;
       }
-      document.querySelector("[data-toast-region]")?.replaceChildren();
-      demoPopover.hidePopover();
+      const error = switchDemoPreview(mode);
+      if (error) {
+        showSwitchError(error);
+        return;
+      }
       navigateTo("/library");
     } else if (["open-import", "open-backup", "open-restore"].includes(action)) {
       window.dispatchEvent(new CustomEvent(`pl:${action}`, { detail: { trigger } }));
@@ -721,7 +803,12 @@ function bootstrap() {
   window.addEventListener("keydown", (event) => {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "o") {
       event.preventDefault();
-      if (document.querySelector("dialog[open]") || getState().simulatedError) {
+      if (
+        standalonePage ||
+        document.querySelector("dialog[open]") ||
+        getState().simulatedError ||
+        getState().pendingRecovery
+      ) {
         return;
       }
       window.dispatchEvent(
@@ -736,22 +823,24 @@ function bootstrap() {
 
   window.addEventListener("pl:toast", (event) => {
     if (event.detail?.message) {
-      showToast(event.detail);
+      showFeedback(event.detail);
     }
   });
 
   window.addEventListener("pl:material-imported", (event) => {
     const material = event.detail?.material;
     if (material) {
-      if (!standaloneDesktop && stage.dataset.platform !== "web") {
-        showToast({ message: `已导入《${material.title}》`, tone: "success" });
-      }
-      navigateTo(`/reader/${material.id}`);
+      const announce = !standaloneDesktop && stage.dataset.platform !== "web" && !getState().storageError;
+      navigateWithFeedback(`/reader/${material.id}`, announce ? `已导入《${material.title}》` : "");
     }
   });
 
-  const pages = { library: libraryView, recovery: recoveryView, components: componentsView };
+  const pages = { library: libraryView, recovery: recoveryView };
   function showPageTitle(route, isInitial) {
+    skipLink.href = linkHref("#main-content");
+    const message = nextFeedback?.hash === location.hash && nextFeedback.message;
+    nextFeedback = null;
+    clearFeedback();
     if (standalonePage) {
       document.title =
         route.view === "recovery" ? "恢复维护 · 循页 PageLoop" : "基础组件 · 循页 PageLoop";
@@ -759,39 +848,67 @@ function bootstrap() {
     }
     const reading = route.view === "reader";
     navBackLink.hidden = !reading;
-    headerBrand.hidden = reading || stage.dataset.platform === "web";
     if (reading) {
       const mat = getMaterialById(route.materialId);
       if (!mat) {
         navigateTo("/library");
         return;
       }
+      setRouteLink(navBackLink, "/library");
       readerView.open(route.materialId, route.panel, !isInitial);
       currentRouteTitle = mat.title;
       document.title = `${mat.title} · 循页 PageLoop`;
     } else {
-      currentRouteTitle = "循页 · 资料库";
+      currentRouteTitle = appName;
       document.title = "资料库 · 循页 PageLoop";
     }
-    setHeaderTitle(currentRouteTitle);
+    if (message) {
+      showFeedback({ message, tone: "success" });
+    } else {
+      syncHeaderTitle();
+    }
   }
-  createRouter((route, { isInitial, prevKey, nextKey }) => {
+  createRouter(async (route, { isInitial, prevKey, nextKey }) => {
+    if (getState().pendingRecovery && route.view !== "recovery") {
+      navigateTo("/recovery");
+      return;
+    }
+    if (prevKey && prevKey !== nextKey) {
+      closePageDialogs(pages[prevKey] ?? readerView);
+    }
     if (pages[prevKey]) {
       saveScrollPosition(prevKey, pages[prevKey].getScrollContainer());
+    }
+    if (route.view === "components" && !pages.components) {
+      // 直达示例页时，等待模块加载期间不要先绘制资料库。
+      if (isInitial) {
+        appHeader.hidden = true;
+        libraryView.setVisible(false);
+      }
+      const { registerComponentsView } = await import("./components/pl-components-view.js");
+      if (location.hash !== "#/components") {
+        return;
+      }
+      registerComponentsView();
+      pages.components = document.querySelector("pl-components-view");
     }
     syncRouteMenu(route.view);
     standalonePage = route.view === "recovery" || route.view === "components";
     syncFromStore(getState());
 
+    // 先关闭阅读抽屉，再让新页面接收焦点。
+    if (route.view !== "reader") {
+      readerView.hide();
+    }
     for (const [view, page] of Object.entries(pages)) {
       const visible = route.view === view;
       page.setVisible(visible, visible && !isInitial);
     }
     if (route.view !== "reader") {
-      readerView.hide();
       restoreScrollPosition(nextKey, pages[route.view].getScrollContainer());
     }
     showPageTitle(route, isInitial);
+    updateDemoPosition?.();
   });
 }
 

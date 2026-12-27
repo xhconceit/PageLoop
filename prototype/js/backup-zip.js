@@ -1,4 +1,7 @@
-import { validateLibrary } from "./library-data.js";
+import { crc32, openArchive } from "./archive.js";
+import { readDesktopBackup } from "./desktop-backup.js";
+import { PDF_GROUPING_VERSION, snapshotOptions, validateLibrary } from "./library-data.js";
+import { packMedia, unpackMedia } from "./media.js";
 import { parseCheckedJson } from "./quiz.js";
 
 export class InvalidBackupArchive extends Error {
@@ -10,27 +13,16 @@ export class InvalidBackupArchive extends Error {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 const unreadableBackup = "无法读取这份备份。请重新选择有效的 JSON 或 ZIP 备份。";
-const maxBytes = 8 * 1024 * 1024;
+const maxBytes = 128 * 1024 * 1024;
 const filename = encoder.encode("library.json");
 const checksumName = encoder.encode("library.sha256");
-
-function crc32(bytes) {
-  let crc = 0xffffffff;
-  for (const byte of bytes) {
-    crc ^= byte;
-    for (let i = 0; i < 8; i++) {
-      crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-    }
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
 
 async function checksum(bytes) {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return encoder.encode(new Uint8Array(digest).toHex());
 }
 
-// 原型采用固定的 ZIP32 STORE 结构。只读两份已知条目，无压缩、扩展字段或目录。
+// 本地快照沿用 ZIP32 STORE 双条目布局，读取时也支持桌面版清单与原件。
 function encodeZip(bytes, hash) {
   const entries = [
     [filename, bytes],
@@ -74,27 +66,9 @@ function encodeZip(bytes, hash) {
   return archive;
 }
 
-async function decodeZip(archive) {
-  if (archive.length < 30) {
-    throw new InvalidBackupArchive();
-  }
-  const length = new DataView(archive.buffer).getUint32(18, true);
-  const start = 30 + filename.length;
-  if (!length || length > maxBytes || start + length > archive.length) {
-    throw new Error("备份中的资料清单长度无效，请选择其他备份。");
-  }
-  const data = archive.subarray(start, start + length);
-  // 仅接受本原型写出的固定布局。按实测清单重新生成目录、文件名、长度、CRC 和摘要后逐字节核对。
-  const expected = encodeZip(data, await checksum(data));
-  if (expected.length !== archive.length || !expected.every((byte, i) => archive[i] === byte)) {
-    throw new Error("备份与当前版本不兼容或已损坏，请选择当前版本导出的 ZIP 文件。");
-  }
-  return data;
-}
-
-function readSnapshot(data) {
+async function readSnapshot(data) {
   if (data.length > maxBytes) {
-    throw new Error("备份中的资料清单不能超过 8 MiB。");
+    throw new Error("备份中的资料与图片不能超过 128 MiB。");
   }
   let text;
   try {
@@ -117,17 +91,20 @@ function readSnapshot(data) {
         ![
           "app",
           "version",
+          "pdfGroupingVersion",
           "exportedAt",
           "sourceGeneration",
           "revision",
           "nextMaterialId",
           "materials",
+          "media",
         ].includes(key),
     )
   ) {
     throw new Error("请选择与当前版本兼容的备份文件（格式版本 1）。");
   }
-  validateLibrary(snapshot);
+  validateLibrary(snapshot, snapshotOptions(snapshot));
+  await unpackMedia(snapshot.materials, snapshot.media);
   const { revision, nextMaterialId, exportedAt, materials } = snapshot;
   return {
     revision,
@@ -160,25 +137,29 @@ export function buildSnapshotSummary(materials, revision, createdAt, totalBytes)
 }
 
 export async function createBackup({ revision, nextMaterialId, materials, generation }) {
-  // 在首次 await 之前固定全部内容，之后编辑不影响预览和下载。
+  // 先固定快照文本和教材引用，读取图片时发生的编辑不进入本次备份。
+  const snapshot = JSON.stringify({
+    app: "PageLoop-Prototype",
+    version: 1,
+    pdfGroupingVersion: PDF_GROUPING_VERSION,
+    exportedAt: new Date().toISOString(),
+    sourceGeneration: generation,
+    revision,
+    nextMaterialId,
+    materials,
+  });
+  const media = await packMedia(materials);
   const data = encoder.encode(
-    JSON.stringify({
-      app: "PageLoop-Prototype",
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      sourceGeneration: generation,
-      revision,
-      nextMaterialId,
-      materials,
-    }),
+    Object.keys(media).length ? JSON.stringify({ ...JSON.parse(snapshot), media }) : snapshot,
   );
   if (data.length > maxBytes) {
-    throw new Error("备份中的资料清单不能超过 8 MiB。");
+    throw new Error("备份中的资料与图片不能超过 128 MiB。");
   }
   const archive = encodeZip(data, await checksum(data));
-  const verified = readSnapshot(await decodeZip(archive));
+  const file = new File([archive], "PageLoop.zip", { type: "application/zip" });
+  const verified = await readBackupFile(file);
   return {
-    file: new Blob([archive], { type: "application/zip" }),
+    file,
     summary: buildSnapshotSummary(
       verified.materials,
       verified.revision,
@@ -188,27 +169,57 @@ export async function createBackup({ revision, nextMaterialId, materials, genera
   };
 }
 
-export async function readBackupFile(file) {
+async function readLocalArchive(archive) {
+  if (
+    archive.names.length !== 2 ||
+    !archive.has("library.json") ||
+    !archive.has("library.sha256")
+  ) {
+    throw new InvalidBackupArchive();
+  }
+  const data = await archive.bytes("library.json");
+  if ((await archive.text("library.sha256")) !== decoder.decode(await checksum(data))) {
+    throw new InvalidBackupArchive();
+  }
+  return data;
+}
+
+export async function readBackupFile(file, isCurrent = () => true) {
   const zip = /\.zip$/i.test(file.name);
   if (!zip && !/\.json$/i.test(file.name)) {
     throw new Error("请选择当前版本导出的 ZIP 备份或旧版 JSON 备份。");
   }
-  if (!file.size || file.size > maxBytes + 1024) {
+  if (!file.size || file.size > (zip ? 1024 * 1024 * 1024 : maxBytes)) {
     throw new Error("文件为空或超出备份大小限制，请选择其他备份。");
   }
-  let bytes;
   try {
-    bytes = new Uint8Array(await file.arrayBuffer());
-  } catch {
-    throw new Error(unreadableBackup);
+    let data;
+    if (zip) {
+      const archive = await openArchive(file, isCurrent, { strict: true });
+      if (archive.has("manifest.json")) {
+        return { ...(await readDesktopBackup(archive, isCurrent)), fileName: file.name };
+      }
+      data = await readLocalArchive(archive);
+    } else {
+      data = new Uint8Array(await file.arrayBuffer());
+    }
+    const snapshot = await readSnapshot(data);
+    const summary = buildSnapshotSummary(
+      snapshot.materials,
+      snapshot.revision,
+      snapshot.exportedAt,
+      data.length,
+    );
+    return { ...snapshot, ...summary, fileName: file.name };
+  } catch (err) {
+    if (
+      err instanceof DOMException ||
+      err instanceof TypeError ||
+      err instanceof RangeError ||
+      err instanceof SyntaxError
+    ) {
+      throw new Error(unreadableBackup);
+    }
+    throw err;
   }
-  const data = zip ? await decodeZip(bytes) : bytes;
-  const snapshot = readSnapshot(data);
-  const summary = buildSnapshotSummary(
-    snapshot.materials,
-    snapshot.revision,
-    snapshot.exportedAt,
-    data.length,
-  );
-  return { ...snapshot, ...summary, fileName: file.name };
 }

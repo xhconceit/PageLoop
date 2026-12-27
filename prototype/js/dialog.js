@@ -37,6 +37,29 @@ export function requestCloseDialog(dialog) {
   dialog.requestClose();
 }
 
+// close 时弹窗仍可能在淡出。只延后清理画面，焦点归还和任务取消仍在关闭时执行。
+export async function afterDialogExit(dialog, cleanup) {
+  const exit = dialog
+    .getAnimations()
+    .find((animation) => animation.transitionProperty === "display");
+  if (exit) {
+    await Promise.allSettled([exit.finished]);
+  }
+  // 快速重开会取消退场，旧回调不能移走当前显示的内容。
+  if (!dialog.open && !dialog.checkVisibility()) {
+    cleanup();
+  }
+}
+
+// 弹窗可能挂在页面外。按触发控件判断归属，保留全局退出提示。
+export function closePageDialogs(view) {
+  for (const dialog of document.querySelectorAll("dialog[open]:not(#leave-dialog)")) {
+    if (view.contains(triggerMap.get(dialog))) {
+      requestCloseDialog(dialog);
+    }
+  }
+}
+
 export function bindDialogFocusRestore(dialog, signal) {
   if (!(dialog instanceof HTMLDialogElement)) {
     return;

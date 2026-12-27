@@ -161,7 +161,7 @@
     margin-block-start: var(--control-gap);
   }
 
-  .reading-article .reading-paragraph {
+  .reading-article :is(.reading-paragraph, .scanned-text) {
     position: static;
     margin-block-start: var(--control-padding-xs);
   }
@@ -291,7 +291,7 @@
     font-family: sans-serif;
     font-size: var(--_size);
     font-weight: var(--weight-regular);
-    line-height: var(--leading-none);
+    line-height: var(--_leading);
   }
 }
 
@@ -423,30 +423,32 @@
 
   @container (width < 384px) {
     .reading-pane__title-text > span,
-    .reading-pane__bar-group:has(> .btn[aria-pressed="true"]) > .pdf-display-anchor-btn {
+    .reading-pane__bar-group:has(> .btn[aria-pressed="true"]:not([hidden]))
+      > .pdf-display-anchor-btn {
       display: none;
     }
   }
 
-  pl-routing-page {
+  pl-scanned-text,
+  pl-pdf-page {
     display: contents;
   }
 
-  .pdf-page-sheet:has(pl-routing-page) {
+  .pdf-page-sheet:has(pl-pdf-page) {
     width: calc(round(nearest, 100cqw, var(--border-width-1)) * var(--_pdf-scale));
-    aspect-ratio: 660 / 338;
+    aspect-ratio: var(--_page-ratio);
     overflow: visible;
     zoom: normal;
   }
 
-  .pdf-page-sheet[data-mode="fit"]:has(pl-routing-page) {
+  .pdf-page-sheet[data-mode="fit"]:has(pl-pdf-page) {
     width: min(
       round(nearest, 100cqw, var(--border-width-1)),
-      calc(round(nearest, 100cqh, var(--border-width-1)) * 660 / 338)
+      calc(round(nearest, 100cqh, var(--border-width-1)) * var(--_page-ratio))
     );
   }
 
-  .reading-viewport > :is(.reading-pane__scroll, .page-buffer):has(pl-routing-page[data-margin]) {
+  .reading-viewport > :is(.reading-pane__scroll, .page-buffer):has(pl-pdf-page[data-margin]) {
     padding-inline-end: var(--space-10);
   }
 
@@ -456,7 +458,7 @@
     overflow: hidden;
   }
 
-  .pdf-page-sheet[data-mode] pl-routing-page .reading-page-image {
+  .pdf-page-sheet[data-mode] pl-pdf-page .reading-page-image {
     position: absolute;
     inset: 0;
     width: var(--_width);
@@ -483,6 +485,7 @@
     top: var(--_y);
     transform-origin: top left;
     transform: scaleX(var(--_stretch));
+    width: max-content;
     color: transparent;
     cursor: text;
     white-space: pre;

@@ -1,5 +1,7 @@
 const THEME_KEY = document.documentElement.dataset.themeKey || "pageloop-theme-v1";
 const isPreviewMode = new URLSearchParams(window.location.search).get("preview") === "1";
+const themes = new Map();
+let scope;
 
 export function isDarkTheme() {
   return document.documentElement.classList.contains("theme-dark");
@@ -21,27 +23,53 @@ export function syncThemeColorMeta() {
 function applyThemeClass(dark) {
   document.documentElement.classList.toggle("theme-dark", dark);
   syncThemeColorMeta();
-  if (!isPreviewMode) {
+  window.dispatchEvent(new CustomEvent("pl:theme-change", { detail: { dark } }));
+}
+
+// 随资料库切换外观。预览继承进入时的主题，退出时丢弃预览中的更改。
+export function syncThemeScope(platform, preview) {
+  const demo = platform + "-demo";
+  const next = preview ? demo : platform;
+  if (next === scope) {
+    return;
+  }
+  if (!scope) {
+    themes.set(platform, isDarkTheme());
+  } else if (platform === "desktop" && !isPreviewMode && !themes.has(platform)) {
+    // 从 Web 版首次进入桌面版时才读取本地偏好。
     try {
-      window.localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
+      themes.set(platform, window.localStorage.getItem(THEME_KEY) === "dark");
+    } catch {
+      themes.set(platform, false);
+    }
+  }
+  if (!preview) {
+    themes.delete(demo);
+  }
+  scope = next;
+  applyThemeClass(themes.get(scope) ?? themes.get(platform) ?? false);
+}
+
+export function toggleTheme() {
+  const nextDark = !(themes.get(scope) ?? isDarkTheme());
+  const target = scope;
+  themes.set(target, nextDark);
+  if (target === "desktop" && !isPreviewMode) {
+    try {
+      window.localStorage.setItem(THEME_KEY, nextDark ? "dark" : "light");
     } catch {
       // 无痕或存储受限时保持内存态
     }
   }
-  window.dispatchEvent(new CustomEvent("pl:theme-change", { detail: { dark } }));
-}
-
-export function toggleTheme() {
-  const nextDark = !isDarkTheme();
   const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (prefersReduced) {
     applyThemeClass(nextDark);
   } else {
-    document.startViewTransition(() => applyThemeClass(nextDark));
+    document.startViewTransition(() => {
+      if (target === scope && themes.get(scope) === nextDark) {
+        applyThemeClass(nextDark);
+      }
+    });
   }
   return nextDark;
-}
-
-export function initTheme() {
-  syncThemeColorMeta();
 }

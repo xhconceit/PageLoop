@@ -106,6 +106,7 @@ function addQuestionHeading({
   card,
   material,
   question,
+  candidate,
   activePool,
   isWritten,
   isSubmitted,
@@ -169,7 +170,24 @@ function addQuestionHeading({
   prompt.className = "question-prompt";
   prompt.tabIndex = -1;
   prompt.textContent = question.prompt;
-  card.append(metaBar, prompt);
+  card.append(metaBar);
+  if (candidate) {
+    const notice = element("div", "t-caption");
+    notice.dataset.practicePosition = "";
+    notice.setAttribute("role", "group");
+    notice.setAttribute("aria-label", "确认上次的练习位置");
+    const pending = [question, candidate]
+      .filter((item) => material.answers[item.number]?.result === "pending_eval")
+      .map((item) => item.number);
+    const hint = pending.length ? `第 ${pending.join("、")} 题待自评。` : "";
+    notice.append(
+      element("p", "", `旧版题序有两种可能，请确认上次的位置。${hint}`),
+      button(`留在第 ${question.number} 题`, "btn--link btn--sm", () => jump(question.number)),
+      button(`切到第 ${candidate.number} 题`, "btn--link btn--sm", () => jump(candidate.number)),
+    );
+    card.append(notice);
+  }
+  card.append(prompt);
 }
 
 function appendSelfEvaluation(context) {
@@ -402,9 +420,7 @@ function writtenField({ card, material, question, record }) {
   );
   textarea.setAttribute("aria-label", "我的作答");
   textarea.rows = essay ? 7 : 5;
-  textarea.placeholder = essay
-    ? "输入你的论述要点（支持分条作答，提交后可对照参考答案自评）…"
-    : "用自己的话写下回答…";
+  textarea.placeholder = essay ? "写下你的论述要点，可分条作答…" : "用自己的话写下回答…";
   textarea.defaultValue = record.draft ?? "";
   if (!essay) {
     // 先让浏览器按编辑前的高度滚到光标，再按新内容调整行数。
@@ -601,6 +617,7 @@ export function buildQuestionCard({
   previous,
   material,
   question,
+  candidate,
   activePool,
   nextQuestion,
   finished,
@@ -622,6 +639,9 @@ export function buildQuestionCard({
   const isWritten = question.type === "short_answer" || question.type === "essay";
   const reuse = questionByCard.get(previous) === question;
   const card = reuse ? previous : element("form", "question-card");
+  if (reuse && !candidate) {
+    card.querySelector("[data-practice-position]")?.remove();
+  }
   const result = record.result ?? "";
   const sameStage = reuse && card.dataset.reviewing === String(isSubmitted);
   if (sameStage && card.dataset.result === result) {
@@ -631,6 +651,7 @@ export function buildQuestionCard({
     card,
     material,
     question,
+    candidate,
     record,
     isSubmitted,
     isWritten,

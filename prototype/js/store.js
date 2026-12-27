@@ -1,12 +1,26 @@
 import { buildSnapshotSummary, createBackup, readBackupFile } from "./backup-zip.js";
 import {
-  isTextbookHeading,
+  PDF_GROUPING_VERSION,
+  snapshotOptions,
   validateLibrary,
   validateMaterial,
   validatePreviousGenerations,
   validRange,
 } from "./library-data.js";
-import { initialPractice, selectPractice } from "./practice-progress.js";
+import {
+  discardUnusedMedia,
+  persistMedia,
+  reserveMedia,
+  verifyMedia,
+  withMediaLock,
+} from "./media.js";
+import {
+  groupQuestions,
+  hasAnswerDraft,
+  initialPractice,
+  selectPractice,
+  studyPosition,
+} from "./practice-progress.js";
 import {
   gradeObjectiveAnswer,
   isSameQuiz,
@@ -14,17 +28,20 @@ import {
   parseQuizJson,
   validAnswerValue,
 } from "./quiz.js";
+import { parseTextbookText } from "./text-book.js";
+import { markSelection, uniqueRange } from "./text-marks.js";
 
-export { gradeObjectiveAnswer, isSameQuiz, parseQuizJson, readBackupFile };
+export { gradeObjectiveAnswer, isSameQuiz, parseQuizJson, parseTextbookText, readBackupFile };
 
 export const STORAGE_CONFLICT =
   "其他窗口已修改资料库。已暂停写入，请先保留本窗口中未保存的内容，再重新打开应用。";
 const STORAGE_KEY = "pageloop-state-v2";
 const ACTIVE_KEY = "pageloop-active-v1";
+const FAILED_RECOVERY_KEY = "pageloop-failed-recovery-v1";
 const params = new URLSearchParams(window.location.search);
 // 单独打开的 Web 版与正式版同为会话内学习，桌面演示库保持独立。
-let webPlatform = params.get("platform") === "web";
-const isPreviewMode = () => webPlatform || params.get("preview") === "1";
+export let libraryPlatform = params.get("platform") === "web" ? "web" : "desktop";
+const isPreviewMode = () => libraryPlatform === "web" || params.get("preview") === "1";
 
 function createSeedMaterials() {
   return [
@@ -415,6 +432,9 @@ function createDefaultState() {
     demoPreview: null,
     loadError: null,
     simulatedError: false,
+    pendingRecovery: null,
+    recoveryFailed: false,
+    checkingRecovery: false,
     recoveredBanner: null,
     storageError: null,
     // 会话级内存态（不写入 localStorage）
@@ -424,14 +444,29 @@ function createDefaultState() {
   };
 }
 
+function recoveryReceipt(raw, generation) {
+  const pendingRecovery = raw.pendingRecovery ?? null;
+  if (
+    pendingRecovery !== null &&
+    (pendingRecovery.generation !== generation ||
+      raw.revision !== 0 ||
+      !["restore", "rollback"].includes(pendingRecovery.kind))
+  ) {
+    throw new Error("无法核对资料库切换记录，请保留当前资料。");
+  }
+  return pendingRecovery;
+}
+
 function validateLoadedState(raw) {
   if (raw?.version !== 2) {
     throw new Error("无法识别本地资料库版本。");
   }
-  validateLibrary(raw);
+  const options = snapshotOptions(raw);
+  validateLibrary(raw, options);
   const generation = raw.generation ?? "gen-20261226-r24";
   const previousGenerations = raw.previousGenerations ?? [];
-  validatePreviousGenerations(previousGenerations, generation);
+  validatePreviousGenerations(previousGenerations, generation, options);
+  const pendingRecovery = recoveryReceipt(raw, generation);
   const validFilter = ["all", "needs_practice", "mastered"].includes(raw.libraryFilter)
     ? raw.libraryFilter
     : "all";
@@ -451,6 +486,7 @@ function validateLoadedState(raw) {
   return {
     ...createDefaultState(),
     generation,
+    pendingRecovery,
     previousGenerations,
     revision: raw.revision,
     nextMaterialId: raw.nextMaterialId,
@@ -470,10 +506,10 @@ function validateLoadedState(raw) {
 
 // 保存前核对最近一次读取的内容，避免旧窗口、旧库或陈旧的 pagehide 覆盖当前资料。
 let activeKey = null;
+let lastSelector;
 let lastStored = null;
 
-function selectedKey() {
-  const key = window.localStorage.getItem(ACTIVE_KEY);
+function selectedKey(key) {
   if (key === null) {
     return STORAGE_KEY;
   }
@@ -483,12 +519,16 @@ function selectedKey() {
   return key;
 }
 
-function currentPayload() {
-  if (
-    !activeKey ||
-    selectedKey() !== activeKey ||
-    window.localStorage.getItem(activeKey) !== lastStored
-  ) {
+function currentPayload(recoverDamaged = false) {
+  const storage = window.localStorage;
+  if (storage.getItem(ACTIVE_KEY) !== lastSelector) {
+    throw new Error(STORAGE_CONFLICT);
+  }
+  // 位置损坏时只比较读到的原值，绝不把未校验的值当作存储键。只允许另建新库。
+  if (recoverDamaged && !activeKey && typeof lastSelector === "string") {
+    return null;
+  }
+  if (!activeKey || storage.getItem(activeKey) !== lastStored) {
     throw new Error(STORAGE_CONFLICT);
   }
   return lastStored;
@@ -499,10 +539,13 @@ function loadInitialState() {
     return createDefaultState();
   }
   activeKey = null;
+  lastSelector = undefined;
+  lastStored = null;
   try {
-    const key = selectedKey();
-    const raw = window.localStorage.getItem(key);
+    lastSelector = window.localStorage.getItem(ACTIVE_KEY);
+    const key = selectedKey(lastSelector);
     activeKey = key;
+    const raw = window.localStorage.getItem(key);
     lastStored = raw;
     if (raw === null && key !== STORAGE_KEY) {
       throw new Error("未找到已切换的资料库。");
@@ -510,7 +553,16 @@ function loadInitialState() {
     if (raw === null) {
       return createDefaultState();
     }
-    return validateLoadedState(parseCheckedJson(lastStored, "本地资料库"));
+    const loaded = validateLoadedState(parseCheckedJson(lastStored, "本地资料库"));
+    if (loaded.pendingRecovery) {
+      const marker = window.localStorage.getItem(FAILED_RECOVERY_KEY);
+      loaded.recoveryFailed = marker === loaded.generation;
+      if (!loaded.recoveryFailed && receiptSpace(loaded.generation, marker)) {
+        loaded.checkingRecovery = true;
+        void inspectPendingRecovery(loaded);
+      }
+    }
+    return loaded;
   } catch (err) {
     const message = `无法读取资料库。${err.message} 原始数据已保留，请检查后重试。`;
     return {
@@ -525,9 +577,16 @@ function loadInitialState() {
 let state = loadInitialState();
 const listeners = new Set();
 let saveTimer = null;
+let cleanupPending = false;
+const pendingImages = new Map();
 let originalState = null;
 let parkedSession = null;
 let backupTask = null;
+
+// 首次保存失败后放弃也可能留下图片，此时还没有清单。跨窗口引用由同一把锁保护。
+if (!state.loadError && !state.pendingRecovery && !isSessionOnly()) {
+  cleanupMedia();
+}
 
 function notify(meta = { reason: "state" }) {
   for (const listener of listeners) {
@@ -549,10 +608,7 @@ export function saveStatus() {
   return saveTimer === null ? "saved" : "saving";
 }
 
-function writeLibrary(candidate, { recoverDamaged = false } = {}) {
-  if (isSessionOnly(candidate)) {
-    return;
-  }
+function encodeLibrary(candidate) {
   // 写入前先按启动时的规则验证，避免新数据使整个本地资料库无法重读。
   validateLibrary(candidate);
   validatePreviousGenerations(candidate.previousGenerations, candidate.generation);
@@ -574,9 +630,11 @@ function writeLibrary(candidate, { recoverDamaged = false } = {}) {
     librarySortDir,
     libraryQuery,
   } = candidate;
-  const payload = JSON.stringify({
+  return JSON.stringify({
     version,
+    pdfGroupingVersion: PDF_GROUPING_VERSION,
     generation,
+    pendingRecovery: candidate.pendingRecovery,
     previousGenerations,
     revision,
     nextMaterialId,
@@ -592,7 +650,14 @@ function writeLibrary(candidate, { recoverDamaged = false } = {}) {
     librarySortDir,
     libraryQuery,
   });
-  currentPayload();
+}
+
+function writeLibrary(candidate, { recoverDamaged = false } = {}) {
+  if (isSessionOnly(candidate)) {
+    return;
+  }
+  const payload = encodeLibrary(candidate);
+  currentPayload(recoverDamaged);
   if (recoverDamaged) {
     // 故障库原样保留。先在独立位置写入并重读，最后一次写入才切换活动库。
     const key = `pageloop-recovered-${candidate.generation}`;
@@ -607,8 +672,9 @@ function writeLibrary(candidate, { recoverDamaged = false } = {}) {
         throw new Error("新资料库写入不完整。");
       }
       validateLoadedState(parseCheckedJson(stored, "新资料库"));
-      currentPayload();
+      currentPayload(recoverDamaged);
       storage.setItem(ACTIVE_KEY, key);
+      lastSelector = key;
       activeKey = key;
     } catch (err) {
       if (storage.getItem(ACTIVE_KEY) !== key && storage.getItem(key) === payload) {
@@ -628,8 +694,54 @@ function saveError(err) {
     : err.message;
 }
 
-function persistNow() {
-  if (state.loadError) {
+function releaseImages() {
+  for (const release of pendingImages.values()) {
+    release();
+  }
+  pendingImages.clear();
+}
+
+// 写入与回收使用同一份来源清单。逐库隔离解析错误，不能把读取存储失败当作空库。
+function mediaInventory() {
+  const storage = window.localStorage;
+  const libraries = [];
+  const damaged = [];
+  for (const key of Object.keys(storage)) {
+    if (key !== STORAGE_KEY && !key.startsWith("pageloop-recovered-")) {
+      continue;
+    }
+    const raw = storage.getItem(key);
+    if (raw === null) {
+      continue;
+    }
+    try {
+      libraries.push(validateLoadedState(parseCheckedJson(raw, "本地资料库")));
+    } catch {
+      damaged.push([key, raw]);
+    }
+  }
+  return { libraries, damaged };
+}
+
+async function cleanStoredImages(candidates) {
+  if (!candidates) {
+    const storage = window.localStorage;
+    // 新用户本来就没有清单。旧窗口读过的清单突然消失或变更时，不能把它当作空库。
+    if (storage.getItem(ACTIVE_KEY) !== lastSelector || storage.getItem(activeKey) !== lastStored) {
+      return;
+    }
+  }
+  await discardUnusedMedia(mediaInventory(), candidates);
+}
+
+function cleanupMedia() {
+  cleanupPending = false;
+  void withMediaLock(() => cleanStoredImages()).catch(() => notify({ reason: "cleanup-error" }));
+}
+
+// 仅允许在同一把图片锁内重试未提交的图文导入。普通同步保存不能越过图片核对。
+function persistNow(imagesChecked = false) {
+  if (state.loadError || (pendingImages.size && !imagesChecked)) {
     return false;
   }
   if (saveTimer === null && !state.storageError) {
@@ -639,7 +751,11 @@ function persistNow() {
   saveTimer = null;
   try {
     writeLibrary(state);
+    releaseImages();
     state = { ...state, storageError: null };
+    if (cleanupPending) {
+      cleanupMedia();
+    }
   } catch (err) {
     state = { ...state, storageError: saveError(err) };
   }
@@ -655,20 +771,35 @@ function schedulePersist() {
   saveTimer = window.setTimeout(persistNow, 180);
 }
 
+export function librarySwitchBlocker() {
+  if (state.pendingRecovery) {
+    return "请先重新启动并验证资料库。";
+  }
+  return backupTask ? "请先完成或取消当前备份。" : "";
+}
+
+function prepareLibrarySwitch() {
+  const blocker = librarySwitchBlocker();
+  if (blocker) {
+    return blocker;
+  }
+  if (!state.loadError && !isSessionOnly() && !persistNow()) {
+    return "当前改动尚未保存，请重试保存后再切换。";
+  }
+  return "";
+}
+
 export function switchLibraryPlatform(platform) {
-  const nextWeb = platform === "web";
-  if (webPlatform === nextWeb) {
+  if (libraryPlatform === platform) {
     return "";
   }
-  if (backupTask) {
-    return "请先完成或取消当前备份。";
-  }
-  if (!state.loadError && !persistNow()) {
-    return "当前改动尚未保存，请重试保存后再切换。";
+  const error = prepareLibrarySwitch();
+  if (error) {
+    return error;
   }
   // 两端的原资料库和演示数据成对暂存，只有桌面端可以读写本地资料库。
   const previous = { state, originalState };
-  webPlatform = nextWeb;
+  libraryPlatform = platform;
   state = parkedSession?.state ?? loadInitialState();
   originalState = parkedSession?.originalState ?? null;
   parkedSession = previous;
@@ -687,6 +818,15 @@ export function hasUnsavedDrafts() {
   return containsDrafts(state);
 }
 
+export function backupBlocksLeave() {
+  return Boolean(
+    backupTask ||
+      document.querySelector(
+        "pl-backup-dialog dialog[open], pl-restore-dialog dialog[open], pl-recovery-view dialog[open]",
+      ),
+  );
+}
+
 window.addEventListener("beforeunload", (event) => {
   if (saveTimer !== null) {
     persistNow();
@@ -695,7 +835,8 @@ window.addEventListener("beforeunload", (event) => {
     [state, originalState, parkedSession?.state, parkedSession?.originalState].some(
       (library) => library && containsDrafts(library),
     ) ||
-    (state.storageError && !state.loadError)
+    (state.storageError && !state.loadError) ||
+    backupBlocksLeave()
   ) {
     event.preventDefault();
   }
@@ -721,7 +862,7 @@ function formatNowLabel() {
 }
 
 function updateState(updater, options = { persist: true, reason: "state" }) {
-  if (state.loadError && options.persist) {
+  if (state.pendingRecovery || (state.loadError && options.persist)) {
     return;
   }
   const previous = state;
@@ -749,13 +890,36 @@ export function subscribe(listener) {
   return () => listeners.delete(listener);
 }
 
-export function retryPersist() {
+export async function retryPersist() {
   if (state.loadError) {
     state = loadInitialState();
     notify({ reason: "reset" });
     return !state.loadError;
   }
-  return persistNow();
+  if (!pendingImages.size) {
+    return persistNow();
+  }
+  const generation = state.generation;
+  try {
+    return await withMediaLock(async () => {
+      if (state.generation !== generation || !pendingImages.size) {
+        return state.generation === generation && saveStatus() === "saved";
+      }
+      currentPayload();
+      const materials = state.materials.filter((m) => pendingImages.has(m.id));
+      await persistMedia(materials, false, mediaInventory);
+      if (state.generation !== generation) {
+        return false;
+      }
+      return persistNow(true);
+    });
+  } catch (error) {
+    if (state.generation === generation) {
+      state = { ...state, storageError: saveError(error) };
+      notify({ reason: "storage" });
+    }
+    return false;
+  }
 }
 
 export function getMaterialById(id) {
@@ -769,54 +933,11 @@ export function getPracticeSummary(material) {
   const completed = submitted.length;
   const mastered = submitted.filter((record) => record.result === "correct").length;
   const mistakes = submitted.filter((record) => record.result === "wrong").length;
-  const hasDraft = records.some(
-    (record) => record.retrying || (record.submitted === null && hasNonEmptyDraft(record.draft)),
-  );
+  const hasDraft = records.some(hasAnswerDraft);
 
   const ratio = total > 0 ? Math.round((mastered / total) * 100) : 0;
   const finished = total > 0 && mastered === total && !hasDraft;
   return { total, completed, mastered, mistakes, hasDraft, ratio, finished };
-}
-
-function hasNonEmptyDraft(draft) {
-  if (typeof draft === "string") {
-    return draft.trim().length > 0;
-  }
-  if (Array.isArray(draft)) {
-    return draft.some((item) => typeof item === "string" && item.trim().length > 0);
-  }
-  return false;
-}
-
-export function getFilteredMaterials() {
-  const query = state.libraryQuery.trim().toLowerCase();
-  const list = state.materials.filter((m) => {
-    if (query) {
-      const hay = `${m.title} ${m.fileName} ${m.quizFileName || ""}`.toLowerCase();
-      if (!hay.includes(query)) {
-        return false;
-      }
-    }
-    const summary = getPracticeSummary(m);
-    if (state.libraryFilter === "mastered") {
-      return summary.finished;
-    }
-    if (state.libraryFilter === "needs_practice") {
-      return summary.total > 0 && !summary.finished;
-    }
-    return true;
-  });
-
-  const sorted = [...list];
-  const dir = state.librarySortDir === 1 ? 1 : -1;
-  if (state.librarySort === "name") {
-    sorted.sort((a, b) => a.title.localeCompare(b.title, "zh-Hans-CN") * dir);
-  } else if (state.librarySort === "mastery") {
-    sorted.sort((a, b) => (getPracticeSummary(a).ratio - getPracticeSummary(b).ratio) * dir);
-  } else {
-    sorted.sort((a, b) => b.updatedAt - a.updatedAt);
-  }
-  return sorted;
 }
 
 export function setLibraryControls(patch) {
@@ -890,9 +1011,7 @@ export function setPracticePosition(materialId, group, number) {
 function changeStudyPosition(material, index, practice) {
   const next = {
     ...material,
-    selectedSectionIndex: index,
-    readingPosition: material.selectedSectionIndex === index ? material.readingPosition : null,
-    practice,
+    ...studyPosition(material, index, practice),
     updatedAt: Date.now(),
   };
   updateState(
@@ -936,29 +1055,16 @@ export function setReadingPosition(id, sectionIndex, x, y) {
 
 export function addAnnotation(materialId, sectionIndex, quote, style, range = null) {
   const material = getMaterialById(materialId);
-  const cleanQuote = quote.trim();
-  if (!material || !cleanQuote || (range && !validRange(material.sections[sectionIndex], range))) {
+  const section = material?.sections[sectionIndex];
+  if (!section || !quote.trim() || !["highlight", "underline"].includes(style)) {
     return false;
   }
-  const same = (mark) =>
-    mark.sectionIndex === sectionIndex &&
-    mark.quote === cleanQuote &&
-    (!mark.range ||
-      (range &&
-        ["startParagraph", "endParagraph", "startOffset", "endOffset"].every(
-          (key) => mark.range[key] === range[key],
-        )));
-  const added = !material.highlights.some((mark) => same(mark) && mark.style === style);
-  const highlights = material.highlights.filter((mark) => !same(mark) || mark.style !== style);
-  if (added) {
-    highlights.push({
-      id: `hl-${crypto.randomUUID()}`,
-      sectionIndex,
-      quote: cleanQuote,
-      style,
-      range,
-    });
+  const location = range ?? uniqueRange(section.paragraphs, quote.trim());
+  if (!validRange(section, location)) {
+    return false;
   }
+  const selection = markSelection(material, sectionIndex, style, location);
+  const highlights = selection.toggle();
   updateState(
     (prev) => ({
       ...prev,
@@ -966,7 +1072,7 @@ export function addAnnotation(materialId, sectionIndex, quote, style, range = nu
     }),
     { persist: true, reason: "annotation" },
   );
-  return added;
+  return !selection.active;
 }
 
 export function makeNoteDraftKey({ materialId, sectionIndex = 0, id, area, range }) {
@@ -1025,18 +1131,17 @@ export function saveNote(materialId, noteData) {
           if (m.id !== materialId) {
             return m;
           }
-          const sectionTitle = m.sections[noteData.sectionIndex]?.title || m.sections[0].title;
           const existing = m.notes.find((n) => n.id === noteId);
-          const nextNote = {
+          // 修改笔记正文时保留原摘录及其区间，首尾空白也占用原文位置。
+          const source = existing ?? {
             id: noteId,
             sectionIndex: noteData.sectionIndex,
-            sectionTitle,
-            quote: (noteData.quote || "").trim(),
-            range: noteData.range ?? existing?.range,
-            area: noteData.area || existing?.area || null,
-            content,
-            updatedAt: formatNowLabel(),
+            sectionTitle: m.sections[noteData.sectionIndex]?.title || m.sections[0].title,
+            quote: noteData.quote ?? "",
+            range: noteData.range,
+            area: noteData.area ?? null,
           };
+          const nextNote = { ...source, content, updatedAt: formatNowLabel() };
           const notes = existing
             ? m.notes.map((n) => (n.id === noteId ? nextNote : n))
             : [nextNote, ...m.notes];
@@ -1081,6 +1186,18 @@ export function updateDraft(materialId, questionNumber, draft) {
     }),
     { persist: true, reason: "draft" },
   );
+}
+
+function confirmAnswerPosition(material, questionNumber) {
+  const { practice, selectedSectionIndex } = material;
+  if (!practice?.alternatePages || practice.independent?.activeGroup) {
+    return material;
+  }
+  const group = groupQuestions(material).byNumber.get(questionNumber);
+  if (group?.index !== selectedSectionIndex || !practice.alternatePages[group.pageKey]) {
+    return material;
+  }
+  return { ...material, practice: selectPractice(practice, group, questionNumber) };
 }
 
 export function submitQuestion(materialId, questionNumber, value) {
@@ -1135,7 +1252,7 @@ export function submitQuestion(materialId, questionNumber, value) {
                 ...history,
               ];
         return {
-          ...m,
+          ...confirmAnswerPosition(m, questionNumber),
           updatedAt: Date.now(),
           answers: {
             ...m.answers,
@@ -1176,7 +1293,7 @@ export function selfEvaluateQuestion(materialId, questionNumber, result) {
           return m;
         }
         return {
-          ...m,
+          ...confirmAnswerPosition(m, questionNumber),
           updatedAt: Date.now(),
           answers: {
             ...m.answers,
@@ -1212,7 +1329,7 @@ export function startRetryQuestion(materialId, questionNumber) {
           Array.isArray(existing.blankResults) &&
           existing.blankResults.some(Boolean);
         return {
-          ...m,
+          ...confirmAnswerPosition(m, questionNumber),
           answers: {
             ...m.answers,
             [questionNumber]: {
@@ -1241,7 +1358,7 @@ export function cancelRetryQuestion(materialId, questionNumber) {
           return m;
         }
         return {
-          ...m,
+          ...confirmAnswerPosition(m, questionNumber),
           answers: {
             ...m.answers,
             [questionNumber]: {
@@ -1266,12 +1383,21 @@ function setBackupState(phase, summary = null, message = "") {
 }
 
 export async function startBackupPrepare(directory) {
-  if (backupTask) {
+  if (backupTask || state.pendingRecovery) {
     return;
   }
   if (!persistNow()) {
     setBackupState("failed", null, "请先完成学习记录保存，再备份资料库。");
     return;
+  }
+  // 即使本窗口没有待保存的编辑，也要核对其他窗口是否已提交或切换了新库。
+  if (!isSessionOnly()) {
+    try {
+      currentPayload();
+    } catch (err) {
+      setBackupState("failed", null, saveError(err));
+      return;
+    }
   }
   // 任务对象同时标识当前操作。取消、重置或切换资料库后，旧回调不能再发布。
   const task = { directory };
@@ -1283,9 +1409,7 @@ export async function startBackupPrepare(directory) {
       return;
     }
     task.file = file;
-    if (directory) {
-      summary.fileName = `PageLoop-${crypto.randomUUID()}.zip`;
-    }
+    summary.fileName = `PageLoop-${crypto.randomUUID()}.zip`;
     setBackupState("review", summary);
   } catch (err) {
     if (backupTask !== task) {
@@ -1296,27 +1420,72 @@ export async function startBackupPrepare(directory) {
   }
 }
 
+async function reserveBackupFile(directory, name) {
+  try {
+    await directory.getFileHandle(name);
+    throw new Error("备份文件名已被占用。");
+  } catch (err) {
+    if (err.name !== "NotFoundError") {
+      throw err;
+    }
+  }
+  return directory.getFileHandle(name, { create: true });
+}
+
+// 写入流在 close 前使用浏览器的临时副本。提交和失败清理都要先确认目标仍是原来的空文件。
+async function unchangedPlaceholder(directory, target, initial) {
+  const entry = await directory.getFileHandle(initial.name);
+  if (!(await target.isSameEntry(entry))) {
+    return false;
+  }
+  const current = await entry.getFile();
+  return initial.size === 0 && current.size === 0 && current.lastModified === initial.lastModified;
+}
+
 async function writeBackupFile(task, name) {
   const { file, directory } = task;
-  const target = await directory.getFileHandle(name, { create: true });
   if (backupTask !== task) {
     return;
   }
-  const stream = await target.createWritable();
+  const target = await reserveBackupFile(directory, name);
+  let initial;
+  let stream;
+  let committed = false;
   try {
-    await stream.write(file);
+    initial = await target.getFile();
+    if (initial.size || initial.name !== name) {
+      throw new Error("备份目标已更改。");
+    }
     if (backupTask !== task) {
-      await stream.abort();
+      return;
+    }
+    stream = await target.createWritable({ mode: "exclusive" });
+    await stream.write(file);
+    if (!(await unchangedPlaceholder(directory, target, initial))) {
+      throw new Error("备份目标已更改。");
+    }
+    if (backupTask !== task) {
       return;
     }
     await stream.close();
-  } catch (error) {
-    await stream.abort().catch(() => {});
-    throw error;
+    committed = true;
+  } finally {
+    if (!committed) {
+      await stream?.abort().catch(() => {});
+      try {
+        if (!initial || initial.name !== name) {
+          task.checkDestination = true;
+        } else if (await unchangedPlaceholder(directory, target, initial)) {
+          await target.remove();
+        }
+      } catch (error) {
+        task.checkDestination = error.name !== "NotFoundError";
+      }
+    }
   }
   const written = await target.getFile();
-  if (written.size !== file.size) {
-    throw new Error("备份文件大小不一致");
+  if (written.size !== file.size || !(await target.isSameEntry(await directory.getFileHandle(name)))) {
+    throw new Error("备份文件已更改");
   }
   const bytes = new Uint8Array(await written.arrayBuffer());
   const original = new Uint8Array(await file.arrayBuffer());
@@ -1336,13 +1505,21 @@ export async function publishBackupSnapshot() {
   if (directory) {
     setBackupState("publishing", summary);
     try {
-      await writeBackupFile(task, summary.fileName);
+      await navigator.locks.request(`pageloop-backup-${summary.fileName}`, () =>
+        writeBackupFile(task, summary.fileName),
+      );
       if (backupTask === task) {
         setBackupState("complete", summary, "备份已导出到所选文件夹。");
       }
     } catch {
       if (backupTask === task) {
-        setBackupState("failed", summary, "无法写入或核对备份。请检查文件夹权限和可用空间后重试。");
+        setBackupState(
+          "failed",
+          summary,
+          task.checkDestination
+            ? "备份未完成，未能确认目标文件状态。请核对文件夹中的同名文件后重试。"
+            : "无法写入或核对备份。请检查同名文件、文件夹权限和可用空间后重试。",
+        );
       }
     } finally {
       if (backupTask === task) {
@@ -1361,7 +1538,7 @@ function downloadBackup(file, summary) {
   try {
     url = URL.createObjectURL(file);
     link.href = url;
-    link.download = `PageLoop-Web-${crypto.randomUUID()}.zip`;
+    link.download = summary.fileName;
     document.body.append(link);
     link.click();
     setBackupState("complete", summary);
@@ -1380,12 +1557,19 @@ export function cancelBackupTask() {
   setBackupState("idle");
 }
 
-export function commitRecoverySwitch(target, expected, confirmEmpty) {
+function prepareRecovery(target, expected) {
   const damaged = state.simulatedError;
+  if (state.pendingRecovery && !state.recoveryFailed) {
+    throw new Error("请先重新启动并验证资料库。");
+  }
+  if (!["rollback", "restore"].includes(target.kind)) {
+    throw new Error("未能确认切换来源，请重新预检。");
+  }
   if ((!damaged && state.storageError) || backupTask || Object.keys(state.noteDrafts).length) {
     throw new Error("请先处理保存错误、未确认的笔记或备份任务。");
   }
   if (
+    state.pendingRecovery !== expected.pendingRecovery ||
     state.generation !== expected.generation ||
     state.revision !== expected.revision ||
     state.nextMaterialId !== expected.nextMaterialId
@@ -1393,12 +1577,6 @@ export function commitRecoverySwitch(target, expected, confirmEmpty) {
     throw new Error("当前资料库已更改，请重新预检。");
   }
   validateLibrary(target);
-  if (target.materials.length === 0 && !confirmEmpty) {
-    throw new Error("请先确认切换到空库。");
-  }
-  if (!damaged && !persistNow()) {
-    throw new Error("学习记录未保存，请先重试保存。");
-  }
   const createdAt = new Date().toISOString();
   const previous = {
     ...buildSnapshotSummary(state.materials, state.revision, createdAt),
@@ -1407,14 +1585,17 @@ export function commitRecoverySwitch(target, expected, confirmEmpty) {
     nextMaterialId: state.nextMaterialId,
     materials: state.materials,
   };
-  const candidate = {
+  const generation = crypto.randomUUID();
+  return {
     ...state,
     demoPreview: state.demoPreview === "error" ? "recovered" : state.demoPreview,
     loadError: null,
     storageError: null,
     simulatedError: false,
     previousGenerations: damaged ? [] : [previous, ...state.previousGenerations],
-    generation: crypto.randomUUID(),
+    generation,
+    pendingRecovery: { generation, kind: target.kind },
+    recoveryFailed: false,
     revision: 0,
     nextMaterialId: Math.max(state.nextMaterialId, target.nextMaterialId),
     materials: target.materials,
@@ -1425,10 +1606,131 @@ export function commitRecoverySwitch(target, expected, confirmEmpty) {
     recoveredBanner: null,
     noteDrafts: {},
   };
+}
+
+// 失败回执与资料分开，避免验证失败时改写新库。已有旧回执可复用同一份空间。
+function receiptSpace(generation, current) {
+  return current === null
+    ? FAILED_RECOVERY_KEY.length + generation.length
+    : Math.max(0, generation.length - current.length);
+}
+
+export async function checkRecoverySpace(target, expected) {
+  const candidate = prepareRecovery(target, expected);
+  if (target.kind === "rollback") {
+    await verifyMedia(target.materials, isSessionOnly(candidate));
+  } else {
+    await persistMedia(target.materials, isSessionOnly(candidate), mediaInventory, { probe: true });
+  }
+  if (isSessionOnly(candidate)) {
+    return;
+  }
+  // 实测 localStorage 增量所需空间。探针只含空格，不写入候选数据或改动活动库。
+  try {
+    const payload = encodeLibrary(candidate);
+    const old = currentPayload(state.simulatedError);
+    const nextKey = state.simulatedError ? `pageloop-recovered-${candidate.generation}` : activeKey;
+    const previousLength = old && !state.simulatedError ? old.length + activeKey.length : 0;
+    const selectorLength = state.simulatedError
+      ? nextKey.length + (lastSelector === null ? ACTIVE_KEY.length : -lastSelector.length)
+      : 0;
+    const reserve = receiptSpace(
+      candidate.generation,
+      window.localStorage.getItem(FAILED_RECOVERY_KEY),
+    );
+    // 先预留回执，再写资料库，最后切换位置。后一步缩短的值不能抵扣前一步的空间。
+    const delta =
+      reserve +
+      Math.max(0, nextKey.length + payload.length - previousLength) +
+      Math.max(0, selectorLength);
+    if (delta > 0) {
+      const probe = `pageloop-probe-${crypto.randomUUID()}-v1`;
+      window.localStorage.setItem(probe, " ".repeat(Math.max(0, delta - probe.length)));
+      window.localStorage.removeItem(probe);
+    }
+  } catch (err) {
+    if (err instanceof DOMException || err instanceof RangeError) {
+      throw new Error("本地空间不足或存储受限，无法同时保留新旧资料库。请释放空间后重新预检。");
+    }
+    throw err;
+  }
+}
+
+// 导入和恢复共用同一个提交区间。图片写完时操作可能已取消，或清单因配额不足而写入失败。
+// 在释放锁前只回收本次新增且无人引用的图片，不能删除既有教材或回退点的原件。
+export function commitWithMedia({
+  materials,
+  isCurrent,
+  commit,
+  sessionOnly = isSessionOnly(),
+  verifyOnly = false,
+}) {
+  return withMediaLock(async () => {
+    if (!isCurrent()) {
+      return;
+    }
+    let added;
+    if (verifyOnly) {
+      await verifyMedia(materials, sessionOnly);
+    } else {
+      added = await persistMedia(materials, sessionOnly, mediaInventory, { isCurrent });
+    }
+    let committed = false;
+    try {
+      committed = isCurrent() && commit();
+    } finally {
+      if (!committed && added?.size) {
+        await cleanStoredImages(added).catch(() => notify({ reason: "cleanup-error" }));
+      }
+    }
+  });
+}
+
+export function commitRecoverySwitch(target, expected, confirmEmpty, isCurrent) {
+  return commitWithMedia({
+    materials: target.materials,
+    isCurrent,
+    sessionOnly: isSessionOnly(expected),
+    verifyOnly: target.kind === "rollback",
+    commit: () => {
+      switchToSnapshot(target, expected, confirmEmpty);
+      return true;
+    },
+  });
+}
+
+function switchToSnapshot(target, expected, confirmEmpty) {
+  const damaged = state.simulatedError;
+  if (target.materials.length === 0 && !confirmEmpty) {
+    throw new Error("请先确认切换到空库。");
+  }
+  if (!damaged && !persistNow()) {
+    throw new Error("学习记录未保存，请先重试保存。");
+  }
+  const candidate = prepareRecovery(target, expected);
+  let reserved;
+  let previous;
   // 写入成功后才替换内存中的资料库，正常库的回退点随同当前库一次写入。
   try {
+    if (!isSessionOnly(candidate)) {
+      currentPayload(damaged);
+      previous = window.localStorage.getItem(FAILED_RECOVERY_KEY);
+      if (receiptSpace(candidate.generation, previous)) {
+        // 与库代号等长但不相等。即使随后配额耗尽，失败时也能原位写入代号。
+        const placeholder = " ".repeat(candidate.generation.length);
+        window.localStorage.setItem(FAILED_RECOVERY_KEY, placeholder);
+        reserved = placeholder;
+      }
+    }
     writeLibrary(candidate, { recoverDamaged: damaged });
   } catch (err) {
+    if (reserved && window.localStorage.getItem(FAILED_RECOVERY_KEY) === reserved) {
+      if (previous === null) {
+        window.localStorage.removeItem(FAILED_RECOVERY_KEY);
+      } else {
+        window.localStorage.setItem(FAILED_RECOVERY_KEY, previous);
+      }
+    }
     throw new Error(
       err instanceof DOMException
         ? "浏览器空间不足或存储受限，请释放空间后重新预检。"
@@ -1439,14 +1741,86 @@ export function commitRecoverySwitch(target, expected, confirmEmpty) {
   notify({ reason: "recovery" });
 }
 
-export function verifyRecovery(kind) {
-  if (isSessionOnly()) {
-    validateLibrary(state);
-  } else {
-    const raw = currentPayload();
-    state = validateLoadedState(parseCheckedJson(raw, "本地资料库"));
+// 旧版切换可能没有预留回执空间。缺少失败标记不能证明库可读，重开时只读核对原件。
+// 通过检查仍需用户正式验证，不能提前签收，也不能让迟到的结果覆盖其他切换。
+async function inspectPendingRecovery(loaded) {
+  let failed = false;
+  try {
+    await verifyMedia(loaded.materials, false);
+    currentPayload();
+  } catch {
+    failed = true;
   }
-  state = { ...state, recoveredBanner: kind };
+  if (state.pendingRecovery === loaded.pendingRecovery && state.checkingRecovery) {
+    state = { ...state, checkingRecovery: false, recoveryFailed: failed };
+    notify({ reason: "recovery" });
+  }
+}
+
+// 仅记录失败回执的代号，不重写未能验证的资料库。旧窗口不能修改新一代的验证状态。
+function syncVerificationFailure() {
+  if (isSessionOnly()) {
+    return;
+  }
+  try {
+    currentPayload();
+    if (state.recoveryFailed) {
+      window.localStorage.setItem(FAILED_RECOVERY_KEY, state.generation);
+    } else {
+      // 可能是换包或回退后验证成功，之前的失败标记也不再需要。
+      window.localStorage.removeItem(FAILED_RECOVERY_KEY);
+    }
+  } catch {
+    // 存储受限时仍保留本窗口的重试、重选和回退入口。
+  }
+}
+
+export async function verifyRecovery() {
+  const receipt = state.pendingRecovery;
+  if (state.checkingRecovery) {
+    throw new Error("正在检查资料库，请稍候。");
+  }
+  if (!receipt) {
+    throw new Error("未找到待验证的切换记录。");
+  }
+  try {
+    await reopenRecovery(receipt);
+  } catch (error) {
+    // 保留未签收的回执和新旧两库。仅开放再次预检，普通编辑仍由回执拦截。
+    if (state.pendingRecovery === receipt) {
+      state = { ...state, recoveryFailed: true };
+      syncVerificationFailure();
+      notify({ reason: "recovery" });
+    }
+    throw error;
+  }
+}
+
+async function reopenRecovery(receipt) {
+  const reopened = isSessionOnly()
+    ? state
+    : validateLoadedState(parseCheckedJson(currentPayload(), "本地资料库"));
+  validateLibrary(reopened);
+  if (
+    reopened.generation !== receipt.generation ||
+    reopened.pendingRecovery?.kind !== receipt.kind
+  ) {
+    throw new Error("资料库切换记录不匹配。");
+  }
+  // 从刚重开的记录重新取图并校验摘要。验证阶段始终只读，不补写缺失原件。
+  await verifyMedia(reopened.materials, isSessionOnly(reopened));
+  if (state.pendingRecovery !== receipt) {
+    throw new Error("资料库切换记录已更改。");
+  }
+  const verified = {
+    ...reopened,
+    pendingRecovery: null,
+    recoveryFailed: false,
+    recoveredBanner: receipt.kind,
+  };
+  writeLibrary(verified);
+  state = verified;
+  syncVerificationFailure();
   notify({ reason: "storage" });
 }
 
@@ -1457,42 +1831,6 @@ export function clearRecoveredBanner() {
   });
 }
 
-export function parseTextbookText(rawText, fallbackTitle) {
-  const lines = rawText
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .map((line, index) => ({ line, number: index + 1 }))
-    .filter(({ line }) => line.trim());
-  if (lines.length === 0) {
-    return null;
-  }
-  // 与正式版一致，只有首个编号小节之前的首个非空行才是书名。
-  // 无编号的纯文本整篇作为正文，保留首行和正文里的数字列表。
-  const firstHeading = lines.findIndex(({ line }) => isTextbookHeading(line));
-  const title = firstHeading > 0 ? lines[0].line.trim() : fallbackTitle || "未命名教材";
-  const introTitle = firstHeading < 0 ? "正文" : "前言";
-  const sections = [];
-  for (let i = firstHeading > 0 ? 1 : 0; i < lines.length; i += 1) {
-    const { line, number } = lines[i];
-    const heading = isTextbookHeading(line);
-    if (heading || !sections.length) {
-      sections.push({
-        id: `sec-${sections.length + 1}`,
-        title: heading ? line.trim() : introTitle,
-        paragraphs: [],
-        lineNumber: number,
-        lines: [],
-      });
-    }
-    if (!heading) {
-      const current = sections.at(-1);
-      current.paragraphs.push(line);
-      current.lines.push(number);
-    }
-  }
-  return { title, sections };
-}
-
 function readTextbook(input) {
   const { fileName, format, rawText, reuseBook, sections: suppliedSections } = input;
   let sections;
@@ -1500,13 +1838,14 @@ function readTextbook(input) {
   let finalFileName = fileName;
   let finalFormat = format || "TXT";
 
+  // 教材内容与图片引用只读，进度、标注、笔记和作答始终按资料独立创建。
   if (reuseBook) {
-    sections = structuredClone(reuseBook.sections);
+    sections = reuseBook.sections;
     bookTitle = bookTitle || reuseBook.title;
     finalFileName = reuseBook.fileName;
     finalFormat = reuseBook.format;
   } else if (suppliedSections?.length) {
-    sections = structuredClone(suppliedSections);
+    sections = suppliedSections;
     bookTitle ||= fileName?.replace(/\.[^.]+$/, "") || sections[0].title;
   } else {
     const parsedBook = parseTextbookText(rawText, bookTitle);
@@ -1540,7 +1879,7 @@ function readQuiz({ reuseQuiz, quizFileName, rawQuizJson }) {
 }
 
 export function importMaterial(input) {
-  if (state.loadError || state.simulatedError) {
+  if (state.loadError || state.simulatedError || state.pendingRecovery) {
     return { error: "请先重新打开资料库。" };
   }
   if (state.materials.length >= 2048 || !Number.isSafeInteger(state.nextMaterialId + 1)) {
@@ -1554,6 +1893,7 @@ export function importMaterial(input) {
       id,
       ...readTextbook(input),
       ...(input.bookTitle ? { bookTitle: input.bookTitle } : {}),
+      ...(input.author ? { author: input.author } : {}),
       ...(bookDigest === undefined ? {} : { bookDigest }),
       ...readQuiz(input),
       updatedAt: Date.now(),
@@ -1581,11 +1921,22 @@ export function importMaterial(input) {
     simulatedError: false,
   }));
 
+  // 图片与引用在释放跨窗口锁前一同落盘，不能把清单推迟到防抖计时器。
+  if (
+    !isSessionOnly() &&
+    material.sections.some((section) => section.image || section.images?.length) &&
+    !persistNow()
+  ) {
+    pendingImages.set(material.id, reserveMedia(material));
+  }
   return { material, error: null };
 }
 
 export function removeMaterial(materialId) {
   updateState((prev) => {
+    if (!isSessionOnly(prev)) {
+      cleanupPending = true;
+    }
     const remaining = prev.materials.filter((m) => m.id !== materialId);
     const nextSelected =
       prev.selectedMaterialId === materialId ? remaining[0]?.id || null : prev.selectedMaterialId;
@@ -1610,8 +1961,8 @@ export function replaceQuiz(materialId, { quizFileName, rawQuizJson }) {
   if (!current) {
     return { error: "原教材已移除，请重新选择。" };
   }
-  const same = isSameQuiz(current, parsed.questions);
-  if (same && current.quizFileName === quizFileName) {
+  const same = isSameQuiz(current, parsed.questions, quizFileName);
+  if (same && !current.sourceIssue) {
     return { count: parsed.questions.length, error: null };
   }
   const next = {
@@ -1619,6 +1970,7 @@ export function replaceQuiz(materialId, { quizFileName, rawQuizJson }) {
     quizFileName: quizFileName || "配套题库.json",
     updatedAt: Date.now(),
   };
+  delete next.sourceIssue;
   if (!same) {
     next.questions = parsed.questions;
     next.answers = {};
@@ -1632,76 +1984,51 @@ export function replaceQuiz(materialId, { quizFileName, rawQuizJson }) {
   return { count: parsed.questions.length, error: null };
 }
 
-function startDemoPreview(mode) {
+// 场景身份与资料数量无关。只有明确重置才重建当前场景。
+export function switchDemoPreview(mode, { reset = false } = {}) {
+  if (reset && !state.demoPreview) {
+    return "请先进入演示预览。";
+  }
+  if (!reset && state.demoPreview === mode) {
+    return "";
+  }
+  const error = prepareLibrarySwitch();
+  if (error) {
+    return error;
+  }
+  if (mode === null) {
+    state = originalState;
+    originalState = null;
+    notify({ reason: "reset" });
+    return "";
+  }
   if (!originalState) {
-    if (!state.loadError && !persistNow()) {
-      return false;
-    }
     originalState = state;
     if (state.backupState.phase !== "idle") {
       originalState = { ...state, backupState: { phase: "idle", summary: null, message: "" } };
     }
   }
-  backupTask = null;
-  const materials = mode === "seeded" ? createSeedMaterials() : [];
-  state = {
-    ...createDefaultState(),
-    demoPreview: mode,
-    simulatedError: mode === "error",
-    previousGenerations: mode === "seeded" ? createInitialPreviousGenerations() : [],
-    materials,
-    selectedMaterialId: materials[0]?.id ?? null,
-  };
+  if (mode === "error") {
+    // 异常只暂时遮住当前演示。从个人库直接进入时，使用独立的空白演示。
+    const demo = state.demoPreview ? state : createDefaultState();
+    state = {
+      ...demo,
+      resumeDemo: demo.demoPreview ?? "empty",
+      demoPreview: mode,
+      simulatedError: true,
+    };
+  } else if (!reset && state.demoPreview === "error" && mode === state.resumeDemo) {
+    state = { ...state, demoPreview: mode, resumeDemo: null, simulatedError: false };
+  } else {
+    const materials = mode === "seeded" ? createSeedMaterials() : [];
+    state = {
+      ...createDefaultState(),
+      demoPreview: mode,
+      previousGenerations: mode === "seeded" ? createInitialPreviousGenerations() : [],
+      materials,
+      selectedMaterialId: materials[0]?.id ?? null,
+    };
+  }
   notify({ reason: "state" });
-  return true;
-}
-
-export function exitDemoPreview() {
-  if (!originalState) {
-    return;
-  }
-  backupTask = null;
-  state = originalState;
-  originalState = null;
-  notify({ reason: "reset" });
-}
-
-export function setSimulatedError(flag) {
-  if (flag) {
-    return startDemoPreview("error");
-  }
-  if (state.demoPreview === "error") {
-    exitDemoPreview();
-  }
-  return true;
-}
-
-export function loadSeedDemoData() {
-  return startDemoPreview("seeded");
-}
-
-export function setEmptyDemoState() {
-  return startDemoPreview("empty");
-}
-
-export function resetDemoData() {
-  if (state.demoPreview) {
-    return startDemoPreview("empty");
-  }
-  if (state.loadError) {
-    return false;
-  }
-  const clean = createDefaultState();
-  try {
-    writeLibrary(clean);
-  } catch {
-    return false;
-  }
-  window.clearTimeout(saveTimer);
-  saveTimer = null;
-  backupTask = null;
-  originalState = null;
-  state = clean;
-  notify({ reason: "reset" });
-  return true;
+  return "";
 }

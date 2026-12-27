@@ -106,7 +106,7 @@ export function readQuestion(item, index, stored = false) {
   check(isText(item.section), "字段 section 应填写非空字符串");
   check(isText(item.prompt), "字段 prompt 应填写非空字符串");
   const { type = "short_answer" } = item;
-  const q = { number, section: item.section.trim(), type, prompt: item.prompt.trim() };
+  const q = { number, section: item.section, type, prompt: item.prompt };
   readFeedback(item, q, check, stored);
   readAnswer(item, q, check, stored);
   checkFields(item, q, check, stored);
@@ -120,7 +120,7 @@ function readFeedback(item, q, check, stored) {
       continue;
     }
     check(isText(item[field]), `${field} 须为非空文字`);
-    q[field] = item[field].trim();
+    q[field] = item[field];
   }
 }
 
@@ -222,8 +222,9 @@ export function parseQuizJson(rawJson, fileName) {
   }
 }
 
-export function isSameQuiz(material, questions) {
+export function isSameQuiz(material, questions, fileName) {
   return (
+    (material.quizFileName === fileName || Boolean(material.sourceIssue)) &&
     material.questions.length === questions.length &&
     material.questions.every(
       (q, i) =>
@@ -263,7 +264,10 @@ export function gradeObjectiveAnswer(question, value) {
 export function validAnswerValue(q, value, draft = false) {
   switch (q.type) {
     case "single_choice":
-      return typeof value === "string" && Object.hasOwn(q.options, value);
+      // 重答中可以尚未选择。正式版保存为空数组，读取时映射为空字符串。
+      return (
+        typeof value === "string" && ((draft && value === "") || Object.hasOwn(q.options, value))
+      );
     case "multiple_choice":
       return (
         Array.isArray(value) &&

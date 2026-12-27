@@ -1,3 +1,5 @@
+import { getState } from "./store.js";
+
 /**
  * Hash 路由控制器：
  * 支持 #/library、#/reader/:id(/practice|/notes|/mistakes)、#/recovery、#/components
@@ -36,6 +38,34 @@ export function navigateTo(path) {
   window.location.hash = normalized;
 }
 
+// 演示资料只在当前页。新标签和复制的链接从隔离的预览页开始，不能用演示编号查个人库。
+export function linkHref(hash, previewStart = "#/library") {
+  if (!getState().demoPreview) {
+    return hash;
+  }
+  const params = new URLSearchParams(location.search);
+  params.set("preview", "1");
+  return `?${params}${previewStart}`;
+}
+
+export function setRouteLink(link, path, open = () => navigateTo(path)) {
+  link.href = linkHref(`#${path}`);
+  link.onclick = (event) => {
+    if (
+      event.defaultPrevented ||
+      event.button ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    event.preventDefault();
+    open();
+  };
+}
+
 export function saveScrollPosition(routeKey, container) {
   scrollCache.set(routeKey, {
     windowY: window.scrollY,
@@ -62,7 +92,18 @@ export function createRouter(onRouteChange) {
     if (h === "#main-content" || (h && !h.startsWith("#/") && h.endsWith("-title"))) {
       return;
     }
-    const route = parseRoute(h);
+    let route = parseRoute(h);
+    if (route.view === "reader") {
+      // 教材编号只在本库唯一。直接打开的地址首次绑定，跨库的历史项原地回首页。
+      const { generation, simulatedError } = getState();
+      const owner = history.state?.libraryGeneration;
+      if (simulatedError || (owner && owner !== generation)) {
+        history.replaceState(null, "", "#/library");
+        route = parseRoute("#/library");
+      } else if (!owner) {
+        history.replaceState({ ...history.state, libraryGeneration: generation }, "");
+      }
+    }
     const nextKey = route.view === "reader" ? `reader:${route.materialId}` : route.view;
     onRouteChange(route, { isInitial, prevKey: currentKey, nextKey });
     currentKey = nextKey;

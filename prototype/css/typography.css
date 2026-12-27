@@ -306,7 +306,6 @@
     font-variant-numeric: var(--font-numeric);
   }
 
-  .app-header__brand,
   .app-header__save {
     font-size: var(--text-xxs);
     font-weight: var(--weight-regular);

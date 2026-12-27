@@ -1,6 +1,6 @@
-import { openModalDialog, requestCloseDialog } from "./dialog.js";
+import { afterDialogExit, openModalDialog, requestCloseDialog } from "./dialog.js";
 import { createIcon } from "./icons.js";
-import { drawClip } from "./illustration.js";
+import { drawClip } from "./pdf-page.js";
 import { uniqueRange } from "./reading-selection.js";
 
 function editNote(materialId, note, trigger) {
@@ -9,16 +9,16 @@ function editNote(materialId, note, trigger) {
   );
 }
 
-function addPreview(button, section, area, signal) {
+function addPreview(button, section, note, signal) {
   const frame = document.createElement("span");
   frame.className = "clip-frame";
   frame.setAttribute("role", "img");
-  frame.setAttribute("aria-label", `第 ${section.lineNumber} 页图片摘录`);
+  frame.setAttribute("aria-label", `第 ${note.sectionIndex + 1} 页图片摘录`);
   const canvas = document.createElement("canvas");
   canvas.className = "clip-image";
   frame.append(canvas);
   button.append(frame);
-  drawClip(canvas, section, area, signal).then(
+  drawClip(canvas, section, note.area, signal).then(
     () => frame.style.setProperty("--_ratio", canvas.width / canvas.height),
     () => {
       if (!signal.aborted) {
@@ -51,7 +51,7 @@ function chooseNote(section, materialId, entries, trigger) {
     source.textContent = note.area ? `${quote} ${i + 1}` : quote;
     button.append(source);
     if (note.area) {
-      addPreview(button, section, note.area, pending.signal);
+      addPreview(button, section, note, pending.signal);
     }
     if (note.content) {
       const body = document.createElement("span");
@@ -74,7 +74,7 @@ function chooseNote(section, materialId, entries, trigger) {
     "close",
     () => {
       pending.abort();
-      dialog.remove();
+      void afterDialogExit(dialog, () => dialog.remove());
       if (chosen && trigger.isConnected) {
         editNote(materialId, chosen, trigger);
       }
@@ -118,10 +118,9 @@ export function syncTextNotes(article, material, index) {
       trigger = noteButton(note, "reading-note-anchor", "xs");
       trigger.title = "查看笔记";
       trigger.setAttribute("aria-label", `编辑摘录笔记 · ${note.quote.slice(0, 20)}`);
-      paragraph.insertBefore(
-        trigger,
-        paragraph.querySelector(".reading-note-anchor, .reading-illustration"),
-      );
+      // 行内图后仍可能有正文。气泡接在最后一段文字或标注后，段尾插图前。
+      const lastText = [...paragraph.childNodes].findLast((node) => node.textContent);
+      paragraph.insertBefore(trigger, lastText?.nextSibling ?? null);
     }
     trigger.onclick = () => editNote(material.id, note, trigger);
     remaining.delete(note.id);
@@ -190,7 +189,8 @@ export function pageMargin(material, index) {
     } else if (note.quote) {
       const range = note.range ?? uniqueRange(section.paragraphs, note.quote);
       if (range) {
-        const line = range.endParagraph + Number(section.paragraphs[0] !== section.title);
+        const line =
+          range.endParagraph + Number(!section.pdf && section.paragraphs[0] !== section.title);
         const start = section.paragraphs
           .slice(0, range.startParagraph)
           .reduce((offset, text) => offset + text.length + 1, range.startOffset);

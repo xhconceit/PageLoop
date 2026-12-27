@@ -1,7 +1,7 @@
 import { createIcon } from "../icons.js";
-import { drawClip } from "../illustration.js";
+import { drawClip } from "../pdf-page.js";
 import { sourceLabel } from "../practice-navigation.js";
-import { getNoteDraftsForMaterial } from "../store.js";
+import { getNoteDraftsForMaterial, getState } from "../store.js";
 
 function element(tag, className, ...children) {
   const node = document.createElement(tag);
@@ -50,11 +50,11 @@ function syncRows(parent, items, keyOf, create, update) {
   }
 }
 
-function imageNote(section, area, signal) {
+function imageNote(section, page, area, signal) {
   const canvas = element("canvas", "clip-image");
   const preview = element("div", "clip-frame", canvas);
   preview.setAttribute("role", "img");
-  preview.setAttribute("aria-label", `第 ${section.lineNumber} 页图片摘录`);
+  preview.setAttribute("aria-label", `${page}图片摘录`);
   drawClip(canvas, section, area, signal)
     .then(() => preview.style.setProperty("--_ratio", canvas.width / canvas.height))
     .catch(() => {
@@ -68,7 +68,10 @@ function imageNote(section, area, signal) {
 function noteRow(material, note, unit, signal) {
   const kind = note.quote ? "原文批注" : `整${unit}笔记`;
   const location = sourceLabel(material, null, note.sectionIndex);
-  const label = location === note.sectionTitle ? location : `${location} · ${note.sectionTitle}`;
+  const label =
+    location === note.sectionTitle || note.sectionTitle.startsWith(`${location} · `)
+      ? note.sectionTitle
+      : `${location} · ${note.sectionTitle}`;
   const edit = action("编辑");
   edit.setAttribute("aria-haspopup", "dialog");
   const head = element(
@@ -80,7 +83,7 @@ function noteRow(material, note, unit, signal) {
   );
   const row = element("li", "note-row", head);
   if (note.area) {
-    row.append(imageNote(material.sections[note.sectionIndex], note.area, signal));
+    row.append(imageNote(material.sections[note.sectionIndex], location, note.area, signal));
   }
   if (note.quote) {
     row.append(element("blockquote", "note-row__quote", note.quote));
@@ -95,7 +98,7 @@ function draftRow() {
   return element("div", "note-drafts__row", element("span", "note-drafts__text"), resume);
 }
 
-export function createNotesPanel({ close, read, fallback }) {
+export function createNotesPanel({ close, read, returnToText, fallback }) {
   const title = element(
     "h2",
     "study-pane__title",
@@ -105,20 +108,7 @@ export function createNotesPanel({ close, read, fallback }) {
   const dismiss = action(createIcon("close", { size: "sm" }), "btn--tool btn--circle");
   dismiss.setAttribute("aria-label", "关闭笔记");
   dismiss.onclick = close;
-  const total = document.createTextNode("");
-  const draftCount = document.createTextNode("");
-  const scope = document.createTextNode("");
-  const summary = element(
-    "p",
-    "notes-summary",
-    "共 ",
-    total,
-    " 条笔记",
-    draftCount,
-    " ·",
-    " ",
-    scope,
-  );
+  const summary = element("p", "notes-summary");
   const drafts = element("fieldset", "note-drafts");
   drafts.setAttribute("aria-label", "本次会话的笔记草稿");
   const list = element("ol", "notes-list");
@@ -126,7 +116,7 @@ export function createNotesPanel({ close, read, fallback }) {
   const add = action("", "btn--primary");
   add.setAttribute("aria-haspopup", "dialog");
   const back = action("回到教材", "btn--link");
-  back.onclick = close;
+  back.onclick = returnToText;
   const icon = createIcon("pencil-line", { size: "xl" });
   const emptyTitle = element("p", "", "还没有读书笔记");
   const caption = element("p", "study-caption");
@@ -166,12 +156,35 @@ export function createNotesPanel({ close, read, fallback }) {
     window.dispatchEvent(new CustomEvent("pl:open-note-dialog", { detail }));
   }
 
-  function update(material, narrow, signal) {
-    const unit = material.format === "PDF" ? "页" : "节";
+  let isPdf = false;
+
+  function updateCaption() {
+    const help = back.hidden ? "选中教材文字即可添加批注。" : "回到教材后，选中原文即可添加批注。";
+    const text = isPdf ? "可用「框选」摘录图片，或选中文字添加批注。" : help;
+    updateText(caption, drafts.hidden ? text : "草稿只在当前窗口保留，请在退出前保存。");
+  }
+
+  function updateLayout(narrow, collapsed) {
+    dismiss.hidden = narrow;
+    back.hidden = !narrow && !collapsed;
+    updateCaption();
+  }
+
+  function update(material, signal) {
+    // 恢复的笔记编号只在所属教材内唯一。换库或换书时不能沿用上一份摘录和缩略图。
+    const { generation } = getState();
+    isPdf = material.format === "PDF";
+    const unit = isPdf ? "页" : "节";
     const pending = getNoteDraftsForMaterial(material.id);
-    updateText(total, String(material.notes.length));
-    updateText(draftCount, pending.length ? ` · ${pending.length} 份草稿` : "");
-    updateText(scope, noteScope(material));
+    const counts = [];
+    if (material.notes.length) {
+      counts.push(`共 ${material.notes.length} 条笔记`);
+    }
+    if (pending.length) {
+      counts.push(`${pending.length} 份草稿`);
+    }
+    summary.hidden = !counts.length;
+    updateText(summary, [...counts, noteScope(material)].join(" · "));
     drafts.hidden = !pending.length;
     syncRows(
       drafts,
@@ -190,7 +203,7 @@ export function createNotesPanel({ close, read, fallback }) {
     syncRows(
       list,
       material.notes,
-      (note) => note.id,
+      (note) => JSON.stringify([generation, material.id, note.id]),
       (note) => noteRow(material, note, unit, signal),
       (row, note) => {
         const [jump, change] = row.querySelectorAll("button");
@@ -202,14 +215,11 @@ export function createNotesPanel({ close, read, fallback }) {
       },
     );
 
-    const help = narrow ? "回到教材后，选中原文即可添加批注。" : "选中教材文字即可添加批注。";
-    const text = unit === "页" ? "可用「框选」摘录图片，或选中文字添加批注。" : help;
     icon.hidden = Boolean(pending.length);
     emptyTitle.hidden = Boolean(pending.length);
-    updateText(caption, pending.length ? "草稿只在当前窗口保留，请在退出前保存。" : text);
+    updateCaption();
     updateText(add, `记本${unit}笔记`);
     add.onclick = () => edit(material.id, add, { sectionIndex: material.selectedSectionIndex });
-    back.hidden = !narrow;
   }
-  return { element: panel, update };
+  return { element: panel, update, updateLayout };
 }

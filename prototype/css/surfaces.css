@@ -21,19 +21,13 @@
     font: var(--weight-medium) var(--text-xs) / var(--leading-snug) var(--font-sans);
   }
 
-  .surface-modal .snapshot-details,
-  pl-restore-dialog .card-stack .t-num {
+  .surface-modal .snapshot-details {
     font: var(--weight-regular) var(--text-sm) / var(--leading-normal) var(--font-sans);
   }
 
   .surface-modal .snapshot-details,
-  .backup-progress .snapshot-details,
-  pl-restore-dialog .card-stack .t-num {
+  .backup-progress .snapshot-details {
     font-variant-numeric: var(--font-numeric);
-  }
-
-  .app-header .app-header__brand {
-    line-height: var(--leading-snug);
   }
 
   .recovery-main h1 {
@@ -222,6 +216,10 @@
     color: var(--color-fg-secondary);
   }
 
+  .backup-progress__hint[data-tone="error"] {
+    color: var(--color-error-fg);
+  }
+
   .recovery-review {
     display: grid;
     gap: var(--space-1);
@@ -289,13 +287,8 @@
     background-color: var(--color-bg-feedback);
   }
 
-  pl-restore-dialog .card-stack .t-num {
-    color: var(--color-fg-primary);
-  }
-
-  .app-header .app-header__brand {
-    margin-block-end: var(--space-1);
-    padding-inline: var(--control-gap);
+  pl-restore-dialog .dialog-description:empty {
+    display: none;
   }
 
   :root:has(pl-backup-dialog [open]) .btn--header-pill,
@@ -427,7 +420,6 @@
 
   .surface-modal .textarea {
     color: var(--color-fg-primary);
-    border-color: var(--color-border-default);
     resize: none;
   }
 

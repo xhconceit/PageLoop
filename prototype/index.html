@@ -12,8 +12,8 @@
           const params = new URLSearchParams(window.location.search);
           const q = params.get("theme");
           const key = document.documentElement.dataset.themeKey || "pageloop-theme-v1";
-          const stored = window.localStorage.getItem(key);
-          const dark = q === "dark" ? true : q === "light" ? false : stored === "dark";
+          const temporary = params.get("preview") === "1" || params.get("platform") === "web";
+          const dark = q === "dark" || (q !== "light" && !temporary && window.localStorage.getItem(key) === "dark");
           if (dark) {
             document.documentElement.classList.add("theme-dark");
           }
@@ -65,10 +65,6 @@
                   <span class="window-lights__dot window-lights__dot--min"></span>
                   <span class="window-lights__dot window-lights__dot--max"></span>
                 </span>
-                <span class="app-header__brand" data-header-brand>
-                  <span data-icon-slot="panel-left"></span>
-                  <span>资料库</span>
-                </span>
                 <a
                   class="btn btn--tool btn--xs"
                   href="#/library"
@@ -82,7 +78,7 @@
                 </a>
               </div>
 
-              <div class="app-header__center" data-header-title>循页 · 资料库</div>
+              <div class="app-header__center" data-header-title role="status">循页 PageLoop</div>
 
               <div class="app-header__right">
                 <span class="app-header__save" data-save-indicator role="status" hidden></span>
@@ -231,12 +227,12 @@
           </div>
 
           <div class="demo-section">
-            <span class="demo-section__label">界面状态</span>
+            <span class="demo-section__label">界面状态<span data-own-library> · 我的资料</span></span>
             <fieldset class="demo-segment" aria-label="界面状态预览">
               <button
                 type="button"
                 class="demo-segment__btn"
-                aria-pressed="true"
+                aria-pressed="false"
                 data-action="demo-new-user"
               >
                 新用户
@@ -297,8 +293,9 @@
               type="button"
               class="btn btn--secondary btn--xs"
               data-action="demo-reset"
+              disabled
             >
-              重置资料库
+              重置演示
             </button>
             <button
               type="button"

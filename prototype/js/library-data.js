@@ -1,11 +1,22 @@
-import { groupQuestions } from "./practice-progress.js";
+import { groupQuestions, remapPractice } from "./practice-progress.js";
 import { isRecord, isText, readQuestion, validQuizFileName, validRecord } from "./quiz.js";
+import { quoteFromRange } from "./text-marks.js";
 
 const validName = (name) => isText(name) && !/[\\/:\p{Cc}]/u.test(name);
 const positive = (n) => Number.isSafeInteger(n) && n > 0;
 const within = (n, limit) => Number.isSafeInteger(n) && n >= 0 && n < limit;
 const ratio = (n) => Number.isFinite(n) && n >= 0 && n <= 1;
 const validId = (value) => typeof value === "string" && /^[a-zA-Z0-9_-]+$/.test(value);
+
+// 仅原型的历史快照可能按旧规则分组。桌面备份、写入检查始终使用当前规则。
+export const PDF_GROUPING_VERSION = 2;
+
+export function snapshotOptions({ pdfGroupingVersion }) {
+  if (pdfGroupingVersion !== undefined && pdfGroupingVersion !== PDF_GROUPING_VERSION) {
+    throw new Error("无法识别 PDF 练习分组版本。");
+  }
+  return { legacyPdf: pdfGroupingVersion === undefined };
+}
 
 function distinctIds(list) {
   return (
@@ -17,12 +28,83 @@ function distinctIds(list) {
 
 export const isTextbookHeading = (line) => /^\d+(?:\.\d+)+\s+\S/.test(line.trim());
 
+const mediaKey = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+
+function validInks(inks, text) {
+  return (
+    Array.isArray(inks) &&
+    inks.length > 0 &&
+    inks.every(
+      (run, i) =>
+        Array.isArray(run) &&
+        run.length === 2 &&
+        within(run[0], text.length) &&
+        (i === 0 ? run[0] === 0 : run[0] > inks[i - 1][0]) &&
+        typeof run[1] === "string" &&
+        /^#[\da-f]{6}$/i.test(run[1]),
+    )
+  );
+}
+
+function validBox(box, text) {
+  return (
+    isRecord(box) &&
+    [box.x, box.y, box.width, box.size].every(Number.isFinite) &&
+    box.width >= 0 &&
+    box.size > 0 &&
+    (box.baseline === undefined || Number.isFinite(box.baseline)) &&
+    Object.keys(box).every((key) =>
+      ["x", "y", "size", "width", "baseline", "hidden", "inks"].includes(key),
+    ) &&
+    (box.inks === undefined || validInks(box.inks, text)) &&
+    (box.hidden === undefined || typeof box.hidden === "boolean")
+  );
+}
+
+function validMedia({ pdf, image, images, paragraphs }, format) {
+  if (pdf !== undefined) {
+    return (
+      format === "PDF" &&
+      images === undefined &&
+      isRecord(pdf) &&
+      [pdf.width, pdf.height].every((n) => Number.isFinite(n) && n > 0) &&
+      Array.isArray(pdf.boxes) &&
+      pdf.boxes.length === paragraphs.length &&
+      pdf.boxes.every((box, i) => validBox(box, paragraphs[i])) &&
+      (image === undefined || mediaKey(image))
+    );
+  }
+  if (image !== undefined) {
+    return false;
+  }
+  return (
+    images === undefined ||
+    (["EPUB", "DOCX"].includes(format) &&
+      Array.isArray(images) &&
+      images.every(
+        (entry) =>
+          isRecord(entry) &&
+          (entry.unavailable === true
+            ? !("key" in entry)
+            : entry.unavailable === undefined && mediaKey(entry.key)) &&
+          typeof entry.alt === "string" &&
+          (entry.width === undefined || positive(entry.width)) &&
+          within(entry.after, paragraphs.length + 1) &&
+          (entry.offset === undefined ||
+            (entry.after > 0 && within(entry.offset, paragraphs[entry.after - 1].length + 1))),
+      ))
+  );
+}
+
 function validSection(section, format) {
   const { title, paragraphs, lineNumber, lines, illustration, aliases } = section;
   return (
     isText(title) &&
     Array.isArray(paragraphs) &&
+    validMedia(section, format) &&
     (paragraphs.length > 0 ||
+      section.pdf ||
+      (["DOCX", "EPUB"].includes(format) && positive(lineNumber)) ||
       (["TXT", "MD"].includes(format) &&
         isTextbookHeading(title) &&
         positive(lineNumber) &&
@@ -71,22 +153,32 @@ function validPages(pages, counts) {
   );
 }
 
-function validPractice(material) {
+function validPractice(material, groups) {
   const { practice } = material;
   if (
     !isRecord(practice) ||
-    Object.keys(practice).some((k) => k !== "pages" && k !== "independent")
+    Object.keys(practice).some((k) => !["pages", "independent", "alternatePages"].includes(k))
   ) {
     return false;
   }
   const linked = new Map();
   const custom = new Map();
-  for (const group of groupQuestions(material).ordered) {
+  for (const group of groups.ordered) {
     const counts = group.index === null ? custom : linked;
     counts.set(String(group.pageKey), group.questions.length);
   }
   if (!validPages(practice.pages, linked)) {
     return false;
+  }
+  if ("alternatePages" in practice) {
+    const alternate = practice.alternatePages;
+    if (
+      material.format !== "PDF" ||
+      !validPages(alternate, linked) ||
+      Object.entries(alternate).some(([key, page]) => page === (practice.pages[key] ?? 1))
+    ) {
+      return false;
+    }
   }
   const { independent } = practice;
   if (!custom.size) {
@@ -103,7 +195,23 @@ function validPractice(material) {
   return active && validPages(pages, custom);
 }
 
-export function validateMaterial(material, index = 0) {
+function validatePractice(material, legacyPdf, check) {
+  const groups = groupQuestions(material);
+  if (legacyPdf && material.format === "PDF" && material.questions.length) {
+    check(!material.practice?.alternatePages, "旧版练习位置无效");
+    const previous = groupQuestions(material, false);
+    const moved = material.questions.some(
+      ({ number }) => previous.byNumber.get(number).index !== groups.byNumber.get(number).index,
+    );
+    if (moved && validPractice(material, previous)) {
+      const fitsCurrent = validPractice(material, groups);
+      Object.assign(material, remapPractice(material, previous, groups, fitsCurrent));
+    }
+  }
+  check(validPractice(material, groups), "练习分组或题序无效");
+}
+
+export function validateMaterial(material, index = 0, { legacyPdf = false } = {}) {
   const {
     title,
     fileName,
@@ -151,7 +259,6 @@ export function validateMaterial(material, index = 0) {
     "题库文件和题目不一致",
   );
   const verified = questions.map((question, i) => readQuestion(question, i, true));
-  check(!("practice" in material) || validPractice(material), "练习分组或题序无效");
   check(isRecord(answers), "作答记录格式无效");
   for (const [number, record] of Object.entries(answers)) {
     const q = verified[Number(number) - 1];
@@ -160,6 +267,9 @@ export function validateMaterial(material, index = 0) {
       `第 ${number} 题作答记录无效`,
     );
   }
+  if ("practice" in material) {
+    validatePractice(material, legacyPdf, check);
+  }
   validateNotes(material, check);
 }
 
@@ -167,11 +277,7 @@ function validNoteRange(section, { range, quote, area }) {
   if (area || !validRange(section, range) || !isText(quote)) {
     return false;
   }
-  const { startParagraph, startOffset, endParagraph, endOffset } = range;
-  const lines = section.paragraphs.slice(startParagraph, endParagraph + 1);
-  lines[lines.length - 1] = lines.at(-1).slice(0, endOffset);
-  lines[0] = lines[0].slice(startOffset);
-  return lines.join("\n") === quote;
+  return quoteFromRange(section.paragraphs, range) === quote;
 }
 
 function validateNotes({ notes, highlights, sections, format }, check) {
@@ -202,7 +308,7 @@ function validateNotes({ notes, highlights, sections, format }, check) {
 }
 
 // 正常启动、预检、导出和回退调用同一套检查。保留旧记录原文，不丢弃任何一册或一道题。
-export function validateLibrary(library) {
+export function validateLibrary(library, options) {
   if (
     !isRecord(library) ||
     !Number.isSafeInteger(library.revision) ||
@@ -218,17 +324,17 @@ export function validateLibrary(library) {
     if (/^book-\d+$/.test(material.id) && Number(material.id.slice(5)) >= library.nextMaterialId) {
       throw new Error("下一编号与已有资料冲突。");
     }
-    validateMaterial(material, index);
+    validateMaterial(material, index, options);
   }
 }
 
-export function validatePreviousGenerations(points, active) {
+export function validatePreviousGenerations(points, active, options) {
   const seen = new Set([active]);
   if (!isText(active) || !Array.isArray(points)) {
     throw new Error("资料库代号或旧库列表无效。");
   }
   for (const point of points) {
-    validateLibrary(point);
+    validateLibrary(point, options);
     if (
       !isText(point.generation) ||
       seen.has(point.generation) ||

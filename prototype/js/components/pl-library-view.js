@@ -3,7 +3,7 @@ import { attachImeEnterGuard } from "../ime.js";
 import { displayNumber, materialLabels } from "../library-data.js";
 import { groupQuestions } from "../practice-navigation.js";
 import { readQuizText } from "../quiz.js";
-import { navigateTo } from "../router.js";
+import { navigateTo, setRouteLink } from "../router.js";
 import { enhanceSelect } from "../selection.js";
 import {
   getMaterialById,
@@ -16,8 +16,8 @@ import {
   retryPersist,
   selectMaterial,
   setLibraryControls,
-  setSimulatedError,
   subscribe,
+  switchDemoPreview,
   touchMaterial,
 } from "../store.js";
 
@@ -149,19 +149,7 @@ function resumeMaterial(id) {
 
 function materialLink(material, className, panel, number) {
   const link = element("a", className);
-  link.href = `#${readerPath(material.id, panel)}`;
-  link.addEventListener("click", (event) => {
-    if (
-      event.defaultPrevented ||
-      event.button ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return;
-    }
-    event.preventDefault();
+  setRouteLink(link, readerPath(material.id, panel), () => {
     openMaterial(material.id, panel, number);
   });
   return link;
@@ -492,6 +480,7 @@ class PlLibraryView extends HTMLElement {
   #filesSlot = null;
   #catalogSection = null;
   #catalogCount = null;
+  #catalogTip = null;
   #recentSortBtn = null;
   #searchInput = null;
   #filterSelect = null;
@@ -529,7 +518,11 @@ class PlLibraryView extends HTMLElement {
         return;
       }
       if (!this.#root.hidden) {
+        const restoreFromError = this.#startupErrorSlot.contains(document.activeElement);
         this.#sync();
+        if (restoreFromError) {
+          this.#restorePosition(true);
+        }
       }
     });
 
@@ -598,9 +591,11 @@ class PlLibraryView extends HTMLElement {
   }
 
   #restorePosition(fresh) {
-    if (!fresh) {
-      this.#heading.focus({ preventScroll: true });
+    if (!this.#startupErrorSlot.hidden) {
+      this.#startupErrorSlot.querySelector("button")?.focus({ preventScroll: true });
+      return;
     }
+    this.#heading.focus({ preventScroll: true });
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         if (this.#root.hidden) {
@@ -608,13 +603,12 @@ class PlLibraryView extends HTMLElement {
         }
         if (fresh) {
           this.#scroll.scrollTop = 0;
-          return;
         }
         if (this.#headImportBtn.hidden || document.activeElement !== this.#heading) {
           return;
         }
         const row = this.#catalogRows.get(getState().materials[0]?.id)?.row;
-        const target = this.#catalogSection.hidden
+        const target = fresh || this.#catalogSection.hidden
           ? this.#heroSlot?.querySelector(".btn--primary")
           : (row ?? this.#searchInput);
         target?.focus({ preventScroll: true });
@@ -704,10 +698,8 @@ class PlLibraryView extends HTMLElement {
     this.#recentSortBtn.title = "按最近打开的顺序排列";
     this.#recentSortBtn.textContent = "最近学习优先";
 
-    const tip = document.createElement("span");
-    tip.id = "catalog-tip";
-    tip.className = "catalog-tip";
-    tip.textContent = "单击选择，双击打开";
+    this.#catalogTip = element("span", "catalog-tip", "单击选择，双击打开");
+    this.#catalogTip.id = "catalog-tip";
 
     const right = document.createElement("div");
     right.className = "catalog-toolbar__right";
@@ -749,7 +741,7 @@ class PlLibraryView extends HTMLElement {
       }
     });
     right.append(query, this.#filterSelect);
-    toolbar.append(catH2, this.#catalogCount, this.#recentSortBtn, tip, right);
+    toolbar.append(catH2, this.#catalogCount, this.#recentSortBtn, this.#catalogTip, right);
 
     const gridHead = document.createElement("div");
     gridHead.className = "catalog-grid-head";
@@ -826,7 +818,7 @@ class PlLibraryView extends HTMLElement {
       if (getState().loadError) {
         retryPersist();
       } else {
-        setSimulatedError(false);
+        switchDemoPreview(getState().resumeDemo);
       }
     });
     const maintain = button("btn btn--secondary", "进入恢复维护");
@@ -1197,7 +1189,7 @@ class PlLibraryView extends HTMLElement {
           this.#focusReading();
         }
       };
-      if (!isSameQuiz(material, questions) && (summary.completed || summary.hasDraft)) {
+      if (!isSameQuiz(material, questions, file.name) && (summary.completed || summary.hasDraft)) {
         confirmQuizReplacement(material, file.name, summary, apply, this.#quizChange, questions);
       } else {
         apply();
@@ -1380,6 +1372,7 @@ class PlLibraryView extends HTMLElement {
 
   #syncCatalogSection(state, activeMaterial, filtered, labels) {
     const total = state.materials.length;
+    this.#catalogTip.hidden = !filtered.length;
     const count = String(filtered.length === total ? total : `${filtered.length} / ${total}`);
     if (this.#catalogCount.firstChild?.textContent !== count) {
       this.#catalogCount.replaceChildren(count, " 本教材");
@@ -1404,9 +1397,6 @@ class PlLibraryView extends HTMLElement {
       "catalog-none",
       element("p", "", query ? "没有找到匹配的教材或题库" : message),
     );
-    if (query) {
-      emptyFilter.append(element("p", "", "搜索词「", query, "」"));
-    }
     const clearBtn = button("btn btn--link", filter === "all" ? "清空搜索" : "清除筛选");
     clearBtn.addEventListener("click", () => {
       this.#searchInput.focus();

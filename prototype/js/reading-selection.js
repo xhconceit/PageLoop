@@ -1,3 +1,7 @@
+import { rangeFromOffsets, uniqueRange } from "./text-marks.js";
+
+export { uniqueRange };
+
 // DOM Range 可跨越已有的 mark 节点。按段落文本计算 UTF-16 半开区间，与标签层级无关。
 export function readSelection(article, range) {
   if (range.collapsed || !article.contains(range.commonAncestorContainer)) {
@@ -46,19 +50,6 @@ export function sameRange(a, b) {
   );
 }
 
-// 旧标注没有区间时仅接受可唯一定位的摘录，避免把重复短语全部标亮。
-export function uniqueRange(paragraphs, quote) {
-  if (!quote) {
-    return null;
-  }
-  const text = paragraphs.join("\n");
-  const start = text.indexOf(quote);
-  if (start < 0 || text.indexOf(quote, start + 1) >= 0) {
-    return null;
-  }
-  return rangeFromOffsets(text, start, start + quote.length);
-}
-
 // 题库摘录与教材可能使用不同的换行和空格。只在匹配时忽略空白，标亮原文仍用原始位置。
 export function questionSource(paragraphs, quote) {
   const target = quote?.replace(/\s/g, "");
@@ -82,21 +73,10 @@ export function questionSource(paragraphs, quote) {
     }
     index += 1;
     if (index === start + target.length) {
-      return { range: rangeFromOffsets(body, first, match.index + 1) };
+      return { range: rangeFromOffsets(paragraphs, first, match.index + 1) };
     }
   }
   return { notice: "未找到摘录。" };
-}
-
-function rangeFromOffsets(text, start, end) {
-  const before = text.slice(0, start).split("\n");
-  const until = text.slice(0, end).split("\n");
-  return {
-    startParagraph: before.length - 1,
-    startOffset: before.at(-1).length,
-    endParagraph: until.length - 1,
-    endOffset: until.at(-1).length,
-  };
 }
 
 export function sectionMarks(material, sectionIndex) {
@@ -129,35 +109,45 @@ function paragraphMarks(text, index, marks) {
   return spans;
 }
 
-export function renderParagraph(text, index, marks) {
-  const paragraph = document.createElement("p");
-  paragraph.className = "reading-paragraph";
-  const spans = paragraphMarks(text, index, marks);
-  if (!spans.length) {
-    paragraph.textContent = text;
-    return paragraph;
-  }
-  const points = [
-    ...new Set([0, text.length, ...spans.flatMap(({ start, end }) => [start, end])]),
-  ].sort((a, b) => a - b);
-  for (let i = 1; i < points.length; i++) {
-    const start = points[i - 1];
-    const end = points[i];
-    const value = text.slice(start, end);
-    const styles = new Set(
-      spans.filter((item) => item.start <= start && item.end >= end).map((item) => item.style),
-    );
-    let content = document.createTextNode(value);
-    for (const style of ["underline", "highlight"]) {
-      if (!styles.has(style)) {
-        continue;
-      }
+function markedText(text, start, end, spans) {
+  let content = document.createTextNode(text.slice(start, end));
+  for (const style of ["underline", "highlight"]) {
+    if (spans.some((span) => span.style === style && span.start <= start && span.end >= end)) {
       const mark = document.createElement(style === "highlight" ? "mark" : "u");
       mark.className = style === "highlight" ? "text-mark" : "text-underline";
       mark.append(content);
       content = mark;
     }
-    paragraph.append(content);
+  }
+  return content;
+}
+
+export function renderParagraph(text, index, marks, illustrations = []) {
+  const paragraph = document.createElement("p");
+  paragraph.className = "reading-paragraph";
+  const spans = paragraphMarks(text, index, marks);
+  if (!spans.length && !illustrations.length) {
+    paragraph.textContent = text;
+    return paragraph;
+  }
+  const images = Map.groupBy(illustrations, (image) => image.offset);
+  const points = [
+    ...new Set([
+      0,
+      text.length,
+      ...images.keys(),
+      ...spans.flatMap(({ start, end }) => [start, end]),
+    ]),
+  ].sort((a, b) => a - b);
+  for (const [i, start] of points.entries()) {
+    for (const image of images.get(start) ?? []) {
+      paragraph.append(image.element);
+    }
+    const end = points[i + 1];
+    if (end === undefined) {
+      break;
+    }
+    paragraph.append(markedText(text, start, end, spans));
   }
   return paragraph;
 }

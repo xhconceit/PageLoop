@@ -1,36 +1,10 @@
-import { parseTextbookText } from "./store.js";
+import { stageImage } from "./media.js";
+import { readReflow } from "./reflow-book.js";
+import { sequential } from "./sequence.js";
+import { parseTextbookText } from "./text-book.js";
 
-// 与 examples/ 内用于正式版导入的样本同步，原型不依赖项目根目录。
-const routingText = `路由选择入门
-
-1.1 默认路由
-
-当目的地址没有匹配到更具体的路由时，路由器可以使用默认路由转发。
-
-1.2 最长前缀匹配
-
-当目的地址同时匹配多条路由时，路由器优先选择前缀最长的那一条。`;
-
-// 每次生成独立的正文，避免翻页或标注影响其他资料。
-function sampleBook(name, format) {
-  const { sections } = parseTextbookText(routingText, name);
-  if (format === "EPUB") {
-    for (const section of sections) {
-      section.illustration = "routing";
-    }
-  }
-  if (format === "PDF") {
-    sections.forEach((section, index) => {
-      section.illustration = "routing";
-      // PDF 原页文字层与重排模式共享完整内容，标题单独占第一行。
-      section.paragraphs.unshift(section.title);
-      section.lineNumber = index + 1;
-      section.lines = section.paragraphs.map(() => index + 1);
-      section.aliases = [`第 ${index + 1} 页`];
-    });
-  }
-  return { sections, format, title: name || "未命名教材" };
-}
+// 只有与教材原件完全相同的文件才能使用随附的矢量字形。正文和章节始终从文件读取。
+const routingPdf = "088f978b8668345eac813d85d96ddb6316a637bc696e0342d9d418d585c34232";
 
 async function digest(bytes) {
   try {
@@ -40,7 +14,7 @@ async function digest(bytes) {
   }
 }
 
-// 固定分块后再汇总摘要，避免把大教材完整读入内存。摘要只用于来源判重。
+// 固定分块后再汇总摘要，避免把大教材完整读入内存。同样的来源标识也用于查找随附字形。
 async function readSource(file, binary, isCurrent) {
   const chunkSize = 8 * 1024 * 1024;
   const hashes = new Uint8Array(32 * Math.ceil(file.size / chunkSize));
@@ -73,7 +47,37 @@ async function readSource(file, binary, isCurrent) {
   if (!isCurrent()) {
     return null;
   }
-  return { bookDigest: (await digest(hashes)).toHex(), text: text.join("") };
+  return {
+    bookDigest: (await digest(hashes)).toHex(),
+    text: text.join(""),
+  };
+}
+
+async function binaryBook(file, format, source, isCurrent) {
+  try {
+    if (format !== "PDF") {
+      return await readReflow(file, format, isCurrent);
+    }
+    const { readPdf } = await import("./pdf-book.js");
+    const book = await readPdf(file, isCurrent);
+    await sequential(book?.sections ?? [], async (section) => {
+      if (source.bookDigest === routingPdf) {
+        section.illustration = "routing";
+        delete section.image;
+      } else if (isCurrent() && section.image) {
+        section.image = await stageImage(section, section.image);
+      }
+    });
+    return book;
+  } catch (error) {
+    if (!isCurrent()) {
+      return null;
+    }
+    if (error instanceof Error && /[一-龥]/.test(error.message)) {
+      throw error;
+    }
+    throw new Error(`无法读取这份 ${format}，请确认文件格式正确且没有损坏。`);
+  }
 }
 
 export async function readBook(file, isCurrent = () => true) {
@@ -87,7 +91,12 @@ export async function readBook(file, isCurrent = () => true) {
   if (!source || !isCurrent()) {
     return null;
   }
-  const book = binary ? sampleBook(name.trim(), format) : parseTextbookText(source.text, name);
+  const book = binary
+    ? await binaryBook(file, format, source, isCurrent)
+    : parseTextbookText(source.text, name);
+  if (!isCurrent()) {
+    return null;
+  }
   if (!book) {
     throw new Error("教材正文不能为空，请选择包含正文的文件。");
   }

@@ -22,6 +22,8 @@
 
   .import-library {
     position: fixed;
+    flex-direction: column;
+    min-height: 0;
     inset: auto;
     margin: 0;
     position-anchor: --import-library-trigger;
@@ -42,15 +44,15 @@
     );
   }
 
-  .import-library:popover-open,
-  .import-library > section {
+  .import-library:popover-open {
     display: flex;
-    flex-direction: column;
-    min-height: 0;
   }
 
   /* 长列表分摊剩余高度，短列表只取自身高度，避免大量教材挤掉唯一的题库。 */
   .import-library > section {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
     flex-basis: var(--container-dialog-sm);
     max-height: max-content;
   }

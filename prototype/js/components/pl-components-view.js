@@ -1,6 +1,7 @@
 import { appendProps, buildExample, observeExamples } from "../component-examples.js";
 import { bindDialogFocusRestore, requestCloseDialog } from "../dialog.js";
 import { createIcon } from "../icons.js";
+import { linkHref } from "../router.js";
 import { isDarkTheme, toggleTheme } from "../theme.js";
 
 const CATEGORIES = ["导航", "反馈", "信息展示", "表单", "操作"];
@@ -106,6 +107,9 @@ class PlComponentsView extends HTMLElement {
     }
     this.#root.hidden = !visible;
     if (visible) {
+      for (const link of this.#navLinks.querySelectorAll("a")) {
+        link.href = linkHref(`#${link.dataset.target}`, "#/components");
+      }
       this.#themeBtn.setAttribute("aria-pressed", String(isDarkTheme()));
       if (shouldFocusHeading && this.#heading) {
         this.#heading.focus({ preventScroll: true });
@@ -197,7 +201,6 @@ class PlComponentsView extends HTMLElement {
         const li = document.createElement("li");
         const a = document.createElement("a");
         a.className = "components-nav__link";
-        a.href = `#${e.id}`;
         a.dataset.target = e.id;
         a.append(
           Object.assign(document.createElement("span"), { textContent: e.name }),

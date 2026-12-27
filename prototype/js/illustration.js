@@ -1,29 +1,74 @@
-import { openModalDialog, requestCloseDialog } from "./dialog.js";
+import { afterDialogExit, openModalDialog, requestCloseDialog } from "./dialog.js";
 import { createIcon } from "./icons.js";
-import { paintRoutingClip } from "./reading-routing.js";
-
-// 使用示例 EPUB 中两张原图在正式版识别的文字，保留误识别供核对。
-const pictures = [
-  {
-    label: "默认路由示意图",
-    text: "1.1 默认路由\n\n当目的地址没有\n\n抑配到更具体的路\n\n时，\n\n路\n\nfor 1 LAE\n\n转发。",
-  },
-  {
-    label: "最长前缀匹配示意图",
-    text: "1.2 最长前缀匹配\n当目的地址同时匹配多条路由时，路由器优先选择前级最长的那一条。",
-  },
-];
+import { mediaBlob } from "./media.js";
+import { drawClip } from "./pdf-page.js";
+import { renderParagraph } from "./reading-selection.js";
+import { recognizeImage, recognizeMixedClip } from "./recognition.js";
 
 function pictureButton(label, variant, action) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = `btn btn--${variant}`;
   button.textContent = label;
-  button.addEventListener("click", action);
+  if (action) {
+    button.addEventListener("click", action);
+  }
   return button;
 }
 
-function recognitionPanel(text, dialog) {
+// 每次尝试独立取消。切页、关窗或中止后，晚到的结果不能回写到下一条笔记。
+function recognitionAction({ button, status, read, apply, signal, empty, working }) {
+  let current;
+  signal.addEventListener("abort", () => current?.abort(), { once: true });
+  async function start() {
+    if (current) {
+      current.abort();
+      current = null;
+      button.textContent = "重新识别";
+      status.textContent = "已取消识别。";
+      return;
+    }
+    const task = new AbortController();
+    current = task;
+    button.textContent = "取消识别";
+    status.textContent = working ?? "正在本机识别文字…";
+    try {
+      const text = await read(task.signal);
+      if (task.signal.aborted) {
+        return;
+      }
+      if (text?.trim()) {
+        apply(text);
+        button.textContent = "识别文字";
+      } else {
+        status.textContent = empty;
+        button.textContent = "重新识别";
+      }
+    } catch {
+      if (!task.signal.aborted) {
+        status.textContent = "文字识别失败，请重试或返回原图核对。";
+        button.textContent = "重新识别";
+      }
+    } finally {
+      if (current === task) {
+        current = null;
+      }
+    }
+  }
+  button.addEventListener("click", start, { signal });
+  return start;
+}
+
+async function recognizeBlob(blob, signal) {
+  const bitmap = await createImageBitmap(blob);
+  try {
+    return await recognizeImage(bitmap, signal);
+  } finally {
+    bitmap.close();
+  }
+}
+
+function recognitionPanel(blob, dialog) {
   const panel = document.createElement("div");
   panel.className = "illustration-ocr";
   const row = document.createElement("div");
@@ -37,35 +82,30 @@ function recognitionPanel(text, dialog) {
   result.rows = 2;
   result.setAttribute("aria-label", "插图识别结果");
   const select = pictureButton("全选", "link btn--sm", () => result.select());
-  let timer;
-  const recognize = pictureButton("识别文字", "secondary btn--sm", () => {
-    if (timer) {
-      window.clearTimeout(timer);
-      timer = null;
-      recognize.textContent = "识别文字";
-      status.textContent = "已取消识别。";
-      return;
-    }
-    recognize.textContent = "取消识别";
-    status.textContent = "正在本机识别文字…";
-    timer = window.setTimeout(() => {
-      timer = null;
-      recognize.textContent = "识别文字";
+  const button = pictureButton("识别文字", "secondary btn--sm");
+  const pending = new AbortController();
+  recognitionAction({
+    button,
+    status,
+    signal: pending.signal,
+    read: (signal) => recognizeBlob(blob, signal),
+    empty: "未识别到文字，可重试或返回原图查看。",
+    apply(text) {
       status.textContent = "识别结果仅供参考，请核对原图。";
       result.value = text;
       row.append(select);
       panel.append(result);
-    }, 850);
+    },
   });
-  dialog.addEventListener("close", () => window.clearTimeout(timer), { once: true });
-  row.append(recognize, status);
+  dialog.addEventListener("close", () => pending.abort(), { once: true });
+  row.append(button, status);
   panel.append(row);
   return panel;
 }
 
 let pictureDialogId = 0;
 
-function showPicture(trigger, image, text) {
+function showPicture(trigger, image, blob) {
   const dialog = document.createElement("dialog");
   dialog.id = `picture-dialog-${++pictureDialogId}`;
   dialog.className = "dialog illustration-modal";
@@ -95,7 +135,8 @@ function showPicture(trigger, image, text) {
     enlarged.style.setProperty("--_height-fit", `${ratio * zoom}cqh`);
   };
   enlarged.addEventListener("load", fitHeight, { once: true });
-  enlarged.src = image.src;
+  const url = URL.createObjectURL(blob);
+  enlarged.src = url;
   const setZoom = (value) => {
     zoom = value;
     enlarged.style.setProperty("--_width", `${zoom}cqw`);
@@ -112,7 +153,7 @@ function showPicture(trigger, image, text) {
   const larger = pictureButton("放大", "tool", () => setZoom(zoom + 50));
   controls.append(smaller, reset, larger);
   setZoom(100);
-  dialog.append(header, body, controls, recognitionPanel(text, dialog));
+  dialog.append(header, body, controls, recognitionPanel(blob, dialog));
   dialog.addEventListener(
     "close",
     () => {
@@ -121,7 +162,10 @@ function showPicture(trigger, image, text) {
         trigger.setAttribute("aria-expanded", "false");
         trigger.removeAttribute("aria-controls");
       }
-      dialog.remove();
+      void afterDialogExit(dialog, () => {
+        URL.revokeObjectURL(url);
+        dialog.remove();
+      });
     },
     { once: true },
   );
@@ -131,25 +175,46 @@ function showPicture(trigger, image, text) {
   openModalDialog(dialog, { trigger, initialFocus: close });
 }
 
-export function createIllustration(section) {
-  if (section.illustration !== "routing") {
-    return null;
+async function pictureSource(section, image) {
+  if (image.key) {
+    return mediaBlob(section, image.key);
   }
-  const index = section.title.includes("1.2 ") ? 1 : 0;
-  const { label, text } = pictures[index];
+  const asset = section.title.includes("1.2 ") ? "routing-2.png" : "routing-1.png";
+  const response = await fetch(new URL(`../assets/${asset}`, import.meta.url));
+  if (!response.ok) {
+    throw new Error("插图加载失败。");
+  }
+  return response.blob();
+}
+
+function createIllustration(section, entry, index) {
+  const label = entry.alt || `插图 ${index + 1}`;
   const image = document.createElement("img");
   image.alt = `正在加载 · ${label}`;
+  if (entry.width) {
+    image.width = entry.width;
+  }
   image.draggable = false;
   const wrapper = document.createElement("span");
   wrapper.className = "reading-illustration";
+  wrapper.toggleAttribute("data-inline", entry.offset !== undefined);
   wrapper.append(image);
-  // 替代文字不会改变正文选区对应的文本偏移。仅在图片可用时提供放大入口。
-  image.addEventListener(
-    "load",
-    () => {
+  if (entry.unavailable) {
+    image.alt = `无法显示插图 · ${label}`;
+    return wrapper;
+  }
+  pictureSource(section, entry)
+    .then(async (blob) => {
+      const url = URL.createObjectURL(blob);
+      try {
+        image.src = url;
+        await image.decode();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
       image.alt = label;
       const trigger = pictureButton("", "link illustration-trigger", () =>
-        showPicture(trigger, image, text),
+        showPicture(trigger, image, blob),
       );
       trigger.setAttribute("aria-label", `查看大图 · ${label}`);
       trigger.setAttribute("aria-haspopup", "dialog");
@@ -157,168 +222,147 @@ export function createIllustration(section) {
       trigger.title = "查看大图";
       trigger.append(image);
       wrapper.append(trigger);
-    },
-    { once: true },
-  );
-  image.addEventListener(
-    "error",
-    () => {
+    })
+    .catch(() => {
       image.removeAttribute("src");
       image.alt = `无法显示插图 · ${label}`;
-    },
-    { once: true },
-  );
-  image.src = `./assets/routing-${index + 1}.png`;
+    });
   return wrapper;
 }
 
-// 每条文字附带归一化的行框，模拟识别时只取与摘录相交的字。
-function clipText(lines, area) {
-  return lines
-    .flatMap(({ left, top, right, bottom, text }) => {
-      if (area.bottom <= top || area.top >= bottom) {
-        return [];
-      }
-      const offset = (x) => Math.max(0, ((x - left) * text.length) / (right - left));
-      return [text.slice(Math.floor(offset(area.left)), Math.ceil(offset(area.right)))];
-    })
-    .filter(Boolean)
-    .join("\n");
-}
-
-function pagePreview(section) {
-  // 内置演示 PDF 由文本排版，按当前页面字体绘制离线摘录。
-  const sheet = document.querySelector(".pdf-page-sheet");
-  const style = getComputedStyle(sheet || document.body);
-  const canvas = document.createElement("canvas");
-  canvas.width = sheet?.clientWidth || document.documentElement.clientWidth;
-  canvas.height = sheet?.scrollHeight || Math.round(canvas.width * 0.7);
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = style.getPropertyValue("--color-bg-canvas");
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = style.getPropertyValue("--color-fg-primary");
-  const padding = parseFloat(style.getPropertyValue("--space-6"));
-  let y = padding;
-  const lines = [];
-  for (const [i, text] of [section.title, ...section.paragraphs].entries()) {
-    const node = i ? sheet?.querySelector("p") : sheet?.querySelector("h1");
-    const font = node ? getComputedStyle(node) : style;
-    ctx.font = `${font.fontWeight} ${font.fontSize} ${font.fontFamily}`;
-    ctx.textBaseline = "top";
-    const height = parseFloat(font.lineHeight) || parseFloat(font.fontSize);
-    function draw(value) {
-      ctx.fillText(value, padding, y);
-      lines.push({
-        text: value,
-        left: (padding / canvas.width) * 10000,
-        right: ((padding + ctx.measureText(value).width) / canvas.width) * 10000,
-        top: (y / canvas.height) * 10000,
-        bottom: ((y + height) / canvas.height) * 10000,
-      });
-      y += height;
-    }
-    let line = "";
-    for (const char of text) {
-      if (ctx.measureText(line + char).width > canvas.width - 2 * padding) {
-        draw(line);
-        line = "";
-      }
-      line += char;
-    }
-    draw(line);
-    y += height / 2;
-  }
-  return { source: canvas, lines };
-}
-
-// 列表和笔记编辑器的摘录预览同用 800px 长边上限，与阅读缩放相互独立。
-export async function drawClip(canvas, section, area, signal) {
-  signal?.throwIfAborted();
-  if (section.illustration === "routing") {
-    const text = await paintRoutingClip(canvas, section, area, signal);
-    const title = section.title.replace(/^第 \d+ 页 · /, "");
-    const lines = [
-      { left: 670, top: 1100, right: 670 + title.length * 358, bottom: 1880, text: title },
-      { left: 670, top: 2550, right: 8420, bottom: 3060, text: section.paragraphs.at(-1) },
-    ];
-    return text ?? clipText(lines, area);
-  }
-  const { source, lines } = pagePreview(section);
-  const width = ((area.right - area.left) * source.width) / 10000;
-  const height = ((area.bottom - area.top) * source.height) / 10000;
-  const scale = Math.min(2, 800 / Math.max(width, height));
-  canvas.width = Math.ceil(width * scale);
-  canvas.height = Math.ceil(height * scale);
-  const context = canvas.getContext("2d");
-  context.scale(scale, scale);
-  context.drawImage(
-    source,
-    (-area.left * source.width) / 10000,
-    (-area.top * source.height) / 10000,
+const illustratedBook = "707897aac2a04127957fe5afc4ecdb2f69c1d46498780b947105dc1ae8715ca2";
+export function appendIllustrations(frag, section, marks, digest) {
+  const { paragraphs } = section;
+  // 旧版资料仅有已保存的示例图标识，新导入按文档中的图片引用与段落顺序显示。
+  const entries =
+    section.images ??
+    (digest === illustratedBook && section.illustration === "routing"
+      ? [{ after: paragraphs.length, alt: `${section.title}示意图` }]
+      : []);
+  const groups = Map.groupBy(
+    entries.map((entry, index) => ({
+      after: entry.after,
+      offset: entry.offset,
+      element: createIllustration(section, entry, index),
+    })),
+    (image) => image.after,
   );
-  return clipText(lines, area);
+  for (let i = 0; i <= paragraphs.length; i++) {
+    const images = groups.get(i) ?? [];
+    if (i) {
+      const inline = images.filter((image) => image.offset !== undefined);
+      frag.append(renderParagraph(paragraphs[i - 1], i - 1, marks, inline));
+    }
+    for (const image of images) {
+      if (image.offset === undefined) {
+        frag.append(image.element);
+      }
+    }
+  }
 }
 
-export function showClipPreview(host, section, area, textarea, signal) {
+const recognized = new WeakMap();
+class ScannedText extends HTMLElement {
+  #pending;
+  connectedCallback() {
+    const section = this.section;
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    const button = pictureButton("取消识别", "secondary btn--sm");
+    const panel = document.createElement("div");
+    panel.className = "illustration-ocr";
+    panel.append(status, button);
+    this.replaceChildren(panel);
+    this.#pending = new AbortController();
+    const start = recognitionAction({
+      button,
+      status,
+      signal: this.#pending.signal,
+      working: "正在本机识别本页文字…",
+      empty: "本页未识别到文字，可在工具栏切回原版查看图片。",
+      async read(signal) {
+        if (recognized.has(section)) {
+          return recognized.get(section);
+        }
+        const blob = await mediaBlob(section, section.image);
+        signal.throwIfAborted();
+        return recognizeBlob(blob, signal);
+      },
+      apply: (text) => {
+        recognized.set(section, text);
+        button.hidden = true;
+        status.textContent = "本机识别结果仅供参考。可选中复制文字，也可记整页笔记。";
+        for (const line of text.split(/\n+/)) {
+          const p = document.createElement("p");
+          p.className = "scanned-text";
+          p.textContent = line;
+          this.append(p);
+        }
+      },
+    });
+    void start();
+  }
+  disconnectedCallback() {
+    this.#pending?.abort();
+  }
+}
+customElements.define("pl-scanned-text", ScannedText);
+
+export function createScannedText(section) {
+  const node = document.createElement("pl-scanned-text");
+  node.section = section;
+  return node;
+}
+
+export function showClipPreview(host, section, area, textarea, signal, pageNumber) {
   const frame = document.createElement("span");
   frame.className = "clip-frame";
   frame.setAttribute("role", "img");
-  frame.setAttribute("aria-label", `第 ${section.lineNumber} 页图片摘录`);
+  frame.setAttribute("aria-label", `第 ${pageNumber} 页图片摘录`);
   const preview = document.createElement("canvas");
   preview.className = "clip-image";
   frame.append(preview);
-  const recognize = document.createElement("button");
-  recognize.type = "button";
-  recognize.className = "btn btn--secondary btn--sm";
-  recognize.textContent = "识别文字";
-  recognize.disabled = true;
+  const button = pictureButton("识别文字", "secondary btn--sm");
+  button.disabled = true;
   const status = document.createElement("span");
   status.setAttribute("role", "status");
-  status.textContent = "本机识别简体中文和英文，结果将追加到笔记。";
-  host.replaceChildren(frame, recognize, status);
-
-  drawClip(preview, section, area, signal)
-    .then((result) => {
+  status.textContent = "正在加载图片摘录…";
+  host.replaceChildren(frame, button, status);
+  const positions = [];
+  drawClip(preview, section, area, signal, positions)
+    .then((text) => {
       if (signal.aborted) {
         return;
       }
       frame.style.setProperty("--_ratio", preview.width / preview.height);
-      recognize.disabled = false;
-      let task;
-      const cancel = () => {
-        clearTimeout(task);
-        task = null;
-        recognize.textContent = "识别文字";
-        status.textContent = "已取消识别。";
-      };
-      signal.addEventListener("abort", cancel, { once: true });
-      recognize.addEventListener(
-        "click",
-        () => {
-          if (task) {
-            return cancel();
+      button.disabled = false;
+      status.textContent = "本机识别简体中文和英文，结果将追加到笔记。";
+      recognitionAction({
+        button,
+        status,
+        signal,
+        working: "正在识别，关闭或保存会取消识别。",
+        empty: "未识别到文字，可重新框选更清晰的区域。",
+        read: async (task) => {
+          if (!section.image) {
+            return text;
           }
-          recognize.textContent = "取消识别";
-          status.textContent = "正在识别，关闭或保存会取消识别。";
-          task = setTimeout(() => {
-            task = null;
-            recognize.textContent = "识别文字";
-            if (!result) {
-              status.textContent = "未识别到文字，可重新框选更清晰的区域。";
-              return;
-            }
-            textarea.value = [textarea.value, result].filter(Boolean).join("\n");
-            textarea.dispatchEvent(new Event("input", { bubbles: true }));
-            status.textContent = "已追加识别结果，请核对后保存。";
-          }, 800);
+          if (!text) {
+            return recognizeImage(preview, task);
+          }
+          const blob = await mediaBlob(section, section.image);
+          return recognizeMixedClip(blob, area, positions, task);
         },
-        { signal },
-      );
+        apply(value) {
+          textarea.value = [textarea.value, value].filter(Boolean).join("\n");
+          textarea.dispatchEvent(new Event("input", { bubbles: true }));
+          status.textContent = "已追加识别结果，请核对后保存。";
+        },
+      });
     })
     .catch(() => {
-      if (signal.aborted) {
-        return;
+      if (!signal.aborted) {
+        status.textContent = "图片摘录加载失败，请返回原页查看。";
       }
-      status.textContent = "图片摘录加载失败，请返回原页查看。";
     });
 }

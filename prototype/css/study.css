@@ -199,7 +199,7 @@
     padding: var(--space-2) var(--space-3);
     background-color: var(--color-bg-canvas);
     color: var(--color-fg-primary);
-    border: var(--border-width-1) solid var(--color-border-default);
+    border: var(--border-width-1) solid var(--color-border-field);
     border-radius: var(--radius-md);
     overflow-y: auto;
     resize: vertical;

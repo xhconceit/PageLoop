@@ -208,12 +208,12 @@
 
   .import-dropzone,
   .import-file--book {
-    min-height: var(--_book-height);
     background-color: var(--color-bg-surface);
   }
 
   .import-dropzone {
     display: flex;
+    min-height: var(--_book-height);
     justify-content: center;
     align-items: center;
     gap: var(--space-4);
@@ -255,8 +255,7 @@
     pointer-events: none;
   }
 
-  .import-quiz-empty,
-  .import-file--quiz {
+  .import-quiz-empty {
     min-height: var(--_quiz-height);
   }
 
@@ -297,47 +296,101 @@
   }
 
   .import-file {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "icon name actions"
+      "icon info info";
+    align-content: center;
     align-items: center;
+    column-gap: var(--space-3);
     min-width: 0;
-    padding: var(--space-2) var(--control-padding-xs);
+    min-height: calc(var(--space-16) + var(--space-4));
+    padding: var(--space-2) var(--space-3);
     border: var(--border-width-1) solid var(--color-border-default);
     border-radius: var(--radius-lg);
   }
 
   .import-file__icon {
+    grid-area: icon;
     display: grid;
     place-items: center;
-    flex: 0 0 var(--control-rail);
+    width: var(--control-rail);
     height: var(--control-rail);
-    margin-inline-end: var(--control-padding-xs);
     background-color: var(--color-bg-surface);
     color: var(--color-fg-secondary);
     border-radius: var(--radius-md);
   }
 
   .import-file--book .import-file__icon {
-    height: var(--space-10);
     background-color: var(--color-bg-accent-soft);
     color: var(--color-fg-accent);
   }
 
-  .import-file .import-stack {
-    flex: 1;
-    margin-inline-end: var(--space-1);
+  .import-file__name {
+    grid-area: name;
+    display: flex;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .import-file__prefix {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .import-file__suffix {
+    flex-shrink: 0;
+  }
+
+  .import-file__info {
+    grid-area: info;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
+    min-height: var(--space-6);
     overflow-wrap: anywhere;
   }
 
-  .import-file__name {
+  .import-file__meta {
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  .import-file__info .import-quiz-heading {
+    margin-inline-start: auto;
   }
 
   .import-file__hint {
     display: flex;
     align-items: flex-start;
+    min-width: 0;
     gap: var(--space-1);
+  }
+
+  .import-file[data-loading] .import-file__hint::before {
+    content: "";
+    flex: none;
+    align-self: center;
+    width: var(--icon-xs);
+    height: var(--icon-xs);
+    border: var(--border-width-2) solid var(--color-border-default);
+    border-top-color: var(--color-fg-accent);
+    border-radius: var(--radius-full);
+  }
+
+  @keyframes import-file-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .import-file[data-loading] .import-file__hint::before {
+      animation: import-file-spin calc(4 * var(--duration-layout)) linear infinite;
+    }
   }
 
   .import-file__hint .icon {
@@ -356,8 +409,21 @@
     color: var(--color-error-fg);
   }
 
-  .import-file .btn:not(.btn--circle) {
-    padding-inline: var(--control-gap);
+  .import-file__actions {
+    grid-area: actions;
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  .import-file__actions .btn:not(.btn--circle) {
+    min-height: var(--control-h-circle);
+    padding-inline: var(--space-2);
+  }
+
+  @media (hover: hover) {
+    .import-file__actions .btn:enabled:hover:not(:active) {
+      background-color: var(--color-bg-subtle);
+    }
   }
 
   .import-error:not(:empty) {
@@ -403,6 +469,14 @@
   }
 
   @container (width < 440px) {
+    .import-file {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "name actions"
+        "info info";
+      column-gap: var(--space-2);
+    }
+
     .import-file__icon {
       display: none;
     }
@@ -487,6 +561,7 @@
   /* 帮助浮层独立于表单排版。窄屏优先放在入口上下空间较大的一侧。 */
   .quiz-help {
     position: fixed;
+    flex-direction: column;
     inset: auto;
     margin: 0;
     position-anchor: --quiz-help-trigger;
@@ -508,7 +583,6 @@
 
   .quiz-help:popover-open {
     display: flex;
-    flex-direction: column;
   }
 
   [data-framed] .quiz-help {
@@ -702,7 +776,7 @@
   }
 
   .quiz-help__copy {
-    min-inline-size: 9em;
+    min-inline-size: calc(9 * var(--text-xs));
   }
 
   @container (width < 384px) {
