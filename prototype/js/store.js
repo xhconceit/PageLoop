@@ -477,7 +477,9 @@ function validateLoadedState(raw) {
     ? raw.readingFontSize
     : "md";
   const validPdfMode = ["original", "fit", "text"].includes(raw.pdfMode) ? raw.pdfMode : "original";
-  const validPdfZoom = ["75%", "100%", "150%", "200%"].includes(raw.pdfZoom) ? raw.pdfZoom : "100%";
+  const zoom = typeof raw.pdfZoom === "string" ? Number.parseInt(raw.pdfZoom, 10) : NaN;
+  const validPdfZoom =
+    zoom >= 75 && zoom <= 200 && raw.pdfZoom === `${zoom}%` ? raw.pdfZoom : "100%";
   const validPdfEffect = ["slide", "cover", "none"].includes(raw.pdfEffect)
     ? raw.pdfEffect
     : "slide";

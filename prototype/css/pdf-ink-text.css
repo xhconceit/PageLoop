@@ -1,0 +1,36 @@
+@layer typography {
+  .pdf-ink-editor {
+    font-family: var(--font-sans);
+    font-size: max(var(--text-sm), var(--_size));
+    line-height: var(--leading-normal);
+  }
+}
+
+@layer layout {
+  .pdf-ink-layer[data-tool="text"] {
+    cursor: text;
+  }
+
+  .pdf-ink-layer text {
+    fill: var(--_ink);
+    white-space: pre;
+  }
+
+  .pdf-ink-editor {
+    position: absolute;
+    z-index: var(--z-floating);
+    inset-inline-start: var(--_left);
+    inset-block-start: var(--_top);
+    field-sizing: content;
+    width: auto;
+    min-width: min(var(--_width), var(--space-16));
+    max-width: var(--_width);
+    padding: var(--space-1);
+    border: var(--border-width-1) solid var(--color-border-focus);
+    border-radius: var(--radius-xs);
+    outline-offset: var(--focus-ring-offset);
+    background-color: var(--color-bg-elevated);
+    color: var(--color-fg-primary);
+    box-shadow: var(--shadow-sm);
+  }
+}

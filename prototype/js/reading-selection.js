@@ -109,12 +109,18 @@ function paragraphMarks(text, index, marks) {
   return spans;
 }
 
+const markElements = [
+  ["strike", "s", "text-strike"],
+  ["underline", "u", "text-underline"],
+  ["highlight", "mark", "text-mark"],
+];
+
 function markedText(text, start, end, spans) {
   let content = document.createTextNode(text.slice(start, end));
-  for (const style of ["underline", "highlight"]) {
+  for (const [style, tag, className] of markElements) {
     if (spans.some((span) => span.style === style && span.start <= start && span.end >= end)) {
-      const mark = document.createElement(style === "highlight" ? "mark" : "u");
-      mark.className = style === "highlight" ? "text-mark" : "text-underline";
+      const mark = document.createElement(tag);
+      mark.className = className;
       mark.append(content);
       content = mark;
     }

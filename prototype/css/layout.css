@@ -592,7 +592,6 @@
     color: var(--color-fg-accent);
   }
 
-  .pdf-area-hint,
   .reading-source-hint {
     width: 100%;
     padding-block-end: var(--space-2);
@@ -710,18 +709,6 @@
     flex-direction: column;
     gap: var(--space-4);
     overflow-wrap: anywhere;
-  }
-
-  .pdf-page-sheet[data-zoom="75%"] {
-    --_pdf-scale: 0.75;
-  }
-
-  .pdf-page-sheet[data-zoom="150%"] {
-    --_pdf-scale: 1.5;
-  }
-
-  .pdf-page-sheet[data-zoom="200%"] {
-    --_pdf-scale: 2;
   }
 
   .pdf-page-sheet:has(.reading-page-image) {
@@ -1369,10 +1356,6 @@
     gap: var(--space-2);
     padding-block: var(--space-2);
     border-bottom: var(--border-width-1) solid var(--color-border-default);
-    max-height: calc(var(--space-16) * 2);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
   }
 
   .note-drafts__row {
@@ -1431,15 +1414,6 @@
     overflow-wrap: anywhere;
   }
 
-  .notes-summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    padding-block-end: var(--space-3);
-    border-bottom: var(--border-width-1) solid var(--color-border-default);
-  }
-
   .card-stack {
     display: flex;
     flex-direction: column;
@@ -1475,113 +1449,6 @@
   }
 
   /* 阅读工具栏 Popover（CSS Anchor Positioning） */
-  .pdf-display-anchor-btn {
-    anchor-name: --pdf-display-anchor;
-  }
-
-  .popover-panel--pdf-display {
-    position: fixed;
-    position-anchor: --pdf-display-anchor;
-    inset: auto;
-    margin: 0;
-    margin-block-start: var(--space-2);
-    position-area: block-end span-inline-start;
-    position-try-fallbacks: flip-block, flip-inline;
-    width: calc(var(--space-16) * 4 + var(--space-2));
-    max-width: min(calc(100% - var(--space-8)), var(--container-dialog-sm));
-    max-height: calc(100dvh - var(--space-16) * 2);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-border-strong) transparent;
-    background-color: var(--color-bg-canvas);
-  }
-
-  .display-option {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    width: 100%;
-    padding-block: var(--space-2);
-    padding-inline: var(--space-2);
-    border: 0;
-    border-radius: var(--radius-sm);
-    background-color: transparent;
-    color: var(--color-fg-primary);
-    text-align: start;
-    cursor: pointer;
-    transition:
-      background-color var(--duration-fast) var(--ease-out),
-      color var(--duration-fast) var(--ease-out);
-  }
-
-  .display-option:where(:not(:disabled, [aria-disabled="true"])):hover {
-    background-color: var(--color-bg-surface);
-    color: var(--color-fg-primary);
-  }
-
-  .display-option[aria-pressed="true"] {
-    background-color: var(--color-bg-accent-soft);
-    color: var(--color-fg-accent);
-  }
-
-  .display-option:where(:not(:disabled, [aria-disabled="true"])):active {
-    background-color: var(--color-bg-pressed);
-    color: var(--color-fg-primary);
-  }
-
-  .display-option:focus-visible {
-    outline: var(--focus-ring-width) solid var(--color-border-focus);
-    outline-offset: var(--focus-ring-offset);
-  }
-
-  .display-option:disabled,
-  .display-option[aria-disabled="true"] {
-    background-color: transparent;
-    color: var(--color-fg-disabled);
-    opacity: 1;
-    cursor: default;
-  }
-
-  .display-option__text {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    flex: 1;
-    min-width: 0;
-  }
-
-  .display-option__hint {
-    color: var(--color-fg-secondary);
-  }
-
-  .pdf-effect-section {
-    margin-block-start: var(--space-2);
-    padding-block-start: var(--space-3);
-    padding-inline: var(--space-2);
-    border-top: var(--border-width-1) solid var(--color-border-default);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .pdf-night-row {
-    margin-block-start: var(--space-2);
-    padding-block-start: var(--space-2);
-    padding-inline: var(--space-2);
-    min-height: var(--control-h-lg);
-    border-top: var(--border-width-1) solid var(--color-border-default);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    cursor: pointer;
-  }
-
-  .pdf-night-row > span {
-    flex: 1;
-  }
-
   .size-anchor-btn {
     anchor-name: --size-anchor;
   }
@@ -1603,50 +1470,6 @@
     padding-inline: var(--space-2);
     margin-block-end: var(--space-2);
     color: var(--color-fg-secondary);
-  }
-
-  .toc-anchor-btn {
-    anchor-name: --toc-anchor;
-  }
-
-  .popover-panel--toc {
-    position: fixed;
-    position-anchor: --toc-anchor;
-    inset: auto;
-    margin: 0;
-    margin-block-start: var(--space-2);
-    position-area: block-end span-inline-start;
-    position-try-fallbacks: flip-block, flip-inline;
-    width: calc(var(--space-16) * 4 + var(--space-8));
-    max-width: min(calc(100% - var(--space-8)), var(--container-dialog-sm));
-    max-height: calc(100dvh - var(--space-16) * 2);
-    padding-block-start: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-border-strong) transparent;
-    background-color: var(--color-bg-canvas);
-  }
-
-  .toc-header {
-    position: sticky;
-    inset-block-start: 0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-block: var(--space-3) var(--space-2);
-    padding-inline: var(--space-2);
-    background-color: var(--color-bg-canvas);
-    color: var(--color-fg-secondary);
-  }
-
-  .toc-list {
-    display: flex;
-    flex-direction: column;
-    list-style: none;
-    padding: 0;
-    margin: 0;
   }
 
   .toc-item {
@@ -1675,7 +1498,7 @@
   }
 
   .toc-item[aria-current="location"] {
-    background-color: var(--color-bg-accent-soft);
+    background-color: var(--color-bg-selected);
     color: var(--color-fg-accent);
   }
 
@@ -1686,7 +1509,7 @@
 
   .toc-item:focus-visible {
     outline: var(--focus-ring-width) solid var(--color-border-focus);
-    outline-offset: var(--focus-ring-offset);
+    outline-offset: calc(-1 * var(--focus-ring-width));
   }
 
   .toc-item:disabled,

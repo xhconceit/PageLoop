@@ -332,7 +332,6 @@
   .catalog-tip,
   .catalog-grid-head,
   .catalog-row__desc,
-  .pdf-area-hint,
   .practice-footer,
   .practice-footer__label,
   .mistake-list-item__meta,
@@ -414,7 +413,6 @@
   }
 
   .mistake-history,
-  .pdf-night-row,
   .toc-item,
   .components-nav__link {
     font-size: var(--text-sm);
@@ -450,11 +448,6 @@
   .choice-summary,
   .components-nav__link[aria-current="location"] {
     font-weight: var(--weight-semibold);
-  }
-
-  .display-option__label {
-    font-size: var(--text-sm);
-    font-weight: var(--weight-medium);
   }
 
   .import-footer-status {
@@ -494,10 +487,6 @@
   .study-card__quote {
     font-family: var(--font-serif);
     font-size: var(--text-sm);
-  }
-
-  .display-option__hint {
-    font-size: var(--text-xxs);
   }
 
   .toc-header__count {

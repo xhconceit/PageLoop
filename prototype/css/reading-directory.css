@@ -1,0 +1,155 @@
+@layer typography {
+  .toc-list[data-pages] .toc-item,
+  .toc-jump input {
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  .toc-list[data-pages] .toc-item[aria-current] {
+    font-weight: var(--weight-semibold);
+  }
+}
+
+@layer layout {
+  .toc-anchor-btn {
+    anchor-name: --toc-anchor;
+  }
+
+  /* 固定标题与跳页栏，只有中间的目录滚动。设备预览沿用相同的按钮锚点。 */
+  :root .reading-pane .reading-pane__bar .popover-panel--toc:popover-open {
+    --_panel-width: min(calc(var(--space-16) * 4 + var(--space-12)), calc(100dvw - var(--space-4)));
+    --_left: var(--space-2);
+    --_bottom: var(--space-2);
+    position: fixed;
+    position-anchor: --toc-anchor;
+    inset: calc(anchor(bottom) + var(--space-2)) auto var(--_bottom)
+      max(var(--_left), calc(anchor(right) - var(--_panel-width)));
+    margin: 0 0 auto;
+    width: var(--_panel-width);
+    min-width: 0;
+    max-width: none;
+    height: auto;
+    max-height: max-content;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+  }
+
+  :root[data-framed] .reading-pane .reading-pane__bar .popover-panel--toc:popover-open {
+    --_panel-width: min(
+      calc(var(--space-16) * 4 + var(--space-12)),
+      calc(var(--_screen-width) - var(--space-4))
+    );
+    --_left: calc(var(--_screen-left) + var(--space-2));
+    --_bottom: calc(var(--_screen-bottom) + var(--space-2));
+  }
+
+  .toc-header,
+  .toc-jump {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex: none;
+    padding: var(--control-padding-xs) var(--space-3);
+  }
+
+  .toc-header {
+    justify-content: space-between;
+    min-height: var(--space-12);
+    padding-inline: var(--space-4);
+    border-block-end: var(--border-width-1) solid var(--color-border-default);
+  }
+
+  .toc-header__count {
+    color: var(--color-fg-secondary);
+  }
+
+  .toc-views {
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  .toc-list {
+    --_rows: 7;
+    --_row-height: var(--control-rail);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-2);
+    gap: var(--space-1);
+    min-height: 0;
+    max-height: calc(var(--_rows) * (var(--_row-height) + var(--space-1)) + var(--space-3));
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-strong) transparent;
+    scroll-padding-block: var(--space-2);
+  }
+
+  .toc-list .toc-item {
+    min-height: var(--_row-height);
+    padding-block: var(--control-gap);
+    padding-inline: var(--control-padding-xs);
+    overflow-wrap: anywhere;
+  }
+
+  .toc-list[data-pages] {
+    grid-template-columns: repeat(var(--_columns), minmax(0, 1fr));
+    padding-inline: var(--space-3);
+    padding-block: var(--space-2);
+    scroll-snap-type: y proximity;
+  }
+
+  .toc-list[data-pages] > li {
+    scroll-snap-align: start;
+  }
+
+  .toc-list[data-pages] .toc-item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .toc-list[data-pages] .toc-item[aria-current] {
+    background-color: var(--color-bg-strong);
+    color: var(--color-fg-on-strong);
+  }
+
+  .toc-list[data-pages] .toc-item[aria-current]:focus-visible {
+    outline-color: var(--color-fg-on-strong);
+    outline-offset: calc(-1 * var(--space-1));
+  }
+
+  .toc-jump {
+    border-block-start: var(--border-width-1) solid var(--color-border-default);
+  }
+
+  .toc-jump > .btn--tool {
+    padding-inline: var(--space-1);
+  }
+
+  .toc-jump .input {
+    width: var(--control-progress-md);
+    margin-inline-start: auto;
+    text-align: center;
+  }
+
+  .toc-jump > .btn--secondary {
+    min-height: var(--control-h-field);
+  }
+
+  @media (height < 660px) {
+    .toc-list {
+      --_rows: 5;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .toc-list {
+      --_row-height: var(--control-practice);
+    }
+
+    .toc-jump > .btn,
+    .toc-views > .btn {
+      min-height: var(--control-practice);
+    }
+  }
+}

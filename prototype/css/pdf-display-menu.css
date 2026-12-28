@@ -1,0 +1,290 @@
+@layer typography {
+  .pdf-display-toggle,
+  .pdf-reading-mode .demo-segment__btn {
+    font-size: var(--text-sm);
+  }
+
+  .pdf-setting .popover-label,
+  .pdf-setting .demo-segment__btn,
+  .pdf-zoom-control {
+    font-size: var(--text-xs);
+  }
+
+  .pdf-setting .popover-label,
+  .popover-panel--pdf-display .demo-segment .demo-segment__btn {
+    font-weight: var(--weight-medium);
+  }
+
+  .pdf-zoom-control {
+    font-variant-numeric: var(--font-numeric);
+  }
+}
+
+@layer layout {
+  /* 笔记和显示共用底栏锚点，切换面板时底边不动。 */
+  .reading-pane > .reading-pane__footer {
+    anchor-name: --reader-footer-anchor;
+  }
+
+  :root .reading-pane :is(.popover-panel--pdf-display, .popover-panel--notes):popover-open {
+    position: fixed;
+    position-anchor: --reader-footer-anchor;
+    position-area: none;
+    inset: var(--space-2) auto calc(anchor(top) + var(--space-2)) anchor(center);
+    translate: -50% 0;
+    margin: auto 0 0;
+    width: calc(var(--space-16) * 4 + var(--space-12));
+    min-width: 0;
+    max-width: calc(100dvw - var(--space-6));
+    height: auto;
+    max-height: max-content;
+    padding: var(--space-3);
+    border-radius: var(--radius-xl);
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-strong) transparent;
+  }
+
+  :root[data-framed]
+    .reading-pane
+    :is(.popover-panel--pdf-display, .popover-panel--notes):popover-open {
+    max-width: calc(var(--_screen-width) - var(--space-6));
+    inset-block-start: calc(var(--_screen-top) + var(--space-2));
+  }
+
+  .pdf-display-toggle > .icon {
+    color: var(--color-fg-secondary);
+  }
+
+  .pdf-reading-mode [aria-pressed="true"] > .icon {
+    color: var(--color-fg-accent);
+  }
+
+  :is(.pdf-display-anchor-btn, .reading-note-trigger) > .icon:last-child {
+    transition: rotate var(--duration-control) var(--ease-out);
+  }
+
+  .pdf-display-anchor-btn:has(+ :popover-open) > .icon:last-child,
+  .reading-pane:has(.popover-panel--notes:popover-open) .reading-note-trigger > .icon:last-child {
+    rotate: 180deg;
+  }
+
+  .pdf-reading-mode .demo-segment {
+    overflow: visible;
+    padding: var(--control-radio-inset);
+    background-color: var(--color-bg-surface);
+  }
+
+  .pdf-reading-mode .demo-segment__btn {
+    gap: var(--control-gap);
+    height: var(--control-h-md);
+    color: var(--color-fg-secondary);
+  }
+
+  .pdf-setting {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-3);
+    min-width: 0;
+  }
+
+  /* 缩放与字号共用一行，只有额外的原版设置改变面板高度。 */
+  .pdf-mode-options {
+    --_fade: calc(var(--duration-fast) / 2);
+    display: grid;
+    margin-block-start: var(--space-3);
+  }
+
+  .pdf-mode-options > .pdf-setting {
+    grid-area: 1 / 1;
+    align-self: start;
+    transition: opacity var(--_fade) var(--ease-out) var(--_fade);
+  }
+
+  .pdf-paper-tools > .pdf-setting {
+    margin-block-start: var(--control-gap);
+  }
+
+  .pdf-mode-options > .pdf-setting[inert] {
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity var(--_fade) var(--ease-out),
+      visibility 0ms var(--_fade);
+  }
+
+  .pdf-paper-tools {
+    display: flow-root;
+  }
+
+  .pdf-paper-tools,
+  .pdf-zoom-control {
+    overflow: clip;
+    transition:
+      height var(--duration-layout) var(--ease-standard),
+      opacity var(--duration-fast) var(--ease-out),
+      visibility 0ms;
+  }
+
+  .pdf-paper-tools[inert],
+  .pdf-zoom-control[inert] {
+    height: 0;
+    visibility: hidden;
+    opacity: 0;
+    /* 仅在收起时延后隐藏，展开的第一帧即可用 Tab 进入。 */
+    transition-delay: 0ms, 0ms, var(--duration-fast);
+  }
+
+  .pdf-setting .popover-label {
+    margin: 0;
+    padding: 0;
+    padding-inline-start: var(--space-1);
+  }
+
+  .pdf-setting .demo-segment {
+    overflow: visible;
+  }
+
+  .pdf-setting .demo-segment__btn {
+    height: var(--control-h-circle);
+    padding: 0;
+  }
+
+  /* 底色在各自的选项上淡入淡出，跨项切换时不经过中间的选项。 */
+  .popover-panel--pdf-display .demo-segment__btn {
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out),
+      box-shadow var(--duration-fast) var(--ease-out);
+  }
+
+  .popover-panel--pdf-display .demo-segment__btn:where(:hover) {
+    color: var(--color-fg-accent);
+  }
+
+  .pdf-setting .demo-segment__btn[aria-pressed="true"] {
+    background-color: var(--color-bg-selected);
+  }
+
+  .pdf-reading-mode .demo-segment__btn[aria-pressed="true"] {
+    color: var(--color-fg-primary);
+    background-color: var(--color-bg-segment-active);
+    box-shadow: var(--shadow-xs);
+  }
+
+  .pdf-zoom-control {
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-inline: var(--space-2);
+    min-width: 0;
+    height: var(--control-h-md);
+    user-select: none;
+  }
+
+  .pdf-zoom-control input {
+    flex: 1;
+    min-width: 0;
+    height: var(--space-6);
+    border-radius: var(--radius-sm);
+    accent-color: var(--color-fg-accent);
+    cursor: pointer;
+  }
+
+  .pdf-zoom-control output {
+    min-width: var(--space-10);
+    text-align: end;
+  }
+
+  .pdf-motion-hint {
+    grid-column: 1 / -1;
+    padding: var(--space-1);
+    color: var(--color-fg-secondary);
+  }
+
+  .pdf-display-toggles {
+    margin-block-start: var(--control-padding-xs);
+    padding-block-start: var(--control-gap);
+    border-block-start: var(--border-width-1) solid var(--color-border-default);
+  }
+
+  .pdf-display-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-inline: var(--space-1);
+    min-height: var(--control-rail);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .pdf-display-toggle input {
+    margin-inline-start: auto;
+    cursor: pointer;
+    accent-color: var(--color-bg-strong);
+  }
+
+  @media (forced-colors: none) {
+    .pdf-display-toggle input {
+      appearance: none;
+      width: var(--control-h-md);
+      height: var(--space-5);
+      border-radius: var(--radius-full);
+      padding: var(--control-tool-gap);
+      background-color: var(--color-border-choice);
+      transition: background-color var(--duration-control) var(--ease-out);
+    }
+
+    .pdf-display-toggle input::before {
+      content: "";
+      display: block;
+      height: 100%;
+      aspect-ratio: 1;
+      border-radius: inherit;
+      background-color: var(--color-fg-on-strong);
+      box-shadow: var(--shadow-xs);
+      transition: translate var(--duration-control) var(--ease-layout);
+    }
+
+    .pdf-display-toggle:hover input {
+      background-color: var(--color-fg-secondary);
+    }
+
+    .pdf-display-toggle input:checked {
+      background-color: var(--color-bg-strong);
+    }
+
+    .pdf-display-toggle:hover input:checked {
+      background-color: var(--color-bg-strong-hover);
+    }
+
+    .pdf-display-toggle input:checked::before {
+      translate: calc(var(--control-h-md) - var(--space-5)) 0;
+    }
+  }
+
+  .popover-panel--pdf-display input:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-border-focus);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .pdf-motion-hint {
+      display: none;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .popover-panel--pdf-display .demo-segment .demo-segment__btn,
+    .pdf-display-toggle {
+      min-height: var(--control-practice);
+    }
+  }
+
+  @container (width < 480px) {
+    :is(.pdf-display-anchor-btn, .reading-note-trigger) > .icon:last-child {
+      display: none;
+    }
+  }
+}

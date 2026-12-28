@@ -291,7 +291,7 @@ class ScannedText extends HTMLElement {
       apply: (text) => {
         recognized.set(section, text);
         button.hidden = true;
-        status.textContent = "本机识别结果仅供参考。可选中复制文字，也可记整页笔记。";
+        status.textContent = "本机识别结果仅供参考。可复制文字，也可在底栏「笔记」中记录想法。";
         for (const line of text.split(/\n+/)) {
           const p = document.createElement("p");
           p.className = "scanned-text";
@@ -314,7 +314,39 @@ export function createScannedText(section) {
   return node;
 }
 
-export function showClipPreview(host, section, area, textarea, signal, pageNumber) {
+function clipResult(value, status, onNote) {
+  const panel = document.createElement("div");
+  panel.className = "clip-result";
+  const output = document.createElement("textarea");
+  output.className = "textarea";
+  output.readOnly = true;
+  output.setAttribute("aria-label", "识别结果");
+  output.value = value;
+  const actions = document.createElement("div");
+  actions.className = "note-actions";
+  const copy = pictureButton("复制文字", "secondary", async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      if (output.checkVisibility()) {
+        status.textContent = "已复制识别结果。";
+      }
+    } catch {
+      if (output.checkVisibility()) {
+        output.select();
+        status.textContent = "已全选，请按 ⌘C 或 Ctrl+C 复制。";
+      }
+    }
+  });
+  const note = pictureButton("添加想法", "primary", () => {
+    panel.remove();
+    onNote();
+  });
+  actions.append(copy, note);
+  panel.append(output, actions);
+  return panel;
+}
+
+export function showClipPreview({ host, section, area, textarea, signal, pageNumber, onEdit }) {
   const frame = document.createElement("span");
   frame.className = "clip-frame";
   frame.setAttribute("role", "img");
@@ -337,11 +369,17 @@ export function showClipPreview(host, section, area, textarea, signal, pageNumbe
       frame.style.setProperty("--_ratio", preview.width / preview.height);
       button.disabled = false;
       status.textContent = "本机识别简体中文和英文，结果将追加到笔记。";
-      recognitionAction({
+      function appendText(value) {
+        textarea.value = [textarea.value, value].filter(Boolean).join("\n");
+        textarea.dispatchEvent(new Event("input", { bubbles: true }));
+        status.textContent = "已追加识别结果，请核对后保存。";
+      }
+      let previewOnly = Boolean(onEdit);
+      const start = recognitionAction({
         button,
         status,
         signal,
-        working: "正在识别，关闭或保存会取消识别。",
+        working: "正在本机识别文字…",
         empty: "未识别到文字，可重新框选更清晰的区域。",
         read: async (task) => {
           if (!section.image) {
@@ -354,11 +392,25 @@ export function showClipPreview(host, section, area, textarea, signal, pageNumbe
           return recognizeMixedClip(blob, area, positions, task);
         },
         apply(value) {
-          textarea.value = [textarea.value, value].filter(Boolean).join("\n");
-          textarea.dispatchEvent(new Event("input", { bubbles: true }));
-          status.textContent = "已追加识别结果，请核对后保存。";
+          if (!previewOnly) {
+            appendText(value);
+            return;
+          }
+          button.hidden = true;
+          status.textContent = "识别结果仅供参考，请核对原图。";
+          host.append(
+            clipResult(value, status, () => {
+              previewOnly = false;
+              button.hidden = false;
+              appendText(value);
+              onEdit();
+            }),
+          );
         },
       });
+      if (previewOnly) {
+        void start();
+      }
     })
     .catch(() => {
       if (!signal.aborted) {

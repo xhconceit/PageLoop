@@ -173,11 +173,23 @@ async function loadSheet(section, signal) {
   return sheet;
 }
 
+// 摘录仅记录纸面坐标。批注快照随本窗口里的选区对象释放，不写入资料库。
+const clipInk = new WeakMap();
+
+export function createClipArea(area, snapshot) {
+  const clip = { ...area };
+  if (snapshot) {
+    clipInk.set(clip, snapshot);
+  }
+  return clip;
+}
+
 export async function drawClip(canvas, section, area, signal, positions) {
   const sheet = await loadSheet(section, signal);
   try {
     signal.throwIfAborted();
     paint(canvas, sheet, 1, area);
+    clipInk.get(area)?.(canvas, area);
     return selectedText(sheet, area, positions);
   } finally {
     sheet.bitmap?.close();

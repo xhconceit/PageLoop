@@ -402,13 +402,11 @@
   .mistake-list-item__meta,
   .note-row__head,
   .study-caption,
-  .note-row__actions .btn,
-  .notes-summary {
+  .note-row__actions .btn {
     font-weight: var(--weight-regular);
   }
 
   .mistake-heading,
-  .notes-empty-actions .btn,
   .note-drafts__row .btn,
   .review-scroll .btn:not(.answer-ai),
   .study-empty > .btn:not(.answer-ai) {
@@ -418,7 +416,6 @@
   .mistake-record-dl dt,
   .note-drafts__text,
   .note-row__head,
-  .notes-summary,
   .mistake-list-item__meta,
   .study-caption {
     font-size: var(--text-xs);
@@ -547,48 +544,6 @@
     padding-block: 0;
   }
 
-  :where(.study-pane[data-tool="notes"]) .study-pane__header .btn:where(:not(:hover)) {
-    color: var(--color-fg-secondary);
-    background-color: transparent;
-    border-color: transparent;
-  }
-
-  .notes-summary {
-    display: block;
-    padding-block: var(--control-tool-gap) var(--control-padding-xs);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: var(--color-fg-secondary);
-  }
-
-  .notes-empty-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
-    gap: var(--space-2);
-    margin-block-start: var(--space-1);
-  }
-
-  .notes-summary,
-  .note-drafts,
-  .notes-list {
-    margin-inline: auto;
-    width: min(100%, var(--container-study));
-    flex-shrink: 0;
-  }
-
-  .notes-scroll {
-    padding-block-end: var(--space-5);
-    min-height: 0;
-    flex: 1;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-border-default) transparent;
-  }
-
   .note-drafts {
     margin-block: 0;
     min-width: 0;
@@ -619,15 +574,6 @@
     gap: var(--space-2);
   }
 
-  .note-kind {
-    display: none;
-  }
-
-  .note-location {
-    flex: 1;
-    min-width: 0;
-  }
-
   .note-row__actions .btn {
     min-height: var(--control-h-md);
     min-width: var(--control-practice);
@@ -650,21 +596,6 @@
   @media (height <= 384px) {
     .study-empty {
       padding-block-start: var(--space-6);
-    }
-  }
-
-  @container application (width < 640px) {
-    .drawer-dialog .note-kind {
-      display: block;
-    }
-
-    .drawer-dialog .note-location {
-      order: 1;
-      flex: 0 0 100%;
-    }
-
-    .drawer-dialog .note-row__actions .btn {
-      min-height: var(--control-practice);
     }
   }
 }

@@ -1,0 +1,434 @@
+@layer typography {
+  .pdf-ink-toolbar .btn {
+    font-size: var(--text-sm);
+    line-height: var(--leading-snug);
+    font-weight: var(--weight-medium);
+  }
+
+  .pdf-ink-confirm {
+    font-weight: var(--weight-semibold);
+  }
+
+  .pdf-ink-icon::after,
+  .pdf-ink-menu label,
+  #pdf-ink-figures .btn {
+    font-size: var(--text-xs);
+    line-height: var(--leading-normal);
+    font-variant-numeric: var(--font-numeric);
+  }
+}
+
+@layer layout {
+  .reading-pane[data-annotating] > .reading-pane__footer,
+  .reading-pane[data-annotating] :is(.pdf-area-saved, .pdf-note-anchor) {
+    display: none;
+  }
+
+  .pdf-ink-toolbar {
+    display: contents;
+  }
+
+  /* 单行浮栏与原版阅读共用页底留白。 */
+  .pdf-ink-float {
+    --_cell: var(--control-rail);
+    --_gap: var(--space-1);
+    --_inset: var(--control-gap);
+    position: absolute;
+    z-index: var(--z-floating);
+    inset-inline-start: 50%;
+    inset-block-end: var(--space-3);
+    translate: -50% 0;
+    display: flex;
+    align-items: center;
+    gap: var(--_gap);
+    width: max-content;
+    padding: var(--_inset);
+    border: var(--border-width-1) solid var(--color-border-hud);
+    border-radius: var(--radius-full);
+    background-color: var(--color-bg-elevated);
+    box-shadow: var(--shadow-md), var(--shadow-xs);
+    anchor-name: --ink-toolbar;
+  }
+
+  .pdf-ink-tools,
+  .pdf-ink-controls,
+  .pdf-area-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--_gap);
+  }
+
+  .pdf-ink-toolbar .btn {
+    min-height: var(--control-h-md);
+    padding-inline: 0;
+    border: 0;
+  }
+
+  .pdf-ink-float :where(.btn:focus-visible) {
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+
+  .pdf-ink-controls::before {
+    content: "";
+    width: var(--border-width-1);
+    height: var(--space-5);
+    margin-inline: var(--_gap);
+    background-color: var(--color-border-default);
+  }
+
+  :is(.pdf-ink-tools, .pdf-ink-controls, .pdf-area-actions) > .btn,
+  .pdf-ink-float > .btn {
+    position: relative;
+    border-radius: var(--radius-full);
+    width: var(--_cell);
+    height: var(--control-rail);
+  }
+
+  .pdf-ink-float :where(.pdf-ink-tools, .pdf-ink-controls, .pdf-area-actions) .icon {
+    width: var(--icon-lg);
+    height: var(--icon-lg);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .pdf-ink-float:not(:has(:popover-open)) .pdf-ink-icon:hover::after,
+    .pdf-ink-float:not(:has(:popover-open, .btn:hover)) .pdf-ink-icon:focus-visible::after {
+      content: attr(aria-label);
+      pointer-events: none;
+      position: absolute;
+      bottom: calc(100% + var(--space-4));
+      width: max-content;
+      padding: var(--space-1) var(--space-2);
+      border-radius: var(--radius-sm);
+      color: var(--color-fg-on-ink);
+      background: var(--color-bg-ink);
+      box-shadow: var(--shadow-sm);
+      transition: opacity var(--duration-fast) var(--duration-control) var(--ease-standard);
+      @starting-style {
+        opacity: 0;
+      }
+    }
+
+    .pdf-ink-float[data-cropped][data-menu-below] .pdf-ink-icon:is(:hover, :focus-visible)::after {
+      bottom: auto;
+      top: calc(100% + var(--space-4));
+    }
+  }
+
+  .pdf-ink-float .icon > svg {
+    stroke-width: 1.8;
+  }
+
+  .pdf-ink-float .btn:where([aria-pressed="true"]:not(:active)) {
+    color: var(--color-fg-accent);
+    background-color: var(--color-bg-selected);
+  }
+
+  .pdf-ink-float .pdf-ink-confirm {
+    width: var(--space-16);
+    margin-inline-start: var(--_gap);
+  }
+
+  .pdf-ink-float .pdf-ink-confirm .icon {
+    display: none;
+    width: var(--icon-lg);
+    height: var(--icon-lg);
+  }
+
+  .pdf-ink-confirm .icon > svg {
+    stroke-width: 2.4;
+  }
+
+  .pdf-ink-float:has(#pdf-ink-style:popover-open) .pdf-ink-style,
+  .pdf-ink-float:has(#pdf-ink-figures:popover-open) [popovertarget="pdf-ink-figures"],
+  .pdf-ink-float:has(#pdf-ink-more:popover-open, .pdf-area-help:popover-open) .pdf-ink-more-btn {
+    color: var(--color-fg-primary);
+    background-color: var(--color-bg-hover);
+  }
+
+  .pdf-ink-float[data-cropped] .pdf-ink-done,
+  .pdf-ink-float:not([data-cropped]) #pdf-ink-more [data-action],
+  .pdf-ink-options .popover-label {
+    display: none;
+  }
+
+  @container (width >= 580px) {
+    #pdf-ink-more :is(.pdf-ink-redo, [data-action="copy"]) {
+      display: none;
+    }
+  }
+
+  @container (width < 580px) {
+    .pdf-ink-float {
+      --_gap: var(--control-tool-gap);
+    }
+
+    .pdf-ink-controls .pdf-ink-redo,
+    .pdf-area-actions [data-action="copy"] {
+      display: none;
+    }
+  }
+
+  @container (width < 500px) {
+    .pdf-ink-float {
+      --_cell: min(var(--control-rail), (100cqw - var(--space-10)) / 11);
+      --_gap: 0px;
+      --_inset: var(--space-1);
+    }
+
+    .pdf-ink-controls::before {
+      margin-inline: var(--space-1);
+    }
+
+    .pdf-ink-float .pdf-ink-confirm {
+      width: var(--_cell);
+      height: var(--_cell);
+      min-height: 0;
+    }
+
+    .pdf-ink-float .pdf-ink-confirm .icon {
+      display: inline-flex;
+    }
+
+    .pdf-ink-confirm > :not(.icon) {
+      display: none;
+    }
+  }
+
+  @container (width >= 380px) {
+    #pdf-ink-more [data-tool="marker"] {
+      display: none;
+    }
+  }
+
+  @container (width < 380px) {
+    .pdf-ink-float {
+      --_cell: calc((100cqw - var(--space-10)) / 10);
+    }
+
+    .pdf-ink-tools [data-tool="marker"] {
+      display: none;
+    }
+
+    .pdf-ink-float:has([data-tool="marker"][aria-pressed="true"]) .pdf-ink-more-btn {
+      background: var(--color-bg-selected);
+      color: var(--color-fg-accent);
+    }
+
+    .pdf-ink-float :where(.pdf-ink-tools, .pdf-ink-controls, .pdf-area-actions) .icon {
+      width: var(--icon-md);
+      height: var(--icon-md);
+    }
+  }
+
+  .pdf-ink-menu {
+    width: calc(var(--space-16) * 4 + var(--space-12));
+    padding: var(--control-padding-md);
+  }
+
+  :root .reading-pane .pdf-ink-float .popover-panel:popover-open {
+    --_menu-top: var(--space-2);
+    --_menu-bottom: var(--space-2);
+    position: fixed;
+    position-anchor: --ink-toolbar;
+    inset: var(--_menu-top) anchor(right) calc(anchor(top) + var(--space-2)) auto;
+    margin: auto 0 0;
+    height: auto;
+    max-height: max-content;
+    max-width: min(anchor-size(width), calc(100dvw - var(--space-4)));
+  }
+
+  :root[data-framed] .reading-pane .pdf-ink-float .popover-panel:popover-open {
+    --_menu-top: calc(var(--_screen-top) + var(--space-2));
+    --_menu-bottom: calc(var(--_screen-bottom) + var(--space-2));
+  }
+
+  :root .reading-pane .pdf-ink-float[data-cropped][data-menu-below] .popover-panel:popover-open {
+    inset-block: calc(anchor(bottom) + var(--space-2)) var(--_menu-bottom);
+    margin-block: 0 auto;
+  }
+
+  .pdf-ink-menu .popover-label {
+    padding: 0;
+    margin-block-end: var(--space-2);
+  }
+
+  .pdf-ink-pens,
+  .pdf-ink-colors,
+  .pdf-ink-menu label {
+    display: flex;
+    align-items: center;
+    gap: var(--control-gap);
+  }
+
+  .pdf-ink-pens {
+    gap: var(--control-tool-gap);
+    padding: var(--control-radio-inset);
+    border-radius: var(--radius-md);
+    background-color: var(--color-bg-surface);
+    color: var(--color-fg-primary);
+  }
+
+  .pdf-ink-pens .btn {
+    flex: 1;
+  }
+
+  .pdf-ink-toolbar .btn:disabled {
+    opacity: var(--alpha-busy-muted);
+  }
+
+  .pdf-ink-pens .btn[aria-pressed="true"]:not(:active) {
+    background-color: var(--color-bg-elevated);
+    color: var(--color-fg-accent);
+    box-shadow: var(--shadow-xs);
+  }
+
+  .pdf-ink-colors {
+    justify-content: space-between;
+    margin-block: var(--control-padding-xs);
+  }
+
+  .pdf-ink-dot {
+    display: block;
+    width: var(--icon-md);
+    aspect-ratio: 1;
+    border-radius: var(--radius-full);
+    background-color: var(--_ink);
+    border: var(--border-width-1) solid var(--color-border-paper);
+  }
+
+  .pdf-ink-style .pdf-ink-dot {
+    width: var(--icon-xs);
+    outline: var(--border-width-2) solid var(--_ink);
+    outline-offset: var(--border-width-2);
+  }
+
+  .pdf-ink-colors .pdf-ink-dot {
+    width: var(--icon-lg);
+  }
+
+  .pdf-ink-colors .btn[aria-pressed="true"]:not(:active) {
+    background-color: transparent;
+    color: var(--color-fg-primary);
+  }
+
+  .pdf-ink-colors [aria-pressed="true"] .pdf-ink-dot {
+    outline: var(--border-width-1) solid var(--color-fg-primary);
+    outline-offset: var(--control-radio-inset);
+  }
+
+  .pdf-ink-menu label {
+    min-height: var(--control-h-lg);
+    justify-content: space-between;
+  }
+
+  .pdf-ink-menu input {
+    accent-color: var(--color-fg-accent);
+    cursor: pointer;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .pdf-ink-menu input:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-border-focus);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  .pdf-ink-menu output {
+    text-align: end;
+    min-width: var(--control-h-lg);
+  }
+
+  #pdf-ink-figures {
+    width: calc(var(--space-16) * 4);
+    padding: var(--control-gap);
+  }
+
+  #pdf-ink-figures:popover-open {
+    display: flex;
+    height: fit-content;
+    gap: var(--space-1);
+    inset-inline: anchor(left) auto;
+  }
+
+  #pdf-ink-figures .btn {
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding-block: var(--space-2);
+    border-radius: var(--radius-lg);
+  }
+
+  #pdf-ink-figures .icon {
+    width: var(--icon-lg);
+    height: var(--icon-lg);
+  }
+
+  #pdf-ink-more {
+    width: calc(var(--space-16) * 3);
+    padding: var(--control-gap);
+  }
+
+  #pdf-ink-more .btn {
+    width: 100%;
+    justify-content: start;
+    gap: var(--space-3);
+    min-height: var(--control-rail);
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-lg);
+  }
+
+  [data-ink="correction"] {
+    --_ink: var(--color-ink-correction);
+  }
+
+  [data-ink="reference"] {
+    --_ink: var(--color-ink-reference);
+  }
+
+  [data-ink="emphasis"] {
+    --_ink: var(--color-ink-emphasis);
+  }
+
+  [data-ink="marker"] {
+    --_ink: var(--color-ink-marker);
+  }
+
+  [data-ink="text"] {
+    --_ink: var(--color-fg-paper);
+  }
+
+  [data-night="true"] [data-ink="text"] {
+    --_ink: var(--color-fg-paper-inverted);
+  }
+
+  .pdf-ink-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .pdf-ink-layer[hidden] {
+    display: none;
+  }
+
+  .pdf-ink-layer path {
+    stroke: var(--_ink);
+  }
+
+  .pdf-ink-layer[data-tool] {
+    pointer-events: auto;
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  .pdf-ink-layer[data-tool="move"] {
+    cursor: move;
+  }
+}

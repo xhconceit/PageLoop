@@ -758,28 +758,19 @@ class PlNoteDialog extends HTMLElement {
         const detail = event.detail || {};
         const key = makeNoteDraftKey(detail);
         const draft = getState().noteDrafts[key];
+        // 同一位置有未提交的文字时，先恢复编辑，避免快速摘录代替用户确认草稿。
+        if (detail.excerptAction === "save" && !draft) {
+          void this.#saveNote(detail, detail.content ?? "");
+          return;
+        }
         this.#context = { ...detail, id: detail.id || draft?.noteId };
         this.#dirty = Boolean(draft);
         this.#quoteExpanded = true;
-        const isClip = Boolean(detail.area);
-        this.#heading.textContent = isClip ? "图片摘录" : detail.id ? "编辑笔记" : "添加笔记";
-
-        this.#showExcerpt(detail, isClip);
-        this.#textarea.required = !isClip;
-        this.#textarea.value = draft?.content ?? detail.content ?? "";
-        this.#textarea.setSelectionRange(0, 0);
-        this.#textarea.removeAttribute("aria-describedby");
-        this.#textarea.placeholder = isClip
-          ? "可直接保存图片，也可以补充笔记…"
-          : "写下你的理解、易错点或补充推导…";
-        this.#textarea.removeAttribute("aria-invalid");
-        this.#errorEl.textContent = "";
-        this.#saveBtn.textContent = isClip ? "保存摘录" : "保存笔记";
-        this.#syncSaveState();
+        this.#prepareEditor(detail, draft?.content ?? detail.content ?? "");
 
         openModalDialog(this.#dialog, {
           trigger: detail.trigger || document.activeElement,
-          initialFocus: this.#textarea,
+          initialFocus: this.#form.hidden ? null : this.#textarea,
         });
       },
       { signal },
@@ -886,7 +877,7 @@ class PlNoteDialog extends HTMLElement {
           return;
         }
         if (this.#context?.materialId) {
-          void this.#saveNote(isClip);
+          void this.#saveNote(this.#context, this.#textarea.value);
         }
         this.#dialog.close();
       },
@@ -897,6 +888,24 @@ class PlNoteDialog extends HTMLElement {
   disconnectedCallback() {
     this.#abort?.abort();
     this.#abort = null;
+  }
+
+  #prepareEditor(detail, content) {
+    const isClip = Boolean(detail.area);
+    this.#form.hidden = false;
+    this.#heading.textContent = detail.id ? "编辑笔记" : "添加笔记";
+    this.#textarea.required = !isClip;
+    this.#textarea.value = content;
+    this.#textarea.setSelectionRange(0, 0);
+    this.#textarea.removeAttribute("aria-describedby");
+    this.#textarea.placeholder = isClip
+      ? "可直接保存图片，也可以补充笔记…"
+      : "写下你的理解、易错点或补充推导…";
+    this.#textarea.removeAttribute("aria-invalid");
+    this.#errorEl.textContent = "";
+    this.#saveBtn.textContent = isClip ? "保存摘录" : "保存笔记";
+    this.#syncSaveState();
+    this.#showExcerpt(detail, isClip);
   }
 
   #showExcerpt(detail, isClip) {
@@ -914,28 +923,38 @@ class PlNoteDialog extends HTMLElement {
     this.#clipSummary.hidden = !isClip;
     this.#clipAbort?.abort();
     if (isClip && section) {
+      const recognize = detail.excerptAction === "recognize";
+      this.#heading.textContent = recognize ? "识别文字" : "图片摘录";
+      this.#form.hidden = recognize;
       this.#clipAbort = new AbortController();
-      showClipPreview(
-        this.#clipSummary,
+      showClipPreview({
+        host: this.#clipSummary,
         section,
-        detail.area,
-        this.#textarea,
-        this.#clipAbort.signal,
-        (detail.sectionIndex ?? 0) + 1,
-      );
+        area: detail.area,
+        textarea: this.#textarea,
+        signal: this.#clipAbort.signal,
+        pageNumber: (detail.sectionIndex ?? 0) + 1,
+        onEdit: recognize
+          ? () => {
+              this.#heading.textContent = "图片摘录";
+              this.#form.hidden = false;
+              this.#textarea.focus();
+            }
+          : undefined,
+      });
     }
   }
 
-  async #saveNote(isClip) {
-    const editing = Boolean(this.#context.id);
+  async #saveNote(context, content) {
+    const editing = Boolean(context.id);
     const route = location.hash;
-    const noteId = saveNote(this.#context.materialId, {
-      id: this.#context.id,
-      sectionIndex: this.#context.sectionIndex ?? 0,
-      quote: this.#context.quote || "",
-      range: this.#context.range,
-      area: this.#context.area || null,
-      content: this.#textarea.value,
+    const noteId = saveNote(context.materialId, {
+      id: context.id,
+      sectionIndex: context.sectionIndex ?? 0,
+      quote: context.quote || "",
+      range: context.range,
+      area: context.area || null,
+      content,
     });
     const temporary = isSessionOnly();
     if (
@@ -946,7 +965,11 @@ class PlNoteDialog extends HTMLElement {
     ) {
       return;
     }
-    const subject = isClip ? "图片摘录" : "笔记";
+    const subject = context.area
+      ? "图片摘录"
+      : context.excerptAction === "save"
+        ? "文字摘录"
+        : "笔记";
     const result = temporary ? "已暂存" : editing ? "已更新" : "已保存";
     window.dispatchEvent(
       new CustomEvent("pl:toast", {

@@ -1,0 +1,111 @@
+@layer layout {
+  .reading-pane .pdf-area-overlay {
+    container-type: size;
+    overflow: clip;
+  }
+
+  .pdf-area-overlay:not([data-selecting]) {
+    pointer-events: none;
+  }
+
+  .reading-pane .pdf-area-overlay:not(:focus-visible),
+  .reading-pane .pdf-area-overlay:has(.pdf-area-rect:not([hidden])) {
+    outline: none;
+  }
+
+  .reading-pane .pdf-area-rect {
+    --_stroke: var(--border-width-1);
+    border: 0;
+    background: transparent;
+    box-shadow:
+      inset 0 0 0 var(--_stroke) var(--color-fg-accent),
+      0 0 0 100cqmax var(--color-scrim),
+      0 0 0 100cqmax var(--color-shadow-md);
+  }
+
+  .pdf-area-overlay:focus-visible .pdf-area-rect {
+    --_stroke: var(--focus-ring-width);
+  }
+
+  /* 整页选区无法平移，允许直接在页内重新框选。 */
+  .pdf-area-overlay[data-selecting] .pdf-area-rect:not([data-whole]) {
+    pointer-events: auto;
+    cursor: move;
+  }
+
+  /* 选区贴边时把手柄留在纸面内，透明命中区比圆点更大。 */
+  .pdf-area-handle {
+    --_x: 50%;
+    --_y: 50%;
+    --_size: calc(var(--space-2) + var(--border-width-2));
+    --_radius: min(var(--_size) / 2, var(--_width) / 5, var(--_height) / 5);
+    --_hit: var(--space-6);
+    position: absolute;
+    left: clamp(var(--_radius) - var(--_left), var(--_x), 100cqw - var(--_left) - var(--_radius));
+    top: clamp(var(--_radius) - var(--_top), var(--_y), 100cqh - var(--_top) - var(--_radius));
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+    width: min(var(--_hit), 40%);
+    height: min(var(--_hit), 40%);
+    pointer-events: auto;
+    cursor: nwse-resize;
+  }
+
+  .pdf-area-handle::before {
+    content: "";
+    width: calc(2 * var(--_radius));
+    height: calc(2 * var(--_radius));
+    border: var(--border-width-1) solid var(--color-bg-paper);
+    border-radius: var(--radius-full);
+    background: var(--color-fg-accent);
+    box-shadow: var(--shadow-xs);
+  }
+
+  .pdf-area-handle:hover::before,
+  .pdf-area-handle:active::before {
+    transform: scale(1.25);
+  }
+
+  .pdf-area-handle[data-edge^="n"] {
+    --_y: 0%;
+  }
+
+  .pdf-area-handle[data-edge^="s"] {
+    --_y: 100%;
+  }
+
+  .pdf-area-handle[data-edge$="w"] {
+    --_x: 0%;
+  }
+
+  .pdf-area-handle[data-edge$="e"] {
+    --_x: 100%;
+  }
+
+  .pdf-area-handle:is([data-edge="n"], [data-edge="s"]) {
+    cursor: ns-resize;
+  }
+
+  .pdf-area-handle:is([data-edge="w"], [data-edge="e"]) {
+    cursor: ew-resize;
+  }
+
+  .pdf-area-handle:is([data-edge="sw"], [data-edge="ne"]) {
+    cursor: nesw-resize;
+  }
+
+  @media (pointer: coarse) {
+    .pdf-area-handle {
+      --_size: var(--space-3);
+      --_hit: var(--space-8);
+    }
+  }
+
+  /* 触屏会扩大命中范围，书写时将选区边缘完整留给画笔。 */
+  @media (any-pointer: coarse) {
+    .pdf-area-overlay:not([data-selecting]) .pdf-area-handle {
+      display: none;
+    }
+  }
+}

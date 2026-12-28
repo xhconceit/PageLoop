@@ -1,0 +1,105 @@
+@layer typography {
+  .pdf-area-mode {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+  }
+
+  .pdf-area-page,
+  .pdf-area-help {
+    font-size: var(--text-xs);
+    font-weight: var(--weight-regular);
+    line-height: var(--leading-normal);
+  }
+
+  .pdf-area-page {
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  .pdf-area-help kbd {
+    font: inherit;
+  }
+
+  .clip-result .textarea {
+    font: var(--weight-regular) var(--text-sm) / var(--leading-loose) var(--font-sans);
+  }
+}
+
+@layer layout {
+  .pdf-area-mode {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    white-space: nowrap;
+    color: var(--color-fg-primary);
+  }
+
+  .pdf-area-page {
+    padding-inline-start: var(--space-2);
+    border-inline-start: var(--border-width-1) solid var(--color-border-default);
+    color: var(--color-fg-secondary);
+  }
+
+  .pdf-area-help {
+    width: calc(var(--space-16) * 4 + var(--space-4));
+    padding: var(--space-4);
+  }
+
+  .pdf-area-help dl {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: var(--space-2);
+    margin-block: var(--space-3) 0;
+    padding-block-start: var(--space-3);
+    border-block-start: var(--border-width-1) solid var(--color-border-default);
+    color: var(--color-fg-secondary);
+  }
+
+  .pdf-area-help dd {
+    margin: 0;
+    justify-self: end;
+  }
+
+  .pdf-area-help kbd {
+    display: inline-block;
+    padding: var(--control-tool-gap) var(--control-gap);
+    border-radius: var(--radius-xs);
+    background-color: var(--color-bg-surface);
+    color: var(--color-fg-primary);
+  }
+
+  .pdf-ink-float[data-cropped] {
+    inset: var(--_sel-y) auto auto var(--_sel-x);
+    translate: none;
+  }
+
+  .reading-pane:has(.pdf-area-overlay:active) .pdf-ink-float[data-cropped] {
+    visibility: hidden;
+  }
+
+  .pdf-area-rect {
+    scroll-margin-block: var(--space-2) var(--space-16);
+  }
+
+  .clip-preview > [hidden] + [role="status"],
+  .clip-result {
+    grid-column: 1 / -1;
+  }
+
+  .clip-result {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-3);
+  }
+
+  .clip-result .textarea {
+    min-width: 0;
+    max-height: calc(2 * var(--dialog-excerpt-height));
+    overflow-y: auto;
+  }
+
+  .clip-result .note-actions {
+    justify-content: end;
+  }
+}

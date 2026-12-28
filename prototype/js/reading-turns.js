@@ -182,15 +182,8 @@ export function bindPageTurns(scroll, buffer, { page, select, preview }, signal)
       select(direction);
       return;
     }
-    const view = scroll.querySelector("article").cloneNode(true);
-    const heading = view.querySelector("h1");
-    heading.replaceWith(
-      Object.assign(document.createElement("p"), {
-        textContent: heading.textContent,
-        className: heading.className,
-      }),
-    );
-    buffer.append(view);
+    // 与横滑共用预览渲染。克隆 DOM 会丢失 PDF 原件引用和画布内容。
+    buffer.append(preview(0));
     buffer.hidden = false;
     buffer.setAttribute("data-outgoing", "");
     buffer.scrollTo(scroll.scrollLeft, scroll.scrollTop);

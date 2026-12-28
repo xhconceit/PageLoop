@@ -33,8 +33,7 @@
     font-weight: var(--weight-semibold);
   }
 
-  .reading-pane[data-pdf-hud] .reading-pane__hud-tools > .btn,
-  .reading-pane[data-pdf-hud] .reading-pane__hud-tools .size-anchor-btn > span {
+  .reading-pane[data-pdf-hud] .reading-pane__hud-tools > .btn {
     font-size: var(--text-xs);
     line-height: var(--leading-snug);
     font-weight: var(--weight-regular);
@@ -68,23 +67,6 @@
     :root:not([data-framed]) .reader-workspace[data-collapsed="right"] .popover-panel {
       inset-inline-end: calc(var(--space-12) + var(--space-1) + var(--space-10));
     }
-  }
-
-  .reading-pane .popover-panel--toc {
-    width: calc(var(--space-16) * 4 + var(--control-h-md));
-    scroll-padding-block-start: calc(var(--space-12) - var(--border-width-2));
-    scrollbar-color: var(--color-border-default) transparent;
-  }
-
-  .reading-pane .toc-header {
-    padding-block: var(--space-4) var(--control-padding-xs);
-  }
-
-  .reading-pane .toc-item {
-    min-height: var(--control-practice);
-    padding-inline: var(--control-padding-xs);
-    border-radius: var(--radius-md);
-    overflow-wrap: anywhere;
   }
 
   .toc-item__title[data-depth="4"] {
@@ -140,7 +122,12 @@
   }
 
   .reading-pane .selection-popover:not([hidden]) {
-    display: block;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100% - var(--space-2));
+    min-width: 0;
+    gap: 0;
   }
 
   .selection-popover .selection-popover__btn {
@@ -189,6 +176,12 @@
     padding: 0;
     color: inherit;
     background: var(--color-text-mark);
+  }
+
+  .reading-paragraph .text-strike {
+    text-decoration-line: line-through;
+    text-decoration-color: var(--color-fg-accent);
+    text-decoration-thickness: var(--border-width-2);
   }
 
   .reading-paragraph .text-underline {
@@ -280,21 +273,6 @@
     line-height: var(--leading-normal);
   }
 
-  .reading-pane__bar .size-anchor-btn > span:not(.t-aa-label) {
-    font-weight: var(--weight-regular);
-  }
-
-  .reading-pane .pdf-area-hint,
-  .reading-pane .display-option__label,
-  .reading-pane .pdf-effect-section .demo-segment__btn:not([aria-pressed="true"]) {
-    font-weight: var(--weight-medium);
-  }
-
-  .reading-pane .display-option__hint {
-    font-size: var(--text-xs);
-    line-height: var(--leading-snug);
-  }
-
   .pdf-page-sheet .reading-page-image > p {
     font-family: sans-serif;
     font-size: var(--_size);
@@ -308,132 +286,14 @@
     row-gap: 0;
   }
 
-  .reading-pane__bar-group > .btn.pdf-display-anchor-btn {
-    padding-inline: var(--space-2);
-    gap: var(--space-1);
-  }
-
-  .reading-pane__bar-group > .btn[aria-pressed="true"] {
-    background: var(--color-bg-accent-soft);
-  }
-
-  .reading-pane .popover-panel--pdf-display {
-    min-width: 0;
-    max-height: 75%;
-  }
-
-  .popover-panel--pdf-display .popover-label {
-    margin-block-end: 0;
-    padding: 0;
-  }
-
-  .popover-panel--pdf-display > .popover-label {
-    padding: var(--space-2) var(--control-padding-xs);
-  }
-
-  .reading-pane .display-option {
-    display: inline-flex;
-    vertical-align: middle;
-    justify-content: start;
-    gap: var(--control-padding-xs);
-    padding: var(--control-padding-xs);
-    border-radius: var(--radius-lg);
-  }
-
-  .reading-pane :is(.pdf-effect-section, .pdf-night-row) {
-    padding-inline: var(--control-padding-xs);
-  }
-
-  .reading-pane .pdf-effect-section .demo-segment {
-    align-items: stretch;
-    border: var(--border-width-1) solid var(--color-border-default);
-    padding: var(--control-radio-inset);
-    background: var(--color-bg-surface);
-  }
-
-  .reading-pane .pdf-effect-section {
-    display: block;
-  }
-
-  .pdf-effect-section .popover-label {
-    margin-block-end: var(--space-2);
-  }
-
-  .pdf-effect-section .t-caption {
-    margin-block-start: var(--space-2);
-  }
-
-  .reading-pane .pdf-effect-section .demo-segment__btn {
-    height: var(--control-rail);
-  }
-
-  .reading-pane .pdf-effect-section .demo-segment__btn:not([aria-pressed="true"]) {
-    color: var(--color-fg-secondary);
-  }
-
-  .pdf-effect-section .demo-segment::before {
-    content: "";
-    position: absolute;
-    pointer-events: none;
-    z-index: -1;
-    inset: var(--control-radio-inset) auto var(--control-radio-inset) var(--control-radio-inset);
-    width: calc((100% - var(--space-2) - var(--control-gap)) / 3);
-    border-radius: var(--radius-sm);
-    background: var(--color-bg-segment-active);
-    box-shadow: var(--shadow-xs);
-    transform: translateX(calc(var(--_active) * (100% + var(--space-1))));
-    transition: transform var(--duration-layout) ease-in-out;
-  }
-
-  .reading-pane .pdf-night-row {
-    min-height: var(--control-practice);
-    gap: var(--control-padding-xs);
-  }
-
-  .reading-pane .pdf-night-row > .icon {
-    flex: none;
-  }
-
-  .pdf-night-row input {
-    cursor: pointer;
-    width: var(--space-4);
-    height: var(--space-4);
-    margin: 0;
-    border-radius: var(--radius-xs);
-    border: var(--border-width-1) solid var(--color-border-choice);
-    color: var(--color-fg-accent);
-    display: inline-grid;
-    place-content: center;
-    flex-shrink: 0;
-    vertical-align: middle;
-  }
-
-  .pdf-night-row input:is(:hover, :checked) {
-    border-color: currentColor;
-  }
-
-  @media (forced-colors: none) {
-    .pdf-night-row input {
-      appearance: none;
-    }
-    .pdf-night-row input:checked {
-      background: currentColor;
-    }
-    .pdf-night-row input:checked::before {
-      content: "";
-      width: var(--control-track-md);
-      height: var(--control-padding-xs);
-      border: solid var(--color-fg-on-strong);
-      border-width: 0 var(--border-width-2) var(--border-width-2) 0;
-      transform: translateY(calc(-1 * var(--border-width-1))) rotate(45deg);
-    }
-  }
-
   @container (width < 384px) {
     .reading-pane__title-text > span,
-    .reading-pane__bar-group:has(> .btn[aria-pressed="true"]:not([hidden]))
-      > .pdf-display-anchor-btn {
+    .reading-pane__bar-group > .btn > .icon {
       display: none;
+    }
+
+    .reading-pane__bar-group > .btn {
+      padding-inline: var(--space-2);
     }
   }
 
@@ -616,7 +476,7 @@
     color: var(--color-fg-secondary);
   }
 
-  /* 方案 B：PDF 原版/整页沉浸阅读（浅灰纸台 + 清晰纸边 + 底部悬浮毛玻璃胶囊） */
+  /* PDF 三种显示状态共用底栏，重排时沿用正文背景。 */
   .reading-pane:not([data-pdf-hud]) .toc-anchor-btn > .icon {
     display: none;
   }
@@ -626,8 +486,12 @@
   }
 
   .reading-pane[data-pdf-hud] .reading-viewport > :is(.reading-pane__scroll, .page-buffer) {
+    padding-block-end: calc(var(--space-16) + var(--space-2));
+  }
+
+  .reading-viewport > :is(.reading-pane__scroll, .page-buffer):has(> .pdf-page-sheet) {
     background-color: var(--color-bg-pdf-stage);
-    padding-block: var(--space-4) calc(var(--space-16) + var(--space-2));
+    padding-block-start: var(--space-4);
   }
 
   .reading-pane[data-pdf-hud] .pdf-page-sheet {
@@ -695,7 +559,7 @@
     border-radius: var(--radius-full);
   }
 
-  .reading-pane[data-pdf-hud] .reading-pane__hud-tools > .btn:where(:has(+ :popover-open)) {
+  .reading-pane[data-pdf-hud] .reading-pane__footer > div > .btn:where(:has(+ :popover-open)) {
     background-color: var(--color-bg-accent-soft);
     color: var(--color-fg-accent);
   }
@@ -722,24 +586,6 @@
     opacity: var(--alpha-busy-muted);
   }
 
-  :root:not([data-framed]) .reading-pane[data-pdf-hud] .popover-panel--pdf-display {
-    position-anchor: --pdf-display-anchor;
-    position-area: block-start span-inline-start;
-    position-try-fallbacks: flip-inline;
-    inset: auto;
-    margin: 0;
-    margin-block-end: var(--space-2);
-  }
-
-  :root:not([data-framed]) .reading-pane[data-pdf-hud] .popover-panel--size {
-    position-anchor: --size-anchor;
-    position-area: block-start span-inline-start;
-    position-try-fallbacks: flip-inline;
-    inset: auto;
-    margin: 0;
-    margin-block-end: var(--space-2);
-  }
-
   @container (width < 512px) {
     .reading-pane[data-pdf-hud] .reading-pane__footer-long {
       display: none;
@@ -755,8 +601,10 @@
     .reading-pane[data-pdf-hud] > .reading-pane__footer .btn:where(:not(.btn--circle)) {
       padding-inline: var(--control-gap);
     }
+  }
 
-    .reading-pane[data-pdf-hud] .reading-pane__note-label {
+  @container (width < 360px) {
+    .reading-pane[data-pdf-hud] .reading-pane__footer > div > .btn > .icon:first-child {
       display: none;
     }
   }
