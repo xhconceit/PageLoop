@@ -88,7 +88,7 @@ export function sectionMarks(material, sectionIndex) {
     }
     const range = mark.range ?? uniqueRange(paragraphs, mark.quote);
     if (range) {
-      marks.push({ range, style: mark.style });
+      marks.push({ id: mark.id, range, style: mark.style });
     }
   }
   return marks;
@@ -96,14 +96,14 @@ export function sectionMarks(material, sectionIndex) {
 
 function paragraphMarks(text, index, marks) {
   const spans = [];
-  for (const { range, style } of marks) {
+  for (const { id, range, style } of marks) {
     if (index < range.startParagraph || index > range.endParagraph) {
       continue;
     }
     const start = index === range.startParagraph ? range.startOffset : 0;
     const end = index === range.endParagraph ? range.endOffset : text.length;
     if (start < end) {
-      spans.push({ start, end, style });
+      spans.push({ id, start, end, style });
     }
   }
   return spans;
@@ -118,9 +118,13 @@ const markElements = [
 function markedText(text, start, end, spans) {
   let content = document.createTextNode(text.slice(start, end));
   for (const [style, tag, className] of markElements) {
-    if (spans.some((span) => span.style === style && span.start <= start && span.end >= end)) {
+    const hit = spans.find((span) => span.style === style && span.start <= start && span.end >= end);
+    if (hit) {
       const mark = document.createElement(tag);
       mark.className = className;
+      if (hit.id) {
+        mark.dataset.markId = hit.id;
+      }
       mark.append(content);
       content = mark;
     }

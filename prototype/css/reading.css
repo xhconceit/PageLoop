@@ -9,10 +9,6 @@
   .practice-footer {
     line-height: var(--leading-snug);
   }
-
-  .study-rail__btn[aria-pressed="true"] {
-    font-weight: var(--weight-semibold);
-  }
 }
 
 @layer layout {
@@ -41,14 +37,9 @@
   }
 
   .reading-viewport > :is(.reading-pane__scroll, .page-buffer) {
-    --_page-offset: 0px;
     min-width: 0;
     background-color: var(--color-bg-canvas);
     overflow-anchor: none;
-  }
-
-  .reading-viewport [data-turn-enabled] {
-    touch-action: pan-y pinch-zoom;
   }
 
   .reading-viewport > .page-buffer {
@@ -58,8 +49,93 @@
     user-select: none;
   }
 
-  .reading-viewport > [data-outgoing] {
-    z-index: -1;
+  /* 原生合成器驱动的三槽水平翻页轨道：双指不抬起绝不提前吸附翻页，全程 GPU 合成。 */
+  .reading-viewport[data-turn-track] {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .reading-viewport[data-turn-track]::-webkit-scrollbar {
+    display: none;
+  }
+
+  .reading-viewport[data-turn-track]:is([data-turn-jumping], [data-turn-dragging]) {
+    scroll-snap-type: none;
+  }
+
+  .reading-viewport[data-turn-track] > :is(.reading-pane__scroll, .page-buffer) {
+    position: relative;
+    inset: auto;
+    flex: 0 0 100%;
+    width: 100%;
+    height: 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-x: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .reading-viewport[data-turn-track] > .reading-pane__scroll {
+    pointer-events: auto;
+  }
+
+  .reading-viewport[data-turn-track] > .page-buffer {
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .reading-viewport[data-turn-track] [data-turn-enabled] {
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+
+  @keyframes cover-under {
+    from {
+      transform: translateX(0%);
+      opacity: 1;
+    }
+
+    to {
+      transform: translateX(100%);
+      opacity: 0.86;
+    }
+  }
+
+  .reading-viewport[data-turn-track="cover"] > .page-buffer--prev {
+    z-index: 1;
+  }
+
+  .reading-viewport[data-turn-track="cover"] > .reading-pane__scroll {
+    z-index: 2;
+    border-inline-start: var(--border-width-1) solid var(--color-border-paper);
+  }
+
+  .reading-viewport[data-turn-track="cover"] > .page-buffer--next {
+    z-index: 3;
+    border-inline-start: var(--border-width-1) solid var(--color-border-paper);
+  }
+
+  .reading-viewport[data-turn-track="cover"][data-turn-dragging]
+    > :is(.reading-pane__scroll, .page-buffer--next) {
+    box-shadow: var(--shadow-md);
+  }
+
+  .reading-viewport[data-turn-track="cover"] > :is(.page-buffer--prev, .reading-pane__scroll) {
+    view-timeline: --cover-slot inline;
+  }
+
+  .reading-viewport[data-turn-track="cover"]
+    > :is(.page-buffer--prev, .reading-pane__scroll)
+    > .pdf-page-sheet {
+    will-change: transform, opacity;
+    animation: cover-under linear both;
+    animation-timeline: --cover-slot;
+    animation-range: exit 0% exit 100%;
   }
 
   .practice-section-title {
@@ -98,14 +174,6 @@
   }
 
   @container (width >= 320px) {
-    .reading-pane__footer-left .icon {
-      display: inline-flex;
-    }
-
-    .reading-pane__footer-left .btn {
-      padding-inline: var(--control-gap);
-    }
-
     .reading-pane__footer-right .btn {
       padding-inline: var(--space-1);
       border: var(--border-width-1) solid transparent;
@@ -147,28 +215,6 @@
 
   .choice-list--single > .choice-item + .choice-item::before {
     inset-block-start: calc(-1 * var(--border-width-1));
-  }
-
-  .study-rail {
-    background-color: var(--color-bg-study-rail);
-  }
-
-  .study-rail__track {
-    display: inline-flex;
-    flex-direction: column;
-    gap: var(--control-tool-gap);
-    position: relative;
-    isolation: isolate;
-    overflow: hidden auto;
-    border-radius: var(--radius-md);
-  }
-
-  .study-rail__track .study-rail__btn:focus-visible {
-    outline-offset: calc(-1 * var(--focus-ring-width));
-  }
-
-  .study-rail__track .study-rail__btn:hover:enabled {
-    color: var(--color-fg-accent);
   }
 
   .drawer-dialog {
@@ -286,10 +332,6 @@
       .drawer-dialog[open] > .study-drawer-surface {
         transform: translateX(100%);
       }
-    }
-
-    .reading-viewport > [data-turning] {
-      transform: translate3d(var(--_page-offset), 0, 0);
     }
   }
 }

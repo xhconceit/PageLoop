@@ -1,5 +1,4 @@
 @layer typography {
-  .reading-note-tools .btn,
   .notes-scopes .btn {
     font-size: var(--text-xs);
   }
@@ -34,44 +33,6 @@
     width: calc(var(--space-16) * 5 + var(--space-10));
     padding: 0;
     overflow: hidden;
-  }
-
-  .reading-note-tools {
-    display: flex;
-    flex: none;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    padding: var(--space-2);
-    border-block-end: var(--border-width-1) solid var(--color-border-default);
-  }
-
-  .reading-note-tools .btn {
-    flex: 1;
-    flex-direction: column;
-    gap: var(--control-gap);
-    min-height: var(--space-16);
-    padding: var(--space-2);
-    border-radius: var(--radius-md);
-    color: var(--color-fg-primary);
-  }
-
-  .reading-note-tools .btn > .icon {
-    color: var(--color-fg-secondary);
-  }
-
-  .reading-note-tools .btn:is(:hover, :focus-visible, [aria-pressed="true"]) > .icon {
-    color: var(--color-fg-accent);
-  }
-
-  :where(.reading-pane:not([data-pdf-hud])) .reading-note-tools .btn {
-    flex-direction: row;
-    min-height: var(--control-h-lg);
-  }
-
-  .reading-note-tools .t-caption {
-    width: 100%;
-    text-align: center;
-    color: var(--color-fg-secondary);
   }
 
   .notes-scopes {
@@ -151,13 +112,5 @@
 
   .notes-scroll .clip-frame {
     max-height: calc(var(--space-16) * 2);
-  }
-
-  @media (height < 480px) {
-    .reading-note-tools .btn {
-      flex-direction: row;
-      min-height: var(--control-h-md);
-      padding: var(--space-1);
-    }
   }
 }

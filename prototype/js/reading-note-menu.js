@@ -1,27 +1,38 @@
 import { createNotesPanel } from "./components/notes-panel.js";
 import { createIcon } from "./icons.js";
 
-function option(icon, label, run) {
-  const item = document.createElement("button");
-  item.type = "button";
-  item.className = "btn btn--tool";
-  item.append(createIcon(icon, { size: "md" }), label);
-  item.addEventListener("click", run);
-  return item;
-}
-
-export function createReadingNoteMenu({ choose, read, editInk, getMaterial, getInkPages }) {
+export function createReadingNoteMenu({
+  annotate,
+  read,
+  editInk,
+  removeNote,
+  removeMark,
+  getMaterial,
+  getInkPages,
+}) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "btn btn--tool btn--sm reading-note-trigger";
-  button.append(createIcon("pencil-line"), "笔记", createIcon("chevron-down", { size: "xs" }));
+  button.className = "btn btn--tool btn--circle reading-note-trigger";
+  button.setAttribute("aria-label", "标注与笔记");
+  button.title = "标注与笔记";
+  button.append(createIcon("notebook-pen"));
+
+  const annotateButton = document.createElement("button");
+  annotateButton.type = "button";
+  annotateButton.className = "btn btn--tool btn--circle reading-annotate-trigger";
+  annotateButton.setAttribute("aria-label", "批注");
+  annotateButton.append(createIcon("pen-tool"));
+  annotateButton.addEventListener("click", () => {
+    close();
+    annotate();
+  });
 
   const popover = document.createElement("div");
   popover.id = "reader-note-popover";
   popover.className = "popover-panel popover-panel--notes";
   popover.popover = "auto";
   popover.setAttribute("role", "group");
-  popover.setAttribute("aria-label", "笔记工具");
+  popover.setAttribute("aria-label", "标注与笔记");
   button.setAttribute("popovertarget", popover.id);
 
   function close() {
@@ -30,21 +41,15 @@ export function createReadingNoteMenu({ choose, read, editInk, getMaterial, getI
     }
   }
 
-  function run(action) {
-    close();
-    choose(action);
+  let currentAll = false;
+  function refresh() {
+    if (popover.matches(":popover-open")) {
+      const top = panel.scroll.scrollTop;
+      panel.open(getMaterial(), getInkPages(), { all: currentAll });
+      panel.scroll.scrollTop = top;
+      panel.scopes.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    }
   }
-
-  const tools = document.createElement("div");
-  tools.className = "reading-note-tools";
-  const text = option("file-text", "文字笔记", () => run("text"));
-  text.setAttribute("aria-haspopup", "dialog");
-  const ink = option("pen-tool", "批注", () => run("ink"));
-  ink.title = "自由书写、框选截图或添加文字";
-  const hint = document.createElement("p");
-  hint.className = "t-caption";
-  hint.textContent = "批注会切回原版阅读";
-  tools.append(text, ink, hint);
 
   const panel = createNotesPanel({
     read(material, note) {
@@ -55,8 +60,19 @@ export function createReadingNoteMenu({ choose, read, editInk, getMaterial, getI
       close();
       editInk(index);
     },
+    removeNote(materialId, noteId) {
+      if (removeNote(materialId, noteId)) {
+        refresh();
+      }
+    },
+    removeMark(materialId, highlightId) {
+      if (removeMark(materialId, highlightId)) {
+        refresh();
+      }
+    },
     edit(materialId, trigger, note) {
       const restore = panel.position(trigger);
+      currentAll = restore.all;
       const route = location.hash;
       const restoreFocus = () => {
         if (
@@ -75,12 +91,13 @@ export function createReadingNoteMenu({ choose, read, editInk, getMaterial, getI
       );
     },
   });
-  popover.append(tools, panel.scopes, panel.scroll);
+  popover.append(panel.scopes, panel.scroll);
 
   // 底栏始终从本页开始。资料库直达全书，列表内编辑后恢复原来的范围和位置。
   let pending = null;
   function open(position) {
     pending = position;
+    currentAll = Boolean(position?.all);
     button.focus({ preventScroll: true });
     popover.showPopover({ source: button });
     panel.focus(position);
@@ -88,6 +105,7 @@ export function createReadingNoteMenu({ choose, read, editInk, getMaterial, getI
 
   popover.addEventListener("beforetoggle", (event) => {
     if (event.newState === "open") {
+      currentAll = Boolean(pending?.all);
       panel.open(getMaterial(), getInkPages(), pending);
       pending = null;
     } else {
@@ -97,21 +115,28 @@ export function createReadingNoteMenu({ choose, read, editInk, getMaterial, getI
   });
   // 等浏览器把焦点还给入口，再释放可能仍持有焦点的列表按钮。
   popover.addEventListener("toggle", (event) => {
-    if (event.newState === "closed") {
+    if (event.newState === "open") {
+      if (!popover.contains(document.activeElement)) {
+        panel.scopes.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+      }
+    } else if (event.newState === "closed") {
       panel.close();
     }
   });
 
   return {
     button,
+    annotateButton,
     popover,
     close,
+    refresh,
     showBook: () => open({ all: true }),
-    sync({ pdf, reflow, editing, writing }) {
-      text.title = editing ? "编辑文字笔记" : "添加文字笔记";
-      ink.hidden = !pdf;
-      ink.setAttribute("aria-pressed", String(writing));
-      hint.hidden = !pdf || !reflow;
+    sync({ pdf, reflow, writing }) {
+      annotateButton.hidden = !pdf;
+      annotateButton.setAttribute("aria-pressed", String(writing));
+      annotateButton.title = reflow
+        ? "在原版页面上圈画、荧光笔或框选（会切回原版阅读）"
+        : "在页面上圈画、荧光笔或框选，可按需写笔记";
     },
   };
 }

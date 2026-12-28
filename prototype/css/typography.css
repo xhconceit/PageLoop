@@ -423,12 +423,6 @@
     font-weight: var(--weight-semibold);
   }
 
-  .study-rail__btn {
-    font-size: var(--text-xxs);
-    line-height: var(--leading-snug);
-    font-weight: var(--weight-medium);
-  }
-
   .practice-nav .pager__status {
     font-size: var(--text-xxs);
     letter-spacing: var(--tracking-caption);

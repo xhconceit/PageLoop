@@ -15,7 +15,6 @@ const modes = [
 const scales = [
   { key: "fit", label: "适合整页", hint: "整页显示，随窗口自动缩放" },
   { key: "width", label: "适合宽度", hint: "页面宽度适应阅读区" },
-  { key: "custom", label: "自定义", hint: "手动调节缩放比例" },
 ];
 const effects = [
   { key: "slide", label: "平移", hint: "两页并排，一起移动" },
@@ -83,28 +82,41 @@ function segment(heading, options, choose, { showHeading = true } = {}) {
   };
 }
 
-function checkRow(label, icon, change) {
-  const row = document.createElement("label");
-  row.className = "pdf-display-toggle";
-  const text = document.createElement("span");
-  text.textContent = label;
-  const input = document.createElement("input");
-  input.type = "checkbox";
-  input.addEventListener("change", () => change(input.checked));
-  row.append(createIcon(icon), text, input);
-  return { row, input };
-}
-
 export function createPdfDisplayMenu({ onVisibility }) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "btn btn--tool btn--sm pdf-display-anchor-btn";
+  button.className = "btn btn--tool btn--circle pdf-display-anchor-btn";
   button.setAttribute("aria-label", "显示设置");
-  button.append(
-    createIcon("sliders-horizontal"),
-    "显示",
-    createIcon("chevron-down", { size: "xs" }),
-  );
+  button.title = "显示设置";
+  button.append(createIcon("sliders-horizontal"));
+  const nightButton = document.createElement("button");
+  nightButton.type = "button";
+  nightButton.className = "btn btn--tool btn--circle pdf-night-btn";
+  nightButton.setAttribute("aria-label", "开启夜间纸张");
+  nightButton.title = "开启夜间纸张";
+  nightButton.append(createIcon("contrast"));
+  nightButton.addEventListener("click", () => {
+    setPdfDisplay({ pdfNight: !getState().pdfNight });
+  });
+
+  let inkVisible = true;
+  const inkButton = document.createElement("button");
+  inkButton.type = "button";
+  inkButton.className = "btn btn--tool btn--circle pdf-ink-visibility-btn";
+  function syncInkButton(visible) {
+    inkVisible = visible;
+    const label = visible ? "隐藏手写批注" : "显示手写批注";
+    inkButton.setAttribute("aria-pressed", String(!visible));
+    inkButton.setAttribute("aria-label", label);
+    inkButton.title = label;
+    inkButton.replaceChildren(createIcon(visible ? "eye" : "eye-off"));
+  }
+  syncInkButton(true);
+  inkButton.addEventListener("click", () => {
+    syncInkButton(!inkVisible);
+    onVisibility(inkVisible);
+  });
+
   const popover = document.createElement("div");
   popover.id = "reader-pdf-display-popover";
   popover.className = "popover-panel popover-panel--pdf-display";
@@ -115,8 +127,6 @@ export function createPdfDisplayMenu({ onVisibility }) {
 
   // 原版和整页沿用现有的渲染模式，文字重排期间记住离开时的缩放方式。
   let paperMode = "original";
-  let customZoom = "125%";
-  let customSelected = false;
   const mode = segment(
     "阅读模式",
     modes,
@@ -129,46 +139,21 @@ export function createPdfDisplayMenu({ onVisibility }) {
     { showHeading: false },
   );
   const scale = segment("页面缩放", scales, (key) => {
-    if (key === "fit") {
-      setPdfDisplay({ pdfMode: "fit" });
-      return;
-    }
-    customSelected = key === "custom";
-    setPdfDisplay({ pdfMode: "original", pdfZoom: customSelected ? customZoom : "100%" });
+    setPdfDisplay({ pdfMode: key === "fit" ? "fit" : "original", pdfZoom: "100%" });
   });
-  const custom = document.createElement("label");
-  custom.className = "pdf-zoom-control";
-  const range = document.createElement("input");
-  range.type = "range";
-  range.min = "75";
-  range.max = "200";
-  range.setAttribute("aria-label", "自定义缩放比例");
-  const amount = document.createElement("output");
-  range.addEventListener("input", () => {
-    customZoom = `${range.value}%`;
-    setPdfDisplay({ pdfZoom: customZoom });
-  });
-  custom.append(range, amount);
-  scale.section.append(custom);
 
   const effect = segment("翻页效果", effects, (pdfEffect) => setPdfDisplay({ pdfEffect }));
   const reduced = document.createElement("p");
   reduced.className = "pdf-motion-hint t-caption";
   reduced.textContent = "系统已开启减少动态效果，翻页时无动画";
   effect.section.append(reduced);
-  const night = checkRow("夜间纸张", "moon", (pdfNight) => setPdfDisplay({ pdfNight }));
-  const ink = checkRow("显示手写批注", "eye", onVisibility);
-  ink.input.checked = true;
   const font = segment("正文字号", FONT_OPTIONS, setReadingFontSize);
   const options = document.createElement("div");
   options.className = "pdf-mode-options";
   options.append(scale.section, font.section);
   const paper = document.createElement("div");
   paper.className = "pdf-paper-tools";
-  const toggles = document.createElement("div");
-  toggles.className = "pdf-display-toggles";
-  toggles.append(night.row, ink.row);
-  paper.append(effect.section, toggles);
+  paper.append(effect.section);
   popover.append(mode.section, options, paper);
   popover.addEventListener("toggle", (event) => {
     if (event.newState === "open") {
@@ -178,6 +163,8 @@ export function createPdfDisplayMenu({ onVisibility }) {
 
   return {
     button,
+    nightButton,
+    inkButton,
     popover,
     showPaper() {
       if (getState().pdfMode === "text") {
@@ -185,33 +172,29 @@ export function createPdfDisplayMenu({ onVisibility }) {
       }
     },
     setVisible(visible) {
-      ink.input.checked = visible;
+      syncInkButton(visible);
     },
     sync(state) {
       const text = state.pdfMode === "text";
+      nightButton.hidden = text;
+      inkButton.hidden = text;
       // 退出的控件立即离开焦点顺序，保留布局供收起过渡使用。
       scale.section.inert = text;
       paper.inert = text;
       font.section.inert = !text;
       mode.sync(text ? "text" : "original");
       if (text) {
-        custom.inert = true;
         font.sync(state.readingFontSize);
         return;
       }
       paperMode = state.pdfMode;
-      if (state.pdfZoom !== "100%") {
-        customZoom = state.pdfZoom;
-        customSelected = true;
-      }
-      const key = paperMode === "fit" ? "fit" : customSelected ? "custom" : "width";
-      scale.sync(key);
-      custom.inert = key !== "custom";
-      range.value = String(Number.parseInt(customZoom, 10));
-      range.setAttribute("aria-valuetext", customZoom);
-      amount.value = customZoom;
+      scale.sync(paperMode === "fit" ? "fit" : "width");
       effect.sync(state.pdfEffect);
-      night.input.checked = state.pdfNight;
+      const isNight = Boolean(state.pdfNight);
+      const nightLabel = isNight ? "关闭夜间纸张" : "开启夜间纸张";
+      nightButton.setAttribute("aria-pressed", String(isNight));
+      nightButton.setAttribute("aria-label", nightLabel);
+      nightButton.title = nightLabel;
     },
   };
 }

@@ -2,6 +2,7 @@
 // 页面、翻页缓冲与摘录各按实际比例重绘，不依赖查看器、外部字体或网络服务。
 const faces = ["RoutingTitle", "RoutingBody"];
 let pending;
+let loadedBook = null;
 
 async function openPages() {
   const response = await fetch(new URL("../assets/routing-pages.json", import.meta.url));
@@ -17,6 +18,7 @@ async function openPages() {
       document.fonts.add(font);
     }),
   );
+  loadedBook = data;
   return data;
 }
 
@@ -70,7 +72,8 @@ function paintPaths(context, drawing) {
       context.transform(...item.matrix);
       continue;
     }
-    const path = new Path2D(item.path);
+    item.path2d ??= new Path2D(item.path);
+    const path = item.path2d;
     if (item.fill) {
       context.fillStyle = item.fill;
       context.fill(path, "evenodd");
@@ -85,8 +88,7 @@ function paintPaths(context, drawing) {
   }
 }
 
-export async function routingSheet(section) {
-  const book = await pages();
+function buildSheet(book, section) {
   const index = section.lineNumber - 1;
   const { text } = book.pages[index];
   const boxes = text.map(({ x, size, glyphs, baseline }) => ({
@@ -103,4 +105,13 @@ export async function routingSheet(section) {
     boxes,
     paint: (canvas, scale, area) => paintPage(canvas, book, index, scale, area),
   };
+}
+
+export function routingSheetSync(section) {
+  return loadedBook ? buildSheet(loadedBook, section) : null;
+}
+
+export async function routingSheet(section) {
+  const book = loadedBook ?? (await pages());
+  return buildSheet(book, section);
 }

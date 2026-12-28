@@ -39,6 +39,11 @@
     font-weight: var(--weight-regular);
     font-variant-numeric: var(--font-numeric);
   }
+
+  .pdf-page-clip > [role="status"] {
+    font-size: var(--text-xs);
+    line-height: var(--leading-normal);
+  }
 }
 
 @layer layout {
@@ -189,6 +194,10 @@
     text-decoration-color: var(--color-fg-accent);
   }
 
+  .reading-paragraph :is(.text-mark, .text-underline)[data-mark-id] {
+    cursor: pointer;
+  }
+
   .reading-paragraph[data-note-source] {
     background-color: var(--color-bg-accent-soft);
   }
@@ -211,39 +220,37 @@
     user-select: none;
   }
 
-  .reader-workspace[data-collapsed] > .expander-slot {
-    transform: translate(50%, -50%);
-  }
-
   .reader-workspace[data-collapsed] .expander {
-    height: calc(var(--space-16) + var(--space-3));
+    height: calc(var(--space-12) + var(--control-radio-inset) * 2 + var(--border-width-1) * 2);
   }
 
   .reader-workspace[data-collapsed] .expander__btn {
-    width: var(--control-h-xs);
-    height: 100%;
+    height: var(--space-12);
   }
 
   @media (hover: hover) {
-    .reader-workspace[data-collapsed] .expander:not(:hover, :has(:focus-visible)) {
-      background: transparent;
-      border-color: transparent;
-      box-shadow: none;
-    }
-
-    .reader-workspace[data-collapsed] .expander:not(:hover, :has(:focus-visible))::before {
-      content: "";
-      position: absolute;
-      inset: calc(var(--control-padding-xs) + var(--border-width-1));
-      border: var(--border-width-1) solid var(--color-border-default);
-      border-radius: var(--radius-full);
-      background: var(--color-bg-control);
+    .reader-workspace .expander:not(:hover, :has(:focus-visible))::before {
+      border-color: var(--color-border-subtle);
       box-shadow: var(--shadow-xs);
     }
 
-    .reader-workspace[data-collapsed] .expander:not(:hover, :has(:focus-visible)) .expander__btn {
-      position: relative;
-      background: transparent;
+    @media (prefers-reduced-motion: no-preference) {
+      .reader-workspace .expander:not(:hover, :has(:focus-visible))::before {
+        transform: scale(0.94);
+      }
+    }
+
+    .reader-workspace .expander:not(:hover, :has(:focus-visible)) .expander__btn {
+      color: var(--color-fg-muted);
+    }
+
+    .reader-workspace .expander:is(:hover, :has(:focus-visible))::before {
+      border-color: var(--color-border-default);
+      box-shadow: var(--shadow-md);
+    }
+
+    .reader-workspace .expander:is(:hover, :has(:focus-visible)) .expander__btn:not(:hover, :active) {
+      color: var(--color-fg-secondary);
     }
   }
 }
@@ -326,6 +333,17 @@
     overflow: hidden;
   }
 
+  .pdf-page-clip > [role="status"]:not([hidden]) {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: var(--space-6);
+    text-align: center;
+    color: var(--color-fg-secondary);
+    pointer-events: none;
+  }
+
   .pdf-page-sheet[data-mode] pl-pdf-page .reading-page-image {
     position: absolute;
     inset: 0;
@@ -403,6 +421,19 @@
   .reading-pane .pdf-area-saved {
     background: transparent;
     border-color: var(--color-pdf-saved);
+    pointer-events: auto;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .reading-pane .pdf-area-saved:hover {
+    border-color: var(--color-fg-accent);
+    background-color: var(--color-pdf-area);
+  }
+
+  .reading-pane .pdf-area-saved:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-border-focus);
+    outline-offset: var(--focus-ring-offset);
   }
 
   .reading-pane .pdf-area-saved[data-note-source] {
@@ -494,10 +525,26 @@
     padding-block-start: var(--space-4);
   }
 
+  .reading-viewport
+    > :is(.reading-pane__scroll, .page-buffer):has(> .pdf-page-sheet[data-night="true"]) {
+    background-color: var(--color-bg-paper-inverted);
+  }
+
+  .reading-pane[data-pdf-hud]
+    .reading-viewport
+    > :is(.reading-pane__scroll, .page-buffer):has(> .pdf-page-sheet[data-mode="fit"]) {
+    padding-block: var(--space-2) calc(var(--space-12) + var(--space-2));
+    padding-inline: var(--space-3);
+  }
+
   .reading-pane[data-pdf-hud] .pdf-page-sheet {
-    border: var(--border-width-1) solid var(--color-border-paper);
-    border-radius: var(--radius-xs);
-    box-shadow: var(--shadow-md);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .reading-pane[data-annotating] .pdf-page-sheet {
+    outline: var(--border-width-1) solid var(--color-border-paper);
   }
 
   .reading-pane[data-pdf-hud] .pdf-page-clip {
@@ -600,12 +647,6 @@
 
     .reading-pane[data-pdf-hud] > .reading-pane__footer .btn:where(:not(.btn--circle)) {
       padding-inline: var(--control-gap);
-    }
-  }
-
-  @container (width < 360px) {
-    .reading-pane[data-pdf-hud] .reading-pane__footer > div > .btn > .icon:first-child {
-      display: none;
     }
   }
 }

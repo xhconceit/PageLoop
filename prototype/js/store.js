@@ -477,9 +477,7 @@ function validateLoadedState(raw) {
     ? raw.readingFontSize
     : "md";
   const validPdfMode = ["original", "fit", "text"].includes(raw.pdfMode) ? raw.pdfMode : "original";
-  const zoom = typeof raw.pdfZoom === "string" ? Number.parseInt(raw.pdfZoom, 10) : NaN;
-  const validPdfZoom =
-    zoom >= 75 && zoom <= 200 && raw.pdfZoom === `${zoom}%` ? raw.pdfZoom : "100%";
+  const validPdfZoom = "100%";
   const validPdfEffect = ["slide", "cover", "none"].includes(raw.pdfEffect)
     ? raw.pdfEffect
     : "slide";
@@ -1154,6 +1152,52 @@ export function saveNote(materialId, noteData) {
     { persist: true, reason: "notes" },
   );
   return noteId;
+}
+
+export function deleteNote(materialId, noteId) {
+  const material = getMaterialById(materialId);
+  const target = material?.notes.find((n) => n.id === noteId);
+  if (!target) {
+    return null;
+  }
+  const draftKey = makeNoteDraftKey({ materialId, ...target });
+  updateState(
+    (prev) => {
+      const nextDrafts = { ...prev.noteDrafts };
+      delete nextDrafts[draftKey];
+      return {
+        ...prev,
+        revision: prev.revision + 1,
+        noteDrafts: nextDrafts,
+        materials: prev.materials.map((m) =>
+          m.id === materialId
+            ? { ...m, notes: m.notes.filter((n) => n.id !== noteId), updatedAt: Date.now() }
+            : m,
+        ),
+      };
+    },
+    { persist: true, reason: "notes" },
+  );
+  return target;
+}
+
+export function removeHighlight(materialId, highlightId) {
+  const material = getMaterialById(materialId);
+  if (!material?.highlights.some((h) => h.id === highlightId)) {
+    return false;
+  }
+  updateState(
+    (prev) => ({
+      ...prev,
+      materials: prev.materials.map((m) =>
+        m.id === materialId
+          ? { ...m, highlights: m.highlights.filter((h) => h.id !== highlightId) }
+          : m,
+      ),
+    }),
+    { persist: true, reason: "annotation" },
+  );
+  return true;
 }
 
 export function updateDraft(materialId, questionNumber, draft) {

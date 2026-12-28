@@ -113,42 +113,26 @@ export function bindPager(button, turn, signal) {
   return cancel;
 }
 
-// 正文节点一直挂载，预览层仅暂存出场页或手势指向的相邻页。
-export function bindPageTurns(scroll, buffer, { page, select, preview }, signal) {
+// 原生 scroll-snap 三槽水平翻页轨道：触控板双指与触屏横滑直走 Chrome 合成器，
+// 双指不抬起绝不提前吸附翻页，相邻页预绘制就绪，手势全程零 JS 阻塞。
+export function bindPageTurns(
+  viewport,
+  scroll,
+  prevBuffer,
+  nextBuffer,
+  { page, select, preview },
+  signal,
+) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const tokens = getComputedStyle(document.documentElement);
-  const easing = (back) => tokens.getPropertyValue(back ? "--ease-standard" : "--ease-out").trim();
-  let animations = [];
-  let drag;
-  let step = 0;
-  let offset = 0;
-  let wheel = 0;
-  let lastWheel = -Infinity;
-  let locked = 0;
-  let timer;
+  const commitRatio = 0.32;
+  const swipeSpeed = 0.55;
+  const axisSlop = 8;
 
-  function clearMotion() {
-    for (const animation of animations) {
-      animation.cancel();
-    }
-    animations = [];
-    for (const item of [scroll, buffer]) {
-      item.removeAttribute("data-turning");
-      item.style.removeProperty("--_page-offset");
-    }
-    buffer.hidden = true;
-    buffer.removeAttribute("data-outgoing");
-    buffer.replaceChildren();
-    step = 0;
-    offset = 0;
-  }
-
-  function cancel() {
-    clearMotion();
-    drag = null;
-    wheel = 0;
-    window.clearTimeout(timer);
-  }
+  let drag = null;
+  let pendingDir = 0;
+  let prevKey = "";
+  let nextKey = "";
+  let isTrack = false;
 
   function effect() {
     return reduced.matches ? "none" : page().effect;
@@ -159,156 +143,174 @@ export function bindPageTurns(scroll, buffer, { page, select, preview }, signal)
     return direction !== 0 && index + direction >= 0 && index + direction < total;
   }
 
-  function place(node, x) {
-    node.setAttribute("data-turning", "");
-    node.style.setProperty("--_page-offset", `${x}px`);
+  function restSlot() {
+    return prevBuffer.hidden ? 0 : 1;
   }
 
-  function slide(node, from, to, time, back = false) {
-    const animation = node.animate(
-      [from, to].map((x) => ({ transform: `translate3d(${x}px, 0, 0)` })),
-      { duration: time, easing: easing(back), fill: "both" },
-    );
-    animations.push(animation);
-    return animation;
+  function releaseDragCapture(active) {
+    if (active && viewport.hasPointerCapture(active.id)) {
+      viewport.releasePointerCapture(active.id);
+    }
+  }
+
+  function jumpToSlot(slot) {
+    const width = viewport.clientWidth;
+    if (!width) {
+      return;
+    }
+    viewport.dataset.turnJumping = "";
+    viewport.scrollLeft = slot * width;
+    // 强制在当前帧应用 scrollLeft 后再恢复 scroll-snap，避免触发额外回弹动画。
+    void viewport.offsetWidth;
+    delete viewport.dataset.turnJumping;
+  }
+
+  function renderSlot(buffer, step, key, cachedKey) {
+    if (!allowed(step)) {
+      buffer.hidden = true;
+      if (cachedKey) {
+        buffer.replaceChildren();
+      }
+      return "";
+    }
+    buffer.hidden = false;
+    if (cachedKey !== key) {
+      buffer.replaceChildren(preview(step));
+      buffer.scrollTo(0, 0);
+    }
+    return key;
+  }
+
+  function sync() {
+    const info = page();
+    const eff = effect();
+    const shouldTrack =
+      scroll.hasAttribute("data-turn-enabled") && eff !== "none" && info.total > 1;
+    pendingDir = 0;
+    if (!shouldTrack) {
+      if (isTrack) {
+        isTrack = false;
+        delete viewport.dataset.turnTrack;
+        delete viewport.dataset.turnDragging;
+        delete viewport.dataset.turnJumping;
+        prevBuffer.hidden = true;
+        nextBuffer.hidden = true;
+        prevBuffer.replaceChildren();
+        nextBuffer.replaceChildren();
+        prevKey = "";
+        nextKey = "";
+        viewport.scrollLeft = 0;
+      }
+      return;
+    }
+    isTrack = true;
+    viewport.dataset.turnTrack = eff;
+    const base = `${info.materialId ?? ""}:${info.mode ?? ""}:${info.zoom ?? ""}:${info.night ? 1 : 0}`;
+    prevKey = renderSlot(prevBuffer, -1, `${base}:${info.index - 1}`, prevKey);
+    nextKey = renderSlot(nextBuffer, 1, `${base}:${info.index + 1}`, nextKey);
+    if (!drag?.axis) {
+      jumpToSlot(restSlot());
+    }
+  }
+
+  function realign() {
+    if (!isTrack || drag?.axis) {
+      return;
+    }
+    jumpToSlot(restSlot());
+  }
+
+  function cancel() {
+    const active = drag;
+    drag = null;
+    releaseDragCapture(active);
+    delete viewport.dataset.turnDragging;
+    pendingDir = 0;
+    if (isTrack) {
+      jumpToSlot(restSlot());
+    }
+  }
+
+  function commitFromScroll() {
+    if (!isTrack || drag?.axis) {
+      return;
+    }
+    delete viewport.dataset.turnDragging;
+    const width = viewport.clientWidth;
+    if (!width) {
+      return;
+    }
+    const rest = restSlot();
+    const slot = Math.round(viewport.scrollLeft / width);
+    const delta = slot - rest;
+    pendingDir = 0;
+    if (delta !== 0 && allowed(delta)) {
+      select(delta);
+    } else if (Math.abs(viewport.scrollLeft - rest * width) > 1) {
+      jumpToSlot(rest);
+    }
   }
 
   function turn(direction) {
-    cancel();
     if (!allowed(direction)) {
       return;
     }
-    if (effect() === "none") {
+    if (!isTrack || effect() === "none") {
       select(direction);
       return;
     }
-    // 与横滑共用预览渲染。克隆 DOM 会丢失 PDF 原件引用和画布内容。
-    buffer.append(preview(0));
-    buffer.hidden = false;
-    buffer.setAttribute("data-outgoing", "");
-    buffer.scrollTo(scroll.scrollLeft, scroll.scrollTop);
-    const distance = scroll.clientWidth * direction;
-    const time = Number.parseFloat(tokens.getPropertyValue("--duration-page-turn"));
-    select(direction);
-    if (effect() === "slide") {
-      slide(buffer, 0, -distance, time);
+    if (drag) {
+      cancel();
     }
-    slide(scroll, distance, 0, time).onfinish = clearMotion;
-  }
-
-  function move(dx) {
-    if (effect() === "none") {
-      return;
+    if (pendingDir !== 0) {
+      select(pendingDir);
+      pendingDir = 0;
     }
-    const direction = -Math.sign(dx);
-    if (animations.length || direction !== step) {
-      clearMotion();
-      if (!allowed(direction)) {
-        return;
-      }
-      step = direction;
-      buffer.append(preview(step));
-      buffer.hidden = false;
-      buffer.scrollTo(0, 0);
-    }
-    if (!step) {
-      return;
-    }
-    const width = scroll.clientWidth;
-    offset = -direction * Math.min(Math.abs(dx), width);
-    place(buffer, direction * width + offset);
-    if (effect() === "slide") {
-      place(scroll, offset);
-    }
-  }
-
-  function settle(direction) {
-    if ((direction && !allowed(direction)) || !step || effect() === "none") {
-      clearMotion();
+    const width = viewport.clientWidth;
+    if (!width || !allowed(direction)) {
       if (allowed(direction)) {
         select(direction);
       }
       return;
     }
-    const width = scroll.clientWidth;
-    const back = direction === 0;
-    const time = back
-      ? Math.min(
-          Number.parseFloat(tokens.getPropertyValue("--duration-page-return-max")),
-          Number.parseFloat(tokens.getPropertyValue("--duration-page-return-min")) +
-            Math.abs(offset) * 0.3,
-        )
-      : Math.max(
-          Number.parseFloat(tokens.getPropertyValue("--duration-page-swipe-min")),
-          Number.parseFloat(tokens.getPropertyValue("--duration-page-swipe-max")) *
-            (1 - Math.abs(offset) / width),
-        );
-    const target = -direction * width;
-    const origin = step * width;
-    if (effect() === "slide") {
-      slide(scroll, offset, target, time, back);
+    pendingDir = direction;
+    viewport.scrollTo({
+      left: (restSlot() + direction) * width,
+      behavior: "smooth",
+    });
+  }
+
+  function computeSpeed(samples) {
+    if (samples.length < 2) {
+      return 0;
     }
-    slide(buffer, origin + offset, origin + target, time, back).onfinish = () => {
-      clearMotion();
-      if (!back) {
-        select(direction);
-      }
-    };
+    const first = samples[0];
+    const last = samples.at(-1);
+    return (last.dx - first.dx) / Math.max(16, last.time - first.time);
   }
 
-  function wheelScale(mode) {
-    if (mode === WheelEvent.DOM_DELTA_PAGE) {
-      return distanceThreshold;
+  function decideDirection(dx, samples) {
+    const width = viewport.clientWidth || 1;
+    const sign = Math.sign(dx);
+    if (!sign) {
+      return 0;
     }
-    return mode === WheelEvent.DOM_DELTA_LINE ? distanceThreshold / 3 : 1;
+    const speed = computeSpeed(samples);
+    const far = Math.abs(dx) >= width * commitRatio && speed * sign > -0.3;
+    const flick = Math.abs(dx) >= distanceThreshold && speed * sign >= swipeSpeed;
+    const dir = far || flick ? -sign : 0;
+    return allowed(dir) ? dir : 0;
   }
 
-  function releaseWheel() {
-    const direction = Math.abs(wheel) >= distanceThreshold ? -Math.sign(wheel) : 0;
-    locked = direction;
-    wheel = 0;
-    settle(direction);
-  }
+  viewport.addEventListener("scrollend", commitFromScroll, { signal });
 
-  scroll.addEventListener(
-    "wheel",
-    (event) => {
-      if (
-        drag ||
-        event.buttons ||
-        !canStart(event, scroll) ||
-        Math.abs(event.deltaX) <= Math.abs(event.deltaY) * 1.5
-      ) {
-        return;
-      }
-      if (event.cancelable) {
-        event.preventDefault();
-      }
-      if (event.timeStamp - lastWheel > 180) {
-        locked = 0;
-        wheel = 0;
-      }
-      lastWheel = event.timeStamp;
-      if (locked === Math.sign(event.deltaX)) {
-        return;
-      }
-      locked = 0;
-      wheel -= event.deltaX * wheelScale(event.deltaMode);
-      move(wheel);
-      window.clearTimeout(timer);
-      if (effect() === "none" && Math.abs(wheel) >= distanceThreshold) {
-        releaseWheel();
-      } else {
-        timer = window.setTimeout(releaseWheel, 64);
-      }
-    },
-    { signal, passive: false },
-  );
-
-  scroll.addEventListener(
+  // 仅桌面鼠标在空白处按下时启用拖拽翻页；触控板双指与触屏全部交由原生 scroll-snap 合成器。
+  viewport.addEventListener(
     "pointerdown",
     (event) => {
       if (
+        !isTrack ||
+        event.pointerType !== "mouse" ||
         !event.isPrimary ||
         event.button !== 0 ||
         !canStart(event, scroll) ||
@@ -316,69 +318,90 @@ export function bindPageTurns(scroll, buffer, { page, select, preview }, signal)
       ) {
         return;
       }
-      cancel();
+      if (pendingDir !== 0) {
+        commitFromScroll();
+      }
       drag = {
         id: event.pointerId,
         x: event.clientX,
         y: event.clientY,
+        startScroll: viewport.scrollLeft,
+        axis: null,
         samples: [{ dx: 0, time: event.timeStamp }],
       };
-      scroll.setPointerCapture(event.pointerId);
     },
     { signal },
   );
-  scroll.addEventListener(
+  viewport.addEventListener(
     "selectstart",
     (event) => {
-      if (drag) {
+      if (drag?.axis === "x") {
         event.preventDefault();
       }
     },
     { signal },
   );
-  scroll.addEventListener(
+  viewport.addEventListener(
     "pointermove",
     (event) => {
       if (event.pointerId !== drag?.id) {
         return;
       }
       const dx = event.clientX - drag.x;
-      const dy = Math.abs(event.clientY - drag.y);
-      if (dy >= 12 && dy >= Math.abs(dx)) {
-        cancel();
-        return;
-      }
-      if (Math.abs(dx) <= dy * 1.5) {
-        return;
+      const dy = event.clientY - drag.y;
+      if (!drag.axis) {
+        if (Math.hypot(dx, dy) < axisSlop) {
+          return;
+        }
+        if (Math.abs(dx) >= Math.abs(dy) * 1.2) {
+          drag.axis = "x";
+          viewport.dataset.turnDragging = "";
+          viewport.setPointerCapture(event.pointerId);
+        } else {
+          drag = null;
+          return;
+        }
       }
       drag.samples = drag.samples.filter((sample) => event.timeStamp - sample.time <= 100);
       drag.samples.push({ dx, time: event.timeStamp });
-      move(dx);
+      viewport.scrollLeft = drag.startScroll - dx;
     },
     { signal },
   );
-  scroll.addEventListener(
+  viewport.addEventListener(
     "pointerup",
     (event) => {
       if (event.pointerId !== drag?.id) {
         return;
       }
-      const dx = event.clientX - drag.x;
-      const dy = Math.abs(event.clientY - drag.y);
-      const { samples } = drag;
+      const active = drag;
       drag = null;
-      const speed = (dx - samples[0].dx) / Math.max(16, event.timeStamp - samples[0].time);
-      const sign = Math.sign(dx);
-      const tolerance = Math.min(48, Math.max(16, Math.abs(dx) * 0.12));
-      const reversed = samples.some((sample) => sign * (sample.dx - dx) > tolerance);
-      const far = Math.abs(dx) >= scroll.clientWidth * 0.4;
-      const valid = Math.abs(dx) >= distanceThreshold && Math.abs(dx) > dy * 1.5 && !reversed;
-      settle(valid && (far || speed * sign >= 0.55) ? -sign : 0);
+      releaseDragCapture(active);
+      if (active.axis !== "x") {
+        return;
+      }
+      const dx = event.clientX - active.x;
+      active.samples = active.samples.filter((sample) => event.timeStamp - sample.time <= 100);
+      active.samples.push({ dx, time: event.timeStamp });
+      const dir = decideDirection(dx, active.samples);
+      const width = viewport.clientWidth;
+      const target = (restSlot() + dir) * width;
+      if (Math.abs(viewport.scrollLeft - target) <= 2) {
+        delete viewport.dataset.turnDragging;
+        if (dir !== 0) {
+          select(dir);
+        } else {
+          jumpToSlot(restSlot());
+        }
+        return;
+      }
+      pendingDir = dir;
+      viewport.scrollTo({ left: target, behavior: "smooth" });
     },
     { signal },
   );
   for (const type of ["pointercancel", "lostpointercapture", "contextmenu"]) {
-    scroll.addEventListener(
+    viewport.addEventListener(
       type,
       () => {
         if (drag) {
@@ -399,7 +422,7 @@ export function bindPageTurns(scroll, buffer, { page, select, preview }, signal)
   );
   window.addEventListener("blur", cancel, { signal });
   document.addEventListener("visibilitychange", cancel, { signal });
-  reduced.addEventListener("change", cancel, { signal });
+  reduced.addEventListener("change", sync, { signal });
   signal.addEventListener("abort", cancel, { once: true });
-  return { turn, cancel };
+  return { turn, sync, realign, cancel };
 }

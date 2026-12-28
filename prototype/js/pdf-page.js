@@ -1,5 +1,5 @@
 import { mediaBlob } from "./media.js";
-import { routingSheet } from "./reading-routing.js";
+import { routingSheet, routingSheetSync } from "./reading-routing.js";
 
 // 原件、选区、页边注记和图片摘录共用一份页面坐标。页面缩放只改变像素密度。
 function pageText(section) {
@@ -161,16 +161,113 @@ function selectedText(sheet, area, positions) {
   return result.filter(Boolean).join("\n");
 }
 
-async function loadSheet(section, signal) {
-  const sheet = await layout(section, signal);
-  if (sheet.blob) {
-    sheet.bitmap = await createImageBitmap(sheet.blob);
-    if (signal.aborted) {
-      sheet.bitmap.close();
-    }
-    signal.throwIfAborted();
+const MAX_CACHED_SHEETS = 8;
+const sheetCache = new Map();
+const sheetRefs = new WeakMap();
+const inflight = new WeakMap();
+
+function disposeBitmap(sheet) {
+  if (sheet && !sheetRefs.get(sheet) && !sheetCache.has(sheet.section)) {
+    sheet.bitmap?.close();
+  }
+}
+
+function retainSheet(sheet) {
+  if (sheet) {
+    sheetRefs.set(sheet, (sheetRefs.get(sheet) ?? 0) + 1);
   }
   return sheet;
+}
+
+function releaseSheet(sheet) {
+  if (!sheet) {
+    return;
+  }
+  const next = (sheetRefs.get(sheet) ?? 1) - 1;
+  sheetRefs.set(sheet, Math.max(0, next));
+  if (next <= 0) {
+    disposeBitmap(sheet);
+  }
+}
+
+function cacheSheet(section, sheet) {
+  sheet.section = section;
+  if (sheetCache.has(section)) {
+    sheetCache.delete(section);
+  }
+  sheetCache.set(section, sheet);
+  while (sheetCache.size > MAX_CACHED_SHEETS) {
+    const [oldestSection, oldestSheet] = sheetCache.entries().next().value;
+    sheetCache.delete(oldestSection);
+    disposeBitmap(oldestSheet);
+  }
+  return sheet;
+}
+
+function cachedSheet(section) {
+  const cached = sheetCache.get(section);
+  if (cached) {
+    sheetCache.delete(section);
+    sheetCache.set(section, cached);
+    return retainSheet(cached);
+  }
+  if (section.image) {
+    return null;
+  }
+  const base =
+    section.illustration === "routing"
+      ? routingSheetSync(section)
+      : (section.pdf ?? handout(pageText(section)));
+  if (!base) {
+    return null;
+  }
+  const sheet = { ...base, rows: rowsFor(pageText(section), base.boxes), blob: null };
+  return retainSheet(cacheSheet(section, sheet));
+}
+
+async function acquireSheet(section, signal) {
+  const sync = cachedSheet(section);
+  if (sync) {
+    signal?.throwIfAborted();
+    return sync;
+  }
+  let promise = inflight.get(section);
+  if (!promise) {
+    promise = (async () => {
+      const dummy = new AbortController();
+      const sheet = await layout(section, dummy.signal);
+      if (sheet.blob) {
+        sheet.bitmap = await createImageBitmap(sheet.blob);
+      }
+      return cacheSheet(section, sheet);
+    })().finally(() => {
+      inflight.delete(section);
+    });
+    inflight.set(section, promise);
+  }
+  const sheet = await promise;
+  retainSheet(sheet);
+  try {
+    signal?.throwIfAborted();
+    return sheet;
+  } catch (error) {
+    releaseSheet(sheet);
+    throw error;
+  }
+}
+
+export function preloadPdfPage(section) {
+  if (!section || sheetCache.has(section) || inflight.has(section)) {
+    return;
+  }
+  const sync = cachedSheet(section);
+  if (sync) {
+    releaseSheet(sync);
+    return;
+  }
+  void acquireSheet(section)
+    .then(releaseSheet)
+    .catch(() => {});
 }
 
 // 摘录仅记录纸面坐标。批注快照随本窗口里的选区对象释放，不写入资料库。
@@ -185,14 +282,14 @@ export function createClipArea(area, snapshot) {
 }
 
 export async function drawClip(canvas, section, area, signal, positions) {
-  const sheet = await loadSheet(section, signal);
+  const sheet = await acquireSheet(section, signal);
   try {
     signal.throwIfAborted();
     paint(canvas, sheet, 1, area);
     clipInk.get(area)?.(canvas, area);
     return selectedText(sheet, area, positions);
   } finally {
-    sheet.bitmap?.close();
+    releaseSheet(sheet);
   }
 }
 
@@ -241,6 +338,8 @@ class PdfPage extends HTMLElement {
   #sheet;
   #layout;
   #margin;
+  #statusTimer;
+  #paintedWidth = 0;
 
   set margin(render) {
     this.#margin = render;
@@ -255,53 +354,83 @@ class PdfPage extends HTMLElement {
     }
   }
 
+  #mountSheet(sheet, host, surface, status, signal) {
+    this.#sheet = sheet;
+    window.clearTimeout(this.#statusTimer);
+    this.#statusTimer = null;
+    host.style.setProperty("--_page-ratio", sheet.width / sheet.height);
+    surface.style.setProperty("--_width", `${sheet.width}px`);
+    surface.style.setProperty("--_height", `${sheet.height}px`);
+    const midlines = positionText(surface, sheet);
+    const canvas = surface.querySelector("canvas");
+    const render = (width) => {
+      if (!width || signal.aborted || Math.abs(width - this.#paintedWidth) < 0.5) {
+        return;
+      }
+      this.#paintedWidth = width;
+      const scale = width / sheet.width;
+      surface.style.setProperty("--_scale", scale);
+      paint(canvas, sheet, scale);
+      status.hidden = true;
+      this.#layout = { scale, height: sheet.height, midlines };
+      this.#margin?.(this, scale, sheet.height, midlines);
+    };
+    const initialWidth = host.clientWidth || host.getBoundingClientRect().width;
+    if (initialWidth) {
+      render(initialWidth);
+    }
+    this.#observer = new ResizeObserver(([entry]) => {
+      render(entry.contentRect.width);
+    });
+    this.#observer.observe(host);
+  }
+
   connectedCallback() {
     this.#pending = new AbortController();
     const { signal } = this.#pending;
     const status = this.querySelector("[role=status]");
+    const surface = this.querySelector(".reading-page-image");
     const host = this.closest("article");
     // 解码前即占好原页位置，避免慢速读图时继承上一页尺寸。
     const dimensions = this.section.pdf ?? handout(pageText(this.section));
     host.style.setProperty("--_page-ratio", dimensions.width / dimensions.height);
-    status.hidden = false;
-    loadSheet(this.section, signal)
+    status.hidden = true;
+    const ready = cachedSheet(this.section);
+    if (ready) {
+      this.#mountSheet(ready, host, surface, status, signal);
+      return;
+    }
+    this.#statusTimer = window.setTimeout(() => {
+      if (!signal.aborted && !this.#sheet) {
+        status.hidden = false;
+      }
+    }, 180);
+    acquireSheet(this.section, signal)
       .then((sheet) => {
         if (signal.aborted) {
-          sheet.bitmap?.close();
+          releaseSheet(sheet);
           return;
         }
-        this.#sheet = sheet;
-        host.style.setProperty("--_page-ratio", sheet.width / sheet.height);
-        const surface = this.querySelector(".reading-page-image");
-        surface.style.setProperty("--_width", `${sheet.width}px`);
-        surface.style.setProperty("--_height", `${sheet.height}px`);
-        const midlines = positionText(surface, sheet);
-        this.#observer = new ResizeObserver(([entry]) => {
-          const width = entry.contentRect.width;
-          if (!width || signal.aborted) {
-            return;
-          }
-          const scale = width / sheet.width;
-          surface.style.setProperty("--_scale", scale);
-          paint(surface.querySelector("canvas"), sheet, scale);
-          status.hidden = true;
-          this.#layout = { scale, height: sheet.height, midlines };
-          this.#margin?.(this, scale, sheet.height, midlines);
-        });
-        this.#observer.observe(host);
+        this.#mountSheet(sheet, host, surface, status, signal);
       })
       .catch(() => {
         if (!signal.aborted) {
+          window.clearTimeout(this.#statusTimer);
+          this.#statusTimer = null;
           status.textContent = "无法读取这一页，请检查教材原件后重新导入。";
+          status.hidden = false;
         }
       });
   }
 
   disconnectedCallback() {
+    window.clearTimeout(this.#statusTimer);
+    this.#statusTimer = null;
     this.#pending?.abort();
     this.#observer?.disconnect();
-    this.#sheet?.bitmap?.close();
+    releaseSheet(this.#sheet);
     this.#sheet = this.#layout = null;
+    this.#paintedWidth = 0;
   }
 }
 

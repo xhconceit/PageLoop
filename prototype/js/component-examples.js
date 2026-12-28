@@ -115,20 +115,19 @@ function expander(host) {
     value.textContent = active || "null";
     for (const [i, btn] of [...group.children].entries()) {
       btn.hidden = active === sides[i];
-      btn.firstElementChild.classList.toggle("icon--sm", Boolean(active));
-      btn.firstElementChild.classList.toggle("icon--xs", !active);
       btn.title = labels[i] + (active ? "恢复双栏" : "收起");
       btn.setAttribute("aria-label", btn.title);
       btn.setAttribute("aria-expanded", String(!active));
     }
   };
   for (const side of sides) {
-    const btn = button(createIcon(`chevron-${side}`, { size: "xs" }), () => {
+    const btn = button(createIcon(`chevron-${side}`, { size: "sm" }), () => {
       const previous = group.dataset.collapsed;
       update(previous ? null : side);
       group.querySelector("button:not([hidden])").focus({ preventScroll: true });
     });
     btn.className = "expander__btn";
+    btn.dataset.dir = side;
     group.append(btn);
   }
   update(null);

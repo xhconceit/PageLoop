@@ -845,51 +845,95 @@
     }
   }
 
-  /* Expander 分栏显隐胶囊（1:1 继承源项目阻尼弹簧动效） */
+  /* Expander 分栏显隐胶囊（背景层独立弹簧动效，图标保持 1:1 静止锐利） */
   .expander {
+    position: relative;
+    isolation: isolate;
     display: inline-flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--space-1);
-    padding: var(--space-1);
-    border: var(--border-width-1) solid var(--color-border-default);
+    gap: var(--control-tool-gap);
+    padding: var(--control-radio-inset);
+    height: calc(
+      var(--control-h-sm) * 2 + var(--control-tool-gap) + var(--control-radio-inset) * 2 +
+        var(--border-width-1) * 2
+    );
     border-radius: var(--radius-full);
-    background-color: var(--color-bg-surface);
-    box-shadow: var(--shadow-xs);
     transition:
       height var(--duration-spring) var(--ease-spring),
       padding var(--duration-spring) var(--ease-spring);
   }
 
+  .expander::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border: var(--border-width-1) solid var(--color-border-default);
+    border-radius: var(--radius-full);
+    background-color: var(--color-bg-control);
+    box-shadow: var(--shadow-xs);
+    transform: scale(1);
+    transition:
+      transform var(--duration-spring) var(--ease-spring),
+      border-color var(--duration-control) var(--ease-standard),
+      box-shadow var(--duration-control) var(--ease-standard),
+      background-color var(--duration-control) var(--ease-standard);
+  }
+
   .expander__btn {
+    position: relative;
+    z-index: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: var(--icon-md);
+    width: var(--space-6);
     padding: 0;
-    height: var(--control-h-xs);
+    height: var(--control-h-sm);
     border: 0;
     border-radius: var(--radius-full);
-    background-color: var(--color-bg-control);
+    background-color: transparent;
     color: var(--color-fg-secondary);
     user-select: none;
     cursor: pointer;
     transition:
-      background-color var(--duration-spring) var(--ease-spring),
-      color var(--duration-spring) var(--ease-spring),
-      width var(--duration-spring) var(--ease-spring),
+      color var(--duration-control) var(--ease-standard),
       height var(--duration-spring) var(--ease-spring);
   }
 
+  .expander__btn::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: var(--radius-full);
+    background-color: var(--color-bg-accent-soft);
+    opacity: 0;
+    transform: scale(1);
+    transition:
+      opacity var(--duration-control) var(--ease-standard),
+      transform var(--duration-spring) var(--ease-spring),
+      background-color var(--duration-fast) var(--ease-out);
+  }
+
   .expander__btn:where(:not(:disabled, [aria-disabled="true"])):hover {
-    background-color: var(--color-bg-selected);
     color: var(--color-fg-accent);
   }
 
+  .expander__btn:where(:not(:disabled, [aria-disabled="true"])):hover::before {
+    opacity: 1;
+  }
+
   .expander__btn:where(:not(:disabled, [aria-disabled="true"])):active {
-    background-color: var(--color-bg-pressed);
     color: var(--color-fg-accent);
+  }
+
+  .expander__btn:where(:not(:disabled, [aria-disabled="true"])):active::before {
+    opacity: 1;
+    background-color: var(--color-bg-pressed);
   }
 
   .expander__btn:focus-visible {
@@ -903,6 +947,29 @@
     color: var(--color-fg-disabled);
     opacity: 1;
     cursor: default;
+  }
+
+  .expander__btn:is(:disabled, [aria-disabled="true"])::before {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .expander:is(:hover, :has(:focus-visible))::before {
+      transform: scale(1.06);
+      box-shadow: var(--shadow-md);
+    }
+
+    .expander__btn::before {
+      transform: scale(0.75);
+    }
+
+    .expander__btn:where(:not(:disabled, [aria-disabled="true"])):hover::before {
+      transform: scale(1);
+    }
+
+    .expander__btn:where(:not(:disabled, [aria-disabled="true"])):active::before {
+      transform: scale(0.92);
+    }
   }
 
   /* 原生 Popover 浮层菜单（Top Layer + 退场防误点） */

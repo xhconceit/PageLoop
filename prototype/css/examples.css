@@ -130,22 +130,12 @@
     color: var(--color-fg-secondary);
   }
 
-  .example-section .expander {
-    height: calc(var(--control-h-sm) * 2 + var(--radius-md));
-    width: var(--control-h-xs);
-    transition:
-      width var(--duration-spring) var(--ease-spring),
-      height var(--duration-spring) var(--ease-spring);
-  }
-
-  .example-section .expander:is([data-collapsed="left"], [data-collapsed="right"]) {
-    width: calc(var(--control-h-xs) + var(--radius-md));
-    height: calc(var(--space-16) + var(--space-3));
+  .example-section .expander[data-collapsed]:not([data-collapsed=""]) {
+    height: calc(var(--space-12) + var(--control-radio-inset) * 2 + var(--border-width-1) * 2);
   }
 
   .example-section .expander[data-collapsed]:not([data-collapsed=""]) .expander__btn {
-    width: 100%;
-    height: 100%;
+    height: var(--space-12);
   }
 
   .example-choice {

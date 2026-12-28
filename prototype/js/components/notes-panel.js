@@ -1,5 +1,6 @@
 import { drawClip } from "../pdf-page.js";
 import { sourceLabel } from "../practice-navigation.js";
+import { sameRange, uniqueRange } from "../reading-selection.js";
 import { getNoteDraftsForMaterial } from "../store.js";
 
 function element(tag, className, ...children) {
@@ -34,33 +35,193 @@ function imageNote(section, page, area, signal) {
   return preview;
 }
 
-function noteRow(material, note, handlers, signal) {
-  const page = sourceLabel(material, null, note.sectionIndex);
+function rangeOf(paragraphs, item) {
+  return item.range ?? uniqueRange(paragraphs, item.quote);
+}
+
+function sameQuoteTarget(paragraphs, a, b) {
+  if (a.sectionIndex !== b.sectionIndex) {
+    return false;
+  }
+  const ra = rangeOf(paragraphs, a);
+  const rb = rangeOf(paragraphs, b);
+  return ra && rb ? sameRange(ra, rb) : Boolean(a.quote) && a.quote === b.quote;
+}
+
+export function collectAnnotationEntries(material, inkPages = []) {
+  const entries = [];
+  const inkByPage = new Map(inkPages.map((page) => [page.sectionIndex, page]));
+  const usedInk = new Set();
+  const usedHighlights = new Set();
+  const highlights = material.highlights ?? [];
+  const notes = material.notes ?? [];
+
+  for (const note of notes) {
+    if (!note.area && !note.quote) {
+      const ink = inkByPage.get(note.sectionIndex);
+      if (ink) {
+        usedInk.add(note.sectionIndex);
+        entries.push({
+          kind: "ink",
+          sectionIndex: note.sectionIndex,
+          strokeCount: ink.strokeCount,
+          note,
+        });
+      } else {
+        entries.push({ kind: "page", sectionIndex: note.sectionIndex, note });
+      }
+      continue;
+    }
+    if (note.area) {
+      entries.push({ kind: "area", sectionIndex: note.sectionIndex, note });
+      continue;
+    }
+    const paragraphs = material.sections[note.sectionIndex]?.paragraphs ?? [];
+    const matched = highlights.filter((hl) => sameQuoteTarget(paragraphs, hl, note));
+    for (const hl of matched) {
+      usedHighlights.add(hl.id);
+    }
+    const kind = matched.some((hl) => hl.style === "highlight")
+      ? "highlight"
+      : matched.some((hl) => hl.style === "underline")
+        ? "underline"
+        : "quote";
+    entries.push({ kind, sectionIndex: note.sectionIndex, note });
+  }
+
+  for (const ink of inkPages) {
+    if (!usedInk.has(ink.sectionIndex)) {
+      entries.push({
+        kind: "ink",
+        sectionIndex: ink.sectionIndex,
+        strokeCount: ink.strokeCount,
+        note: null,
+      });
+    }
+  }
+
+  const seenRanges = [];
+  for (const hl of highlights) {
+    if (usedHighlights.has(hl.id)) {
+      continue;
+    }
+    const paragraphs = material.sections[hl.sectionIndex]?.paragraphs ?? [];
+    if (seenRanges.some((prev) => sameQuoteTarget(paragraphs, prev, hl))) {
+      continue;
+    }
+    seenRanges.push(hl);
+    entries.push({
+      kind: hl.style,
+      sectionIndex: hl.sectionIndex,
+      mark: hl,
+      note: null,
+    });
+  }
+
+  return entries;
+}
+
+const KIND_LABELS = {
+  ink: "手写批注",
+  area: "框选标注",
+  highlight: "高亮",
+  underline: "下划线",
+  quote: "原文标注",
+  page: "页面批注",
+};
+
+function noteRow(material, entry, handlers, signal) {
+  const { kind: entryKind, sectionIndex, strokeCount, note, mark } = entry;
+  const page = sourceLabel(material, null, sectionIndex);
   const actions = element("div", "note-row__actions");
-  const kind = element("span", "note-kind");
+  const kind = element("span", "note-kind", KIND_LABELS[entryKind]);
   const location = element("span", "note-location", page);
-  location.title = material.sections[note.sectionIndex].title;
+  location.title = material.sections[sectionIndex].title;
   const row = element("li", "note-row", element("div", "note-row__head", location, kind, actions));
-  if (note.strokeCount) {
-    kind.textContent = "手写批注";
-    actions.append(action("继续批注", () => handlers.editInk(note.sectionIndex)));
-    row.append(element("p", "t-caption", `${note.strokeCount} 笔 · 仅当前窗口`));
+
+  if (entryKind === "ink") {
+    const hasBody = Boolean(note?.content?.trim());
+    row.dataset.noteId = note?.id ?? `ink-${sectionIndex}`;
+    actions.append(
+      action("继续批注", () => handlers.editInk(sectionIndex)),
+      action(
+        hasBody ? "编辑笔记" : "写笔记",
+        (button) =>
+          handlers.edit(
+            material.id,
+            button,
+            note ?? { sectionIndex, quote: "", content: "" },
+          ),
+        true,
+      ),
+    );
+    row.append(element("p", "t-caption", `${strokeCount} 笔 · 仅当前窗口`));
+    if (hasBody) {
+      row.append(element("p", "note-row__content", note.content));
+    }
     return row;
   }
 
-  row.dataset.noteId = note.id;
-  kind.textContent = note.area ? "图片摘录" : note.quote ? "原文批注" : "文字笔记";
+  if (entryKind === "area") {
+    const hasBody = Boolean(note.content?.trim());
+    row.dataset.noteId = note.id;
+    actions.append(
+      action("跳到原文", () => handlers.read(material, note)),
+      action(
+        hasBody ? "编辑笔记" : "写笔记",
+        (button) => handlers.edit(material.id, button, note),
+        true,
+      ),
+    );
+    if (!hasBody) {
+      actions.append(action("删除", () => handlers.removeNote(material.id, note.id)));
+    }
+    row.append(imageNote(material.sections[sectionIndex], page, note.area, signal));
+    if (hasBody) {
+      row.append(element("p", "note-row__content", note.content));
+    }
+    return row;
+  }
+
+  if (entryKind === "page") {
+    row.dataset.noteId = note.id;
+    actions.append(
+      action("跳到原文", () => handlers.read(material, note)),
+      action("编辑笔记", (button) => handlers.edit(material.id, button, note), true),
+    );
+    if (note.content) {
+      row.append(element("p", "note-row__content", note.content));
+    }
+    return row;
+  }
+
+  const target = note ?? mark;
+  const quote = target.quote ?? "";
+  const hasBody = Boolean(note?.content && note.content !== note.quote);
+  row.dataset.noteId = target.id;
   actions.append(
-    action("跳到原文", () => handlers.read(material, note)),
-    action("编辑", (button) => handlers.edit(material.id, button, note), true),
+    action("跳到原文", () => handlers.read(material, target)),
+    action(
+      hasBody ? "编辑笔记" : "写笔记",
+      (button) =>
+        handlers.edit(material.id, button, {
+          ...(note ?? {
+            sectionIndex: mark.sectionIndex,
+            quote: mark.quote,
+            range: mark.range,
+          }),
+          content: hasBody ? note.content : "",
+        }),
+      true,
+    ),
   );
-  if (note.area) {
-    row.append(imageNote(material.sections[note.sectionIndex], page, note.area, signal));
+  if (!note && mark) {
+    actions.append(action("移除", () => handlers.removeMark(material.id, mark.id)));
   }
-  if (note.quote) {
-    row.append(element("blockquote", "note-row__quote", note.quote));
+  if (quote) {
+    row.append(element("blockquote", "note-row__quote", quote));
   }
-  if (note.content && note.content !== note.quote) {
+  if (hasBody) {
     row.append(element("p", "note-row__content", note.content));
   }
   return row;
@@ -135,7 +296,7 @@ export function createNotesPanel(handlers) {
       ...notes.map((note) => noteRow(material, note, handlers, previews.signal)),
     );
     empty.hidden = Boolean(notes.length || unfinished.length);
-    empty.textContent = all ? "这本书还没有笔记" : `本${unit}还没有笔记`;
+    empty.textContent = all ? "这本书还没有标注或笔记" : `本${unit}还没有标注或笔记`;
     scroll.scrollTop = 0;
   }
 
@@ -163,10 +324,10 @@ export function createNotesPanel(handlers) {
     open(current, inkPages, position) {
       material = current;
       unit = material.format === "PDF" ? "页" : "节";
-      entries = [...material.notes, ...inkPages];
+      entries = collectAnnotationEntries(material, inkPages);
       pending = getNoteDraftsForMaterial(material.id);
-      local.update(`本${unit}笔记`, entries.filter(onPage).length);
-      book.update("全书笔记", entries.length);
+      local.update(`本${unit}`, entries.filter(onPage).length);
+      book.update("全书", entries.length);
       // 根据全书数量预留空间，切换范围时保持两排按钮的位置。
       scroll.dataset.count = String(entries.length + pending.length);
       display(position?.all ?? false);

@@ -21,6 +21,8 @@ import {
   touchMaterial,
 } from "../store.js";
 
+import { collectAnnotationEntries } from "./notes-panel.js";
+
 const COVER_ASSETS = [
   { src: "./assets/media/cover-waves.svg", tone: "dark" },
   { src: "./assets/media/cover-stripes.svg", tone: "dark" },
@@ -311,7 +313,7 @@ function createHeroStats(material, summary, multiple) {
       "",
       statDot(showMastered ? "" : "hero-card__dot--wide"),
       "笔记 ",
-      material.notes.length,
+      collectAnnotationEntries(material).length,
       " 条",
     ),
   );

@@ -197,9 +197,10 @@ function areaActions(onAction) {
   const actions = group("框选操作", "pdf-area-actions");
   actions.hidden = true;
   actions.append(
+    actionButton("note", "写笔记", "message-square"),
     actionButton("copy", "复制图片", "copy"),
     actionButton("clear", "取消选区", "close"),
-    actionButton("save", "保存到笔记", "check"),
+    actionButton("save", "保存标注", "check"),
   );
   for (const item of actions.children) {
     item.addEventListener("click", () => onAction(item.dataset.action));
@@ -248,10 +249,13 @@ function otherTools(trigger, select, history, onAction) {
   for (const [key, label, icon] of [
     ["copy", "复制图片", "copy"],
     ["recognize", "识别文字", "scan-text"],
-    ["note", "添加想法", "message-square"],
   ]) {
     choose(actionButton(key, label, icon, true), () => onAction(key));
   }
+  const pageNote = button("本页笔记", "message-square", true);
+  pageNote.dataset.pageAction = "page-note";
+  pageNote.setAttribute("aria-haspopup", "dialog");
+  choose(pageNote, () => onAction("page-note"));
   choose(button("批注帮助", "circle-question", true), () => {
     help.showPopover({ source: trigger });
     help.focus({ preventScroll: true });
@@ -272,6 +276,10 @@ export function inkToolbar(brush, select, history, { onDone, onAction }) {
   const undo = button("撤销", "undo-2");
   const redo = button("重做", "redo-2");
   redo.classList.add("pdf-ink-redo");
+  const pageNoteBtn = button("本页笔记", "message-square");
+  pageNoteBtn.dataset.pageAction = "page-note";
+  pageNoteBtn.setAttribute("aria-haspopup", "dialog");
+  pageNoteBtn.addEventListener("click", () => onAction("page-note"));
   const more = button("更多", "ellipsis");
   more.classList.add("pdf-ink-more-btn");
   const options = otherTools(more, select, history, onAction);
@@ -317,7 +325,7 @@ export function inkToolbar(brush, select, history, { onDone, onAction }) {
       brush.alpha = value;
     }),
   );
-  controls.append(undo, redo, more);
+  controls.append(undo, redo, pageNoteBtn, more);
   const floating = document.createElement("div");
   floating.className = "pdf-ink-float";
   const actions = areaActions(onAction);

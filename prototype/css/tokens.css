@@ -27,7 +27,7 @@
     --color-bg-elevated: var(--neutral-0);
     --color-bg-subtle: var(--neutral-150);
     --color-bg-stage: var(--neutral-200);
-    --color-bg-pdf-stage: var(--neutral-150);
+    --color-bg-pdf-stage: var(--neutral-0);
     --color-border-paper: color-mix(in oklab, var(--neutral-900) var(--opacity-10), transparent);
     --color-bg-hud: color-mix(
       in oklab,
@@ -87,11 +87,6 @@
     --color-bg-pager: color-mix(
       in oklab,
       var(--color-border-default) var(--opacity-65),
-      transparent
-    );
-    --color-bg-study-rail: color-mix(
-      in oklab,
-      var(--color-bg-surface) var(--opacity-65),
       transparent
     );
     --color-border-choice: color-mix(
@@ -403,11 +398,6 @@
 
     /* 动效时长（ms）与缓动（1:1 继承源项目主题曲线） */
     --duration-fast: 120ms;
-    --duration-page-turn: 160ms;
-    --duration-page-swipe-min: 150ms;
-    --duration-page-swipe-max: 270ms;
-    --duration-page-return-min: 145ms;
-    --duration-page-return-max: 260ms;
     --duration-control: 170ms;
     --duration-layout: 210ms;
     --duration-spring: 420ms;
@@ -459,7 +449,7 @@
     --color-bg-elevated: var(--neutral-800);
     --color-bg-subtle: var(--neutral-800);
     --color-bg-stage: var(--neutral-950);
-    --color-bg-pdf-stage: var(--neutral-950);
+    --color-bg-pdf-stage: var(--neutral-900);
     --color-border-paper: color-mix(in oklab, var(--neutral-0) var(--opacity-10), transparent);
     --color-bg-hud: color-mix(
       in oklab,
@@ -515,11 +505,6 @@
     --color-bg-pager: color-mix(
       in oklab,
       var(--color-border-default) var(--opacity-65),
-      transparent
-    );
-    --color-bg-study-rail: color-mix(
-      in oklab,
-      var(--color-bg-surface) var(--opacity-65),
       transparent
     );
     --color-border-choice: color-mix(
@@ -683,11 +668,6 @@
   @media (prefers-reduced-motion: reduce) {
     :root {
       --duration-fast: 0ms;
-      --duration-page-turn: 0ms;
-      --duration-page-swipe-min: 0ms;
-      --duration-page-swipe-max: 0ms;
-      --duration-page-return-min: 0ms;
-      --duration-page-return-max: 0ms;
       --duration-control: 0ms;
       --duration-layout: 0ms;
       --duration-spring: 0ms;

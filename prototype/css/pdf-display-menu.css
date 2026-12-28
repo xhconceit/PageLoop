@@ -1,22 +1,16 @@
 @layer typography {
-  .pdf-display-toggle,
   .pdf-reading-mode .demo-segment__btn {
     font-size: var(--text-sm);
   }
 
   .pdf-setting .popover-label,
-  .pdf-setting .demo-segment__btn,
-  .pdf-zoom-control {
+  .pdf-setting .demo-segment__btn {
     font-size: var(--text-xs);
   }
 
   .pdf-setting .popover-label,
   .popover-panel--pdf-display .demo-segment .demo-segment__btn {
     font-weight: var(--weight-medium);
-  }
-
-  .pdf-zoom-control {
-    font-variant-numeric: var(--font-numeric);
   }
 }
 
@@ -51,21 +45,8 @@
     inset-block-start: calc(var(--_screen-top) + var(--space-2));
   }
 
-  .pdf-display-toggle > .icon {
-    color: var(--color-fg-secondary);
-  }
-
   .pdf-reading-mode [aria-pressed="true"] > .icon {
     color: var(--color-fg-accent);
-  }
-
-  :is(.pdf-display-anchor-btn, .reading-note-trigger) > .icon:last-child {
-    transition: rotate var(--duration-control) var(--ease-out);
-  }
-
-  .pdf-display-anchor-btn:has(+ :popover-open) > .icon:last-child,
-  .reading-pane:has(.popover-panel--notes:popover-open) .reading-note-trigger > .icon:last-child {
-    rotate: 180deg;
   }
 
   .pdf-reading-mode .demo-segment {
@@ -115,10 +96,6 @@
 
   .pdf-paper-tools {
     display: flow-root;
-  }
-
-  .pdf-paper-tools,
-  .pdf-zoom-control {
     overflow: clip;
     transition:
       height var(--duration-layout) var(--ease-standard),
@@ -126,8 +103,7 @@
       visibility 0ms;
   }
 
-  .pdf-paper-tools[inert],
-  .pdf-zoom-control[inert] {
+  .pdf-paper-tools[inert] {
     height: 0;
     visibility: hidden;
     opacity: 0;
@@ -172,101 +148,10 @@
     box-shadow: var(--shadow-xs);
   }
 
-  .pdf-zoom-control {
-    grid-column: 2;
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding-inline: var(--space-2);
-    min-width: 0;
-    height: var(--control-h-md);
-    user-select: none;
-  }
-
-  .pdf-zoom-control input {
-    flex: 1;
-    min-width: 0;
-    height: var(--space-6);
-    border-radius: var(--radius-sm);
-    accent-color: var(--color-fg-accent);
-    cursor: pointer;
-  }
-
-  .pdf-zoom-control output {
-    min-width: var(--space-10);
-    text-align: end;
-  }
-
   .pdf-motion-hint {
     grid-column: 1 / -1;
     padding: var(--space-1);
     color: var(--color-fg-secondary);
-  }
-
-  .pdf-display-toggles {
-    margin-block-start: var(--control-padding-xs);
-    padding-block-start: var(--control-gap);
-    border-block-start: var(--border-width-1) solid var(--color-border-default);
-  }
-
-  .pdf-display-toggle {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding-inline: var(--space-1);
-    min-height: var(--control-rail);
-    cursor: pointer;
-    user-select: none;
-  }
-
-  .pdf-display-toggle input {
-    margin-inline-start: auto;
-    cursor: pointer;
-    accent-color: var(--color-bg-strong);
-  }
-
-  @media (forced-colors: none) {
-    .pdf-display-toggle input {
-      appearance: none;
-      width: var(--control-h-md);
-      height: var(--space-5);
-      border-radius: var(--radius-full);
-      padding: var(--control-tool-gap);
-      background-color: var(--color-border-choice);
-      transition: background-color var(--duration-control) var(--ease-out);
-    }
-
-    .pdf-display-toggle input::before {
-      content: "";
-      display: block;
-      height: 100%;
-      aspect-ratio: 1;
-      border-radius: inherit;
-      background-color: var(--color-fg-on-strong);
-      box-shadow: var(--shadow-xs);
-      transition: translate var(--duration-control) var(--ease-layout);
-    }
-
-    .pdf-display-toggle:hover input {
-      background-color: var(--color-fg-secondary);
-    }
-
-    .pdf-display-toggle input:checked {
-      background-color: var(--color-bg-strong);
-    }
-
-    .pdf-display-toggle:hover input:checked {
-      background-color: var(--color-bg-strong-hover);
-    }
-
-    .pdf-display-toggle input:checked::before {
-      translate: calc(var(--control-h-md) - var(--space-5)) 0;
-    }
-  }
-
-  .popover-panel--pdf-display input:focus-visible {
-    outline: var(--focus-ring-width) solid var(--color-border-focus);
-    outline-offset: var(--focus-ring-offset);
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -276,15 +161,8 @@
   }
 
   @media (pointer: coarse) {
-    .popover-panel--pdf-display .demo-segment .demo-segment__btn,
-    .pdf-display-toggle {
+    .popover-panel--pdf-display .demo-segment .demo-segment__btn {
       min-height: var(--control-practice);
-    }
-  }
-
-  @container (width < 480px) {
-    :is(.pdf-display-anchor-btn, .reading-note-trigger) > .icon:last-child {
-      display: none;
     }
   }
 }

@@ -1,6 +1,6 @@
 @layer typography {
   .pdf-ink-toolbar .btn {
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     line-height: var(--leading-snug);
     font-weight: var(--weight-medium);
   }
@@ -28,11 +28,11 @@
     display: contents;
   }
 
-  /* 单行浮栏与原版阅读共用页底留白。 */
+  /* 单行浮栏与原版阅读底栏保持相同的 42px 轻盈体量。 */
   .pdf-ink-float {
-    --_cell: var(--control-rail);
-    --_gap: var(--space-1);
-    --_inset: var(--control-gap);
+    --_cell: var(--control-h-circle);
+    --_gap: var(--control-tool-gap);
+    --_inset: var(--space-1);
     position: absolute;
     z-index: var(--z-floating);
     inset-inline-start: 50%;
@@ -45,9 +45,17 @@
     padding: var(--_inset);
     border: var(--border-width-1) solid var(--color-border-hud);
     border-radius: var(--radius-full);
-    background-color: var(--color-bg-elevated);
-    box-shadow: var(--shadow-md), var(--shadow-xs);
+    background-color: var(--color-bg-hud);
+    backdrop-filter: blur(var(--space-3));
+    box-shadow: var(--shadow-md);
     anchor-name: --ink-toolbar;
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .pdf-ink-float {
+      background-color: var(--color-bg-elevated);
+      backdrop-filter: none;
+    }
   }
 
   .pdf-ink-tools,
@@ -59,7 +67,7 @@
   }
 
   .pdf-ink-toolbar .btn {
-    min-height: var(--control-h-md);
+    min-height: var(--control-h-circle);
     padding-inline: 0;
     border: 0;
   }
@@ -71,7 +79,7 @@
   .pdf-ink-controls::before {
     content: "";
     width: var(--border-width-1);
-    height: var(--space-5);
+    height: var(--space-4);
     margin-inline: var(--_gap);
     background-color: var(--color-border-default);
   }
@@ -81,12 +89,12 @@
     position: relative;
     border-radius: var(--radius-full);
     width: var(--_cell);
-    height: var(--control-rail);
+    height: var(--control-h-circle);
   }
 
   .pdf-ink-float :where(.pdf-ink-tools, .pdf-ink-controls, .pdf-area-actions) .icon {
-    width: var(--icon-lg);
-    height: var(--icon-lg);
+    width: var(--icon-sm);
+    height: var(--icon-sm);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -114,24 +122,22 @@
     }
   }
 
-  .pdf-ink-float .icon > svg {
-    stroke-width: 1.8;
-  }
-
   .pdf-ink-float .btn:where([aria-pressed="true"]:not(:active)) {
     color: var(--color-fg-accent);
     background-color: var(--color-bg-selected);
   }
 
   .pdf-ink-float .pdf-ink-confirm {
-    width: var(--space-16);
+    width: auto;
+    min-width: var(--space-12);
+    padding-inline: var(--space-3);
     margin-inline-start: var(--_gap);
   }
 
   .pdf-ink-float .pdf-ink-confirm .icon {
     display: none;
-    width: var(--icon-lg);
-    height: var(--icon-lg);
+    width: var(--icon-sm);
+    height: var(--icon-sm);
   }
 
   .pdf-ink-confirm .icon > svg {
@@ -146,31 +152,38 @@
   }
 
   .pdf-ink-float[data-cropped] .pdf-ink-done,
+  .pdf-ink-float[data-cropped] [data-page-action],
   .pdf-ink-float:not([data-cropped]) #pdf-ink-more [data-action],
   .pdf-ink-options .popover-label {
     display: none;
   }
 
-  @container (width >= 580px) {
+  @container (width >= 440px) {
+    #pdf-ink-more [data-page-action] {
+      display: none;
+    }
+  }
+
+  @container (width >= 520px) {
     #pdf-ink-more :is(.pdf-ink-redo, [data-action="copy"]) {
       display: none;
     }
   }
 
-  @container (width < 580px) {
-    .pdf-ink-float {
-      --_gap: var(--control-tool-gap);
-    }
-
+  @container (width < 520px) {
     .pdf-ink-controls .pdf-ink-redo,
     .pdf-area-actions [data-action="copy"] {
       display: none;
     }
   }
 
-  @container (width < 500px) {
+  @container (width < 440px) {
+    .pdf-ink-controls [data-page-action] {
+      display: none;
+    }
+
     .pdf-ink-float {
-      --_cell: min(var(--control-rail), (100cqw - var(--space-10)) / 11);
+      --_cell: min(var(--control-h-circle), (100cqw - var(--space-10)) / 12);
       --_gap: 0px;
       --_inset: var(--space-1);
     }
@@ -182,7 +195,9 @@
     .pdf-ink-float .pdf-ink-confirm {
       width: var(--_cell);
       height: var(--_cell);
+      min-width: 0;
       min-height: 0;
+      padding-inline: 0;
     }
 
     .pdf-ink-float .pdf-ink-confirm .icon {
@@ -194,15 +209,15 @@
     }
   }
 
-  @container (width >= 380px) {
+  @container (width >= 360px) {
     #pdf-ink-more [data-tool="marker"] {
       display: none;
     }
   }
 
-  @container (width < 380px) {
+  @container (width < 360px) {
     .pdf-ink-float {
-      --_cell: calc((100cqw - var(--space-10)) / 10);
+      --_cell: calc((100cqw - var(--space-10)) / 11);
     }
 
     .pdf-ink-tools [data-tool="marker"] {
@@ -215,8 +230,8 @@
     }
 
     .pdf-ink-float :where(.pdf-ink-tools, .pdf-ink-controls, .pdf-area-actions) .icon {
-      width: var(--icon-md);
-      height: var(--icon-md);
+      width: var(--icon-xs);
+      height: var(--icon-xs);
     }
   }
 
@@ -297,9 +312,9 @@
   }
 
   .pdf-ink-style .pdf-ink-dot {
-    width: var(--icon-xs);
-    outline: var(--border-width-2) solid var(--_ink);
-    outline-offset: var(--border-width-2);
+    width: var(--control-padding-xs);
+    outline: var(--border-width-1) solid var(--_ink);
+    outline-offset: var(--control-tool-gap);
   }
 
   .pdf-ink-colors .pdf-ink-dot {

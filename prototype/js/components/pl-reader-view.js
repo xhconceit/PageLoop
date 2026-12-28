@@ -5,7 +5,7 @@ import { createAreaSelection } from "../pdf-area-selection.js";
 import { copyClip } from "../pdf-clip.js";
 import { createPdfDisplayMenu, FONT_OPTIONS } from "../pdf-display-menu.js";
 import { createPdfInk } from "../pdf-ink.js";
-import { createClipArea, createPdfPage } from "../pdf-page.js";
+import { createClipArea, createPdfPage, preloadPdfPage } from "../pdf-page.js";
 import {
   createPagerReadout,
   createPracticeNavigation,
@@ -30,9 +30,11 @@ import { bindPager, bindPageTurns } from "../reading-turns.js";
 import { navigateTo, setRouteLink } from "../router.js";
 import {
   addAnnotation,
+  deleteNote,
   getMaterialById,
   getPracticeSummary,
   getState,
+  removeHighlight,
   setPdfDisplay,
   setPracticePosition,
   setReadingFontSize,
@@ -94,7 +96,6 @@ class PlReaderView extends HTMLElement {
   #selHlBtn = null;
   #selUlBtn = null;
   #selStrikeBtn = null;
-  #selExcerptBtn = null;
   #selNoteBtn = null;
   #noteMenu = null;
   #pagerNav = null;
@@ -120,7 +121,6 @@ class PlReaderView extends HTMLElement {
   #practiceFooterNav = null;
   #practiceFooterPrev = null;
   #practiceFooterNext = null;
-  #railPracticeBtn = null;
   #mobPracticeBtn = null;
   #drawerDialog = null;
   #drawerSlot = null;
@@ -145,7 +145,9 @@ class PlReaderView extends HTMLElement {
   #groups = null;
   #groupedQuestions = null;
   #independent = null;
-  #pageBuffer = null;
+  #readingViewport = null;
+  #prevBuffer = null;
+  #nextBuffer = null;
   #turns = null;
   #stopPrevious = null;
   #stopNext = null;
@@ -168,7 +170,15 @@ class PlReaderView extends HTMLElement {
     this.#ink = createPdfInk({
       onDone: () => this.#toggleInk(false),
       onTool: (tool) => this.#useTool(tool),
-      onAction: (action) => (action === "clear" ? this.#clearArea() : this.#captureArea(action)),
+      onAction: (action) => {
+        if (action === "clear") {
+          this.#clearArea();
+        } else if (action === "page-note") {
+          this.#openPageInkNote();
+        } else {
+          this.#captureArea(action);
+        }
+      },
     });
     this.#ink.toolbar.hidden = true;
     this.#ink.setVisible(this.#inkVisible);
@@ -184,6 +194,7 @@ class PlReaderView extends HTMLElement {
         this.#drawerDialog.requestClose();
       }
       this.#position.align();
+      this.#turns?.realign();
       if (this.#selectedRange) {
         this.#positionSelectionBar();
       }
@@ -488,11 +499,16 @@ class PlReaderView extends HTMLElement {
     this.#readingScroll.tabIndex = 0;
     const viewport = document.createElement("div");
     viewport.className = "reading-viewport";
-    this.#pageBuffer = document.createElement("div");
-    this.#pageBuffer.className = "page-buffer";
-    this.#pageBuffer.hidden = true;
-    this.#pageBuffer.inert = true;
-    viewport.append(this.#readingScroll, this.#pageBuffer);
+    this.#readingViewport = viewport;
+    this.#prevBuffer = document.createElement("div");
+    this.#prevBuffer.className = "page-buffer page-buffer--prev";
+    this.#prevBuffer.hidden = true;
+    this.#prevBuffer.inert = true;
+    this.#nextBuffer = document.createElement("div");
+    this.#nextBuffer.className = "page-buffer page-buffer--next";
+    this.#nextBuffer.hidden = true;
+    this.#nextBuffer.inert = true;
+    viewport.append(this.#prevBuffer, this.#readingScroll, this.#nextBuffer);
 
     this.#article = document.createElement("article");
     this.#article.dataset.role = "reading-article";
@@ -514,8 +530,7 @@ class PlReaderView extends HTMLElement {
     this.#selUlBtn = selectionAction("下划线");
     this.#selStrikeBtn = selectionAction("删除线");
     this.#selStrikeBtn.title = "删除线仅保留在当前窗口，刷新后清除";
-    this.#selExcerptBtn = selectionAction("摘录");
-    this.#selNoteBtn = selectionAction("记笔记");
+    this.#selNoteBtn = selectionAction("写笔记");
     this.#selNoteBtn.setAttribute("aria-haspopup", "dialog");
 
     this.#readingScroll.append(this.#article, this.#selBar);
@@ -526,14 +541,44 @@ class PlReaderView extends HTMLElement {
     const footerLeft = document.createElement("div");
     footerLeft.className = "reading-pane__footer-left";
     this.#noteMenu = createReadingNoteMenu({
-      choose: (action) => this.#chooseNoteTool(action),
+      annotate: () => this.#startInk(),
       read: (material, note) =>
         this.#locateQuoteInBook(material, note.sectionTitle, note.quote, null, note),
       editInk: (index) => this.#editInkPage(index),
+      removeNote: (materialId, noteId) => {
+        const deleted = deleteNote(materialId, noteId);
+        if (deleted) {
+          window.dispatchEvent(
+            new CustomEvent("pl:toast", {
+              detail: {
+                subject: deleted.area ? "框选标注" : "笔记",
+                message: "已删除",
+                tone: "neutral",
+              },
+            }),
+          );
+        }
+        return Boolean(deleted);
+      },
+      removeMark: (materialId, highlightId) => {
+        const removed = removeHighlight(materialId, highlightId);
+        if (removed) {
+          window.dispatchEvent(
+            new CustomEvent("pl:toast", {
+              detail: { subject: "高亮标注", message: "已移除", tone: "neutral" },
+            }),
+          );
+        }
+        return removed;
+      },
       getMaterial: () => getMaterialById(this.#materialId),
       getInkPages: () => this.#ink.notedPages(getState().generation, this.#materialId),
     });
-    footerLeft.append(this.#noteMenu.button);
+    footerLeft.append(
+      this.#noteMenu.button,
+      this.#noteMenu.annotateButton,
+      this.#displayMenu.inkButton,
+    );
 
     this.#pagerNav = document.createElement("nav");
     this.#pagerNav.className = "pager";
@@ -551,7 +596,11 @@ class PlReaderView extends HTMLElement {
     this.#hudTools = document.createElement("div");
     this.#hudTools.className = "reading-pane__hud-tools";
     this.#hudTools.hidden = true;
-    this.#hudTools.append(this.#displayMenu.button, this.#displayMenu.popover);
+    this.#hudTools.append(
+      this.#displayMenu.nightButton,
+      this.#displayMenu.button,
+      this.#displayMenu.popover,
+    );
 
     this.#footerRightSlot = document.createElement("div");
     this.#footerRightSlot.className = "reading-pane__footer-right";
@@ -570,16 +619,20 @@ class PlReaderView extends HTMLElement {
     this.#expLeftBtn = document.createElement("button");
     this.#expLeftBtn.type = "button";
     this.#expLeftBtn.className = "expander__btn";
+    this.#expLeftBtn.dataset.dir = "left";
+    this.#expLeftBtn.title = "收起教材栏";
     this.#expLeftBtn.setAttribute("aria-label", "向左收起教材栏");
     this.#expLeftBtn.setAttribute("aria-controls", "reading-pane");
-    this.#expLeftBtn.append(createIcon("chevron-left", { size: "xs" }));
+    this.#expLeftBtn.append(createIcon("chevron-left", { size: "sm" }));
 
     this.#expRightBtn = document.createElement("button");
     this.#expRightBtn.type = "button";
     this.#expRightBtn.className = "expander__btn";
+    this.#expRightBtn.dataset.dir = "right";
+    this.#expRightBtn.title = "收起练习栏";
     this.#expRightBtn.setAttribute("aria-label", "向右收起练习栏");
     this.#expRightBtn.setAttribute("aria-controls", "study-pane");
-    this.#expRightBtn.append(createIcon("chevron-right", { size: "xs" }));
+    this.#expRightBtn.append(createIcon("chevron-right", { size: "sm" }));
 
     this.#expRestoreBtn = document.createElement("button");
     this.#expRestoreBtn.type = "button";
@@ -654,22 +707,7 @@ class PlReaderView extends HTMLElement {
       this.#practiceFooter,
     );
 
-    // === 持久右侧竖排工具栏 ===
-    const rail = document.createElement("nav");
-    rail.className = "study-rail";
-    rail.setAttribute("aria-label", "学习工具");
-
-    this.#railPracticeBtn = document.createElement("button");
-    this.#railPracticeBtn.type = "button";
-    this.#railPracticeBtn.className = "study-rail__btn";
-    this.#railPracticeBtn.setAttribute("aria-controls", "study-pane");
-    this.#railPracticeBtn.append(createIcon("square-check", { size: "sm" }), "练习");
-
-    const railTrack = document.createElement("div");
-    railTrack.className = "study-rail__track";
-    railTrack.append(this.#railPracticeBtn);
-    rail.append(railTrack);
-    this.#workspace.append(this.#readingPane, expSlot, rail, this.#studyPane);
+    this.#workspace.append(this.#readingPane, expSlot, this.#studyPane);
     shell.append(this.#workspace);
 
     // === 持久窄屏底栏 ===
@@ -716,28 +754,35 @@ class PlReaderView extends HTMLElement {
   }
 
   #bindEvents(signal) {
-    this.#bindMenu(this.#noteMenu.popover, ".reading-note-tools button:not([hidden])", signal);
-    this.#displayMenu.popover.addEventListener(
-      "beforetoggle",
-      (event) => {
-        if (event.newState === "open") {
-          this.#clearSelection(true);
-        }
-      },
-      { signal },
-    );
+    for (const popover of [this.#noteMenu.popover, this.#displayMenu.popover]) {
+      popover.addEventListener(
+        "beforetoggle",
+        (event) => {
+          if (event.newState === "open") {
+            this.#clearSelection(true);
+          }
+        },
+        { signal },
+      );
+    }
     this.#bindMenu(this.#sizePopover, ".demo-segment__btn", signal);
     this.#turns = bindPageTurns(
+      this.#readingViewport,
       this.#readingScroll,
-      this.#pageBuffer,
+      this.#prevBuffer,
+      this.#nextBuffer,
       {
         page: () => {
           const mat = getMaterialById(this.#materialId);
           const state = getState();
           return {
+            materialId: mat?.id,
             index: mat?.selectedSectionIndex ?? 0,
             total: mat?.sections.length ?? 0,
             effect: mat?.format === "PDF" && state.pdfMode !== "text" ? state.pdfEffect : "none",
+            mode: state.pdfMode,
+            zoom: state.pdfZoom,
+            night: state.pdfNight,
           };
         },
         select: (step) => {
@@ -780,8 +825,40 @@ class PlReaderView extends HTMLElement {
     this.#selHlBtn.addEventListener("click", () => applyMark("highlight"), { signal });
     this.#selUlBtn.addEventListener("click", () => applyMark("underline"), { signal });
     this.#selStrikeBtn.addEventListener("click", () => applyMark("strike"), { signal });
-    this.#selExcerptBtn.addEventListener("click", () => this.#textNote(true), { signal });
-    this.#selNoteBtn.addEventListener("click", () => this.#textNote(false), { signal });
+    this.#selNoteBtn.addEventListener("click", () => this.#textNote(), { signal });
+
+    this.#article.addEventListener(
+      "click",
+      (event) => {
+        if (this.#inkActive || window.getSelection()?.isCollapsed === false) {
+          return;
+        }
+        if (event.target.closest("button, a")) {
+          return;
+        }
+        const markEl = event.target.closest("[data-mark-id]");
+        if (!markEl) {
+          return;
+        }
+        const mat = getMaterialById(this.#materialId);
+        const mark = mat?.highlights.find((item) => item.id === markEl.dataset.markId);
+        if (!mark) {
+          return;
+        }
+        const paragraphs = mat.sections[mark.sectionIndex].paragraphs;
+        const markRange = mark.range ?? uniqueRange(paragraphs, mark.quote);
+        const range = findExcerpt(this.#article, markRange);
+        if (!range) {
+          return;
+        }
+        this.#selectedText = mark.quote;
+        this.#selectedRange = range;
+        this.#selectedAnchor = markRange;
+        this.#syncSelectionActions();
+        this.#positionSelectionBar();
+      },
+      { signal },
+    );
 
     this.#stopPrevious = bindPager(this.#pagerPrev, () => this.#turns.turn(-1), signal);
     this.#stopNext = bindPager(this.#pagerNext, () => this.#turns.turn(1), signal);
@@ -789,15 +866,6 @@ class PlReaderView extends HTMLElement {
     this.#expLeftBtn.addEventListener("click", () => this.#setCollapsed("left"), { signal });
     this.#expRightBtn.addEventListener("click", () => this.#setCollapsed("right"), { signal });
     this.#expRestoreBtn.addEventListener("click", () => this.#setCollapsed(null), { signal });
-
-    this.#railPracticeBtn.addEventListener(
-      "click",
-      () => {
-        this.#collapsed = this.#collapsed === "right" ? null : "right";
-        this.#syncLayoutControls();
-      },
-      { signal },
-    );
 
     // 窄屏练习抽屉
     this.#mobPracticeBtn.addEventListener("click", () => this.#openDrawer(), { signal });
@@ -962,34 +1030,15 @@ class PlReaderView extends HTMLElement {
 
   #editInkPage(index) {
     this.#chooseSection(index);
-    this.#chooseNoteTool("ink");
+    this.#startInk();
   }
 
-  #chooseNoteTool(action) {
-    const material = getMaterialById(this.#materialId);
-    if (!material) {
+  #startInk() {
+    if (!getMaterialById(this.#materialId)) {
       return;
     }
-    if (action === "ink") {
-      this.#displayMenu.showPaper();
-      this.#toggleInk(true);
-      return;
-    }
-    this.#turns.cancel();
-    this.#clearSelection(true);
-    const current = this.#sectionNote(material);
-    window.dispatchEvent(
-      new CustomEvent("pl:open-note-dialog", {
-        detail: {
-          materialId: material.id,
-          sectionIndex: material.selectedSectionIndex,
-          id: current?.id,
-          content: current?.content ?? "",
-          quote: "",
-          trigger: this.#noteMenu.button,
-        },
-      }),
-    );
+    this.#displayMenu.showPaper();
+    this.#toggleInk(true);
   }
 
   #announceTemporaryMarks() {
@@ -1025,10 +1074,13 @@ class PlReaderView extends HTMLElement {
     }
     this.#syncToolbar(mat, getState());
     this.#syncPdfAreaLayer(mat);
+    this.#turns.sync();
     if (focus) {
       const target = active
         ? this.#ink.toolbar.querySelector('[data-tool="pen"]')
-        : this.#noteMenu.button;
+        : this.#noteMenu.annotateButton.checkVisibility()
+          ? this.#noteMenu.annotateButton
+          : this.#noteMenu.button;
       target?.focus({ preventScroll: true });
     }
   }
@@ -1144,7 +1196,7 @@ class PlReaderView extends HTMLElement {
     }
   }
 
-  #textNote(excerpt) {
+  #textNote() {
     const mat = getMaterialById(this.#materialId);
     if (!mat || !this.#selectedText) {
       return;
@@ -1152,6 +1204,7 @@ class PlReaderView extends HTMLElement {
     const existing = this.#selectedNote(mat);
     const quote = this.#selectedText;
     const range = this.#selectedAnchor;
+    const hasBody = Boolean(existing?.content && existing.content !== existing.quote);
     this.#clearSelection(true);
     this.#readingScroll.focus({ preventScroll: true });
     window.dispatchEvent(
@@ -1162,8 +1215,7 @@ class PlReaderView extends HTMLElement {
           sectionIndex: mat.selectedSectionIndex,
           quote,
           range,
-          content: existing?.content ?? (excerpt ? quote : ""),
-          excerptAction: excerpt && !existing ? "save" : "note",
+          content: hasBody ? existing.content : "",
           trigger: this.#readingScroll,
         },
       }),
@@ -1205,9 +1257,9 @@ class PlReaderView extends HTMLElement {
     this.#selStrikeBtn.textContent = this.#strikeSelection(mat, this.#selectedAnchor).active
       ? "取消删除线"
       : "删除线";
-    const hasNote = Boolean(this.#selectedNote(mat));
-    this.#selExcerptBtn.hidden = hasNote;
-    this.#selNoteBtn.textContent = hasNote ? "编辑笔记" : "记笔记";
+    const existing = this.#selectedNote(mat);
+    const hasBody = Boolean(existing?.content && existing.content !== existing.quote);
+    this.#selNoteBtn.textContent = hasBody ? "编辑笔记" : "写笔记";
   }
 
   #positionSelectionBar() {
@@ -1422,6 +1474,8 @@ class PlReaderView extends HTMLElement {
     this.#expRestoreBtn.hidden = centered;
     if (!centered) {
       const isLeft = this.#collapsed === "left";
+      this.#expRestoreBtn.dataset.dir = isLeft ? "right" : "left";
+      this.#expRestoreBtn.title = isLeft ? "展开教材栏" : "展开练习栏";
       this.#expRestoreBtn.setAttribute("aria-label", isLeft ? "向右恢复双栏" : "向左恢复双栏");
       this.#expRestoreBtn.setAttribute("aria-controls", isLeft ? "reading-pane" : "study-pane");
       this.#expRestoreBtn.replaceChildren(
@@ -1429,10 +1483,6 @@ class PlReaderView extends HTMLElement {
       );
     }
 
-    const practice = this.#collapsed !== "right";
-    this.#railPracticeBtn.setAttribute("aria-pressed", String(practice));
-    this.#railPracticeBtn.setAttribute("aria-expanded", String(practice));
-    this.#railPracticeBtn.title = practice ? "收起练习" : "打开练习";
     this.#mobPracticeBtn.setAttribute("aria-expanded", String(this.#drawerDialog.open));
   }
 
@@ -1473,7 +1523,6 @@ class PlReaderView extends HTMLElement {
     this.#noteMenu.sync({
       pdf: isPdf,
       reflow: state.pdfMode === "text",
-      editing: Boolean(this.#sectionNote(material)),
       writing: this.#inkActive,
     });
     this.#areaMode.hidden = !this.#inkActive;
@@ -1486,6 +1535,7 @@ class PlReaderView extends HTMLElement {
     if (isPdf) {
       this.#displayMenu.sync(state);
     } else {
+      this.#displayMenu.inkButton.hidden = true;
       const active = FONT_OPTIONS.findIndex((option) => option.key === state.readingFontSize);
       this.#sizeSeg.style.setProperty("--_active", active);
       for (const [i, button] of [...this.#sizeSeg.children].entries()) {
@@ -1535,8 +1585,12 @@ class PlReaderView extends HTMLElement {
     if (mode !== "text") {
       this.#setPageScale(this.#article, state);
       this.#article.dataset.night = String(Boolean(state.pdfNight));
+      const index = material.selectedSectionIndex;
+      preloadPdfPage(material.sections[index - 1]);
+      preloadPdfPage(material.sections[index + 1]);
     }
     this.#syncPdfAreaLayer(material);
+    this.#turns.sync();
   }
 
   #prependPageTitle(section, paragraphs) {
@@ -1592,7 +1646,7 @@ class PlReaderView extends HTMLElement {
     if (isPaper) {
       frag.append(createPdfPage(section, paragraphs, pageMargin(material, index), index + 1));
     } else if (!paragraphs.length) {
-      frag.append(section.image ? createScannedText(section) : "本页没有可提取的文字。");
+      frag.append(createScannedText(section, () => this.#displayMenu.showPaper()));
     } else {
       frag.append(...paragraphs);
     }
@@ -1653,17 +1707,32 @@ class PlReaderView extends HTMLElement {
       if (note.sectionIndex !== material.selectedSectionIndex || !note.area) {
         continue;
       }
-      if (!saved.delete(note.id)) {
-        const box = document.createElement("span");
+      let box = saved.get(note.id);
+      if (!box) {
+        box = document.createElement("button");
+        box.type = "button";
         box.className = "pdf-area-saved";
         box.dataset.note = note.id;
-        box.setAttribute("aria-hidden", "true");
+        box.setAttribute("aria-haspopup", "dialog");
         box.style.setProperty("--_left", `${note.area.left / 100}%`);
         box.style.setProperty("--_top", `${note.area.top / 100}%`);
         box.style.setProperty("--_width", `${(note.area.right - note.area.left) / 100}%`);
         box.style.setProperty("--_height", `${(note.area.bottom - note.area.top) / 100}%`);
         this.#article.insertBefore(box, current);
+      } else {
+        saved.delete(note.id);
       }
+      const hasBody = Boolean(note.content?.trim());
+      const label = hasBody ? "查看或编辑框选标注笔记" : "框选标注，点击写笔记或删除";
+      box.title = label;
+      box.setAttribute("aria-label", label);
+      box.onclick = () => {
+        window.dispatchEvent(
+          new CustomEvent("pl:open-note-dialog", {
+            detail: { ...note, materialId: material.id, trigger: box },
+          }),
+        );
+      };
     }
     for (const box of saved.values()) {
       box.remove();
@@ -1728,6 +1797,29 @@ class PlReaderView extends HTMLElement {
     floating.style.setProperty("--_sel-y", `${y - pane.top}px`);
   }
 
+  #openPageInkNote() {
+    const material = getMaterialById(this.#materialId);
+    if (!material) {
+      return;
+    }
+    const sectionIndex = material.selectedSectionIndex;
+    const existing = material.notes.find(
+      (note) => note.sectionIndex === sectionIndex && !note.area && !note.quote,
+    );
+    window.dispatchEvent(
+      new CustomEvent("pl:open-note-dialog", {
+        detail: {
+          materialId: material.id,
+          sectionIndex,
+          id: existing?.id,
+          quote: "",
+          content: existing?.content ?? "",
+          trigger: this.#ink.toolbar.querySelector(".pdf-ink-more-btn") ?? this.#noteMenu.button,
+        },
+      }),
+    );
+  }
+
   #captureArea(excerptAction) {
     const material = getMaterialById(this.#materialId);
     if (!this.#areaValue || !material || !this.#inkActive) {
@@ -1739,7 +1831,7 @@ class PlReaderView extends HTMLElement {
       void copyClip(material.sections[sectionIndex], area, this.#abort.signal);
       return;
     }
-    this.#toggleInk(false);
+    this.#clearArea();
     window.dispatchEvent(
       new CustomEvent("pl:open-note-dialog", {
         detail: {
@@ -1747,15 +1839,11 @@ class PlReaderView extends HTMLElement {
           sectionIndex,
           area,
           excerptAction,
-          trigger: this.#noteMenu.button,
+          trigger:
+            this.#ink.toolbar.querySelector('[data-tool="select"]') ??
+            this.#noteMenu.annotateButton,
         },
       }),
-    );
-  }
-
-  #sectionNote(material) {
-    return material.notes.find(
-      (note) => note.sectionIndex === material.selectedSectionIndex && !note.area && !note.quote,
     );
   }
 

@@ -19,8 +19,11 @@ import { groupQuestions } from "../practice-navigation.js";
 import { readQuizText } from "../quiz.js";
 import { navigateTo } from "../router.js";
 import {
+  addAnnotation,
   checkRecoverySpace,
   commitWithMedia,
+  deleteNote,
+  getMaterialById,
   getState,
   importMaterial,
   isSessionOnly,
@@ -32,6 +35,7 @@ import {
   setNoteDraft,
   startBackupPrepare,
 } from "../store.js";
+import { markSelection, uniqueRange } from "../text-marks.js";
 import { createImportLibrary } from "./import-library.js";
 import { createBookDropzone, createFileRow, createQuizPicker } from "./import-picker.js";
 import { createQuizHelp } from "./quiz-help.js";
@@ -738,6 +742,7 @@ class PlNoteDialog extends HTMLElement {
   #textarea = null;
   #errorEl = null;
   #draftHint = null;
+  #deleteBtn = null;
   #saveBtn = null;
   #context = null;
   #quoteExpanded = true;
@@ -828,6 +833,30 @@ class PlNoteDialog extends HTMLElement {
       { signal },
     );
 
+    this.#deleteBtn.addEventListener(
+      "click",
+      () => {
+        if (!this.#context?.materialId || !this.#context?.id) {
+          return;
+        }
+        const isClip = Boolean(this.#context.area);
+        const deleted = deleteNote(this.#context.materialId, this.#context.id);
+        if (deleted) {
+          window.dispatchEvent(
+            new CustomEvent("pl:toast", {
+              detail: {
+                subject: isClip ? "框选标注" : "笔记",
+                message: "已删除",
+                tone: "neutral",
+              },
+            }),
+          );
+        }
+        this.#dialog.close();
+      },
+      { signal },
+    );
+
     this.#textarea.addEventListener(
       "input",
       () => {
@@ -892,18 +921,30 @@ class PlNoteDialog extends HTMLElement {
 
   #prepareEditor(detail, content) {
     const isClip = Boolean(detail.area);
+    const hasQuote = Boolean(detail.quote);
     this.#form.hidden = false;
-    this.#heading.textContent = detail.id ? "编辑笔记" : "添加笔记";
+    this.#heading.textContent = isClip
+      ? detail.id
+        ? "编辑笔记"
+        : "框选标注"
+      : !hasQuote
+        ? detail.id
+          ? "编辑页面笔记"
+          : "给本页批注写笔记"
+        : detail.id && content
+          ? "编辑笔记"
+          : "写笔记";
     this.#textarea.required = !isClip;
     this.#textarea.value = content;
     this.#textarea.setSelectionRange(0, 0);
     this.#textarea.removeAttribute("aria-describedby");
     this.#textarea.placeholder = isClip
-      ? "可直接保存图片，也可以补充笔记…"
+      ? "写下这条框选标注的想法或笔记（留空则仅保存标注）…"
       : "写下你的理解、易错点或补充推导…";
     this.#textarea.removeAttribute("aria-invalid");
     this.#errorEl.textContent = "";
-    this.#saveBtn.textContent = isClip ? "保存摘录" : "保存笔记";
+    this.#deleteBtn.hidden = !detail.id;
+    this.#deleteBtn.textContent = isClip ? "删除标注" : "删除笔记";
     this.#syncSaveState();
     this.#showExcerpt(detail, isClip);
   }
@@ -924,7 +965,7 @@ class PlNoteDialog extends HTMLElement {
     this.#clipAbort?.abort();
     if (isClip && section) {
       const recognize = detail.excerptAction === "recognize";
-      this.#heading.textContent = recognize ? "识别文字" : "图片摘录";
+      this.#heading.textContent = recognize ? "识别文字" : detail.id ? "编辑笔记" : "框选标注";
       this.#form.hidden = recognize;
       this.#clipAbort = new AbortController();
       showClipPreview({
@@ -936,7 +977,7 @@ class PlNoteDialog extends HTMLElement {
         pageNumber: (detail.sectionIndex ?? 0) + 1,
         onEdit: recognize
           ? () => {
-              this.#heading.textContent = "图片摘录";
+              this.#heading.textContent = detail.id ? "编辑笔记" : "框选标注";
               this.#form.hidden = false;
               this.#textarea.focus();
             }
@@ -948,14 +989,27 @@ class PlNoteDialog extends HTMLElement {
   async #saveNote(context, content) {
     const editing = Boolean(context.id);
     const route = location.hash;
+    const sectionIndex = context.sectionIndex ?? 0;
     const noteId = saveNote(context.materialId, {
       id: context.id,
-      sectionIndex: context.sectionIndex ?? 0,
+      sectionIndex,
       quote: context.quote || "",
       range: context.range,
       area: context.area || null,
       content,
     });
+    if (noteId && context.quote && !context.area) {
+      const material = getMaterialById(context.materialId);
+      const section = material?.sections[sectionIndex];
+      const range = context.range ?? (section ? uniqueRange(section.paragraphs, context.quote) : null);
+      if (material && range) {
+        const hasHighlight = markSelection(material, sectionIndex, "highlight", range).active;
+        const hasUnderline = markSelection(material, sectionIndex, "underline", range).active;
+        if (!hasHighlight && !hasUnderline) {
+          addAnnotation(context.materialId, sectionIndex, context.quote, "highlight", range);
+        }
+      }
+    }
     const temporary = isSessionOnly();
     if (
       !noteId ||
@@ -965,11 +1019,7 @@ class PlNoteDialog extends HTMLElement {
     ) {
       return;
     }
-    const subject = context.area
-      ? "图片摘录"
-      : context.excerptAction === "save"
-        ? "文字摘录"
-        : "笔记";
+    const subject = context.area ? (content.trim() ? "标注与笔记" : "框选标注") : "笔记";
     const result = temporary ? "已暂存" : editing ? "已更新" : "已保存";
     window.dispatchEvent(
       new CustomEvent("pl:toast", {
@@ -991,6 +1041,7 @@ class PlNoteDialog extends HTMLElement {
   #syncSaveState() {
     const isClip = Boolean(this.#context?.area);
     const hasVal = this.#textarea.value.trim().length > 0;
+    this.#saveBtn.textContent = isClip ? (hasVal ? "保存笔记" : "保存标注") : "保存笔记";
     this.#saveBtn.disabled = !(hasVal || isClip);
     this.#draftHint.textContent = getState().storageError
       ? "未能写入本机，请重试保存"
@@ -1082,6 +1133,11 @@ class PlNoteDialog extends HTMLElement {
     footer.className = "dialog__footer";
     const draftHint = document.createElement("span");
     draftHint.className = "import-footer-status";
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "btn btn--danger btn--sm";
+    deleteBtn.textContent = "删除笔记";
+    deleteBtn.hidden = true;
     const cancelBtn = document.createElement("button");
     cancelBtn.type = "button";
     cancelBtn.className = "btn btn--secondary";
@@ -1096,7 +1152,7 @@ class PlNoteDialog extends HTMLElement {
     const actions = document.createElement("div");
     actions.className = "note-actions";
     actions.append(cancelBtn, saveBtn);
-    footer.append(draftHint, actions);
+    footer.append(deleteBtn, draftHint, actions);
     form.append(footer);
     dialog.append(header, quoteBox, clipSummary, form);
     this.replaceChildren(dialog);
@@ -1112,6 +1168,7 @@ class PlNoteDialog extends HTMLElement {
     this.#textarea = textarea;
     this.#errorEl = errorEl;
     this.#draftHint = draftHint;
+    this.#deleteBtn = deleteBtn;
     this.#saveBtn = saveBtn;
   }
 }

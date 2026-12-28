@@ -17,7 +17,18 @@ function pictureButton(label, variant, action) {
 }
 
 // 每次尝试独立取消。切页、关窗或中止后，晚到的结果不能回写到下一条笔记。
-function recognitionAction({ button, status, read, apply, signal, empty, working }) {
+function recognitionAction({
+  button,
+  status,
+  read,
+  apply,
+  signal,
+  empty,
+  working,
+  cancelled,
+  failed,
+  onState,
+}) {
   let current;
   signal.addEventListener("abort", () => current?.abort(), { once: true });
   async function start() {
@@ -25,29 +36,34 @@ function recognitionAction({ button, status, read, apply, signal, empty, working
       current.abort();
       current = null;
       button.textContent = "重新识别";
-      status.textContent = "已取消识别。";
+      status.textContent = cancelled ?? "已取消识别。";
+      onState?.("cancelled");
       return;
     }
     const task = new AbortController();
     current = task;
     button.textContent = "取消识别";
     status.textContent = working ?? "正在本机识别文字…";
+    onState?.("working");
     try {
       const text = await read(task.signal);
       if (task.signal.aborted) {
         return;
       }
       if (text?.trim()) {
+        onState?.("done");
         apply(text);
         button.textContent = "识别文字";
       } else {
         status.textContent = empty;
         button.textContent = "重新识别";
+        onState?.("empty");
       }
     } catch {
       if (!task.signal.aborted) {
-        status.textContent = "文字识别失败，请重试或返回原图核对。";
+        status.textContent = failed ?? "文字识别失败，请重试或返回原图核对。";
         button.textContent = "重新识别";
+        onState?.("error");
       }
     } finally {
       if (current === task) {
@@ -262,42 +278,146 @@ export function appendIllustrations(frag, section, marks, digest) {
 }
 
 const recognized = new WeakMap();
+const SCANNED_OCR_STATES = {
+  working: {
+    icon: "loader",
+    iconSize: "lg",
+    iconClass: "scanned-ocr__spinner",
+    title: "正在本机识别本页文字…",
+    hint: "识别完全在本机完成，可随时取消或切回原版阅读。",
+    actionLabel: "取消识别",
+    showAction: true,
+  },
+  cancelled: {
+    icon: "scan-text",
+    iconSize: "md",
+    iconClass: "",
+    title: "已取消识别",
+    hint: "可随时重新识别本页文字，或切回原版页面查看。",
+    actionLabel: "重新识别",
+    showAction: true,
+  },
+  empty: {
+    icon: "scan-text",
+    iconSize: "md",
+    iconClass: "",
+    title: "本页未识别到文字",
+    hint: "扫描清晰度不足或页面以图表为主，可重试或切回原版查看。",
+    actionLabel: "重新识别",
+    showAction: true,
+  },
+  error: {
+    icon: "alert-circle",
+    iconSize: "md",
+    iconClass: "",
+    title: "本页文字识别失败",
+    hint: "请稍后重试，或切回原版页面核对内容。",
+    actionLabel: "重新识别",
+    showAction: true,
+  },
+  done: {
+    icon: "scan-text",
+    iconSize: "sm",
+    iconClass: "",
+    title: "本机识别结果仅供参考，可复制文字或记录笔记。",
+    hint: "",
+    actionLabel: "",
+    showAction: false,
+  },
+  unavailable: {
+    icon: "scan-text",
+    iconSize: "md",
+    iconClass: "",
+    title: "本页没有可提取的文字",
+    hint: "当前页面不包含可选文本层，可切回原版查看。",
+    actionLabel: "",
+    showAction: false,
+  },
+};
+
 class ScannedText extends HTMLElement {
   #pending;
   connectedCallback() {
     const section = this.section;
-    const status = document.createElement("p");
-    status.setAttribute("role", "status");
-    const button = pictureButton("取消识别", "secondary btn--sm");
     const panel = document.createElement("div");
-    panel.className = "illustration-ocr";
-    panel.append(status, button);
+    panel.className = "scanned-ocr";
+    const badge = document.createElement("span");
+    badge.className = "scanned-ocr__badge";
+    badge.setAttribute("aria-hidden", "true");
+    const copy = document.createElement("div");
+    copy.className = "scanned-ocr__copy";
+    const status = document.createElement("p");
+    status.className = "scanned-ocr__title";
+    status.setAttribute("role", "status");
+    const hint = document.createElement("p");
+    hint.className = "scanned-ocr__hint";
+    copy.append(status, hint);
+    const actions = document.createElement("div");
+    actions.className = "scanned-ocr__actions";
+    const button = pictureButton("取消识别", "secondary btn--sm btn--pill");
+    actions.append(button);
+    if (typeof this.onShowPaper === "function") {
+      const paperButton = pictureButton("查看原版", "tool btn--sm btn--pill", () =>
+        this.onShowPaper(),
+      );
+      actions.append(paperButton);
+    }
+    panel.append(badge, copy, actions);
     this.replaceChildren(panel);
+
+    const setState = (stateKey) => {
+      const config = SCANNED_OCR_STATES[stateKey];
+      panel.dataset.state = stateKey;
+      badge.replaceChildren(
+        createIcon(config.icon, { size: config.iconSize, className: config.iconClass }),
+      );
+      status.textContent = config.title;
+      hint.textContent = config.hint;
+      hint.hidden = !config.hint;
+      button.hidden = !config.showAction;
+      if (config.showAction) {
+        button.textContent = config.actionLabel;
+      }
+    };
+
+    const appendLines = (text) => {
+      for (const line of text.split(/\n+/)) {
+        const p = document.createElement("p");
+        p.className = "scanned-text";
+        p.textContent = line;
+        this.append(p);
+      }
+    };
+
+    if (!section.image) {
+      setState("unavailable");
+      return;
+    }
+
+    if (recognized.has(section)) {
+      setState("done");
+      appendLines(recognized.get(section));
+      return;
+    }
+
     this.#pending = new AbortController();
     const start = recognitionAction({
       button,
       status,
       signal: this.#pending.signal,
-      working: "正在本机识别本页文字…",
-      empty: "本页未识别到文字，可在工具栏切回原版查看图片。",
+      working: SCANNED_OCR_STATES.working.title,
+      cancelled: SCANNED_OCR_STATES.cancelled.title,
+      empty: SCANNED_OCR_STATES.empty.title,
+      failed: SCANNED_OCR_STATES.error.title,
+      onState: setState,
       async read(signal) {
-        if (recognized.has(section)) {
-          return recognized.get(section);
-        }
         const blob = await mediaBlob(section, section.image);
         signal.throwIfAborted();
         return recognizeBlob(blob, signal);
       },
       apply: (text) => {
         recognized.set(section, text);
-        button.hidden = true;
-        status.textContent = "本机识别结果仅供参考。可复制文字，也可在底栏「笔记」中记录想法。";
-        for (const line of text.split(/\n+/)) {
-          const p = document.createElement("p");
-          p.className = "scanned-text";
-          p.textContent = line;
-          this.append(p);
-        }
+        appendLines(text);
       },
     });
     void start();
@@ -308,9 +428,10 @@ class ScannedText extends HTMLElement {
 }
 customElements.define("pl-scanned-text", ScannedText);
 
-export function createScannedText(section) {
+export function createScannedText(section, onShowPaper) {
   const node = document.createElement("pl-scanned-text");
   node.section = section;
+  node.onShowPaper = onShowPaper;
   return node;
 }
 

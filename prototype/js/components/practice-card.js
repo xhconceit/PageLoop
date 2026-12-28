@@ -125,12 +125,11 @@ function addQuestionHeading({
     source.append(prefix);
   }
   source.append(sourceLabel(material, independent));
-  const type = element("span", "", TYPE_LABELS[question.type] || "练习题");
+  const type = element("span", "question-type-badge", TYPE_LABELS[question.type] || "练习题");
   if (isWritten) {
     type.append(comparisonLabel(comparing));
   }
-  metaBar.append(type, element("span", "", "·"), source);
-  metaBar.children[1].setAttribute("aria-hidden", "true");
+  metaBar.append(type, source);
 
   const rightWrap = document.createElement("div");
   rightWrap.className = "question-meta-bar__right";
