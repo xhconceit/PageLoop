@@ -34,7 +34,7 @@ export function practiceOptions(groups, bookUnit) {
     const full = pageTitle(title, index, bookUnit);
     const name = shared ? title.slice(parent.length + SEPARATOR.length) : full;
     const option = new Option(name, String(first));
-    option.label = index === null ? `题库 · ${title}` : full;
+    option.label = full;
     option.dataset.count = String(questions.length);
     section.append(option);
   });

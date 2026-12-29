@@ -51,8 +51,22 @@
     --amber-900: #3b372a;
 
     /* 书页批注 */
+    --blue-50: #edf4fc;
+    --blue-300: #8bb9f0;
     --blue-500: #3477cf;
+    --blue-700: #1f5aa6;
+    --blue-950: #17273c;
+
+    --indigo-50: #f1effc;
+    --indigo-300: #afa3f5;
+    --indigo-700: #5243aa;
+    --indigo-950: #24203b;
+
+    --teal-50: #e8f5f1;
+    --teal-300: #6fd1b4;
     --teal-500: #189572;
+    --teal-700: #126b53;
+    --teal-950: #152d27;
 
     /* 透明度档位 */
     --opacity-6: 6%;

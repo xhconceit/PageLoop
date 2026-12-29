@@ -35,6 +35,26 @@ export function displayTypeLabel(question) {
   return TYPE_LABELS[question.type] || "练习题";
 }
 
+function badgeTypeKey(question) {
+  const label = displayTypeLabel(question);
+  if (label.includes("判断")) {
+    return "true_false";
+  }
+  if (label.includes("论述") || label.includes("分析") || label.includes("案例")) {
+    return "essay";
+  }
+  if (label.includes("填空")) {
+    return "fill_blank";
+  }
+  if (label.includes("多选")) {
+    return "multiple_choice";
+  }
+  if (label.includes("单选")) {
+    return "single_choice";
+  }
+  return question.type || "short_answer";
+}
+
 // 题卡和错题回看已显示题型徽章。题号一致且徽章已能体现该题型时，省略重复的【#题号 题型】前缀。
 export function displayPrompt(question) {
   const header = promptHeader(question);
@@ -132,6 +152,7 @@ function addQuestionHeading(context) {
     context;
   const metaBar = element("div", "question-meta-bar");
   const type = element("span", "question-type-badge", displayTypeLabel(question));
+  type.dataset.questionType = badgeTypeKey(question);
   if (isWritten) {
     type.append(comparisonLabel(isSubmitted && record.result === "pending_eval"));
   }

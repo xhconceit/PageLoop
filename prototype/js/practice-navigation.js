@@ -39,9 +39,9 @@ export function createPagerReadout() {
   status.setAttribute("role", "status");
   status.setAttribute("aria-atomic", "true");
   element.append(status);
-  function update(index, count, prefix = "", suffix = "") {
-    const format = (value) => `${prefix}${value} / ${count}${suffix}`;
-    element.dataset.extent = format(count);
+  function update(index, count, prefix = "", suffix = "", extentCount = count) {
+    const format = (value, total = count) => `${prefix}${value} / ${total}${suffix}`;
+    element.dataset.extent = format(extentCount, extentCount);
     const text = format(index);
     if (status.textContent !== text) {
       status.textContent = text;
@@ -51,12 +51,26 @@ export function createPagerReadout() {
 }
 
 function createQuestionPicker(createIcon, jump) {
-  const readout = createPagerReadout();
   const trigger = document.createElement("button");
   trigger.type = "button";
   trigger.className = "btn btn--tool practice-jump";
+  const extent = document.createElement("span");
+  extent.className = "practice-jump__extent";
+  extent.setAttribute("aria-hidden", "true");
+  const extentText = document.createElement("span");
+  extentText.className = "pager__status";
+  extent.append(extentText, createIcon("chevron-down", { size: "xs" }));
+  const label = document.createElement("span");
+  label.className = "practice-jump__label";
+  const statusWrap = document.createElement("span");
+  statusWrap.className = "pager__status";
+  const statusText = document.createElement("span");
+  statusText.setAttribute("role", "status");
+  statusText.setAttribute("aria-atomic", "true");
+  statusWrap.append(statusText);
   const arrow = createIcon("chevron-down", { size: "xs" });
-  trigger.append(readout.element, arrow);
+  label.append(statusWrap, arrow);
+  trigger.append(extent, label);
   const panel = document.createElement("div");
   panel.className = "popover-panel popover-panel--toc practice-questions";
   panel.id = "practice-questions";
@@ -142,16 +156,22 @@ function createQuestionPicker(createIcon, jump) {
     }
   });
 
-  function update(questions, selected, unit, answers) {
+  function update(questions, selected, unit, answers, maxCount = questions.length) {
     if (panel.matches(":popover-open") && state.questions !== questions) {
       panel.hidePopover();
     }
     state = { questions, selected, unit, answers };
-    readout.update(selected + 1, questions.length, `本${unit} `);
+    const text = `本${unit} ${selected + 1} / ${questions.length}`;
+    if (statusText.textContent !== text) {
+      statusText.textContent = text;
+    }
+    const extentLabel = `本${unit} ${maxCount} / ${maxCount}`;
+    if (extentText.textContent !== extentLabel) {
+      extentText.textContent = extentLabel;
+    }
     trigger.disabled = questions.length < 2;
-    arrow.hidden = trigger.disabled;
     trigger.title = trigger.disabled ? "" : `跳转到本${unit}其他题目`;
-    trigger.setAttribute("aria-label", readout.status.textContent);
+    trigger.setAttribute("aria-label", text);
     title.textContent = `本${unit}选题`;
     panel.setAttribute("aria-label", title.textContent);
   }
@@ -223,8 +243,9 @@ export function createPracticeNavigation(createIcon, choose, move, jump) {
       return;
     }
     const count = active.questions.length;
+    const maxCount = Math.max(1, ...groups.map((group) => group.questions.length));
     pager.setAttribute("aria-label", `本${unit}题目`);
-    questions.update(active.questions, index, unit, material.answers);
+    questions.update(active.questions, index, unit, material.answers, maxCount);
     const focused = document.activeElement;
     previous.disabled = index <= 0;
     next.disabled = index >= count - 1;

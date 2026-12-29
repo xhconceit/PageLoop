@@ -27,14 +27,20 @@ import {
   uniqueRange,
 } from "../reading-selection.js";
 import { bindPager, bindPageTurns } from "../reading-turns.js";
+import { parseQuizJson, readQuizText } from "../quiz.js";
 import { navigateTo, setRouteLink } from "../router.js";
 import {
   addAnnotation,
+  addQuizzes,
   deleteNote,
+  getActiveQuiz,
   getMaterialById,
+  getMaterialQuizzes,
   getPracticeSummary,
+  getQuizSummary,
   getState,
   removeHighlight,
+  setActiveQuiz,
   setPdfDisplay,
   setPracticePosition,
   setReadingFontSize,
@@ -110,6 +116,15 @@ class PlReaderView extends HTMLElement {
   #expRightBtn = null;
   #expRestoreBtn = null;
   #studyPane = null;
+  #studyStaticTitle = null;
+  #quizSwitchTrigger = null;
+  #quizSwitchName = null;
+  #quizSwitchCount = null;
+  #quizSwitchPopover = null;
+  #quizSwitchList = null;
+  #readerQuizInput = null;
+  #readerQuizError = null;
+  #readerQuizErrorText = null;
   #reviewMistakesBtn = null;
   #mistakeCount = document.createElement("span");
   #returnToPracticeBtn = null;
@@ -118,6 +133,7 @@ class PlReaderView extends HTMLElement {
   #shownMistake = null;
   #practicePanel = null;
   #practiceFooter = null;
+  #masteryPrefix = document.createTextNode("全书已掌握 ");
   #masteredCount = document.createTextNode("");
   #questionCount = document.createTextNode("");
   #mobPracticeBtn = null;
@@ -650,18 +666,92 @@ class PlReaderView extends HTMLElement {
 
     const studyHeader = document.createElement("header");
     studyHeader.className = "study-pane__header";
-    const title = document.createElement("h2");
-    title.className = "study-pane__title";
-    title.append(createIcon("square-check", { size: "md", tone: "accent" }), "配套练习");
+    this.#studyStaticTitle = document.createElement("h2");
+    this.#studyStaticTitle.className = "study-pane__title";
+    this.#studyStaticTitle.append(
+      createIcon("square-check", { size: "md", tone: "accent" }),
+      "配套练习",
+    );
+
+    this.#quizSwitchTrigger = document.createElement("button");
+    this.#quizSwitchTrigger.type = "button";
+    this.#quizSwitchTrigger.className = "btn btn--tool practice-quiz-trigger";
+    this.#quizSwitchTrigger.setAttribute("popovertarget", "practice-quiz-popover");
+    this.#quizSwitchTrigger.setAttribute("aria-controls", "practice-quiz-popover");
+    this.#quizSwitchTrigger.setAttribute("aria-expanded", "false");
+    this.#quizSwitchName = document.createElement("span");
+    this.#quizSwitchName.className = "practice-quiz-trigger__name";
+    this.#quizSwitchCount = document.createElement("span");
+    this.#quizSwitchCount.className = "practice-quiz-trigger__count";
+    this.#quizSwitchTrigger.append(
+      createIcon("square-check", { size: "sm", tone: "accent" }),
+      this.#quizSwitchName,
+      this.#quizSwitchCount,
+      createIcon("chevron-down", { size: "xs", tone: "muted" }),
+    );
+    this.#quizSwitchTrigger.hidden = true;
+
+    this.#quizSwitchPopover = document.createElement("div");
+    this.#quizSwitchPopover.id = "practice-quiz-popover";
+    this.#quizSwitchPopover.className = "popover-panel popover-panel--quiz-switch";
+    this.#quizSwitchPopover.popover = "auto";
+    this.#quizSwitchPopover.setAttribute("role", "group");
+    this.#quizSwitchPopover.setAttribute("aria-label", "切换配套题库");
+    this.#quizSwitchList = document.createElement("div");
+    this.#quizSwitchList.className = "quiz-switch-list";
+    const quizSwitchDivider = document.createElement("div");
+    quizSwitchDivider.className = "quiz-switch-divider";
+    const popoverAddQuizBtn = document.createElement("button");
+    popoverAddQuizBtn.type = "button";
+    popoverAddQuizBtn.className = "btn btn--tool quiz-switch-add";
+    popoverAddQuizBtn.append(createIcon("plus", { size: "xs" }), "添加题库");
+    popoverAddQuizBtn.addEventListener("click", () => {
+      if (this.#quizSwitchPopover.matches(":popover-open")) {
+        this.#quizSwitchPopover.hidePopover();
+      }
+      this.#readerQuizInput.click();
+    });
+    this.#quizSwitchPopover.append(this.#quizSwitchList, quizSwitchDivider, popoverAddQuizBtn);
+
+    const headerActions = document.createElement("div");
+    headerActions.className = "study-pane__header-actions";
     this.#reviewMistakesBtn = document.createElement("button");
     this.#reviewMistakesBtn.type = "button";
+    this.#reviewMistakesBtn.className = "btn btn--link btn--sm";
     this.#mistakeCount.className = "practice-mistake-count";
     this.#reviewMistakesBtn.append("错题回看", this.#mistakeCount);
     this.#returnToPracticeBtn = document.createElement("button");
     this.#returnToPracticeBtn.type = "button";
     this.#returnToPracticeBtn.className = "btn btn--link btn--sm";
     this.#returnToPracticeBtn.textContent = "返回练习";
-    studyHeader.append(title, this.#reviewMistakesBtn, this.#returnToPracticeBtn);
+    headerActions.append(this.#reviewMistakesBtn, this.#returnToPracticeBtn);
+
+    this.#readerQuizInput = document.createElement("input");
+    this.#readerQuizInput.type = "file";
+    this.#readerQuizInput.accept = ".json,application/json";
+    this.#readerQuizInput.multiple = true;
+    this.#readerQuizInput.hidden = true;
+    this.#readerQuizInput.setAttribute("aria-label", "添加 JSON 题库");
+
+    this.#readerQuizError = document.createElement("div");
+    this.#readerQuizError.className = "practice-quiz-error";
+    this.#readerQuizError.setAttribute("role", "alert");
+    this.#readerQuizError.hidden = true;
+    this.#readerQuizErrorText = document.createElement("span");
+    const closeQuizErrorBtn = document.createElement("button");
+    closeQuizErrorBtn.type = "button";
+    closeQuizErrorBtn.className = "btn btn--link btn--xs";
+    closeQuizErrorBtn.textContent = "关闭";
+    closeQuizErrorBtn.addEventListener("click", () => this.#setReaderQuizError(""));
+    this.#readerQuizError.append(this.#readerQuizErrorText, closeQuizErrorBtn);
+
+    studyHeader.append(
+      this.#studyStaticTitle,
+      this.#quizSwitchTrigger,
+      this.#quizSwitchPopover,
+      headerActions,
+      this.#readerQuizInput,
+    );
 
     this.#studyScroll = document.createElement("section");
     this.#studyScroll.className = "study-pane__scroll";
@@ -680,7 +770,14 @@ class PlReaderView extends HTMLElement {
     fill.className = "progress__fill";
     track.append(fill);
     progress.append(track);
-    mastery.append("全书已掌握 ", this.#masteredCount, " / ", this.#questionCount, " 题", progress);
+    mastery.append(
+      this.#masteryPrefix,
+      this.#masteredCount,
+      " / ",
+      this.#questionCount,
+      " 题",
+      progress,
+    );
     this.#practiceFooter.append(mastery);
 
     this.#practiceNavigation = createPracticeNavigation(
@@ -701,6 +798,7 @@ class PlReaderView extends HTMLElement {
     this.#studyPane.append(this.#practicePanel);
     this.#practicePanel.append(
       studyHeader,
+      this.#readerQuizError,
       this.#practiceNavigation.element,
       this.#studyScroll,
       this.#practiceFooter,
@@ -866,6 +964,21 @@ class PlReaderView extends HTMLElement {
     this.#expRightBtn.addEventListener("click", () => this.#setCollapsed("right"), { signal });
     this.#expRestoreBtn.addEventListener("click", () => this.#setCollapsed(null), { signal });
 
+    this.#quizSwitchPopover.addEventListener(
+      "toggle",
+      (event) => {
+        this.#quizSwitchTrigger.setAttribute("aria-expanded", String(event.newState === "open"));
+      },
+      { signal },
+    );
+    this.#readerQuizInput.addEventListener(
+      "change",
+      () => {
+        void this.#onReaderQuizFiles(signal);
+      },
+      { signal },
+    );
+
     // 窄屏练习抽屉
     this.#mobPracticeBtn.addEventListener("click", () => this.#openDrawer(), { signal });
     this.#drawerDialog.addEventListener(
@@ -903,7 +1016,11 @@ class PlReaderView extends HTMLElement {
       this.#mistakeDetailNumber = null;
       this.#showReview(this.#materialId);
       if (document.activeElement === document.body) {
-        const next = this.#reviewingMistakes ? this.#returnToPracticeBtn : this.#reviewMistakesBtn;
+        const next = this.#reviewingMistakes
+          ? this.#returnToPracticeBtn
+          : this.#reviewMistakesBtn.hidden
+            ? this.#quizSwitchTrigger
+            : this.#reviewMistakesBtn;
         next.focus({ preventScroll: true });
       }
     };
@@ -1409,10 +1526,60 @@ class PlReaderView extends HTMLElement {
     };
   }
 
+  #setReaderQuizError(message) {
+    this.#readerQuizErrorText.textContent = message;
+    this.#readerQuizError.hidden = !message;
+  }
+
+  async #onReaderQuizFiles(signal) {
+    const files = [...(this.#readerQuizInput.files || [])];
+    this.#readerQuizInput.value = "";
+    const materialId = this.#materialId;
+    if (!files.length || !materialId) {
+      return;
+    }
+    this.#setReaderQuizError("");
+    try {
+      const parsed = [];
+      for (const file of files) {
+        const rawQuizJson = await readQuizText(file);
+        if (signal.aborted || this.#materialId !== materialId) {
+          return;
+        }
+        const result = parseQuizJson(rawQuizJson, file.name);
+        if (result.error) {
+          this.#setReaderQuizError(`「${file.name}」：${result.error}`);
+          return;
+        }
+        parsed.push({ quizFileName: file.name, questions: result.questions });
+      }
+      const added = addQuizzes(materialId, parsed);
+      if (added.error) {
+        this.#setReaderQuizError(added.error);
+        return;
+      }
+      this.#reviewingMistakes = false;
+      this.#mistakeDetailNumber = null;
+      this.#shownMistake = null;
+      this.#pendingReturnNumber = null;
+      const mat = getMaterialById(materialId);
+      if (mat) {
+        this.#sync(mat);
+        this.#studyScroll.querySelector(".question-prompt")?.focus({ preventScroll: true });
+      }
+    } catch (error) {
+      if (!signal.aborted) {
+        this.#setReaderQuizError(error.message || "无法读取题库文件，请重试。");
+      }
+    }
+  }
+
   #syncPracticePosition(mat) {
     if (this.#groupedQuestions !== mat.questions) {
       this.#groupedQuestions = mat.questions;
       this.#groups = groupQuestions(mat);
+      this.#mistakeDetailNumber = null;
+      this.#shownMistake = null;
     }
     const { independent, question, candidate } = activePractice(mat, this.#groups);
     this.#independent = independent;
@@ -1934,7 +2101,7 @@ class PlReaderView extends HTMLElement {
   }
 
   #syncStudyPane(material) {
-    const summary = getPracticeSummary(material);
+    const summary = getPracticeSummary(material, { activeOnly: true });
     const question = this.#reviewingMistakes ? null : this.#activeQuestion;
     this.#syncStudyScroll(question, this.#reviewingMistakes);
     this.#practiceNavigation.element.hidden = this.#reviewingMistakes || !material.questions.length;
@@ -1955,6 +2122,10 @@ class PlReaderView extends HTMLElement {
     if (!showFooter) {
       return;
     }
+    const prefix = summary.quizCount > 1 ? "本套已掌握 " : "全书已掌握 ";
+    if (this.#masteryPrefix.data !== prefix) {
+      this.#masteryPrefix.data = prefix;
+    }
     updateText(this.#masteredCount, String(summary.mastered));
     updateText(this.#questionCount, String(summary.total));
     this.#practiceFooter.style.setProperty(
@@ -1963,12 +2134,77 @@ class PlReaderView extends HTMLElement {
     );
   }
 
+  #renderQuizSwitchList(material) {
+    const quizzes = getMaterialQuizzes(material);
+    const active = getActiveQuiz(material);
+    const frag = document.createDocumentFragment();
+    for (const quiz of quizzes) {
+      const qs = getQuizSummary(quiz);
+      const isCurrent = quiz.id === active?.id;
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "quiz-switch-item";
+      item.setAttribute("aria-current", String(isCurrent));
+      const copy = document.createElement("span");
+      copy.className = "quiz-switch-item__copy";
+      const name = document.createElement("span");
+      name.className = "quiz-switch-item__name";
+      name.textContent = quiz.fileName.replace(/\.json$/i, "");
+      name.title = quiz.fileName;
+      const meta = document.createElement("span");
+      meta.className = "quiz-switch-item__meta t-num";
+      meta.textContent = `已掌握 ${qs.mastered} / ${qs.total} 题${qs.mistakes ? ` · 待订正 ${qs.mistakes}` : ""}`;
+      copy.append(name, meta);
+      item.append(copy);
+      if (isCurrent) {
+        item.append(createIcon("check", { size: "xs", tone: "accent" }));
+      }
+      item.addEventListener("click", () => {
+        if (this.#quizSwitchPopover.matches(":popover-open")) {
+          this.#quizSwitchPopover.hidePopover();
+        }
+        this.#setReaderQuizError("");
+        const switched = setActiveQuiz(this.#materialId, quiz.id);
+        this.#reviewingMistakes = false;
+        this.#mistakeDetailNumber = null;
+        this.#shownMistake = null;
+        this.#pendingReturnNumber = null;
+        if (!switched) {
+          this.#syncStudyPane(material);
+        }
+        requestAnimationFrame(() =>
+          this.#studyScroll.querySelector(".question-prompt")?.focus({ preventScroll: true }),
+        );
+      });
+      frag.append(item);
+    }
+    this.#quizSwitchList.replaceChildren(frag);
+  }
+
   #studyHeading(material, summary) {
-    const hasQuestions = material.questions.length > 0;
+    const quizzes = getMaterialQuizzes(material);
+    const active = getActiveQuiz(material);
+    const hasQuestions = quizzes.length > 0 && material.questions.length > 0;
+    this.#studyStaticTitle.hidden = hasQuestions;
+    this.#quizSwitchTrigger.hidden = !hasQuestions;
+    if (hasQuestions && active) {
+      const shortName = active.fileName.replace(/\.json$/i, "");
+      if (this.#quizSwitchName.textContent !== shortName) {
+        this.#quizSwitchName.textContent = shortName;
+      }
+      this.#quizSwitchTrigger.title = active.fileName;
+      this.#quizSwitchCount.hidden = quizzes.length <= 1;
+      if (quizzes.length > 1) {
+        const countLabel = `${quizzes.length} 套`;
+        if (this.#quizSwitchCount.textContent !== countLabel) {
+          this.#quizSwitchCount.textContent = countLabel;
+        }
+      }
+      this.#renderQuizSwitchList(material);
+    }
     this.#returnToPracticeBtn.hidden = !hasQuestions || !this.#reviewingMistakes;
-    this.#reviewMistakesBtn.hidden = !hasQuestions || this.#reviewingMistakes;
-    this.#reviewMistakesBtn.className =
-      summary.mistakes > 0 ? "btn btn--link btn--sm" : "btn btn--link-muted btn--sm";
+    this.#reviewMistakesBtn.hidden =
+      !hasQuestions || this.#reviewingMistakes || summary.mistakes === 0;
     updateText(this.#mistakeCount, String(summary.mistakes));
     this.#reviewMistakesBtn.setAttribute("aria-label", `错题回看（${summary.mistakes}）`);
   }
@@ -2045,13 +2281,19 @@ class PlReaderView extends HTMLElement {
           }),
         );
       });
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "btn btn--secondary btn--sm";
+      addBtn.append(createIcon("plus", { size: "xs" }), "添加题库");
+      addBtn.addEventListener("click", () => this.#readerQuizInput.click());
       const back = document.createElement("a");
       setRouteLink(back, "/library");
       back.className = "btn btn--link btn--sm";
-      back.textContent = "前往资料库添加题库";
+      back.textContent = "前往资料库管理";
       empty.append(
         createIcon("square-check", { size: "xl", tone: "muted" }),
         Object.assign(document.createElement("p"), { textContent: "尚未添加配套题库" }),
+        addBtn,
         aiPromptBtn,
         back,
       );

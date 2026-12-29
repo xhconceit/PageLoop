@@ -52,11 +52,7 @@ function errorBanner(message) {
 
 function currentLibrary(state) {
   if (state.simulatedError) {
-    return errorBanner(
-      isSessionOnly(state)
-        ? "当前库无法完整读取。可以从备份恢复到当前窗口。"
-        : "当前库无法完整读取。将原样保留现有数据，验证新库后再切换。",
-    );
+    return errorBanner("当前库无法完整读取。将原样保留现有数据，验证新库后再切换。");
   }
   return renderPointDetails({
     revision: state.revision,
@@ -340,9 +336,7 @@ class PlRecoveryView extends HTMLElement {
       currentLibrary(state),
       Object.assign(document.createElement("p"), {
         className: "t-caption t-num",
-        textContent: isSessionOnly(state)
-          ? "切换结果仅在当前窗口保留，刷新后清空。"
-          : "预检会核对保留新旧资料库所需的空间。",
+        textContent: "预检会核对保留新旧资料库所需的空间。",
       }),
     );
 

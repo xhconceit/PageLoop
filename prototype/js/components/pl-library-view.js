@@ -1,20 +1,22 @@
 import { createIcon } from "../icons.js";
 import { attachImeEnterGuard } from "../ime.js";
 import { displayNumber, materialLabels } from "../library-data.js";
-import { groupQuestions } from "../practice-navigation.js";
-import { readQuizText } from "../quiz.js";
+import { parseQuizJson, readQuizText } from "../quiz.js";
 import { navigateTo, setRouteLink } from "../router.js";
 import { enhanceSelect } from "../selection.js";
 import {
+  addQuizzes,
+  getActiveQuiz,
   getMaterialById,
+  getMaterialQuizzes,
   getPracticeSummary,
+  getQuizSummary,
   getState,
-  isSameQuiz,
-  parseQuizJson,
   removeMaterial,
-  replaceQuiz,
+  removeQuiz,
   retryPersist,
   selectMaterial,
+  setActiveQuiz,
   setLibraryControls,
   subscribe,
   switchDemoPreview,
@@ -69,7 +71,13 @@ function filteredMaterials(state, labels) {
       continue;
     }
     const text = normalize(
-      [labels.get(m.id), m.bookTitle, m.author, m.fileName, m.quizFileName].join("\n"),
+      [
+        labels.get(m.id),
+        m.bookTitle,
+        m.author,
+        m.fileName,
+        ...getMaterialQuizzes(m).map((q) => q.fileName),
+      ].join("\n"),
     );
     if (words.every((word) => text.includes(word))) {
       results.push({ m, ratio: summary.total ? summary.mastered / summary.total : 0 });
@@ -161,11 +169,6 @@ function bookDescription(m) {
   return `${m.format} 教材 · ${m.sections.length} ${m.format === "PDF" ? "页" : "个小节"}`;
 }
 
-function independentCount(material, questions) {
-  const { byNumber } = groupQuestions({ ...material, questions });
-  return questions.filter((q) => byNumber.get(q.number).index === null).length;
-}
-
 function plainKey(event) {
   return (
     !event.defaultPrevented &&
@@ -210,73 +213,6 @@ function summarizeQuizTypes(questions) {
 function readingPosText(material) {
   const unit = material.format === "PDF" ? "页" : "节";
   return `第 ${material.selectedSectionIndex + 1} / ${material.sections.length} ${unit}`;
-}
-
-function confirmQuizReplacement(material, nextName, summary, applyReplacement, trigger, questions) {
-  const draftCount = Object.values(material.answers || {}).filter(
-    (r) => r.retrying || (r.submitted == null && [r.draft].flat().some((part) => part?.trim())),
-  ).length;
-  const assessedCount = material.questions.filter((question) => {
-    if (!["short_answer", "essay"].includes(question.type)) {
-      return false;
-    }
-    const record = material.answers[question.number];
-    const rated = (answer) => ["correct", "wrong"].includes(answer?.result);
-    return rated(record) || record?.history?.some(rated);
-  }).length;
-  const content = document.createDocumentFragment();
-  const lead = document.createElement("p");
-  lead.textContent =
-    "更换后会清空这本教材的作答历史、草稿、自评和错题，无法撤销。阅读进度和笔记会保留。";
-  const dl = document.createElement("dl");
-  dl.className = "dialog-kv";
-  const rowOld = document.createElement("div");
-  rowOld.className = "dialog-kv__row";
-  const dtOld = document.createElement("dt");
-  dtOld.textContent = "原题库";
-  const ddOld = document.createElement("dd");
-  ddOld.textContent = material.quizFileName || "配套题库.json";
-  rowOld.append(dtOld, ddOld);
-  const rowNew = document.createElement("div");
-  rowNew.className = "dialog-kv__row";
-  const dtNew = document.createElement("dt");
-  dtNew.textContent = "新题库";
-  const ddNew = document.createElement("dd");
-  ddNew.textContent = nextName;
-  const independent = independentCount(material, questions);
-  if (independent) {
-    const linked = questions.length - independent;
-    ddNew.append(
-      element(
-        "span",
-        "dialog-independent",
-        `${linked ? `${linked} 题已关联教材，` : ""}${independent} 题按题库章节独立练习。`,
-      ),
-    );
-  }
-  rowNew.append(dtNew, ddNew);
-  dl.append(rowOld, rowNew);
-  const counts = document.createElement("p");
-  counts.className = "dialog-danger-counts";
-  counts.append(
-    element("span", "", "已作答 ", summary.completed, " 题"),
-    element("span", "", "草稿 ", draftCount, " 题"),
-    element("span", "", "自评 ", assessedCount, " 题"),
-  );
-  content.append(lead, dl, counts);
-
-  window.dispatchEvent(
-    new CustomEvent("pl:open-confirm", {
-      detail: {
-        title: "确认更换题库？",
-        contentNode: content,
-        confirmLabel: "确认更换",
-        danger: true,
-        trigger,
-        onConfirm: applyReplacement,
-      },
-    }),
-  );
 }
 
 function statDot(className = "") {
@@ -339,6 +275,15 @@ function createHeroStats(material, summary, multiple) {
       "btn btn--link btn--xs btn--pill hero-card__mistakes",
       "mistakes",
     );
+    link.addEventListener("click", () => {
+      const active = getActiveQuiz(material);
+      if (getQuizSummary(active).mistakes === 0) {
+        const target = getMaterialQuizzes(material).find((q) => getQuizSummary(q).mistakes > 0);
+        if (target) {
+          setActiveQuiz(material.id, target.id);
+        }
+      }
+    });
     link.append("待订正 ", mistakes, " 题");
     stats.append(link);
   }
@@ -364,7 +309,16 @@ function createRemoveButton(material, summary, label, refocus) {
     lead.append("。此操作无法撤销，原始文件会保留。");
     const box = element("div", "dialog-summary-box", element("strong", "", label));
     if (summary.total) {
-      box.append(element("span", "", "配套题库 · ", material.quizFileName));
+      const quizzes = getMaterialQuizzes(material);
+      box.append(
+        element(
+          "span",
+          "",
+          quizzes.length > 1
+            ? `配套题库 · ${quizzes.length} 套`
+            : `配套题库 · ${quizzes[0]?.fileName || material.quizFileName}`,
+        ),
+      );
     }
     content.append(lead, box);
     window.dispatchEvent(
@@ -388,7 +342,12 @@ function createRemoveButton(material, summary, label, refocus) {
 
 function renderCatalogRow(row, mat, origIndex, label) {
   const summary = getPracticeSummary(mat);
-  const info = summary.total ? `${mat.format} + ${summary.total} 题配套题库` : bookDescription(mat);
+  const quizzes = getMaterialQuizzes(mat);
+  const info = summary.total
+    ? quizzes.length > 1
+      ? `${mat.format} + ${quizzes.length} 套题库（${summary.total} 题）`
+      : `${mat.format} + ${summary.total} 题配套题库`
+    : bookDescription(mat);
   const description = mat.author ? `${mat.author} · ${info}` : info;
   const title = element("strong", "catalog-row__title", label);
   title.title = label;
@@ -512,7 +471,6 @@ class PlLibraryView extends HTMLElement {
   #activeMaterial;
   #activeLabel;
   #multiple;
-  #quizChange;
   #quizAdd;
   #remove;
   #lastNextId;
@@ -688,6 +646,7 @@ class PlLibraryView extends HTMLElement {
     this.#quizPicker = document.createElement("input");
     this.#quizPicker.type = "file";
     this.#quizPicker.accept = ".json,application/json";
+    this.#quizPicker.multiple = true;
     this.#quizPicker.hidden = true;
     this.#quizPicker.setAttribute("aria-label", "选择 JSON 题库");
 
@@ -1014,7 +973,6 @@ class PlLibraryView extends HTMLElement {
     this.#filesSlot?.remove();
     this.#heroSlot = null;
     this.#filesSlot = null;
-    this.#quizChange = null;
     this.#quizAdd = null;
     this.#remove = null;
     this.#activeMaterial = null;
@@ -1135,41 +1093,39 @@ class PlLibraryView extends HTMLElement {
     const banner = this.#filesSlot.querySelector(".files-feedback");
     banner.hidden = !message;
     banner.querySelector(".files-feedback__text").textContent = message;
-    for (const control of [this.#quizChange, this.#quizAdd]) {
-      if (!control) {
-        continue;
-      }
-      if (message) {
-        control.setAttribute("aria-describedby", "library-quiz-error");
-      } else {
-        control.removeAttribute("aria-describedby");
-      }
+    if (!this.#quizAdd) {
+      return;
+    }
+    if (message) {
+      this.#quizAdd.setAttribute("aria-describedby", "library-quiz-error");
+    } else {
+      this.#quizAdd.removeAttribute("aria-describedby");
     }
   }
 
   #quizLoading(loading) {
-    if (loading) {
-      this.#quizChange.setAttribute("aria-disabled", "true");
-    } else {
-      this.#quizChange.removeAttribute("aria-disabled");
+    if (this.#remove) {
+      this.#remove.disabled = loading;
     }
-    this.#remove.disabled = loading;
-    if (this.#quizAdd) {
-      this.#quizAdd.disabled = loading;
+    if (!this.#quizAdd) {
+      return;
     }
-    const label = loading ? "正在核对…" : this.#quizAdd ? "添加题库" : "更换题库";
-    if (this.#quizChange.firstChild.textContent !== label) {
-      this.#quizChange.firstChild.textContent = label;
+    this.#quizAdd.disabled = loading;
+    if (this.#quizAdd.classList.contains("files-heading__add")) {
+      const label = loading ? "正在核对…" : "添加题库";
+      if (this.#quizAdd.lastChild?.textContent !== label) {
+        this.#quizAdd.lastChild.textContent = label;
+      }
     }
   }
 
   async #onQuizFile(signal) {
-    const file = this.#quizPicker.files?.[0];
+    const files = [...(this.#quizPicker.files || [])];
     this.#quizPicker.value = "";
     const material = this.#activeMaterial;
     const targetId = this.#quizPickerTargetId;
     this.#quizPickerTargetId = null;
-    if (!file || !material || targetId !== material.id) {
+    if (!files.length || !material || targetId !== material.id) {
       return;
     }
     const request = ++this.#quizRequest;
@@ -1178,38 +1134,31 @@ class PlLibraryView extends HTMLElement {
       request === this.#quizRequest &&
       getMaterialById(targetId) === material &&
       !this.#root.hidden;
-    this.#quizChange.focus({ preventScroll: true });
+    this.#quizAdd?.focus({ preventScroll: true });
     this.#quizError("");
     this.#quizLoading(true);
     try {
-      const rawQuizJson = await readQuizText(file);
-      if (!current()) {
-        return;
-      }
-      const { questions, error } = parseQuizJson(rawQuizJson, file.name);
-      if (error) {
-        this.#quizError(error);
-        return;
-      }
-      const summary = getPracticeSummary(material);
-      const apply = () => {
+      const parsed = [];
+      for (const file of files) {
+        const rawQuizJson = await readQuizText(file);
         if (!current()) {
           return;
         }
-        const result = replaceQuiz(targetId, { quizFileName: file.name, rawQuizJson });
-        if (result.error) {
-          this.#quizError(result.error);
+        const { questions, error } = parseQuizJson(rawQuizJson, file.name);
+        if (error) {
+          this.#quizError(`「${file.name}」：${error}`);
+          return;
         }
-        if (this.#activeMaterial?.id === targetId) {
-          this.#quizChange.focus({ preventScroll: true });
-        } else {
-          this.#focusReading();
-        }
-      };
-      if (!isSameQuiz(material, questions, file.name) && (summary.completed || summary.hasDraft)) {
-        confirmQuizReplacement(material, file.name, summary, apply, this.#quizChange, questions);
+        parsed.push({ quizFileName: file.name, questions });
+      }
+      const result = addQuizzes(targetId, parsed);
+      if (result.error) {
+        this.#quizError(result.error);
+      }
+      if (this.#activeMaterial?.id === targetId && this.#quizAdd) {
+        this.#quizAdd.focus({ preventScroll: true });
       } else {
-        apply();
+        this.#focusReading();
       }
     } catch (error) {
       if (current()) {
@@ -1259,16 +1208,8 @@ class PlLibraryView extends HTMLElement {
     }
     const eyebrow = element("p", "hero-card__eyebrow", eyebrowText);
     this.#remove = remove;
-    const replace = button("btn btn--link btn--sm hero-menu__item");
-    replace.addEventListener("click", () => {
-      menu.hidePopover();
-      if (!replace.hasAttribute("aria-disabled")) {
-        this.#chooseQuiz(material);
-      }
-    });
-    this.#quizChange = replace;
     remove.addEventListener("click", () => menu.hidePopover(), { capture: true });
-    const menu = element("div", "popover-panel hero-menu", replace, remove);
+    const menu = element("div", "popover-panel hero-menu", remove);
     menu.id = `hero-more-menu-${material.id}`;
     menu.popover = "auto";
     menu.setAttribute("role", "menu");
@@ -1312,21 +1253,9 @@ class PlLibraryView extends HTMLElement {
       practice.textContent = target.label;
       open.after(practice);
     }
-    const replace = this.#quizChange;
-    replace.removeAttribute("aria-disabled");
-    replace.removeAttribute("aria-describedby");
-    replace.textContent = summary.total ? "更换题库" : "添加题库";
-    if (summary.completed || summary.hasDraft) {
-      replace.title = "更换题库前会请你确认是否清空作答、草稿和自评记录";
-      replace.setAttribute("aria-description", replace.title);
-      replace.append(createIcon("info", { size: "xs" }));
-    } else {
-      replace.removeAttribute("title");
-      replace.removeAttribute("aria-description");
-    }
   }
 
-  #fileHeading() {
+  #fileHeading(material, count = 0) {
     const h2 = element("h2", "t-h2", "配套题库");
     h2.id = "files-section-title";
     const text = element("div", "files-feedback__text");
@@ -1342,43 +1271,134 @@ class PlLibraryView extends HTMLElement {
     close.setAttribute("aria-label", "关闭题库错误提示");
     close.addEventListener("click", () => {
       this.#quizError("");
-      this.#quizChange.focus();
+      (this.#quizAdd ?? this.#heroSlot?.querySelector(".hero-card__more"))?.focus();
     });
     const feedback = element("div", "files-feedback", banner, close);
     feedback.hidden = true;
-    return element("div", "files-heading", h2, feedback);
+    const heading = element("div", "files-heading", h2);
+    if (count > 0) {
+      heading.append(element("span", "files-heading__count t-num", `${count} 套`));
+    }
+    heading.append(feedback);
+    if (count > 0) {
+      const add = button(
+        "btn btn--secondary btn--xs files-heading__add",
+        createIcon("plus", { size: "xs" }),
+        "添加题库",
+      );
+      add.addEventListener("click", () => this.#chooseQuiz(material));
+      heading.append(add);
+      this.#quizAdd = add;
+    }
+    return heading;
+  }
+
+  #confirmRemoveQuiz(material, quiz, trigger) {
+    const qs = getQuizSummary(quiz);
+    const apply = () => {
+      removeQuiz(material.id, quiz.id);
+      if (this.#quizAdd) {
+        this.#quizAdd.focus({ preventScroll: true });
+      } else {
+        this.#focusReading();
+      }
+    };
+    if (!qs.completed && !qs.hasDraft) {
+      apply();
+      return;
+    }
+    const content = document.createDocumentFragment();
+    content.append(
+      element(
+        "p",
+        "",
+        "仅清除这套题库的作答记录、草稿、自评和错题，无法撤销。其他题库、阅读进度和笔记会保留。",
+      ),
+      element(
+        "div",
+        "dialog-summary-box",
+        element("strong", "", quiz.fileName),
+        element("span", "", `共 ${qs.total} 题 · 已作答 ${qs.completed} 题`),
+      ),
+    );
+    window.dispatchEvent(
+      new CustomEvent("pl:open-confirm", {
+        detail: {
+          title: "确认移除题库？",
+          contentNode: content,
+          confirmLabel: "确认移除",
+          danger: true,
+          trigger,
+          onConfirm: apply,
+        },
+      }),
+    );
   }
 
   #syncFilesSection(material) {
-    const quiz = button("file-card");
-    const total = material.questions.length;
-    this.#quizAdd = total ? null : quiz;
-    if (total) {
-      const description = summarizeQuizTypes(material.questions);
-      const tail = element("span", "file-card__tail", element("span", "", total, " 题"));
-      quiz.append(
-        createIcon("square-menu", { size: "xl" }),
-        fileInfo(material.quizFileName, description),
-        tail,
-      );
-      quiz.setAttribute("aria-haspopup", "dialog");
-      quiz.addEventListener("click", () =>
-        window.dispatchEvent(
-          new CustomEvent("pl:open-quiz-preview", { detail: { material, trigger: quiz } }),
-        ),
-      );
-    } else {
+    const quizzes = getMaterialQuizzes(material);
+    if (!quizzes.length) {
+      const quiz = button("file-card");
+      this.#quizAdd = quiz;
       quiz.append(
         createIcon("square-menu", { size: "xl", tone: "muted" }),
-        fileInfo("添加配套题库", ""),
+        fileInfo("添加配套题库", "支持同时选择多份 JSON"),
         createIcon("plus"),
       );
       quiz.addEventListener("click", () => this.#chooseQuiz(material));
+      this.#filesSlot.replaceChildren(
+        this.#fileHeading(material, 0),
+        element("div", "files-strip files-strip--single", quiz),
+      );
+      return;
     }
-    this.#filesSlot.replaceChildren(
-      this.#fileHeading(),
-      element("div", "files-strip files-strip--single", quiz),
-    );
+
+    const active = getActiveQuiz(material);
+    const strip = element("div", "files-strip");
+    for (const quiz of quizzes) {
+      const qs = getQuizSummary(quiz);
+      const isCurrent = quizzes.length > 1 && quiz.id === active?.id;
+      const previewBtn = button("file-card");
+      const info = fileInfo(
+        quiz.fileName,
+        `${summarizeQuizTypes(quiz.questions)} · 已掌握 ${qs.mastered} / ${qs.total} 题`,
+      );
+      const tail = element("span", "file-card__tail", element("span", "", qs.total, " 题"));
+      if (isCurrent) {
+        tail.prepend(element("span", "file-card__active", "当前"));
+      }
+      previewBtn.append(createIcon("square-menu", { size: "xl" }), info, tail);
+      previewBtn.setAttribute("aria-haspopup", "dialog");
+      previewBtn.addEventListener("click", () =>
+        window.dispatchEvent(
+          new CustomEvent("pl:open-quiz-preview", {
+            detail: { material, quiz, trigger: previewBtn },
+          }),
+        ),
+      );
+
+      const practiceBtn = button("btn btn--tool btn--xs", "练习");
+      practiceBtn.addEventListener("click", () => {
+        setActiveQuiz(material.id, quiz.id);
+        openMaterial(material.id, "practice");
+      });
+      const removeBtn = button(
+        "btn btn--tool btn--circle btn--xs file-card__remove",
+        createIcon("trash", { size: "xs" }),
+      );
+      removeBtn.setAttribute("aria-label", `移除题库 ${quiz.fileName}`);
+      removeBtn.title = "移除题库";
+      removeBtn.addEventListener("click", () => this.#confirmRemoveQuiz(material, quiz, removeBtn));
+
+      const wrap = element(
+        "div",
+        "file-card-wrap",
+        previewBtn,
+        element("div", "file-card-actions", practiceBtn, removeBtn),
+      );
+      strip.append(wrap);
+    }
+    this.#filesSlot.replaceChildren(this.#fileHeading(material, quizzes.length), strip);
   }
 
   #syncCatalogSection(state, activeMaterial, filtered, labels) {

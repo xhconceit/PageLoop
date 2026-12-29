@@ -1,4 +1,4 @@
-import { groupQuestions, remapPractice } from "./practice-progress.js";
+import { groupQuestions, initialPractice, remapPractice } from "./practice-progress.js";
 import { isRecord, isText, readQuestion, validQuizFileName, validRecord } from "./quiz.js";
 import { quoteFromRange } from "./text-marks.js";
 
@@ -211,6 +211,72 @@ function validatePractice(material, legacyPdf, check) {
   check(validPractice(material, groups), "练习分组或题序无效");
 }
 
+export function syncActiveQuizFields(material) {
+  const quizzes = Array.isArray(material.quizzes) ? material.quizzes : [];
+  if (!quizzes.length) {
+    material.activeQuizId = null;
+    material.quizFileName = null;
+    material.questions = [];
+    material.answers = {};
+    material.practice = { pages: {} };
+    return material;
+  }
+  const active = quizzes.find((q) => q.id === material.activeQuizId) ?? quizzes[0];
+  material.activeQuizId = active.id;
+  material.quizFileName = active.fileName;
+  material.questions = active.questions;
+  material.answers = active.answers;
+  material.practice = active.practice ?? initialPractice({ ...material, questions: active.questions });
+  return material;
+}
+
+export function normalizeMaterialQuizzes(material) {
+  if (!material) {
+    return material;
+  }
+  if (Array.isArray(material.quizzes)) {
+    return syncActiveQuizFields(material);
+  }
+  const questions = Array.isArray(material.questions) ? material.questions : [];
+  const quizzes = questions.length
+    ? [
+        {
+          id: "quiz-1",
+          fileName: material.quizFileName || "配套题库.json",
+          questions,
+          answers: isRecord(material.answers) ? material.answers : {},
+          practice: isRecord(material.practice)
+            ? material.practice
+            : initialPractice({ ...material, questions }),
+        },
+      ]
+    : [];
+  material.quizzes = quizzes;
+  material.activeQuizId = quizzes[0]?.id ?? null;
+  return syncActiveQuizFields(material);
+}
+
+function validateQuizEntry(material, quiz, quizIndex, legacyPdf, check) {
+  check(
+    validQuizFileName(quiz.fileName) && Array.isArray(quiz.questions) && quiz.questions.length > 0,
+    `第 ${quizIndex + 1} 套题库文件或题目无效`,
+  );
+  const verified = quiz.questions.map((question, i) => readQuestion(question, i, true));
+  check(isRecord(quiz.answers), `第 ${quizIndex + 1} 套题库作答记录格式无效`);
+  for (const [number, record] of Object.entries(quiz.answers)) {
+    const q = verified[Number(number) - 1];
+    check(
+      q && String(q.number) === number && validRecord(q, record),
+      `第 ${quizIndex + 1} 套题库第 ${number} 题作答记录无效`,
+    );
+  }
+  if ("practice" in quiz && quiz.practice !== undefined) {
+    const view = { ...material, questions: quiz.questions, practice: quiz.practice };
+    validatePractice(view, legacyPdf, check);
+    quiz.practice = view.practice;
+  }
+}
+
 export function validateMaterial(material, index = 0, { legacyPdf = false } = {}) {
   const {
     title,
@@ -253,22 +319,37 @@ export function validateMaterial(material, index = 0, { legacyPdf = false } = {}
       "阅读位置无效",
     );
   }
-  check(
-    Array.isArray(questions) &&
-      (questions.length ? validQuizFileName(quizFileName) : quizFileName === null),
-    "题库文件和题目不一致",
-  );
-  const verified = questions.map((question, i) => readQuestion(question, i, true));
-  check(isRecord(answers), "作答记录格式无效");
-  for (const [number, record] of Object.entries(answers)) {
-    const q = verified[Number(number) - 1];
-    check(
-      q && String(q.number) === number && validRecord(q, record),
-      `第 ${number} 题作答记录无效`,
+  if (material.quizzes !== undefined) {
+    check(distinctIds(material.quizzes), "题库列表或编号无效");
+    material.quizzes.forEach((quiz, quizIndex) =>
+      validateQuizEntry(material, quiz, quizIndex, legacyPdf, check),
     );
-  }
-  if ("practice" in material) {
-    validatePractice(material, legacyPdf, check);
+    check(
+      material.quizzes.length === 0
+        ? material.activeQuizId === null
+        : material.quizzes.some((q) => q.id === material.activeQuizId),
+      "当前选中题库无效",
+    );
+    syncActiveQuizFields(material);
+  } else {
+    check(
+      Array.isArray(questions) &&
+        (questions.length ? validQuizFileName(quizFileName) : quizFileName === null),
+      "题库文件和题目不一致",
+    );
+    const verified = questions.map((question, i) => readQuestion(question, i, true));
+    check(isRecord(answers), "作答记录格式无效");
+    for (const [number, record] of Object.entries(answers)) {
+      const q = verified[Number(number) - 1];
+      check(
+        q && String(q.number) === number && validRecord(q, record),
+        `第 ${number} 题作答记录无效`,
+      );
+    }
+    if ("practice" in material) {
+      validatePractice(material, legacyPdf, check);
+    }
+    normalizeMaterialQuizzes(material);
   }
   validateNotes(material, check);
 }

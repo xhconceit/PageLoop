@@ -1,7 +1,9 @@
 import { buildSnapshotSummary, createBackup, readBackupFile } from "./backup-zip.js";
 import {
+  normalizeMaterialQuizzes,
   PDF_GROUPING_VERSION,
   snapshotOptions,
+  syncActiveQuizFields,
   validateLibrary,
   validateMaterial,
   validatePreviousGenerations,
@@ -44,7 +46,7 @@ export let libraryPlatform = params.get("platform") === "web" ? "web" : "desktop
 const isPreviewMode = () => libraryPlatform === "web" || params.get("preview") === "1";
 
 function createSeedMaterials() {
-  return [
+  const list = [
     {
       id: "mat-routing",
       title: "路由选择入门",
@@ -384,6 +386,43 @@ function createSeedMaterials() {
       notes: [],
     },
   ];
+  const normalized = list.map((material) => normalizeMaterialQuizzes(material));
+  const routing = normalized.find((m) => m.id === "mat-routing");
+  if (routing) {
+    const extraQuestions = [
+      {
+        number: 1,
+        section: "1.1 默认路由",
+        type: "single_choice",
+        quote: "默认路由通常记为 0.0.0.0/0，用于将未知目的网络的流量统一送往上级网关。",
+        prompt: "IPv4 中默认路由通常写作哪个前缀？",
+        options: {
+          A: "127.0.0.1/8",
+          B: "0.0.0.0/0",
+          C: "255.255.255.255/32",
+          D: "192.168.0.0/16",
+        },
+        answer: "B",
+        explanation: "0.0.0.0/0 的前缀长度为 0，用于匹配找不到更具体路由的流量。",
+      },
+      {
+        number: 2,
+        section: "1.2 最长前缀匹配",
+        type: "short_answer",
+        quote: "而不受路由表录入先后顺序的影响。",
+        prompt: "路由表条目录入的先后顺序会影响最长前缀匹配的结果吗？",
+        referenceAnswer: "不会。路由器严格按匹配前缀长度选择最长的一条，与录入顺序无关。",
+      },
+    ];
+    routing.quizzes.push({
+      id: "quiz-2",
+      fileName: "路由选择入门-专项冲刺.json",
+      questions: extraQuestions,
+      answers: {},
+      practice: initialPractice({ ...routing, questions: extraQuestions }),
+    });
+  }
+  return normalized;
 }
 
 function createInitialPreviousGenerations() {
@@ -410,6 +449,43 @@ function createInitialPreviousGenerations() {
       materials: seeds.slice(0, 1),
     },
   ];
+  const normalized = list.map((material) => normalizeMaterialQuizzes(material));
+  const routing = normalized.find((m) => m.id === "mat-routing");
+  if (routing) {
+    const extraQuestions = [
+      {
+        number: 1,
+        section: "1.1 默认路由",
+        type: "single_choice",
+        quote: "默认路由通常记为 0.0.0.0/0，用于将未知目的网络的流量统一送往上级网关。",
+        prompt: "IPv4 中默认路由通常写作哪个前缀？",
+        options: {
+          A: "127.0.0.1/8",
+          B: "0.0.0.0/0",
+          C: "255.255.255.255/32",
+          D: "192.168.0.0/16",
+        },
+        answer: "B",
+        explanation: "0.0.0.0/0 的前缀长度为 0，用于匹配找不到更具体路由的流量。",
+      },
+      {
+        number: 2,
+        section: "1.2 最长前缀匹配",
+        type: "short_answer",
+        quote: "而不受路由表录入先后顺序的影响。",
+        prompt: "路由表条目录入的先后顺序会影响最长前缀匹配的结果吗？",
+        referenceAnswer: "不会。路由器严格按匹配前缀长度选择最长的一条，与录入顺序无关。",
+      },
+    ];
+    routing.quizzes.push({
+      id: "quiz-2",
+      fileName: "路由选择入门-专项冲刺.json",
+      questions: extraQuestions,
+      answers: {},
+      practice: initialPractice({ ...routing, questions: extraQuestions }),
+    });
+  }
+  return normalized;
 }
 
 function createDefaultState() {
@@ -926,18 +1002,92 @@ export function getMaterialById(id) {
   return state.materials.find((m) => m.id === id) || null;
 }
 
-export function getPracticeSummary(material) {
-  const total = material.questions.length;
-  const records = Object.values(material.answers);
+export function getMaterialQuizzes(material) {
+  if (!material) {
+    return [];
+  }
+  if (Array.isArray(material.quizzes)) {
+    return material.quizzes;
+  }
+  if (material.questions?.length) {
+    return [
+      {
+        id: "quiz-1",
+        fileName: material.quizFileName || "配套题库.json",
+        questions: material.questions,
+        answers: material.answers || {},
+        practice: material.practice ?? initialPractice(material),
+      },
+    ];
+  }
+  return [];
+}
+
+export function getActiveQuiz(material) {
+  const quizzes = getMaterialQuizzes(material);
+  if (!quizzes.length) {
+    return null;
+  }
+  return quizzes.find((q) => q.id === material.activeQuizId) ?? quizzes[0];
+}
+
+export function getQuizSummary(quiz) {
+  const total = quiz?.questions?.length ?? 0;
+  const records = Object.values(quiz?.answers || {});
   const submitted = records.filter((record) => record.submitted != null);
   const completed = submitted.length;
   const mastered = submitted.filter((record) => record.result === "correct").length;
   const mistakes = submitted.filter((record) => record.result === "wrong").length;
   const hasDraft = records.some(hasAnswerDraft);
-
   const ratio = total > 0 ? Math.round((mastered / total) * 100) : 0;
   const finished = total > 0 && mastered === total && !hasDraft;
   return { total, completed, mastered, mistakes, hasDraft, ratio, finished };
+}
+
+export function getPracticeSummary(material, { activeOnly = false } = {}) {
+  const quizzes = getMaterialQuizzes(material);
+  if (activeOnly) {
+    const active = getActiveQuiz(material);
+    return { ...getQuizSummary(active), quizCount: quizzes.length };
+  }
+  if (!quizzes.length) {
+    return {
+      total: 0,
+      completed: 0,
+      mastered: 0,
+      mistakes: 0,
+      hasDraft: false,
+      ratio: 0,
+      finished: false,
+      quizCount: 0,
+    };
+  }
+  let total = 0;
+  let completed = 0;
+  let mastered = 0;
+  let mistakes = 0;
+  let hasDraft = false;
+  for (const quiz of quizzes) {
+    const s = getQuizSummary(quiz);
+    total += s.total;
+    completed += s.completed;
+    mastered += s.mastered;
+    mistakes += s.mistakes;
+    hasDraft = hasDraft || s.hasDraft;
+  }
+  const ratio = total > 0 ? Math.round((mastered / total) * 100) : 0;
+  const finished = total > 0 && mastered === total && !hasDraft;
+  return { total, completed, mastered, mistakes, hasDraft, ratio, finished, quizCount: quizzes.length };
+}
+
+function updateActiveQuiz(material, updater) {
+  const quizzes = getMaterialQuizzes(material);
+  if (!quizzes.length) {
+    return material;
+  }
+  const active = getActiveQuiz(material);
+  const nextQuizzes = quizzes.map((quiz) => (quiz.id === active.id ? updater(quiz) : quiz));
+  return syncActiveQuizFields({ ...material, activeQuizId: active.id, quizzes: nextQuizzes });
 }
 
 export function setLibraryControls(patch) {
@@ -1009,9 +1159,10 @@ export function setPracticePosition(materialId, group, number) {
 
 // 跨节跳题时，阅读小节和练习位置在同一份快照中生效。
 function changeStudyPosition(material, index, practice) {
+  const base = updateActiveQuiz(material, (quiz) => ({ ...quiz, practice }));
   const next = {
-    ...material,
-    ...studyPosition(material, index, practice),
+    ...base,
+    ...studyPosition(base, index, practice),
     updatedAt: Date.now(),
   };
   updateState(
@@ -1212,22 +1363,24 @@ export function updateDraft(materialId, questionNumber, draft) {
         if (m.id !== materialId) {
           return m;
         }
-        const current = m.answers[questionNumber] || {
-          submitted: null,
-          draft: null,
-          result: null,
-          retrying: false,
-          blankResults: null,
-          lockedBlanks: null,
-          history: [],
-        };
-        return {
-          ...m,
-          answers: {
-            ...m.answers,
-            [questionNumber]: { ...current, draft },
-          },
-        };
+        return updateActiveQuiz(m, (quiz) => {
+          const current = quiz.answers[questionNumber] || {
+            submitted: null,
+            draft: null,
+            result: null,
+            retrying: false,
+            blankResults: null,
+            lockedBlanks: null,
+            history: [],
+          };
+          return {
+            ...quiz,
+            answers: {
+              ...quiz.answers,
+              [questionNumber]: { ...current, draft },
+            },
+          };
+        });
       }),
     }),
     { persist: true, reason: "draft" },
@@ -1274,46 +1427,50 @@ export function submitQuestion(materialId, questionNumber, value) {
         if (m.id !== materialId) {
           return m;
         }
-        const existing = m.answers[questionNumber] || {
-          submitted: null,
-          draft: null,
-          result: null,
-          retrying: false,
-          blankResults: null,
-          lockedBlanks: null,
-          history: [],
-        };
-        // 只有再次提交时才归档上一轮，沿用本地记录的倒序存储格式。
-        const history = existing.history ?? [];
-        const nextHistory =
-          existing.submitted === null
-            ? history
-            : [
-                {
-                  round: (history[0]?.round || 0) + 1,
-                  value: existing.submitted,
-                  result: existing.result,
-                  time: formatNowLabel(),
-                },
-                ...history,
-              ];
-        return {
-          ...confirmAnswerPosition(m, questionNumber),
-          updatedAt: Date.now(),
-          answers: {
-            ...m.answers,
-            [questionNumber]: {
-              ...existing,
-              submitted: value,
-              draft: value,
-              result,
-              blankResults,
-              lockedBlanks: null,
-              retrying: false,
-              history: nextHistory,
+        const confirmed = confirmAnswerPosition(m, questionNumber);
+        const nextMaterial = updateActiveQuiz(confirmed, (quiz) => {
+          const existing = quiz.answers[questionNumber] || {
+            submitted: null,
+            draft: null,
+            result: null,
+            retrying: false,
+            blankResults: null,
+            lockedBlanks: null,
+            history: [],
+          };
+          // 只有再次提交时才归档上一轮，沿用本地记录的倒序存储格式。
+          const history = existing.history ?? [];
+          const nextHistory =
+            existing.submitted === null
+              ? history
+              : [
+                  {
+                    round: (history[0]?.round || 0) + 1,
+                    value: existing.submitted,
+                    result: existing.result,
+                    time: formatNowLabel(),
+                  },
+                  ...history,
+                ];
+          return {
+            ...quiz,
+            practice: confirmed.practice,
+            answers: {
+              ...quiz.answers,
+              [questionNumber]: {
+                ...existing,
+                submitted: value,
+                draft: value,
+                result,
+                blankResults,
+                lockedBlanks: null,
+                retrying: false,
+                history: nextHistory,
+              },
             },
-          },
-        };
+          };
+        });
+        return { ...nextMaterial, updatedAt: Date.now() };
       }),
     }),
     { persist: true, reason: "answer" },
@@ -1334,22 +1491,24 @@ export function selfEvaluateQuestion(materialId, questionNumber, result) {
         if (m.id !== materialId) {
           return m;
         }
-        const existing = m.answers[questionNumber];
+        const confirmed = confirmAnswerPosition(m, questionNumber);
+        const existing = confirmed.answers[questionNumber];
         if (!existing) {
           return m;
         }
-        return {
-          ...confirmAnswerPosition(m, questionNumber),
-          updatedAt: Date.now(),
+        const nextMaterial = updateActiveQuiz(confirmed, (quiz) => ({
+          ...quiz,
+          practice: confirmed.practice,
           answers: {
-            ...m.answers,
+            ...quiz.answers,
             [questionNumber]: {
               ...existing,
               result,
               retrying: false,
             },
           },
-        };
+        }));
+        return { ...nextMaterial, updatedAt: Date.now() };
       }),
     }),
     { persist: true, reason: "answer" },
@@ -1364,27 +1523,29 @@ export function startRetryQuestion(materialId, questionNumber) {
         if (m.id !== materialId) {
           return m;
         }
-        const existing = m.answers[questionNumber];
+        const confirmed = confirmAnswerPosition(m, questionNumber);
+        const existing = confirmed.answers[questionNumber];
         if (!existing) {
           return m;
         }
-        const q = m.questions.find((item) => item.number === questionNumber);
+        const q = confirmed.questions.find((item) => item.number === questionNumber);
         const lockCorrect =
           q?.type === "fill_blank" &&
           existing.result === "wrong" &&
           Array.isArray(existing.blankResults) &&
           existing.blankResults.some(Boolean);
-        return {
-          ...confirmAnswerPosition(m, questionNumber),
+        return updateActiveQuiz(confirmed, (quiz) => ({
+          ...quiz,
+          practice: confirmed.practice,
           answers: {
-            ...m.answers,
+            ...quiz.answers,
             [questionNumber]: {
               ...existing,
               retrying: true,
               lockedBlanks: lockCorrect ? existing.blankResults.map(Boolean) : null,
             },
           },
-        };
+        }));
       }),
     }),
     { persist: true, reason: "answer" },
@@ -1399,14 +1560,16 @@ export function cancelRetryQuestion(materialId, questionNumber) {
         if (m.id !== materialId) {
           return m;
         }
-        const existing = m.answers[questionNumber];
+        const confirmed = confirmAnswerPosition(m, questionNumber);
+        const existing = confirmed.answers[questionNumber];
         if (!existing) {
           return m;
         }
-        return {
-          ...confirmAnswerPosition(m, questionNumber),
+        return updateActiveQuiz(confirmed, (quiz) => ({
+          ...quiz,
+          practice: confirmed.practice,
           answers: {
-            ...m.answers,
+            ...quiz.answers,
             [questionNumber]: {
               ...existing,
               draft: existing.submitted,
@@ -1414,7 +1577,7 @@ export function cancelRetryQuestion(materialId, questionNumber) {
               retrying: false,
             },
           },
-        };
+        }));
       }),
     }),
     { persist: true, reason: "answer" },
@@ -1924,6 +2087,60 @@ function readQuiz({ reuseQuiz, quizFileName, rawQuizJson }) {
   return { questions, quizFileName: finalQuizFileName };
 }
 
+function nextQuizOrdinal(quizzes) {
+  let max = 0;
+  for (const quiz of quizzes) {
+    const match = /^quiz-(\d+)$/.exec(quiz.id);
+    if (match) {
+      max = Math.max(max, Number(match[1]));
+    }
+  }
+  return max + 1;
+}
+
+function readQuizzesInput(input, materialBase) {
+  const entries = [];
+  if (Array.isArray(input.quizzes)) {
+    for (const item of input.quizzes) {
+      if (!item) {
+        continue;
+      }
+      if (Array.isArray(item.questions) && item.questions.length) {
+        entries.push({
+          fileName: item.quizFileName || item.fileName || "配套题库.json",
+          questions: item.questions.map((q) => ({ ...q })),
+        });
+      } else if (item.quizFileName || item.rawQuizJson) {
+        const parsedQuiz = parseQuizJson(item.rawQuizJson, item.quizFileName);
+        if (parsedQuiz.error) {
+          throw new Error(parsedQuiz.error);
+        }
+        if (parsedQuiz.questions.length) {
+          entries.push({
+            fileName: item.quizFileName || "配套题库.json",
+            questions: parsedQuiz.questions,
+          });
+        }
+      }
+    }
+  } else {
+    const single = readQuiz(input);
+    if (single.questions.length) {
+      entries.push({
+        fileName: single.quizFileName || "配套题库.json",
+        questions: single.questions,
+      });
+    }
+  }
+  return entries.map((entry, index) => ({
+    id: `quiz-${index + 1}`,
+    fileName: entry.fileName,
+    questions: entry.questions,
+    answers: {},
+    practice: initialPractice({ ...materialBase, questions: entry.questions }),
+  }));
+}
+
 export function importMaterial(input) {
   if (state.loadError || state.simulatedError || state.pendingRecovery) {
     return { error: "请先重新打开资料库。" };
@@ -1935,20 +2152,23 @@ export function importMaterial(input) {
   let material;
   try {
     const { bookDigest } = input.reuseBook ?? input;
-    material = {
+    const base = {
       id,
       ...readTextbook(input),
       ...(input.bookTitle ? { bookTitle: input.bookTitle } : {}),
       ...(input.author ? { author: input.author } : {}),
       ...(bookDigest === undefined ? {} : { bookDigest }),
-      ...readQuiz(input),
       updatedAt: Date.now(),
       selectedSectionIndex: 0,
-      answers: {},
       highlights: [],
       notes: [],
     };
-    material.practice = initialPractice(material);
+    const quizzes = readQuizzesInput(input, base);
+    material = syncActiveQuizFields({
+      ...base,
+      quizzes,
+      activeQuizId: quizzes[0]?.id ?? null,
+    });
     validateMaterial(material);
   } catch (err) {
     return { error: err.message };
@@ -1998,6 +2218,120 @@ export function removeMaterial(materialId) {
   });
 }
 
+export function setActiveQuiz(materialId, quizId) {
+  const current = getMaterialById(materialId);
+  if (!current) {
+    return false;
+  }
+  const quizzes = getMaterialQuizzes(current);
+  if (!quizzes.some((q) => q.id === quizId) || current.activeQuizId === quizId) {
+    return false;
+  }
+  const next = syncActiveQuizFields({
+    ...current,
+    quizzes,
+    activeQuizId: quizId,
+    updatedAt: Date.now(),
+  });
+  updateState(
+    (prev) => ({
+      ...prev,
+      materials: prev.materials.map((m) => (m === current ? next : m)),
+    }),
+    { persist: true, reason: "quiz-switch" },
+  );
+  return true;
+}
+
+export function addQuizzes(materialId, items) {
+  const current = getMaterialById(materialId);
+  if (!current) {
+    return { added: [], count: 0, error: "原教材已移除，请重新选择。" };
+  }
+  if (!Array.isArray(items) || !items.length) {
+    return { added: [], count: 0, error: "请选择至少一份有效的 JSON 题库。" };
+  }
+  const existing = getMaterialQuizzes(current);
+  let ordinal = nextQuizOrdinal(existing);
+  const added = [];
+  for (const item of items) {
+    const fileName = item.quizFileName || item.fileName || "配套题库.json";
+    let questions;
+    if (Array.isArray(item.questions)) {
+      if (!item.questions.length) {
+        return { added: [], count: 0, error: "题库中没有题目，请至少填写一道题。" };
+      }
+      questions = item.questions.map((q) => ({ ...q }));
+    } else {
+      const parsed = parseQuizJson(item.rawQuizJson, fileName);
+      if (parsed.error) {
+        return { added: [], count: 0, error: parsed.error };
+      }
+      questions = parsed.questions;
+    }
+    added.push({
+      id: `quiz-${ordinal++}`,
+      fileName,
+      questions,
+      answers: {},
+      practice: initialPractice({ ...current, questions }),
+    });
+  }
+  const nextQuizzes = [...existing, ...added];
+  const next = syncActiveQuizFields({
+    ...current,
+    quizzes: nextQuizzes,
+    activeQuizId: added[0].id,
+    updatedAt: Date.now(),
+  });
+  delete next.sourceIssue;
+  updateState(
+    (prev) => ({
+      ...prev,
+      revision: prev.revision + 1,
+      materials: prev.materials.map((m) => (m === current ? next : m)),
+    }),
+    { persist: true, reason: "quiz-add" },
+  );
+  return { added, count: added.reduce((sum, q) => sum + q.questions.length, 0), error: null };
+}
+
+export function addQuiz(materialId, item) {
+  return addQuizzes(materialId, [item]);
+}
+
+export function removeQuiz(materialId, quizId) {
+  const current = getMaterialById(materialId);
+  if (!current) {
+    return false;
+  }
+  const quizzes = getMaterialQuizzes(current);
+  const idx = quizzes.findIndex((q) => q.id === quizId);
+  if (idx === -1) {
+    return false;
+  }
+  const remaining = quizzes.filter((q) => q.id !== quizId);
+  const nextActiveId =
+    current.activeQuizId === quizId
+      ? (remaining[Math.min(idx, remaining.length - 1)]?.id ?? null)
+      : current.activeQuizId;
+  const next = syncActiveQuizFields({
+    ...current,
+    quizzes: remaining,
+    activeQuizId: nextActiveId,
+    updatedAt: Date.now(),
+  });
+  updateState(
+    (prev) => ({
+      ...prev,
+      revision: prev.revision + 1,
+      materials: prev.materials.map((m) => (m === current ? next : m)),
+    }),
+    { persist: true, reason: "quiz-remove" },
+  );
+  return true;
+}
+
 export function replaceQuiz(materialId, { quizFileName, rawQuizJson }) {
   const parsed = parseQuizJson(rawQuizJson, quizFileName);
   if (parsed.error) {
@@ -2007,21 +2341,36 @@ export function replaceQuiz(materialId, { quizFileName, rawQuizJson }) {
   if (!current) {
     return { error: "原教材已移除，请重新选择。" };
   }
+  const quizzes = getMaterialQuizzes(current);
+  if (!quizzes.length) {
+    return addQuiz(materialId, { quizFileName, questions: parsed.questions });
+  }
   const same = isSameQuiz(current, parsed.questions, quizFileName);
   if (same && !current.sourceIssue) {
     return { count: parsed.questions.length, error: null };
   }
-  const next = {
+  const active = getActiveQuiz(current);
+  const next = syncActiveQuizFields({
     ...current,
-    quizFileName: quizFileName || "配套题库.json",
+    quizzes: quizzes.map((q) =>
+      q.id === active.id
+        ? {
+            ...q,
+            fileName: quizFileName || "配套题库.json",
+            ...(same
+              ? {}
+              : {
+                  questions: parsed.questions,
+                  answers: {},
+                  practice: initialPractice({ ...current, questions: parsed.questions }),
+                }),
+          }
+        : q,
+    ),
+    activeQuizId: active.id,
     updatedAt: Date.now(),
-  };
+  });
   delete next.sourceIssue;
-  if (!same) {
-    next.questions = parsed.questions;
-    next.answers = {};
-    next.practice = initialPractice(next);
-  }
   updateState((prev) => ({
     ...prev,
     revision: prev.revision + 1,

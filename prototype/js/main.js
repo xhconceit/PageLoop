@@ -390,9 +390,7 @@ function renderStorageNotice(slot, state) {
     banner.setAttribute("role", "status");
     const msg = document.createElement("span");
     const result = state.recoveredBanner === "rollback" ? "旧库回退成功" : "资料库恢复成功";
-    msg.textContent = isSessionOnly(state)
-      ? `${result}。资料仅在当前窗口保留，刷新后清空。`
-      : `${result}。已重新打开全部学习记录，可以继续学习。`;
+    msg.textContent = `${result}。已重新打开全部学习记录，可以继续学习。`;
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "btn btn--link btn--xs";
@@ -538,12 +536,11 @@ function bootstrap() {
     const status = saveStatus();
     saveIndicator.hidden =
       errorInBanner ||
-      (!warning && (status === "saved" || status === "saving" || (status !== "session" && !s.revision)));
-    saveIndicator.toggleAttribute("data-session", status === "session");
+      (!warning && (status === "saved" || status === "saving" || status === "session" || !s.revision));
     saveIndicator.textContent =
       warning ||
       {
-        session: "刷新后清空",
+        session: "",
         saving: "",
         saved: "",
         failed: "尚未保存",

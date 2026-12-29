@@ -123,7 +123,13 @@ export function buildSnapshotSummary(materials, revision, createdAt, totalBytes)
       material.bookDigest ??
         JSON.stringify([material.format, material.fileName, material.sections]),
     );
-    if (material.questions.length) {
+    if (Array.isArray(material.quizzes)) {
+      for (const quiz of material.quizzes) {
+        if (quiz.questions?.length) {
+          objects.add(JSON.stringify(quiz.questions));
+        }
+      }
+    } else if (material.questions.length) {
       objects.add(JSON.stringify(material.questions));
     }
   }

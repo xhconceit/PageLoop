@@ -310,10 +310,6 @@
     color: var(--color-fg-accent);
   }
 
-  .app-header__save[data-session] {
-    flex-shrink: 0;
-  }
-
   .app-header__center {
     min-width: 0;
     max-width: min(100%, var(--container-header-title));
@@ -1089,6 +1085,7 @@
 
   .practice-nav .pager {
     gap: var(--control-tool-gap);
+    padding: var(--control-tool-gap);
     flex-shrink: 0;
     border-radius: var(--radius-full);
     background-color: var(--color-bg-control);
@@ -1125,6 +1122,22 @@
 
   :is(.practice-nav, .practice-footer__nav) .btn--circle:is(:disabled, [aria-disabled="true"]) {
     color: var(--color-fg-disabled);
+  }
+
+  .practice-nav .btn--circle {
+    width: var(--control-h-xs);
+    height: var(--control-h-xs);
+    min-height: var(--control-h-xs);
+  }
+
+  @media (hover: hover) {
+    .practice-nav .btn--circle:where(:enabled:not([aria-disabled="true"])):hover {
+      background-color: var(--color-bg-control-hover);
+    }
+  }
+
+  .practice-nav .btn--circle:where(:enabled:not([aria-disabled="true"])):active {
+    background-color: var(--color-bg-control-pressed);
   }
 
   @media (pointer: coarse) {
@@ -1710,19 +1723,6 @@
 
   /* 容器查询响应式断点 */
   @container (width < 384px) {
-    [data-host-window] .app-header:has([data-session]) {
-      gap: 0;
-      padding-inline: var(--space-1);
-    }
-
-    [data-host-window] .app-header__right:has([data-session]) {
-      gap: var(--space-1);
-    }
-
-    [data-host-window] .app-header__right:has([data-session]) .btn--header-pill {
-      padding-inline: var(--space-1);
-    }
-
     /* 极窄桌面预览时从返回区借出空间，始终保留可辨识的截断标题。 */
     .device-stage[data-platform="desktop"]:not([data-host-window]) .app-header__left {
       flex-shrink: 1;
@@ -1773,21 +1773,13 @@
 
   @container (width < 640px) {
     [data-nav-back] > span:last-child,
-    .app-header__save:not([data-session]),
+    .app-header__save,
     .app-header__restore-prefix {
       display: none;
-    }
-
-    .app-header:has([data-session]) :is(.app-header__left, .app-header__right) {
-      flex-basis: auto;
     }
   }
 
   @container (width < 448px) {
-    .app-header:has([data-session]) .window-lights {
-      display: none;
-    }
-
     /* 窄窗口优先显示完成结果，完整提示仍保留在标题和读屏内容中。 */
     [data-platform="desktop"] .app-header__subject {
       position: absolute;

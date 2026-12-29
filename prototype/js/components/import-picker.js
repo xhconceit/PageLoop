@@ -62,8 +62,9 @@ function formatFileSize(bytes) {
 }
 
 // 读取结束时保留原来的按钮和焦点，只更新文件信息和校验状态。
-export function createFileRow(kind) {
+export function createFileRow(kind, { suffix: idSuffix = "", hideReplace = false } = {}) {
   const book = kind === "book";
+  const idBase = `import-${kind}${idSuffix ? `-${idSuffix}` : ""}`;
   const row = document.createElement("div");
   row.className = `import-file import-file--${kind}`;
   row.hidden = true;
@@ -74,15 +75,16 @@ export function createFileRow(kind) {
   const prefix = span("import-file__prefix");
   const suffix = span("import-file__suffix");
   const name = span("import-file__name", prefix, suffix);
-  name.id = `import-${kind}-name`;
+  name.id = `${idBase}-name`;
   const meta = span("import-file__meta");
-  meta.id = `import-${kind}-meta`;
+  meta.id = `${idBase}-meta`;
   const check = createIcon("circle-check", { size: "xs" });
   const message = span("import-file__message");
   const hint = span("import-file__hint", check, message);
-  hint.id = `import-${kind}-hint`;
+  hint.id = `${idBase}-hint`;
   hint.setAttribute("role", "status");
   const replace = button("btn btn--tool btn--sm", `pick-${kind}`, "更换");
+  replace.hidden = hideReplace;
   replace.setAttribute("aria-label", book ? "更换教材" : "更换题库");
   replace.setAttribute("aria-describedby", `${name.id} ${meta.id} ${hint.id}`);
   const clear = button("btn btn--tool btn--circle btn--sm", `clear-${kind}`, createIcon("close"));
@@ -120,7 +122,7 @@ export function createFileRow(kind) {
     row.toggleAttribute("data-loading", isLoading);
     row.toggleAttribute("data-valid", valid);
     row.toggleAttribute("data-invalid", Boolean(error));
-    replace.hidden = isLoading;
+    replace.hidden = hideReplace || isLoading;
     replace.disabled = Boolean(busy) && !isLoading;
     clear.disabled = Boolean(busy) && !isLoading;
     const clearLabel = isLoading
@@ -129,7 +131,7 @@ export function createFileRow(kind) {
         : "取消校验题库"
       : book
         ? "移除教材文件"
-        : "移除配套题库";
+        : `移除题库 ${fileName}`;
     clear.setAttribute("aria-label", clearLabel);
     clear.title = clearLabel;
     progress.hidden = !isLoading;
@@ -155,5 +157,5 @@ export function createFileRow(kind) {
       }
     }
   }
-  return { row, replace, sync, helpSlot };
+  return { row, replace, clear, sync, helpSlot };
 }

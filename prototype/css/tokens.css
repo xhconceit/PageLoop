@@ -158,6 +158,20 @@
     --color-highlight-bg: var(--amber-200);
     --color-highlight-fg: var(--neutral-900);
 
+    /* 题型徽章语义色 */
+    --color-type-single-bg: var(--blue-50);
+    --color-type-single-fg: var(--blue-700);
+    --color-type-multiple-bg: var(--indigo-50);
+    --color-type-multiple-fg: var(--indigo-700);
+    --color-type-blank-bg: var(--teal-50);
+    --color-type-blank-fg: var(--teal-700);
+    --color-type-short-bg: var(--amber-50);
+    --color-type-short-fg: var(--amber-700);
+    --color-type-essay-bg: var(--vermilion-100);
+    --color-type-essay-fg: var(--vermilion-700);
+    --color-type-judge-bg: var(--sage-50);
+    --color-type-judge-fg: var(--sage-700);
+
     /* 遮罩与阴影透明度 */
     --color-scrim: color-mix(in srgb, var(--neutral-900) var(--opacity-24), transparent);
     --color-shadow-xs: color-mix(in srgb, var(--neutral-900) var(--opacity-6), transparent);
@@ -627,6 +641,20 @@
     --color-choice-disabled: var(--neutral-500);
     --color-text-mark: var(--amber-900);
     --color-highlight-fg: var(--neutral-200);
+
+    /* 题型徽章语义色 */
+    --color-type-single-bg: var(--blue-950);
+    --color-type-single-fg: var(--blue-300);
+    --color-type-multiple-bg: var(--indigo-950);
+    --color-type-multiple-fg: var(--indigo-300);
+    --color-type-blank-bg: var(--teal-950);
+    --color-type-blank-fg: var(--teal-300);
+    --color-type-short-bg: var(--amber-900);
+    --color-type-short-fg: var(--amber-400);
+    --color-type-essay-bg: var(--vermilion-950);
+    --color-type-essay-fg: var(--vermilion-400);
+    --color-type-judge-bg: var(--sage-900);
+    --color-type-judge-fg: var(--sage-400);
 
     /* 遮罩与阴影透明度 */
     --color-scrim: color-mix(in srgb, var(--neutral-950) var(--opacity-65), transparent);

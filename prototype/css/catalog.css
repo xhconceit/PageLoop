@@ -471,8 +471,24 @@
     align-items: center;
   }
   .files-heading {
-    height: var(--control-h-xs);
-    gap: var(--space-3);
+    min-height: var(--control-h-xs);
+    gap: var(--space-2);
+  }
+  .files-heading__count {
+    font-size: var(--text-xxs);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-snug);
+    padding: 0 var(--space-2);
+    min-height: var(--space-5);
+    display: inline-flex;
+    align-items: center;
+    border-radius: var(--radius-full);
+    background-color: var(--color-bg-feedback);
+    color: var(--color-fg-secondary);
+  }
+  .files-heading__add {
+    margin-inline-start: auto;
+    flex-shrink: 0;
   }
   .files-heading:where(:has(.files-feedback:not([hidden]))) h2 {
     flex-shrink: 0;
@@ -506,6 +522,50 @@
     display: grid;
     gap: var(--space-3);
     margin-block-start: calc(var(--space-3) + var(--border-width-1));
+  }
+  .file-card-wrap {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    background-color: var(--color-bg-group);
+    border: var(--border-width-1) solid var(--color-border-default);
+    border-radius: var(--radius-md);
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+  .file-card-wrap:hover {
+    background-color: var(--color-bg-surface);
+  }
+  .file-card-wrap > .file-card {
+    flex: 1;
+    border: 0;
+    background-color: transparent;
+    border-radius: var(--radius-md);
+  }
+  .file-card-wrap > .file-card:hover {
+    background-color: transparent;
+  }
+  .file-card-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding-inline-end: var(--space-2);
+    flex-shrink: 0;
+  }
+  .file-card__active {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 var(--control-gap);
+    min-height: var(--space-4);
+    border-radius: var(--radius-full);
+    background-color: var(--color-bg-accent-soft);
+    color: var(--color-fg-accent);
+    font-size: var(--text-xxs);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-snug);
+  }
+  .file-card__remove:where(:not(:disabled)):hover {
+    color: var(--color-error-fg);
+    background-color: var(--color-bg-error-soft);
   }
   .file-card {
     display: flex;
