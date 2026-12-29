@@ -423,11 +423,6 @@
     font-weight: var(--weight-semibold);
   }
 
-  .practice-nav .pager__status {
-    font-size: var(--text-xxs);
-    letter-spacing: var(--tracking-caption);
-  }
-
   .question-prompt {
     font-size: var(--text-md);
     line-height: var(--leading-normal);

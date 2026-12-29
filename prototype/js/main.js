@@ -510,10 +510,8 @@ function bootstrap() {
     stage.dataset.platform = platform;
     demoFab.hidden = web || standaloneDesktop;
     stage.toggleAttribute("data-host-window", standaloneDesktop && !web);
-    for (const control of appHeader.querySelectorAll(
-      '.window-lights, [data-action="open-backup"], [data-action="open-restore"]',
-    )) {
-      control.hidden = web || (standaloneDesktop && control.classList.contains("window-lights"));
+    for (const control of appHeader.querySelectorAll(".window-lights")) {
+      control.hidden = web || standaloneDesktop;
     }
     for (const choice of demoPopover.querySelectorAll('[data-action="set-platform"]')) {
       choice.setAttribute("aria-pressed", String(choice.dataset.platform === platform));
@@ -538,14 +536,16 @@ function bootstrap() {
     const warning = savingWarning(s);
     const errorInBanner = standaloneDesktop && savingErrorOnly(s);
     const status = saveStatus();
-    saveIndicator.hidden = errorInBanner || (!warning && status !== "session" && !s.revision);
+    saveIndicator.hidden =
+      errorInBanner ||
+      (!warning && (status === "saved" || status === "saving" || (status !== "session" && !s.revision)));
     saveIndicator.toggleAttribute("data-session", status === "session");
     saveIndicator.textContent =
       warning ||
       {
         session: "刷新后清空",
-        saving: "正在保存…",
-        saved: "已自动保存",
+        saving: "",
+        saved: "",
         failed: "尚未保存",
       }[status];
     if (warning) {

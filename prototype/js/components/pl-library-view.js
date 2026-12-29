@@ -285,14 +285,30 @@ function statDot(className = "") {
   return node;
 }
 
+function parseBookTitle(label) {
+  const match = label.match(/^(#\d+)\s*·\s*(.*)$/);
+  const duplicateTag = match ? match[1] : null;
+  const full = match ? match[2] : label;
+  const authorMatch = full.match(/^(.*?)\s*[（(]([^（）()]+)[）)]\s*$/);
+  return {
+    title: (authorMatch ? authorMatch[1] : full).trim() || full,
+    author: authorMatch ? authorMatch[2].trim() : null,
+    duplicateTag,
+  };
+}
+
 function createHeroStats(material, summary, multiple) {
-  const { total, completed, mastered, mistakes, hasDraft } = summary;
-  const position = element("span", "", readingPosText(material));
+  const { total, mastered, mistakes, hasDraft } = summary;
+  const totalSections = material.sections?.length || 1;
+  const currentSection = Math.min(totalSections, (material.selectedSectionIndex ?? 0) + 1);
+  const ratio = Math.round((currentSection / totalSections) * 100);
+  const progress = element("span", "progress hero-card__progress");
+  progress.setAttribute("aria-hidden", "true");
+  progress.style.setProperty("--_ratio", `${ratio}%`);
+  progress.append(element("span", "progress__track", element("span", "progress__fill")));
+  const position = element("span", "hero-card__reading", progress, readingPosText(material), ` (${ratio}%)`);
   const stats = element("p", "hero-card__stats", position);
   const showMastered = !multiple && total;
-  if (total) {
-    position.append(statDot("hero-card__dot--inset"), "已作答 ", completed, " / ", total, " 题");
-  }
   if (showMastered) {
     stats.append(
       element(
@@ -388,7 +404,6 @@ function renderCatalogRow(row, mat, origIndex, label) {
       " / ",
       summary.total,
       " 题",
-      element("span", "catalog-row__completed", "已作答 ", summary.completed, " 题"),
     );
   } else {
     masteryCol.textContent = "未添加";
@@ -405,7 +420,7 @@ function renderCatalogRow(row, mat, origIndex, label) {
   progress.setAttribute("aria-valuetext", readingPosText(mat));
   progress.style.setProperty("--_ratio", `${(100 * value) / total}%`);
   const posCol = element("span", "catalog-row__position", progress, readingPosText(mat));
-  row.title = `${label} · 双击或按 Enter 打开`;
+  row.title = label;
   row.replaceChildren(bookCol, masteryCol, posCol);
 }
 
@@ -787,7 +802,7 @@ class PlLibraryView extends HTMLElement {
 
     const desc = document.createElement("p");
     desc.className = "t-empty-lead";
-    desc.textContent = "选择教材，可同时添加 JSON 题库。";
+    desc.textContent = "选择教材，可同时添加题库。";
 
     const actions = document.createElement("div");
     actions.className = "library-empty__actions";
@@ -1211,28 +1226,25 @@ class PlLibraryView extends HTMLElement {
     const isMostRecent = index === 0;
     const summary = getPracticeSummary(material);
     const context = isMostRecent ? "最近学习" : "所选资料";
-    const section = material.sections[material.selectedSectionIndex] || material.sections[0];
     const stats = createHeroStats(material, summary, multiple);
     const remove = createRemoveButton(material, summary, this.#activeLabel, () =>
       this.#focusReading(),
     );
+    remove.className = "btn btn--link btn--sm hero-menu__item hero-menu__item--danger";
     this.#heroSlot.dataset.multiple = String(multiple);
     this.#heroSlot.setAttribute("aria-label", context);
+    const parsed = parseBookTitle(this.#activeLabel);
+    const eyebrowText = [context, parsed.duplicateTag, parsed.author].filter(Boolean).join(" · ");
     // 同一教材更换题库时，封面、阅读入口和文件选择器的触发按钮留在原位。
     if (sameBook) {
       const eyebrow = this.#heroSlot.querySelector(".hero-card__eyebrow");
-      const label = eyebrow.lastElementChild;
-      if (eyebrow.firstElementChild.textContent !== context) {
-        eyebrow.firstElementChild.textContent = context;
-      }
-      if (label.title !== this.#activeLabel) {
-        label.textContent = this.#activeLabel;
-        label.title = this.#activeLabel;
+      if (eyebrow.textContent !== eyebrowText) {
+        eyebrow.textContent = eyebrowText;
       }
       const title = this.#heroSlot.querySelector(".hero-card__title");
-      if (title.title !== section.title) {
-        title.textContent = section.title;
-        title.title = section.title;
+      if (title.title !== this.#activeLabel) {
+        title.textContent = parsed.title;
+        title.title = this.#activeLabel;
       }
       this.#remove.replaceWith(remove);
       this.#remove = remove;
@@ -1245,21 +1257,32 @@ class PlLibraryView extends HTMLElement {
       );
       return;
     }
-    const label = element("span", "", this.#activeLabel);
-    label.title = this.#activeLabel;
-    const separator = element("span", "", "·");
-    separator.setAttribute("aria-hidden", "true");
-    const eyebrow = element(
-      "p",
-      "hero-card__eyebrow",
-      element("span", "", context),
-      separator,
-      label,
-    );
+    const eyebrow = element("p", "hero-card__eyebrow", eyebrowText);
     this.#remove = remove;
-    const top = element("div", "hero-card__top", eyebrow, this.#remove);
-    const h2 = element("h2", "t-hero hero-card__title", section.title);
-    h2.title = section.title;
+    const replace = button("btn btn--link btn--sm hero-menu__item");
+    replace.addEventListener("click", () => {
+      menu.hidePopover();
+      if (!replace.hasAttribute("aria-disabled")) {
+        this.#chooseQuiz(material);
+      }
+    });
+    this.#quizChange = replace;
+    remove.addEventListener("click", () => menu.hidePopover(), { capture: true });
+    const menu = element("div", "popover-panel hero-menu", replace, remove);
+    menu.id = `hero-more-menu-${material.id}`;
+    menu.popover = "auto";
+    menu.setAttribute("role", "menu");
+    const more = button("btn btn--tool btn--circle hero-card__more", createIcon("ellipsis"));
+    more.setAttribute("aria-label", "更多操作");
+    more.setAttribute("popovertarget", menu.id);
+    more.setAttribute("aria-controls", menu.id);
+    more.setAttribute("aria-expanded", "false");
+    menu.addEventListener("beforetoggle", (event) => {
+      more.setAttribute("aria-expanded", String(event.newState === "open"));
+    });
+    const top = element("div", "hero-card__top", eyebrow, more, menu);
+    const h2 = element("h2", "t-hero hero-card__title", parsed.title);
+    h2.title = this.#activeLabel;
     const body = element("div", "hero-card__body", h2, stats);
     const actions = this.#actions(material);
     this.#syncActions(actions, material, summary, isMostRecent);
@@ -1272,20 +1295,13 @@ class PlLibraryView extends HTMLElement {
     const open = materialLink(material, "btn btn--primary");
     const notes = materialLink(material, "btn btn--link", "notes");
     notes.textContent = "查看笔记";
-    const replace = button("btn btn--link");
-    replace.addEventListener("click", () => {
-      if (!replace.hasAttribute("aria-disabled")) {
-        this.#chooseQuiz(material);
-      }
-    });
-    this.#quizChange = replace;
-    const links = element("div", "hero-card__links", notes, replace);
+    const links = element("div", "hero-card__links", notes);
     return element("div", "hero-card__actions", open, links);
   }
 
   #syncActions(actions, material, summary, recent) {
     const open = actions.firstElementChild;
-    const text = !recent ? "打开学习资料" : summary.total ? "继续阅读与做题" : "继续阅读";
+    const text = !recent ? "打开资料" : "继续阅读";
     if (open.textContent !== text) {
       open.textContent = text;
     }
@@ -1311,7 +1327,7 @@ class PlLibraryView extends HTMLElement {
   }
 
   #fileHeading() {
-    const h2 = element("h2", "t-h2", "当前教材配套文件");
+    const h2 = element("h2", "t-h2", "配套题库");
     h2.id = "files-section-title";
     const text = element("div", "files-feedback__text");
     const banner = element(
@@ -1334,22 +1350,12 @@ class PlLibraryView extends HTMLElement {
   }
 
   #syncFilesSection(material) {
-    const book = materialLink(material, "file-card");
-    book.append(
-      createIcon("file-text", { size: "xl", tone: "accent" }),
-      fileInfo(material.fileName, bookDescription(material)),
-      element("span", "", readingPosText(material)),
-    );
     const quiz = button("file-card");
     const total = material.questions.length;
     this.#quizAdd = total ? null : quiz;
     if (total) {
-      const description = `JSON 题库 · ${summarizeQuizTypes(material.questions)}`;
-      const count = independentCount(material, material.questions);
+      const description = summarizeQuizTypes(material.questions);
       const tail = element("span", "file-card__tail", element("span", "", total, " 题"));
-      if (count) {
-        tail.append(element("span", "", count === total ? "独立练习" : `独立 ${count} 题`));
-      }
       quiz.append(
         createIcon("square-menu", { size: "xl" }),
         fileInfo(material.quizFileName, description),
@@ -1364,12 +1370,15 @@ class PlLibraryView extends HTMLElement {
     } else {
       quiz.append(
         createIcon("square-menu", { size: "xl", tone: "muted" }),
-        fileInfo("添加配套题库", "选择 JSON 文件，章节不同也可练习"),
+        fileInfo("添加配套题库", ""),
         createIcon("plus"),
       );
       quiz.addEventListener("click", () => this.#chooseQuiz(material));
     }
-    this.#filesSlot.replaceChildren(this.#fileHeading(), element("div", "files-strip", book, quiz));
+    this.#filesSlot.replaceChildren(
+      this.#fileHeading(),
+      element("div", "files-strip files-strip--single", quiz),
+    );
   }
 
   #syncCatalogSection(state, activeMaterial, filtered, labels) {
@@ -1380,6 +1389,7 @@ class PlLibraryView extends HTMLElement {
       this.#catalogCount.replaceChildren(count, " 本教材");
     }
     this.#recentSortBtn.setAttribute("aria-pressed", String(state.librarySort === "recent"));
+    this.#recentSortBtn.hidden = state.librarySort === "recent";
     if (this.#searchInput.value !== state.libraryQuery) {
       this.#searchInput.value = state.libraryQuery;
     }

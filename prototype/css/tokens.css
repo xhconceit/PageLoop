@@ -371,11 +371,6 @@
       transparent
     );
     --color-focus-entry: color-mix(in oklab, var(--color-fg-accent) var(--opacity-14), transparent);
-    --color-answer-success-hover: color-mix(
-      in oklab,
-      var(--color-success-fg) calc(100% - var(--opacity-10)),
-      transparent
-    );
     --color-pdf-saved: color-mix(in oklab, var(--color-fg-accent) var(--opacity-65), transparent);
     --color-pdf-located: color-mix(in oklab, var(--color-fg-accent) var(--opacity-20), transparent);
     --color-pdf-selection: color-mix(
@@ -440,7 +435,6 @@
     --shadow-segment-elevated: none;
     /* 正式版 field-styles.ts 为深色单行输入框单独指定 h-8.25 与 rounded-sm。 */
     --control-h-field: 33px;
-    --control-h-practice-menu: var(--control-h-field);
     --control-radius-field: var(--radius-sm);
 
     /* 界面背景语义色（外框最深 → 画布次深 → 面板略亮 → 浮层更亮） */
@@ -621,11 +615,6 @@
       transparent
     );
     --color-focus-entry: color-mix(in oklab, var(--color-fg-accent) var(--opacity-14), transparent);
-    --color-answer-success-hover: color-mix(
-      in oklab,
-      var(--color-success-fg) calc(100% - var(--opacity-10)),
-      transparent
-    );
     --color-pdf-saved: color-mix(in oklab, var(--color-fg-accent) var(--opacity-65), transparent);
     --color-pdf-located: color-mix(in oklab, var(--color-fg-accent) var(--opacity-20), transparent);
     --color-pdf-selection: color-mix(

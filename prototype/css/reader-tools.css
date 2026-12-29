@@ -418,15 +418,23 @@
     background: var(--color-pdf-area);
   }
 
+  .reading-pane[data-annotations-hidden] :is(.pdf-area-saved, .pdf-note-anchor) {
+    display: none;
+  }
+
   .reading-pane .pdf-area-saved {
     background: transparent;
     border-color: var(--color-pdf-saved);
     pointer-events: auto;
     cursor: pointer;
     padding: 0;
+    transition:
+      border-color var(--duration-fast) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out);
   }
 
-  .reading-pane .pdf-area-saved:hover {
+  .reading-pane .pdf-area-saved:hover,
+  .reading-pane .pdf-area-saved:focus-visible {
     border-color: var(--color-fg-accent);
     background-color: var(--color-pdf-area);
   }
@@ -448,13 +456,31 @@
     margin-inline-start: var(--space-1);
     scroll-margin-inline-end: var(--space-1);
     border: 0;
-    height: var(--control-h-circle);
-    width: var(--control-h-circle);
-    min-height: var(--control-h-circle);
-    min-width: var(--control-h-circle);
+    height: var(--space-6);
+    width: var(--space-6);
+    min-height: var(--space-6);
+    min-width: var(--space-6);
+    color: var(--color-fg-muted);
+    background: transparent;
+    opacity: 0;
+    user-select: none;
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .reading-pane .pdf-area-saved:hover ~ .pdf-note-anchor,
+  .reading-pane .pdf-area-saved[data-note-source] ~ .pdf-note-anchor,
+  .reading-pane .pdf-note-anchor:hover,
+  .reading-pane .pdf-note-anchor:focus-visible {
+    opacity: 1;
+  }
+
+  .reading-pane .pdf-note-anchor:hover,
+  .reading-pane .pdf-note-anchor:focus-visible {
     color: var(--color-fg-accent);
     background: var(--color-bg-accent-soft);
-    user-select: none;
   }
 
   .pdf-note-anchor > .pdf-note-count {

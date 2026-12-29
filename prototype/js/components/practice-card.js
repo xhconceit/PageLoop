@@ -1,8 +1,7 @@
 import { createIcon } from "../icons.js";
 import { attachImeEnterGuard } from "../ime.js";
-import { sourceLabel } from "../practice-navigation.js";
+import { finishedAnswer, sourceLabel } from "../practice-navigation.js";
 import { validAnswerValue } from "../quiz.js";
-import { enhanceSelect } from "../selection.js";
 import {
   cancelRetryQuestion,
   getMaterialById,
@@ -20,6 +19,31 @@ export const TYPE_LABELS = {
   short_answer: "简答题",
   essay: "论述题",
 };
+
+const SKIPPED_ANSWER = "未作答";
+
+function promptHeader(question) {
+  const match = question.prompt.match(/^\s*【\s*#(\d+)\s+([^\s】]+)\s*】\s*/u);
+  return match && match[1] === String(question.number) ? match : null;
+}
+
+export function displayTypeLabel(question) {
+  const header = promptHeader(question);
+  if (header && (header[2] === TYPE_LABELS[question.type] || question.type === "short_answer")) {
+    return header[2];
+  }
+  return TYPE_LABELS[question.type] || "练习题";
+}
+
+// 题卡和错题回看已显示题型徽章。题号一致且徽章已能体现该题型时，省略重复的【#题号 题型】前缀。
+export function displayPrompt(question) {
+  const header = promptHeader(question);
+  if (header && (header[2] === TYPE_LABELS[question.type] || question.type === "short_answer")) {
+    return question.prompt.slice(header[0].length) || question.prompt;
+  }
+  return question.prompt;
+}
+
 function element(tag, className = "", text = "") {
   const node = document.createElement(tag);
   if (className) {
@@ -65,10 +89,6 @@ export function submittedText(question, value) {
   return value;
 }
 
-function finishedAnswer(record) {
-  return record?.result === "correct" && !record.retrying;
-}
-
 function advanceStep({ questions, answers }, number, next) {
   const pending = questions.find(
     (item) => item.number !== number && !finishedAnswer(answers[item.number]),
@@ -80,12 +100,14 @@ function advanceStep({ questions, answers }, number, next) {
 }
 
 export function answerPromptButton(material, question, view) {
-  const trigger = button("AI 答题提示词", "btn--link btn--xs answer-ai", () => {
+  const isReview = view === "review" || view === "mistake";
+  const label = isReview ? "AI 讲解" : "AI 答题提示词";
+  const trigger = button("AI", "btn--link btn--xs answer-ai", () => {
     const record = getMaterialById(material.id)?.answers[question.number];
     window.dispatchEvent(
       new CustomEvent("pl:open-ai-prompt", {
         detail: {
-          title: "AI 答题提示词",
+          title: label,
           description:
             "提交前请 AI 给提示，提交后请它讲解。复制前请核对题目和作答，PageLoop 不会自动发送内容。",
           content: buildAnswerPrompt(question, record, view),
@@ -94,6 +116,9 @@ export function answerPromptButton(material, question, view) {
       }),
     );
   });
+  trigger.prepend(createIcon("message-square", { size: "xs" }));
+  trigger.append(element("span", "answer-ai__detail", isReview ? "讲解" : "答题提示词"));
+  trigger.setAttribute("aria-label", label);
   trigger.setAttribute("aria-haspopup", "dialog");
   return trigger;
 }
@@ -102,73 +127,27 @@ function comparisonLabel(comparing) {
   return comparing ? " · 自评对照" : "";
 }
 
-function addQuestionHeading({
-  card,
-  material,
-  question,
-  candidate,
-  activePool,
-  isWritten,
-  isSubmitted,
-  independent,
-  jump,
-}) {
-  // 顶部元数据行
-  const metaBar = document.createElement("div");
-  metaBar.className = "question-meta-bar";
-  const comparing = isWritten && isSubmitted;
-  const source = document.createElement("span");
-  if (!independent) {
-    const prefix = document.createElement("span");
-    prefix.className = "question-source-prefix";
-    prefix.textContent = "教材";
-    source.append(prefix);
-  }
-  source.append(sourceLabel(material, independent));
-  const type = element("span", "question-type-badge", TYPE_LABELS[question.type] || "练习题");
+function addQuestionHeading(context) {
+  const { card, material, question, candidate, record, isWritten, isSubmitted, independent, jump } =
+    context;
+  const metaBar = element("div", "question-meta-bar");
+  const type = element("span", "question-type-badge", displayTypeLabel(question));
   if (isWritten) {
-    type.append(comparisonLabel(comparing));
+    type.append(comparisonLabel(isSubmitted && record.result === "pending_eval"));
   }
-  metaBar.append(type, source);
-
-  const rightWrap = document.createElement("div");
-  rightWrap.className = "question-meta-bar__right";
-  rightWrap.append(answerPromptButton(material, question));
-
-  if (activePool.length > 1) {
-    const jumpSelect = document.createElement("select");
-    jumpSelect.title = "跳转到其他题目";
-    jumpSelect.className = "select question-jump-select";
-    jumpSelect.setAttribute("aria-label", "跳转到题目");
-    for (const item of activePool) {
-      const opt = document.createElement("option");
-      opt.value = String(item.number);
-      const doneMark = finishedAnswer(material.answers[item.number]) ? " ✓" : "";
-      opt.textContent =
-        item.number === question.number
-          ? `题库第 ${item.number} 题`
-          : `第 ${item.number} 题${doneMark}`;
-      opt.selected = item.number === question.number;
-      jumpSelect.append(opt);
-    }
-    jumpSelect.addEventListener("change", () => {
-      jump(Number(jumpSelect.value));
-    });
-    rightWrap.append(jumpSelect);
-    enhanceSelect(jumpSelect, { className: "practice-picker" });
-  } else {
-    const label = document.createElement("span");
-    label.append("题库第 ", String(question.number), " 题");
-    rightWrap.append(label);
+  metaBar.append(type);
+  if (!independent) {
+    const source = element("span");
+    source.append(
+      element("span", "question-source-prefix", "教材"),
+      sourceLabel(material, independent),
+    );
+    metaBar.append(source);
   }
 
-  metaBar.append(rightWrap);
-
-  const prompt = document.createElement("h3");
+  const prompt = element("h3", "question-prompt", displayPrompt(question));
   prompt.id = "practice-prompt";
-  prompt.className = "question-prompt";
   prompt.tabIndex = -1;
-  prompt.textContent = question.prompt;
   card.append(metaBar);
   if (candidate) {
     const notice = element("div", "t-caption");
@@ -191,15 +170,16 @@ function addQuestionHeading({
 
 function appendSelfEvaluation(context) {
   const { card, material, question, record, advance, jump, locate } = context;
+  const skipped = record.submitted === SKIPPED_ANSWER;
   const dl = element("dl", "answer-compare");
-  dl.setAttribute("aria-label", "自评对照");
+  dl.setAttribute("aria-label", skipped ? "参考答案" : "自评对照");
   dl.tabIndex = -1;
-  dl.append(
-    element("dt", "", "我的作答"),
-    element("dd", "", record.submitted),
-    element("dt", "", "参考答案"),
-    element("dd", "", question.referenceAnswer),
-  );
+  const refHeading = element("dt", "", "参考答案");
+  refHeading.append(answerPromptButton(material, question, "review"));
+  if (!skipped) {
+    dl.append(element("dt", "", "我的作答"), element("dd", "", record.submitted));
+  }
+  dl.append(refHeading, element("dd", "", question.referenceAnswer));
   card.append(dl);
 
   const actions = element("div", "question-actions");
@@ -207,23 +187,19 @@ function appendSelfEvaluation(context) {
   card.append(actions);
   if (record.result === "pending_eval") {
     const autoAdvance = advance && !advance.resume;
-    const right = button(
-      autoAdvance ? "我答对了，下一题" : "我答对了",
-      "btn--primary answer-right",
-      () => {
-        selfEvaluateQuestion(material.id, question.number, "correct");
-        if (autoAdvance) {
-          jump(advance.number);
-        }
-      },
-    );
+    const right = button(autoAdvance ? "我答对了，下一题" : "我答对了", "btn--success", () => {
+      selfEvaluateQuestion(material.id, question.number, "correct");
+      if (autoAdvance) {
+        jump(advance.number);
+      }
+    });
     right.prepend(createIcon("check", { size: "xs" }));
     actions.prepend(
       right,
       button("我答错了", "btn--link btn--sm", () =>
         selfEvaluateQuestion(material.id, question.number, "wrong"),
       ),
-      button("再练一次", "btn--link btn--sm", () =>
+      button("重新作答", "btn--link btn--sm", () =>
         startRetryQuestion(material.id, question.number),
       ),
     );
@@ -235,6 +211,7 @@ function appendSelfEvaluation(context) {
 function updateAssessment(context) {
   const { card, record, material, question } = context;
   const correct = record.result === "correct";
+  const skipped = record.submitted === SKIPPED_ANSWER;
   const actions = card.querySelector(".question-actions");
   const read = actions.querySelector(".answer-read");
   if (read) {
@@ -257,8 +234,9 @@ function updateAssessment(context) {
   badge.className = correct ? "answer-badge answer-success" : "answer-badge answer-error";
   badge.replaceChildren(
     createIcon(correct ? "check" : "close", { size: "xs" }),
-    correct ? "答对" : "答错",
+    skipped ? "未作答" : correct ? "答对" : "答错",
   );
+  change.hidden = skipped;
   change.textContent = correct ? "改评为答错" : "改评为答对";
 
   while (badge.nextElementSibling !== change) {
@@ -274,8 +252,8 @@ function updateAssessment(context) {
   change.before(steps);
 }
 
-function readLabel(record) {
-  return record.result === "wrong" ? "回看原文" : "回到教材原文";
+function readLabel() {
+  return "回看原文";
 }
 
 function appendReadButton(actions, record, locate) {
@@ -399,27 +377,30 @@ function blankFields({ card, material, question, record, isSubmitted, signal }, 
 
 const DRAFT_STATUS = {
   session: "草稿仅在本次会话保留",
-  saving: "正在保存草稿…",
-  saved: "草稿已自动保存",
+  saving: "",
+  saved: "",
   failed: "草稿尚未保存",
 };
 
 export function syncDraftStatus(root) {
   const status = root.querySelector("[data-draft-status]");
   if (status) {
-    status.textContent = DRAFT_STATUS[saveStatus()];
+    const text = DRAFT_STATUS[saveStatus()] ?? "";
+    status.textContent = text;
+    status.hidden = !text;
   }
 }
 
 function writtenField({ card, material, question, record }) {
   const essay = question.type === "essay";
+  const editor = element("div", "answer-editor");
   const textarea = element(
     "textarea",
     essay ? "answer-input answer-essay" : "answer-input answer-short",
   );
   textarea.setAttribute("aria-label", "我的作答");
   textarea.rows = essay ? 7 : 5;
-  textarea.placeholder = essay ? "写下你的论述要点，可分条作答…" : "用自己的话写下回答…";
+  textarea.placeholder = essay ? "写下你的论述要点，可分条作答…" : "用自己的话回答…";
   textarea.defaultValue = record.draft ?? "";
   if (!essay) {
     // 先让浏览器按编辑前的高度滚到光标，再按新内容调整行数。
@@ -431,20 +412,24 @@ function writtenField({ card, material, question, record }) {
 
   const draft = element("div", "answer-draft");
   const status = element("span");
-  const count = element("span");
+  const count = element("span", "answer-count");
   draft.append(status, count);
   function showDraft() {
     const length = Array.from(textarea.value.trim()).length;
-    count.replaceChildren(String(length), " 字");
+    draft.toggleAttribute("data-empty", length === 0);
+    count.replaceChildren(length ? `${length} 字` : "");
+    const statusText = length ? (DRAFT_STATUS[saveStatus()] ?? "") : "";
     status.toggleAttribute("data-draft-status", length > 0);
-    status.textContent = length ? DRAFT_STATUS[saveStatus()] : "";
+    status.textContent = statusText;
+    status.hidden = !statusText;
   }
   showDraft();
   textarea.addEventListener("input", () => {
     updateDraft(material.id, question.number, textarea.value);
     showDraft();
   });
-  card.append(textarea, draft);
+  editor.append(textarea, draft);
+  card.append(editor);
   return () => textarea.value;
 }
 
@@ -484,9 +469,20 @@ function appendSubmit(
   const submitBtn = document.createElement("button");
   submitBtn.type = "submit";
   submitBtn.className = "btn btn--primary";
-  submitBtn.textContent = isWritten ? "提交并对照参考答案" : "提交答案";
+  submitBtn.textContent = isWritten ? "对照答案" : "提交答案";
+  let revealBtn = null;
+  if (isWritten && !record.retrying) {
+    revealBtn = button("不会，直接看答案", "btn--link-muted btn--sm answer-reveal", () => {
+      submitQuestion(material.id, question.number, SKIPPED_ANSWER);
+      selfEvaluateQuestion(material.id, question.number, "wrong");
+    });
+  }
   const syncSubmission = () => {
-    submitBtn.disabled = !validAnswerValue(question, getCurrentValue());
+    const canSubmit = validAnswerValue(question, getCurrentValue());
+    submitBtn.disabled = !canSubmit;
+    if (revealBtn) {
+      revealBtn.hidden = canSubmit;
+    }
     validationErr.textContent = "";
     for (const el of card.querySelectorAll('[aria-describedby="practice-answer-error"]')) {
       el.removeAttribute("aria-invalid");
@@ -502,7 +498,9 @@ function appendSubmit(
     }
   };
   actions.append(submitBtn);
-
+  if (revealBtn) {
+    actions.append(revealBtn);
+  }
   if (record.retrying) {
     const cancelBtn = document.createElement("button");
     cancelBtn.type = "button";
@@ -513,9 +511,8 @@ function appendSubmit(
   }
 }
 
-function appendRetry(actions, { record, material, question, advance, jump, isWritten }) {
-  const correct = record.result === "correct";
-  const hasNext = correct && advance;
+function appendRetry(actions, { material, question, advance, jump }) {
+  const hasNext = Boolean(advance);
   if (hasNext) {
     actions.append(
       button(advance.resume ? "继续未完成题" : "下一题", "btn--primary", () =>
@@ -524,10 +521,8 @@ function appendRetry(actions, { record, material, question, advance, jump, isWri
     );
   }
   actions.append(
-    button(
-      correct || isWritten ? "再练一次" : "重新作答",
-      hasNext ? "btn--link btn--sm reading-source-link" : "btn--primary",
-      () => startRetryQuestion(material.id, question.number),
+    button("重新作答", hasNext ? "btn--link btn--sm reading-source-link" : "btn--primary", () =>
+      startRetryQuestion(material.id, question.number),
     ),
   );
 }
@@ -600,16 +595,33 @@ function showFeedback({ record, question, finished }) {
 // 同一道题始终保留题头与跳题菜单。填空题在提交和重答时重建输入框以应用逐空锁定。
 const questionByCard = new WeakMap();
 
-function resetAnswer({ card, isWritten, isSubmitted }) {
+function resetAnswer({ card, record, isWritten, isSubmitted }) {
   card.oninput = null;
   card.onsubmit = null;
   if (isWritten) {
-    card.querySelector(".question-meta-bar > span").lastChild.data = comparisonLabel(isSubmitted);
+    card.querySelector(".question-meta-bar > span").lastChild.data = comparisonLabel(
+      isSubmitted && record.result === "pending_eval",
+    );
   }
   const replaceable = ":scope > :not(.question-meta-bar, .question-prompt, .choice-set)";
   for (const item of card.querySelectorAll(replaceable)) {
     item.remove();
   }
+}
+
+function answerState(material, question) {
+  const record = material.answers[question.number] || {
+    submitted: null,
+    draft: null,
+    result: null,
+    retrying: false,
+    blankResults: null,
+    lockedBlanks: null,
+    history: [],
+  };
+  const isSubmitted = record.submitted !== null && !record.retrying;
+  const isWritten = question.type === "short_answer" || question.type === "essay";
+  return { record, isSubmitted, isWritten };
 }
 
 export function buildQuestionCard({
@@ -625,17 +637,7 @@ export function buildQuestionCard({
   locate,
   signal,
 }) {
-  const record = material.answers[question.number] || {
-    submitted: null,
-    draft: null,
-    result: null,
-    retrying: false,
-    blankResults: null,
-    lockedBlanks: null,
-    history: [],
-  };
-  const isSubmitted = record.submitted !== null && !record.retrying;
-  const isWritten = question.type === "short_answer" || question.type === "essay";
+  const { record, isSubmitted, isWritten } = answerState(material, question);
   const reuse = questionByCard.get(previous) === question;
   const card = reuse ? previous : element("form", "question-card");
   if (reuse && !candidate) {
@@ -702,9 +704,10 @@ function appendAnswer(details) {
     result.append(showFeedback(context), actions);
     card.append(result);
     appendRetry(actions, context);
+    appendReadButton(actions, record, locate);
   } else {
+    appendReadButton(actions, record, locate);
     appendSubmit(actions, context, getCurrentValue, handleSubmit);
     card.append(actions);
   }
-  appendReadButton(actions, record, locate);
 }

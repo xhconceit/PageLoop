@@ -121,6 +121,30 @@ function moveFocus(event, buttons, pages) {
   }
 }
 
+// 教材页码和练习题序使用相同的数字网格与方向键步长。
+export function createDirectoryList() {
+  const list = document.createElement("ol");
+  list.className = "toc-list";
+  list.style.setProperty("--_columns", PAGE_COLUMNS);
+  const buttons = [];
+  list.addEventListener("keydown", (event) =>
+    moveFocus(event, buttons, list.hasAttribute("data-pages")),
+  );
+
+  function showCurrent(focus) {
+    const item = list.querySelector('[tabindex="0"]');
+    if (!item) {
+      return;
+    }
+    if (focus) {
+      item.focus({ preventScroll: true });
+    }
+    item.scrollIntoView({ block: "center", inline: "nearest", container: "nearest" });
+  }
+
+  return { list, buttons, showCurrent };
+}
+
 export function createReadingDirectory(trigger, { onOpen, onChoose }) {
   const popover = document.createElement("nav");
   popover.id = "reader-toc-popover";
@@ -138,9 +162,7 @@ export function createReadingDirectory(trigger, { onOpen, onChoose }) {
   const count = document.createElement("span");
   count.className = "toc-header__count";
   heading.append(title, tabs, count);
-  const list = document.createElement("ol");
-  list.className = "toc-list";
-  list.style.setProperty("--_columns", PAGE_COLUMNS);
+  const { list, buttons, showCurrent } = createDirectoryList();
   const jump = pageJump(choose, () => changeView(true, true));
   popover.append(heading, list, jump.form);
 
@@ -148,7 +170,6 @@ export function createReadingDirectory(trigger, { onOpen, onChoose }) {
   let titles;
   let selected;
   let pages;
-  let buttons = [];
 
   function choose(index) {
     onChoose(index);
@@ -166,23 +187,12 @@ export function createReadingDirectory(trigger, { onOpen, onChoose }) {
     (active ?? buttons[0]).tabIndex = 0;
   }
 
-  function showCurrent(focus) {
-    const item = list.querySelector('[tabindex="0"]');
-    if (!item) {
-      return;
-    }
-    if (focus) {
-      item.focus({ preventScroll: true });
-    }
-    item.scrollIntoView({ block: "center", inline: "nearest", container: "nearest" });
-  }
-
   function render() {
     chapters.setAttribute("aria-pressed", String(!pages));
     numbers.setAttribute("aria-pressed", String(pages));
     list.toggleAttribute("data-pages", pages);
     const rows = document.createDocumentFragment();
-    buttons = [];
+    buttons.length = 0;
     titles.forEach((text, index) => {
       if (!pages && !text) {
         return;
@@ -208,7 +218,6 @@ export function createReadingDirectory(trigger, { onOpen, onChoose }) {
 
   chapters.addEventListener("click", () => changeView(false));
   numbers.addEventListener("click", () => changeView(true));
-  list.addEventListener("keydown", (event) => moveFocus(event, buttons, pages));
   list.addEventListener("click", (event) => {
     const button = event.target.closest(".toc-item");
     if (button) {
@@ -249,7 +258,7 @@ export function createReadingDirectory(trigger, { onOpen, onChoose }) {
     jump.form.hidden = !pdf;
     pages = pdf && tabs.hidden;
     // 翻页只更新位置，长目录在首次打开时才生成。
-    buttons = [];
+    buttons.length = 0;
     list.replaceChildren();
   }
 

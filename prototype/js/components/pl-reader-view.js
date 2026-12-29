@@ -48,6 +48,7 @@ import { AI_QUIZ_PROMPT } from "./pl-dialogs.js";
 import {
   answerPromptButton,
   buildQuestionCard,
+  displayPrompt,
   referenceText,
   submittedText,
   syncDraftStatus,
@@ -110,6 +111,7 @@ class PlReaderView extends HTMLElement {
   #expRestoreBtn = null;
   #studyPane = null;
   #reviewMistakesBtn = null;
+  #mistakeCount = document.createElement("span");
   #returnToPracticeBtn = null;
   #studyScroll = null;
   #studyPage = null;
@@ -118,9 +120,6 @@ class PlReaderView extends HTMLElement {
   #practiceFooter = null;
   #masteredCount = document.createTextNode("");
   #questionCount = document.createTextNode("");
-  #practiceFooterNav = null;
-  #practiceFooterPrev = null;
-  #practiceFooterNext = null;
   #mobPracticeBtn = null;
   #drawerDialog = null;
   #drawerSlot = null;
@@ -430,6 +429,7 @@ class PlReaderView extends HTMLElement {
         }
         this.#inkVisible = visible;
         this.#ink.setVisible(visible);
+        this.#readingPane.toggleAttribute("data-annotations-hidden", !visible);
       },
     });
 
@@ -587,6 +587,7 @@ class PlReaderView extends HTMLElement {
     this.#pagerPrev.className = "btn btn--tool btn--circle";
     this.#pagerPrev.append(createIcon("chevron-left", { size: "xs" }));
     this.#pagerStatus = createPagerReadout();
+    this.#pagerStatus.status.tabIndex = -1;
     this.#pagerNext = document.createElement("button");
     this.#pagerNext.type = "button";
     this.#pagerNext.className = "btn btn--tool btn--circle";
@@ -651,9 +652,11 @@ class PlReaderView extends HTMLElement {
     studyHeader.className = "study-pane__header";
     const title = document.createElement("h2");
     title.className = "study-pane__title";
-    title.append(createIcon("square-check", { size: "sm", tone: "accent" }), "配套练习");
+    title.append(createIcon("square-check", { size: "md", tone: "accent" }), "配套练习");
     this.#reviewMistakesBtn = document.createElement("button");
     this.#reviewMistakesBtn.type = "button";
+    this.#mistakeCount.className = "practice-mistake-count";
+    this.#reviewMistakesBtn.append("错题回看", this.#mistakeCount);
     this.#returnToPracticeBtn = document.createElement("button");
     this.#returnToPracticeBtn.type = "button";
     this.#returnToPracticeBtn.className = "btn btn--link btn--sm";
@@ -665,25 +668,20 @@ class PlReaderView extends HTMLElement {
 
     this.#practiceFooter = document.createElement("footer");
     this.#practiceFooter.className = "practice-footer";
+    const mastery = document.createElement("span");
+    mastery.className = "practice-mastery t-num";
+    mastery.setAttribute("role", "status");
     const progress = document.createElement("span");
-    progress.className = "t-num";
-    progress.setAttribute("role", "status");
-    progress.append("全书已掌握 ", this.#masteredCount, " / ", this.#questionCount, " 题");
-    this.#practiceFooterNav = document.createElement("nav");
-    this.#practiceFooterNav.className = "practice-footer__nav";
-    const switchLbl = document.createElement("span");
-    switchLbl.className = "practice-footer__label";
-    switchLbl.setAttribute("aria-hidden", "true");
-    this.#practiceFooterPrev = document.createElement("button");
-    this.#practiceFooterPrev.type = "button";
-    this.#practiceFooterPrev.className = "btn btn--tool btn--circle";
-    this.#practiceFooterPrev.append(createIcon("chevron-left", { size: "xs" }));
-    this.#practiceFooterNext = document.createElement("button");
-    this.#practiceFooterNext.type = "button";
-    this.#practiceFooterNext.className = "btn btn--tool btn--circle";
-    this.#practiceFooterNext.append(createIcon("chevron-right", { size: "xs" }));
-    this.#practiceFooterNav.append(switchLbl, this.#practiceFooterPrev, this.#practiceFooterNext);
-    this.#practiceFooter.append(progress, this.#practiceFooterNav);
+    progress.className = "progress";
+    progress.setAttribute("aria-hidden", "true");
+    const track = document.createElement("span");
+    track.className = "progress__track";
+    const fill = document.createElement("span");
+    fill.className = "progress__fill";
+    track.append(fill);
+    progress.append(track);
+    mastery.append("全书已掌握 ", this.#masteredCount, " / ", this.#questionCount, " 题", progress);
+    this.#practiceFooter.append(mastery);
 
     this.#practiceNavigation = createPracticeNavigation(
       createIcon,
@@ -694,6 +692,7 @@ class PlReaderView extends HTMLElement {
           this.#groups.ordered.length === 1,
         ),
       (step) => this.#moveQuestion(step),
+      (number) => this.#jumpToQuestion(number),
     );
     this.#practicePanel = document.createElement("section");
     this.#practicePanel.className = "study-content";
@@ -911,14 +910,6 @@ class PlReaderView extends HTMLElement {
     this.#reviewMistakesBtn.addEventListener("click", switchReview, { signal });
     this.#returnToPracticeBtn.addEventListener("click", switchReview, { signal });
 
-    // 练习底栏章节切换
-    this.#practiceFooterPrev.addEventListener("click", () => this.#stepPracticeSection(-1), {
-      signal,
-    });
-    this.#practiceFooterNext.addEventListener("click", () => this.#stepPracticeSection(1), {
-      signal,
-    });
-
     // 按下工具条时不让浏览器先取消选区，否则 click 会落在已隐藏的按钮上。
     this.#selBar.addEventListener("mousedown", (event) => event.preventDefault(), { signal });
     let dragging = false;
@@ -1063,6 +1054,7 @@ class PlReaderView extends HTMLElement {
     this.#endArea();
     if (active) {
       this.#inkVisible = true;
+      this.#readingPane.removeAttribute("data-annotations-hidden");
       this.#displayMenu.setVisible(true);
       this.#ink.setVisible(true);
       this.#announceTemporaryMarks();
@@ -1337,15 +1329,6 @@ class PlReaderView extends HTMLElement {
     if (question) {
       this.#chooseGroup(group, question.number);
     }
-  }
-
-  #stepPracticeSection(delta) {
-    const mat = getMaterialById(this.#materialId);
-    if (!mat) {
-      return;
-    }
-    const { previous, next } = this.#groups.adjacent(mat.selectedSectionIndex, this.#independent);
-    this.#chooseGroup(delta < 0 ? previous : next);
   }
 
   #readQuestion(material, question) {
@@ -1972,28 +1955,12 @@ class PlReaderView extends HTMLElement {
     if (!showFooter) {
       return;
     }
-    const unit = material.format === "PDF" && !this.#independent ? "页" : "节";
     updateText(this.#masteredCount, String(summary.mastered));
     updateText(this.#questionCount, String(summary.total));
-    this.#practiceFooterNav.setAttribute("aria-label", unit === "页" ? "练习页码" : "练习章节");
-    const direction = unit === "页" ? "页码" : "章节";
-    const switchLabel = this.#practiceFooterNav.firstElementChild;
-    if (switchLabel.textContent !== `切换${direction}`) {
-      switchLabel.replaceChildren("切换", direction);
-    }
-    const { previous, next } = this.#groups.adjacent(
-      material.selectedSectionIndex,
-      this.#independent,
+    this.#practiceFooter.style.setProperty(
+      "--_mastery",
+      `${(100 * summary.mastered) / summary.total}%`,
     );
-    for (const [button, label, group] of [
-      [this.#practiceFooterPrev, `上一${unit}练习`, previous],
-      [this.#practiceFooterNext, `下一${unit}练习`, next],
-    ]) {
-      button.setAttribute("aria-label", label);
-      button.setAttribute("aria-disabled", String(!group));
-      button.title = group?.title ?? label;
-      button.tabIndex = group ? 0 : -1;
-    }
   }
 
   #studyHeading(material, summary) {
@@ -2002,7 +1969,8 @@ class PlReaderView extends HTMLElement {
     this.#reviewMistakesBtn.hidden = !hasQuestions || this.#reviewingMistakes;
     this.#reviewMistakesBtn.className =
       summary.mistakes > 0 ? "btn btn--link btn--sm" : "btn btn--link-muted btn--sm";
-    updateText(this.#reviewMistakesBtn, `错题回看（${summary.mistakes}）`);
+    updateText(this.#mistakeCount, String(summary.mistakes));
+    this.#reviewMistakesBtn.setAttribute("aria-label", `错题回看（${summary.mistakes}）`);
   }
 
   #retryMistake(materialId, number) {
@@ -2091,15 +2059,13 @@ class PlReaderView extends HTMLElement {
       return;
     }
 
-    const section = material.sections[material.selectedSectionIndex] || material.sections[0];
     const active = this.#groups.current(material.selectedSectionIndex, this.#independent);
     const activePool = active?.questions ?? [];
     const indexInPool = activePool.findIndex((q) => q.number === question?.number);
-    const unit = material.format === "PDF" && !this.#independent ? "页" : "节";
-    this.#practiceNavigation.update(this.#groups.ordered, active, section, indexInPool, unit);
+    this.#practiceNavigation.update(this.#groups.ordered, active, indexInPool, material);
 
     if (!question) {
-      this.#emptyGroup(material, unit);
+      this.#emptyGroup(material, material.format === "PDF" ? "页" : "节");
       return;
     }
 
@@ -2198,7 +2164,7 @@ class PlReaderView extends HTMLElement {
         meta,
         Object.assign(document.createElement("span"), {
           className: "mistake-list-item__prompt",
-          textContent: q.prompt,
+          textContent: displayPrompt(q),
         }),
       );
       item.append(body, createIcon("chevron-right", { size: "xs", tone: "muted" }));
@@ -2245,7 +2211,7 @@ class PlReaderView extends HTMLElement {
     const prompt = Object.assign(document.createElement("h3"), {
       className: "question-prompt",
       tabIndex: -1,
-      textContent: detailQ.prompt,
+      textContent: displayPrompt(detailQ),
     });
 
     const dl = document.createElement("dl");
@@ -2288,13 +2254,6 @@ class PlReaderView extends HTMLElement {
       readBtn.append(createIcon("book", { size: "xs" }), "回看原文");
       readBtn.addEventListener("click", () => this.#readQuestion(material, detailQ));
       actions.append(readBtn);
-    } else {
-      actions.append(
-        Object.assign(document.createElement("span"), {
-          className: "study-caption",
-          textContent: "独立练习",
-        }),
-      );
     }
     actions.append(answerPromptButton(material, detailQ, "mistake"));
     frag.append(actions);

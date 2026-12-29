@@ -1090,20 +1090,20 @@
   .practice-nav .pager {
     gap: var(--control-tool-gap);
     flex-shrink: 0;
+    border-radius: var(--radius-full);
+    background-color: var(--color-bg-control);
+    color: var(--color-fg-secondary);
+    box-shadow: inset 0 0 0 var(--border-width-1) var(--color-border-default);
   }
 
-  .practice-nav .pager__status {
-    order: -1;
-  }
-
-  .practice-nav .pager,
   .practice-footer__nav {
     margin-inline-end: calc(-1 * var(--control-gap));
+    flex-shrink: 0;
   }
 
   :is(.practice-nav, .practice-footer__nav) .btn--circle {
-    width: var(--control-h-sm);
-    height: var(--control-h-md);
+    width: var(--control-h-circle);
+    height: var(--control-h-circle);
     border: 0;
     background-color: transparent;
     color: var(--color-fg-secondary);
@@ -1112,7 +1112,7 @@
   @media (hover: hover) {
     :is(.practice-nav, .practice-footer__nav)
       .btn--circle:where(:enabled:not([aria-disabled="true"])):hover {
-      background-color: var(--color-border-default);
+      background-color: var(--color-bg-choice-hover);
       color: var(--color-fg-primary);
     }
   }

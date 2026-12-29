@@ -105,7 +105,7 @@ export function createPdfDisplayMenu({ onVisibility }) {
   inkButton.className = "btn btn--tool btn--circle pdf-ink-visibility-btn";
   function syncInkButton(visible) {
     inkVisible = visible;
-    const label = visible ? "隐藏手写批注" : "显示手写批注";
+    const label = visible ? "隐藏标注" : "显示标注";
     inkButton.setAttribute("aria-pressed", String(!visible));
     inkButton.setAttribute("aria-label", label);
     inkButton.title = label;

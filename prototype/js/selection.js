@@ -10,7 +10,7 @@ function button(className, role) {
   return node;
 }
 
-function placeMenu(trigger, menu) {
+function placeMenu(trigger, menu, viewport) {
   const anchor = trigger.getBoundingClientRect();
   const css = getComputedStyle(trigger);
   const gap = Number.parseFloat(css.getPropertyValue("--space-1"));
@@ -20,9 +20,9 @@ function placeMenu(trigger, menu) {
   const right = (screen?.right ?? window.innerWidth) - inset;
   const below = (screen?.bottom ?? window.innerHeight) - anchor.bottom - inset - gap;
   const above = anchor.top - (screen?.top ?? 0) - inset - gap;
-  const viewport = menu.firstElementChild;
-  const width = Math.min(anchor.width, right - left);
-  menu.style.setProperty("--_width", `${width}px`);
+  menu.style.setProperty("--_available", `${right - left}px`);
+  menu.style.setProperty("--_width", `${Math.min(anchor.width, right - left)}px`);
+  const width = menu.getBoundingClientRect().width;
   const up = viewport.scrollHeight > below && above > below;
   const x = Math.max(left, Math.min(anchor.left, right - width));
   menu.style.setProperty("--_limit", `${Math.max(0, up ? above : below)}px`);
@@ -40,6 +40,25 @@ function visibleChoices(field) {
   );
 }
 
+// 鼠标从触发器拖到选项上松开也能选择。触屏滑动时只接受真正的点击。
+export function choiceButton(option, choose) {
+  const item = button("pl-select__option", "option");
+  item.setAttribute("aria-selected", String(option.selected));
+  item.tabIndex = -1;
+  item.disabled = option.matches(":disabled");
+  item.addEventListener("pointerup", (event) => {
+    if (event.pointerType === "mouse" && event.button === 0 && !event.defaultPrevented) {
+      choose(option);
+    }
+  });
+  item.addEventListener("click", (event) => {
+    if (event.pointerType !== "mouse") {
+      choose(option);
+    }
+  });
+  return item;
+}
+
 function renderChoices(field, menu, choose) {
   const viewport = menu.firstElementChild;
   const items = [];
@@ -54,11 +73,8 @@ function renderChoices(field, menu, choose) {
       viewport.append(heading);
     }
     previous = group;
-    const item = button("pl-select__option", "option");
-    item.setAttribute("aria-selected", "false");
-    item.tabIndex = -1;
+    const item = choiceButton(option, choose);
     item.textContent = option.label;
-    item.disabled = option.matches(":disabled");
     viewport.append(item);
     if (item.disabled) {
       continue;
@@ -74,16 +90,6 @@ function renderChoices(field, menu, choose) {
         menu.focus({ preventScroll: true });
       }
     });
-    item.addEventListener("pointerup", (event) => {
-      if (event.pointerType === "mouse" && event.button === 0 && !event.defaultPrevented) {
-        choose(option);
-      }
-    });
-    item.addEventListener("click", (event) => {
-      if (event.pointerType !== "mouse") {
-        choose(option);
-      }
-    });
   }
   if (!viewport.childElementCount) {
     viewport.textContent = "暂无其他选项";
@@ -96,15 +102,19 @@ function focusChoice(item) {
   item.scrollIntoView({ block: "nearest" });
 }
 
-function moveFocus(key, items) {
-  const index = items.indexOf(document.activeElement);
+export function nextChoice(key, items, current) {
+  const index = items.indexOf(current);
   const positions = {
     ArrowDown: Math.min(index + 1, items.length - 1),
     ArrowUp: index < 0 ? items.length - 1 : Math.max(0, index - 1),
     Home: 0,
     End: items.length - 1,
   };
-  const item = items[positions[key]];
+  return items[positions[key]];
+}
+
+function moveFocus(key, items) {
+  const item = nextChoice(key, items, document.activeElement);
   if (!item) {
     return false;
   }
@@ -166,7 +176,7 @@ function watchRelease(menu, pointer, signal) {
 }
 
 // 原生字段保留表单值与 change 事件。触发器和浮层仅负责展示以及键盘/指针操作。
-export function enhanceSelect(field, { className = "", signal: lifetime } = {}) {
+export function enhanceSelect(field, { className = "", signal: lifetime, createList } = {}) {
   const wrapper = document.createElement("span");
   wrapper.className = "pl-select";
   const trigger = button(`pl-select__trigger ${className}`.trim(), "combobox");
@@ -193,15 +203,17 @@ export function enhanceSelect(field, { className = "", signal: lifetime } = {}) 
   const wasHidden = field.hidden;
   field.hidden = true;
   wrapper.append(trigger, field, menu);
+  const list = createList?.({ field, trigger, menu, viewport, choose });
   let items = [];
   let watching;
   let parentDialog;
   let search = createTypeahead();
 
   function sync() {
-    const label = field.selectedOptions[0]?.label ?? "";
+    const selected = field.selectedOptions[0];
+    const label = selected?.label ?? "";
     if (value.textContent !== label) {
-      value.textContent = label;
+      value.replaceChildren(...(list && selected ? list.valueParts(selected) : [label]));
     }
     trigger.disabled = field.matches(':disabled, [aria-disabled="true"]');
     trigger.setAttribute("aria-required", String(field.required));
@@ -247,7 +259,9 @@ export function enhanceSelect(field, { className = "", signal: lifetime } = {}) 
   function choose(option) {
     if (menu.matches(":popover-open")) {
       close();
-      selectOption(option);
+      if (!option.selected) {
+        selectOption(option);
+      }
     }
   }
 
@@ -256,7 +270,7 @@ export function enhanceSelect(field, { className = "", signal: lifetime } = {}) 
       return;
     }
     search = createTypeahead();
-    items = renderChoices(field, menu, choose);
+    items = list ? list.render() : renderChoices(field, menu, choose);
     menu.showPopover();
     // 同一次轻关闭只由最上层菜单处理。等原生点击完成后再恢复外层弹窗。
     parentDialog ??= trigger.closest('dialog[closedby="any"]');
@@ -264,9 +278,13 @@ export function enhanceSelect(field, { className = "", signal: lifetime } = {}) 
       parentDialog.closedBy = "closerequest";
     }
     trigger.setAttribute("aria-expanded", "true");
-    const place = () => placeMenu(trigger, menu);
+    const place = () => placeMenu(trigger, menu, viewport);
     place();
-    (items[0] ?? menu).focus({ preventScroll: true });
+    if (list) {
+      list.focus();
+    } else {
+      (items[0] ?? menu).focus({ preventScroll: true });
+    }
     watching = new AbortController();
     const { signal } = watching;
     const bounds = new ResizeObserver(() => {
@@ -327,8 +345,8 @@ export function enhanceSelect(field, { className = "", signal: lifetime } = {}) 
   });
   trigger.addEventListener("click", (event) => {
     event.preventDefault();
-    // 触屏随轻点展开，滑动列表时不抢手势。键盘和辅助技术也可直接激活。
-    if (event.pointerType !== "mouse") {
+    // 触屏随轻点展开，滑动列表时不抢手势。兼容无 pointerdown 的点击与辅助技术。
+    if (event.pointerType !== "mouse" || !menu.matches(":popover-open")) {
       open();
     }
   });
@@ -358,6 +376,8 @@ export function enhanceSelect(field, { className = "", signal: lifetime } = {}) 
     if (event.key === "Escape") {
       event.preventDefault();
       close();
+    } else if (list?.handleKey(event)) {
+      return;
     } else if (event.key === "Tab" || moveFocus(event.key, items)) {
       event.preventDefault();
     } else {
