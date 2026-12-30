@@ -86,18 +86,8 @@
     border-block-end: var(--border-width-1) solid var(--color-border-default);
   }
 
-  .practice-list__search .catalog-search {
-    color: var(--color-fg-primary);
-    outline-color: transparent;
-  }
-
-  .practice-list__search:hover {
-    border-color: var(--color-border-control-hover);
-  }
-
-  .practice-list__search:focus-within {
-    border-color: var(--color-border-focus);
-    color: var(--color-fg-accent);
+  .practice-list__search .input-search {
+    flex: 1;
   }
 
   .practice-list__search [role="status"],

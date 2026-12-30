@@ -1,6 +1,6 @@
-import { createIcon } from "./icons.js";
 import { attachImeEnterGuard } from "./ime.js";
 import { choiceButton, nextChoice } from "./selection.js";
+import { createIcon, createInput } from "./ui/index.js";
 
 const SEPARATOR = " · ";
 const SEARCH_THRESHOLD = 8;
@@ -67,10 +67,7 @@ export function createPracticeList({ field, trigger, menu, viewport, choose }) {
 
   const search = document.createElement("label");
   search.className = "practice-list__search";
-  const input = document.createElement("input");
-  input.type = "search";
-  input.autocomplete = "off";
-  input.className = "catalog-search";
+  const { root, control: input } = createInput({ type: "search", autocomplete: "off" });
   input.setAttribute("role", "combobox");
   input.setAttribute("aria-autocomplete", "list");
   input.setAttribute("aria-controls", viewport.id);
@@ -78,7 +75,7 @@ export function createPracticeList({ field, trigger, menu, viewport, choose }) {
   const count = document.createElement("span");
   count.setAttribute("role", "status");
   count.setAttribute("aria-live", "polite");
-  search.append(createIcon("search"), input, count);
+  search.append(root, count);
   const empty = document.createElement("p");
   empty.className = "practice-list__empty";
   menu.prepend(search);

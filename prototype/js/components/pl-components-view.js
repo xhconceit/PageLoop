@@ -1,8 +1,7 @@
 import { appendProps, buildExample, observeExamples } from "../component-examples.js";
-import { bindDialogFocusRestore, requestCloseDialog } from "../dialog.js";
-import { createIcon } from "../icons.js";
-import { linkHref } from "../router.js";
-import { isDarkTheme, toggleTheme } from "../theme.js";
+import { setRouteLink } from "../router.js";
+import { createThemeButton } from "../theme.js";
+import { createButton, createIcon } from "../ui/index.js";
 
 const CATEGORIES = ["导航", "反馈", "信息展示", "表单", "操作"];
 
@@ -29,10 +28,8 @@ class PlComponentsView extends HTMLElement {
   #abort = null;
   #root = null;
   #heading = null;
-  #themeBtn = null;
   #navToggle = null;
   #navLinks = null;
-  #sampleDialog = null;
   #activeId = ENTRIES[0].id;
 
   connectedCallback() {
@@ -44,27 +41,15 @@ class PlComponentsView extends HTMLElement {
       this.#initialized = true;
     }
 
-    bindDialogFocusRestore(this.#sampleDialog, signal);
     observeExamples(this.#root, signal);
-    this.#root.addEventListener(
-      "keydown",
-      (event) => {
-        if (event.key === "Escape" && this.#navLinks.dataset.open === "true") {
-          this.#navLinks.dataset.open = "false";
-          this.#navToggle.setAttribute("aria-expanded", "false");
-          this.#navToggle.focus();
-        }
-      },
-      { signal },
-    );
-
-    window.addEventListener(
-      "pl:theme-change",
-      (event) => {
-        this.#themeBtn?.setAttribute("aria-pressed", String(Boolean(event.detail?.dark)));
-      },
-      { signal },
-    );
+    const nav = this.#navToggle.closest("nav");
+    const dismissOutside = (event) => {
+      if (this.#navToggle.ariaExpanded === "true" && !nav.contains(event.target)) {
+        this.#setNavOpen(false);
+      }
+    };
+    document.addEventListener("focusin", dismissOutside, { signal });
+    document.addEventListener("pointerdown", dismissOutside, { signal, capture: true });
 
     this.#root.addEventListener(
       "scroll",
@@ -88,8 +73,6 @@ class PlComponentsView extends HTMLElement {
       },
       { signal, passive: true },
     );
-
-    this.#themeBtn.setAttribute("aria-pressed", String(isDarkTheme()));
   }
 
   disconnectedCallback() {
@@ -106,15 +89,33 @@ class PlComponentsView extends HTMLElement {
       return;
     }
     this.#root.hidden = !visible;
+    this.#setNavOpen(false);
     if (visible) {
       for (const link of this.#navLinks.querySelectorAll("a")) {
-        link.href = linkHref(`#${link.dataset.target}`, "#/components");
+        setRouteLink(link, `/components/${link.dataset.target.replace(/-title$/, "")}`);
       }
-      this.#themeBtn.setAttribute("aria-pressed", String(isDarkTheme()));
       if (shouldFocusHeading && this.#heading) {
         this.#heading.focus({ preventScroll: true });
       }
     }
+  }
+
+  showExample(name, shouldFocus) {
+    const entry = ENTRIES.find((item) => item.id === `${name}-title`);
+    const heading = entry ? this.#root.querySelector(`#${entry.id}`) : this.#heading;
+    if (shouldFocus) {
+      heading.focus({ preventScroll: true });
+    }
+    requestAnimationFrame(() => {
+      if (!this.#root.hidden) {
+        heading.scrollIntoView({ block: "start", behavior: "instant" });
+      }
+    });
+  }
+
+  #setNavOpen(open) {
+    this.#navLinks.dataset.open = String(open);
+    this.#navToggle.ariaExpanded = String(open);
   }
 
   #syncActiveLink() {
@@ -145,16 +146,7 @@ class PlComponentsView extends HTMLElement {
 
     const headerActions = document.createElement("div");
     headerActions.className = "components-header__actions";
-    this.#themeBtn = document.createElement("button");
-    this.#themeBtn.type = "button";
-    this.#themeBtn.className = "btn btn--theme btn--xs btn--pill";
-    this.#themeBtn.setAttribute("aria-pressed", String(isDarkTheme()));
-    this.#themeBtn.textContent = "深色模式";
-    this.#themeBtn.addEventListener("click", () => {
-      const dark = toggleTheme();
-      this.#themeBtn.setAttribute("aria-pressed", String(dark));
-    });
-    headerActions.append(this.#themeBtn);
+    headerActions.append(createThemeButton());
     header.append(this.#heading, headerActions);
 
     const body = document.createElement("div");
@@ -172,15 +164,21 @@ class PlComponentsView extends HTMLElement {
       }),
     );
 
-    this.#navToggle = document.createElement("button");
-    this.#navToggle.type = "button";
-    this.#navToggle.className = "btn btn--secondary btn--sm components-nav__toggle";
+    this.#navToggle = createButton(
+      { size: "sm", className: "components-nav__toggle" },
+      "组件目录",
+      createIcon("chevron-down"),
+    );
     this.#navToggle.setAttribute("aria-expanded", "false");
-    this.#navToggle.append("组件目录", createIcon("chevron-down"));
     this.#navToggle.addEventListener("click", () => {
-      const open = this.#navLinks.dataset.open !== "true";
-      this.#navLinks.dataset.open = String(open);
-      this.#navToggle.setAttribute("aria-expanded", String(open));
+      this.#setNavOpen(this.#navToggle.ariaExpanded !== "true");
+    });
+    nav.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && this.#navToggle.ariaExpanded === "true") {
+        event.preventDefault();
+        this.#setNavOpen(false);
+        this.#navToggle.focus();
+      }
     });
     nav.append(this.#navToggle);
 
@@ -209,16 +207,6 @@ class PlComponentsView extends HTMLElement {
             textContent: e.label,
           }),
         );
-        a.addEventListener("click", (event) => {
-          event.preventDefault();
-          this.#activeId = e.id;
-          this.#syncActiveLink();
-          this.#navLinks.dataset.open = "false";
-          this.#navToggle.setAttribute("aria-expanded", "false");
-          const heading = this.#root.querySelector(`#${e.id}`);
-          heading.focus({ preventScroll: true });
-          heading.scrollIntoView({ block: "start" });
-        });
         li.append(a);
         ul.append(li);
       }
@@ -231,37 +219,6 @@ class PlComponentsView extends HTMLElement {
     // 示例区
     const content = document.createElement("div");
     content.className = "components-content";
-
-    // 示例弹窗
-    this.#sampleDialog = document.createElement("dialog");
-    this.#sampleDialog.className = "dialog";
-    this.#sampleDialog.setAttribute("closedby", "any");
-    this.#sampleDialog.setAttribute("aria-labelledby", "sample-dialog-title");
-    const sdHead = document.createElement("div");
-    sdHead.className = "dialog__header";
-    const sdTitle = Object.assign(document.createElement("h2"), {
-      id: "sample-dialog-title",
-      className: "dialog__title",
-      textContent: "使用提示",
-    });
-    this.#sampleDialog.setAttribute("aria-describedby", "sample-dialog-hint");
-    sdHead.append(
-      sdTitle,
-      Object.assign(document.createElement("p"), {
-        id: "sample-dialog-hint",
-        className: "dialog-description",
-        textContent: "按 Esc 或点击弹窗外部即可关闭。",
-      }),
-    );
-    const sdFoot = document.createElement("div");
-    sdFoot.className = "dialog__footer";
-    const sdOk = document.createElement("button");
-    sdOk.type = "button";
-    sdOk.className = "btn btn--primary";
-    sdOk.textContent = "知道了";
-    sdOk.addEventListener("click", () => requestCloseDialog(this.#sampleDialog));
-    sdFoot.append(sdOk);
-    this.#sampleDialog.append(sdHead, sdFoot);
 
     for (const entry of ENTRIES) {
       const section = document.createElement("section");
@@ -278,14 +235,14 @@ class PlComponentsView extends HTMLElement {
       heading.append(label);
       section.append(heading);
       const key = entry.name.toLowerCase();
-      buildExample(section, key, this.#sampleDialog);
+      buildExample(section, key);
       appendProps(section, key);
       content.append(section);
     }
 
     body.append(nav, content);
     wrap.append(header, body);
-    this.#root.append(wrap, this.#sampleDialog);
+    this.#root.append(wrap);
     this.replaceChildren(this.#root);
   }
 }

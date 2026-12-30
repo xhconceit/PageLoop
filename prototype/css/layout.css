@@ -213,11 +213,6 @@
     transition: none;
   }
 
-  .check-field input[type="checkbox"],
-  .check-field input[type="radio"] {
-    margin-block-start: var(--space-1);
-  }
-
   .choice-item__input {
     align-self: center;
   }
@@ -1793,7 +1788,7 @@
 
   @container (width < 768px) {
     /* Web 预览在 640px 起可同时显示主题名称。 */
-    .app-header__theme-label {
+    .theme-label {
       position: absolute;
       width: var(--border-width-1);
       height: var(--border-width-1);
@@ -1830,7 +1825,7 @@
   }
 
   @container (640px <= width < 768px) {
-    [data-platform="web"] .app-header__theme-label {
+    [data-platform="web"] .theme-label {
       position: static;
       width: auto;
       height: auto;

@@ -321,6 +321,7 @@ export function validateMaterial(material, index = 0, { legacyPdf = false } = {}
   }
   if (material.quizzes !== undefined) {
     check(distinctIds(material.quizzes), "题库列表或编号无效");
+    check(material.nextQuizId === undefined || positive(material.nextQuizId), "下一题库编号无效");
     material.quizzes.forEach((quiz, quizIndex) =>
       validateQuizEntry(material, quiz, quizIndex, legacyPdf, check),
     );
@@ -437,19 +438,29 @@ export function displayNumber(material) {
   return match ? Number(match[1]) : material.id;
 }
 
-export function materialLabels(materials) {
+function numberedLabels(items, key, number) {
   const names = new Set();
   const repeated = new Set();
-  for (const { title } of materials) {
-    if (names.has(title)) {
-      repeated.add(title);
+  for (const item of items) {
+    const name = item[key];
+    if (names.has(name)) {
+      repeated.add(name);
     }
-    names.add(title);
+    names.add(name);
   }
   return new Map(
-    materials.map((m) => [
-      m.id,
-      repeated.has(m.title) ? `#${displayNumber(m)} · ${m.title}` : m.title,
-    ]),
+    items.map((item) => {
+      const name = item[key];
+      return [item.id, repeated.has(name) ? `#${number(item)} · ${name}` : name];
+    }),
   );
+}
+
+export function materialLabels(materials) {
+  return numberedLabels(materials, "title", displayNumber);
+}
+
+// 仅区分同一本教材内的同名题库。编号来自资料库 ID，移除或重排其他题库不影响它。
+export function quizLabels(quizzes) {
+  return numberedLabels(quizzes, "fileName", ({ id }) => id.replace(/^quiz-/, ""));
 }

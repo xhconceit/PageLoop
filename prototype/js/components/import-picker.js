@@ -1,17 +1,8 @@
-import { createIcon } from "../icons.js";
+import { createButton, createIcon, createProgress, setProgressValue } from "../ui/index.js";
 
 function span(className, ...content) {
   const node = document.createElement("span");
   node.className = className;
-  node.append(...content);
-  return node;
-}
-
-function button(className, action, ...content) {
-  const node = document.createElement("button");
-  node.type = "button";
-  node.className = className;
-  node.dataset.action = action;
   node.append(...content);
   return node;
 }
@@ -21,13 +12,12 @@ export function createBookDropzone() {
   title.textContent = "选择教材";
   const formats = span("import-caption", "PDF（含扫描版）、DOCX、EPUB、TXT");
   formats.id = "import-book-formats";
-  const dropzone = button(
-    "import-dropzone",
-    "pick-files",
+  const dropzone = createButton(
+    { unstyled: true, className: "import-dropzone", label: "选择教材" },
     createIcon("import-files", { className: "import-illustration" }),
     span("import-stack", span("import-command", title, " 或拖到这里"), formats),
   );
-  dropzone.setAttribute("aria-label", "选择教材");
+  dropzone.dataset.action = "pick-files";
   dropzone.setAttribute("aria-describedby", `${formats.id} import-quiz-format`);
   return dropzone;
 }
@@ -45,7 +35,8 @@ export function createQuizPicker(help) {
   const format = span("import-caption", "JSON 文件，可与教材一起拖入");
   format.id = "import-quiz-format";
   details.append(heading, format);
-  const add = button("btn btn--secondary", "pick-quiz", createIcon("plus"), "添加题库");
+  const add = createButton({ variant: "secondary" }, createIcon("plus"), "添加题库");
+  add.dataset.action = "pick-quiz";
   add.setAttribute("aria-describedby", format.id);
   empty.append(details, add);
   return { empty, add, heading };
@@ -83,17 +74,22 @@ export function createFileRow(kind, { suffix: idSuffix = "", hideReplace = false
   const hint = span("import-file__hint", check, message);
   hint.id = `${idBase}-hint`;
   hint.setAttribute("role", "status");
-  const replace = button("btn btn--tool btn--sm", `pick-${kind}`, "更换");
+  const replace = createButton({ variant: "tool", size: "sm" }, "更换");
+  replace.dataset.action = `pick-${kind}`;
   replace.hidden = hideReplace;
   replace.setAttribute("aria-label", book ? "更换教材" : "更换题库");
   replace.setAttribute("aria-describedby", `${name.id} ${meta.id} ${hint.id}`);
-  const clear = button("btn btn--tool btn--circle btn--sm", `clear-${kind}`, createIcon("close"));
+  const clear = createButton({ variant: "tool", shape: "circle", size: "sm" }, createIcon("close"));
+  clear.dataset.action = `clear-${kind}`;
   clear.setAttribute("aria-label", book ? "移除教材文件" : "移除配套题库");
-  clear.setAttribute("aria-describedby", name.id);
   clear.title = clear.getAttribute("aria-label");
-  const progressBar = span("import-file__progress-bar");
-  const progress = span("import-file__progress", progressBar);
-  progress.setAttribute("aria-hidden", "true");
+  const progress = createProgress({
+    value: null,
+    size: "sm",
+    decorative: true,
+    showPercentage: false,
+    className: "import-file__progress",
+  });
   progress.hidden = true;
   const helpSlot = span("import-quiz-heading");
   const info = span("import-file__info import-caption", meta, hint);
@@ -133,15 +129,19 @@ export function createFileRow(kind, { suffix: idSuffix = "", hideReplace = false
         ? "移除教材文件"
         : `移除题库 ${fileName}`;
     clear.setAttribute("aria-label", clearLabel);
+    // 题库的移除按钮已包含文件名，校验失败时直接关联本行的原因。
+    if (error) {
+      clear.setAttribute("aria-describedby", book ? `${name.id} ${hint.id}` : hint.id);
+    } else if (book || isLoading) {
+      clear.setAttribute("aria-describedby", name.id);
+    } else {
+      clear.removeAttribute("aria-describedby");
+    }
     clear.title = clearLabel;
     progress.hidden = !isLoading;
-    if (isLoading && typeof ratio === "number" && Number.isFinite(ratio)) {
-      const pct = Math.max(4, Math.min(100, Math.round(ratio * 100)));
-      row.setAttribute("data-progress", "determinate");
-      row.style.setProperty("--_progress", `${pct}%`);
-    } else {
-      row.removeAttribute("data-progress");
-      row.style.removeProperty("--_progress");
+    if (isLoading) {
+      const value = Number.isFinite(ratio) ? Math.max(4, Math.round(ratio * 100)) : null;
+      setProgressValue(progress, { value });
     }
     hint.setAttribute("role", error ? "alert" : "status");
     check.hidden = !valid;
@@ -152,10 +152,10 @@ export function createFileRow(kind, { suffix: idSuffix = "", hideReplace = false
     hint.hidden = !text;
     if (message.textContent !== text) {
       message.textContent = text;
-      if (error && row.isConnected && !row.hidden) {
+      if (book && error && row.isConnected && !row.hidden) {
         hint.scrollIntoView({ block: "nearest" });
       }
     }
   }
-  return { row, replace, clear, sync, helpSlot };
+  return { row, replace, clear, hint, sync, helpSlot };
 }

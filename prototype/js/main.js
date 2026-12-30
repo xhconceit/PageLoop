@@ -3,8 +3,9 @@ import { registerLibraryView } from "./components/pl-library-view.js";
 import { registerReaderView } from "./components/pl-reader-view.js";
 import { registerRecoveryView } from "./components/pl-recovery-view.js";
 import { observeDeviceBounds } from "./device-bounds.js";
-import { closePageDialogs, renderSnapshotDetails } from "./dialog.js";
-import { createIcon } from "./icons.js";
+import { renderSnapshotDetails } from "./components/snapshot-details.js";
+import { setDialogPage } from "./dialog.js";
+import { createBanner, createButton, createIcon } from "./ui/index.js";
 import { registerLeaveDialog } from "./leave-dialog.js";
 import {
   createRouter,
@@ -30,7 +31,7 @@ import {
   switchDemoPreview,
   switchLibraryPlatform,
 } from "./store.js";
-import { isDarkTheme, syncThemeScope, toggleTheme } from "./theme.js";
+import { createThemeButton, isDarkTheme, syncThemeScope, toggleTheme } from "./theme.js";
 
 function readCssPx(varName) {
   const raw = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
@@ -63,10 +64,7 @@ function showToast({ message, tone = "neutral", undoLabel = "", onUndo = null })
   toast.append(text);
 
   if (undoLabel && typeof onUndo === "function") {
-    const undoBtn = document.createElement("button");
-    undoBtn.type = "button";
-    undoBtn.className = "btn btn--link btn--xs";
-    undoBtn.textContent = undoLabel;
+    const undoBtn = createButton({ variant: "link", size: "xs" }, undoLabel);
     undoBtn.addEventListener("click", () => {
       onUndo();
       toast.remove();
@@ -83,8 +81,7 @@ function showToast({ message, tone = "neutral", undoLabel = "", onUndo = null })
 }
 
 function syncThemeButton(dark = isDarkTheme()) {
-  const btn = document.querySelector('[data-action="toggle-theme"]');
-  if (btn) {
+  for (const btn of document.querySelectorAll('[data-action="toggle-theme"]')) {
     btn.setAttribute("aria-pressed", String(dark));
     btn.title = dark ? "切换到浅色模式" : "切换到深色模式";
   }
@@ -319,28 +316,19 @@ function createBackupActions(backupState) {
   const actions = document.createElement("div");
   actions.className = "backup-progress__actions";
   if (backupState.phase === "validating" || backupState.phase === "review") {
-    const cancelBtn = document.createElement("button");
-    cancelBtn.type = "button";
-    cancelBtn.className = "btn btn--secondary btn--sm";
-    cancelBtn.textContent = "取消备份";
+    const cancelBtn = createButton({ variant: "secondary", size: "sm" }, "取消备份");
     cancelBtn.addEventListener("click", dismiss);
     actions.append(cancelBtn);
   }
   if (["review", "publishing"].includes(backupState.phase)) {
-    const exportBtn = document.createElement("button");
-    exportBtn.type = "button";
-    exportBtn.className = "btn btn--primary btn--sm";
-    exportBtn.textContent = "确认导出";
+    const exportBtn = createButton({ variant: "primary", size: "sm" }, "确认导出");
     exportBtn.disabled = backupState.phase === "publishing";
     exportBtn.title = "备份仅可在当前版本恢复";
     exportBtn.addEventListener("click", () => publishBackupSnapshot());
     actions.append(exportBtn);
   }
   if (backupState.phase === "complete" || backupState.phase === "failed") {
-    const closeBtn = document.createElement("button");
-    closeBtn.type = "button";
-    closeBtn.className = "btn btn--secondary btn--sm";
-    closeBtn.textContent = "关闭提示";
+    const closeBtn = createButton({ variant: "secondary", size: "sm" }, "关闭提示");
     closeBtn.addEventListener("click", dismiss);
     actions.append(closeBtn);
   }
@@ -354,16 +342,10 @@ function renderStorageNotice(slot, state) {
   }
   if (state.storageError && !state.loadError) {
     slot.hidden = false;
-    const banner = document.createElement("div");
-    banner.className = "status-error-banner";
-    banner.setAttribute("role", "alert");
     const msg = document.createElement("div");
     msg.append("学习记录尚未保存。", state.storageError);
     if (state.storageError !== STORAGE_CONFLICT) {
-      const retryBtn = document.createElement("button");
-      retryBtn.type = "button";
-      retryBtn.className = "btn btn--link btn--sm";
-      retryBtn.textContent = "重试保存";
+      const retryBtn = createButton({ variant: "link", size: "sm" }, "重试保存");
       retryBtn.addEventListener("click", async () => {
         if (retryBtn.hasAttribute("aria-busy")) {
           return;
@@ -379,25 +361,17 @@ function renderStorageNotice(slot, state) {
       });
       msg.append(retryBtn);
     }
-    banner.append(createIcon("close"), msg);
-    slot.replaceChildren(banner);
+    slot.replaceChildren(createBanner({ variant: "error" }, msg));
     return;
   }
   if (state.recoveredBanner) {
     slot.hidden = false;
-    const banner = document.createElement("div");
-    banner.className = "banner banner--success";
-    banner.setAttribute("role", "status");
     const msg = document.createElement("span");
     const result = state.recoveredBanner === "rollback" ? "旧库回退成功" : "资料库恢复成功";
     msg.textContent = `${result}。已重新打开全部学习记录，可以继续学习。`;
-    const closeBtn = document.createElement("button");
-    closeBtn.type = "button";
-    closeBtn.className = "btn btn--link btn--xs";
-    closeBtn.textContent = "关闭";
+    const closeBtn = createButton({ variant: "link", size: "xs" }, "关闭");
     closeBtn.addEventListener("click", () => clearRecoveredBanner());
-    banner.append(createIcon("check", { size: "sm", tone: "success" }), msg, closeBtn);
-    slot.replaceChildren(banner);
+    slot.replaceChildren(createBanner({ variant: "success" }, msg, closeBtn));
     return;
   }
   slot.hidden = true;
@@ -424,6 +398,7 @@ function bootstrap() {
   registerRecoveryView();
   registerDialogs();
   registerLeaveDialog();
+  document.querySelector("[data-theme-button]").replaceWith(createThemeButton());
   mountStaticIcons();
 
   const appHeader = document.querySelector("[data-app-header]");
@@ -852,14 +827,21 @@ function bootstrap() {
         return;
       }
       setRouteLink(navBackLink, "/library");
-      readerView.open(route.materialId, route.panel, !isInitial);
+      const target = route.target && {
+        quizId: route.target.quizId,
+        number: Number(route.target.number),
+        persist: !isInitial,
+      };
+      readerView.open(route.materialId, route.panel, !isInitial, target);
       currentRouteTitle = mat.title;
       document.title = `${mat.title} · 循页 PageLoop`;
     } else {
       currentRouteTitle = appName;
       document.title = "资料库 · 循页 PageLoop";
     }
-    if (message) {
+    if (route.expiredPractice) {
+      showFeedback({ message: "练习链接已失效，请从资料库重新选择题库。", tone: "error" });
+    } else if (message) {
       showFeedback({ message, tone: "success" });
     } else {
       syncHeaderTitle();
@@ -870,9 +852,7 @@ function bootstrap() {
       navigateTo("/recovery");
       return;
     }
-    if (prevKey && prevKey !== nextKey) {
-      closePageDialogs(pages[prevKey] ?? readerView);
-    }
+    setDialogPage(nextKey);
     if (pages[prevKey]) {
       saveScrollPosition(prevKey, pages[prevKey].getScrollContainer());
     }
@@ -882,11 +862,13 @@ function bootstrap() {
         appHeader.hidden = true;
         libraryView.setVisible(false);
       }
+      const requestedHash = location.hash;
       const { registerComponentsView } = await import("./components/pl-components-view.js");
-      if (location.hash !== "#/components") {
+      if (location.hash !== requestedHash) {
         return;
       }
       registerComponentsView();
+      syncThemeButton();
       pages.components = document.querySelector("pl-components-view");
     }
     syncRouteMenu(route.view);
@@ -899,9 +881,11 @@ function bootstrap() {
     }
     for (const [view, page] of Object.entries(pages)) {
       const visible = route.view === view;
-      page.setVisible(visible, visible && !isInitial);
+      page.setVisible(visible, visible && !isInitial && !route.example);
     }
-    if (route.view !== "reader") {
+    if (route.example) {
+      pages.components.showExample(route.example, !isInitial);
+    } else if (route.view !== "reader") {
       restoreScrollPosition(nextKey, pages[route.view].getScrollContainer());
     }
     showPageTitle(route, isInitial);

@@ -75,11 +75,25 @@
   }
 
   .btn--circle {
-    width: var(--control-h-circle);
-    height: var(--control-h-circle);
-    min-height: var(--control-h-circle);
+    --_diameter: var(--control-h-circle);
+    width: var(--_diameter);
+    height: var(--_diameter);
+    min-height: var(--_diameter);
     padding: 0;
     border-radius: var(--radius-full);
+  }
+
+  .btn--circle.btn--xs {
+    --_diameter: var(--control-h-xs);
+  }
+  .btn--circle.btn--sm {
+    --_diameter: var(--control-h-sm);
+  }
+  .btn--circle.btn--md {
+    --_diameter: var(--control-h-md);
+  }
+  .btn--circle.btn--lg {
+    --_diameter: var(--control-h-lg);
   }
 
   /* Primary 朱砂主按钮 */
@@ -246,14 +260,12 @@
 
   /* Link 文字链接按钮 */
   .btn--link {
-    min-height: var(--control-h-sm);
-    padding-inline: var(--space-2);
     background-color: transparent;
     color: var(--color-fg-accent);
     border-color: transparent;
   }
 
-  .btn--sm:is(.btn--link, .btn--link-muted) {
+  .btn--sm:where(.btn--link, .btn--link-muted):not(.btn--circle) {
     padding-inline: var(--control-gap);
   }
 
@@ -269,8 +281,6 @@
 
   /* 低调灰字链接 */
   .btn--link-muted {
-    min-height: var(--control-h-sm);
-    padding-inline: var(--space-2);
     background-color: transparent;
     color: var(--color-fg-secondary);
     border-color: transparent;
@@ -288,52 +298,39 @@
     color: var(--color-fg-primary);
   }
 
-  .btn--link-danger-hover:where(:not(:disabled, [aria-disabled="true"])):hover {
+  /* 危险操作的文字链接常显红字，工具按钮仅在交互时强调。 */
+  .btn--tone-danger:where(.btn--link) {
     color: var(--color-error-fg);
   }
 
-  /* 待订正胶囊链接 */
-  .btn--mistake-pill {
-    min-height: var(--space-6);
-    padding-inline: var(--space-2);
+  @media (hover: hover) {
+    .btn--tone-danger:where(:not(:disabled, [aria-disabled="true"])):hover {
+      background-color: var(--color-bg-error-soft);
+      color: var(--color-error-fg);
+    }
+  }
+
+  .btn--tone-danger:where(:not(:disabled, [aria-disabled="true"])):active {
+    background-color: var(--color-bg-strong-pressed);
+    color: var(--color-fg-on-strong);
+  }
+
+  /* 轻量强调操作 */
+  .btn--soft {
     background-color: var(--color-bg-accent-soft);
     color: var(--color-fg-accent);
     border-color: transparent;
   }
 
-  .btn--mistake-pill:where(:not(:disabled, [aria-disabled="true"])):hover {
+  .btn--soft:where(:not(:disabled, [aria-disabled="true"])):hover {
     text-decoration: underline;
     text-underline-offset: var(--underline-offset);
     color: var(--color-fg-accent);
   }
 
-  .btn--mistake-pill:where(:not(:disabled, [aria-disabled="true"])):active {
+  .btn--soft:where(:not(:disabled, [aria-disabled="true"])):active {
     background-color: var(--color-bg-pressed);
     color: var(--color-fg-accent);
-  }
-
-  /* 最近学习优先胶囊（严格 1 → 6 顺序：悬停在选中态之前） */
-  .btn--recent-sort {
-    min-height: var(--control-h-xs);
-    padding-inline: var(--space-2);
-    background-color: transparent;
-    color: var(--color-fg-secondary);
-    border-color: transparent;
-  }
-
-  .btn--recent-sort:where(:not(:disabled, [aria-disabled="true"])):hover {
-    background-color: var(--color-bg-hover);
-    color: var(--color-fg-primary);
-  }
-
-  .btn--recent-sort[aria-pressed="true"] {
-    background-color: var(--color-bg-accent-soft);
-    color: var(--color-fg-accent);
-  }
-
-  .btn--recent-sort:where(:not(:disabled, [aria-disabled="true"])):active {
-    background-color: var(--color-bg-pressed);
-    color: var(--color-fg-primary);
   }
 
   /* 5. 键盘焦点态 */
@@ -374,151 +371,31 @@
   .btn--link[aria-disabled="true"],
   .btn--link-muted:disabled,
   .btn--link-muted[aria-disabled="true"],
-  .btn--recent-sort:disabled,
-  .btn--recent-sort[aria-disabled="true"] {
+  .btn--soft:disabled,
+  .btn--soft[aria-disabled="true"] {
     background-color: transparent;
     border-color: transparent;
     color: var(--color-fg-disabled);
   }
 
-  /* 文本输入类控件五态：默认 → 悬停 → 聚焦 → 校验错误 → 只读/禁用 */
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .field__label {
-    color: var(--color-fg-primary);
-  }
-
-  .field__hint {
-    color: var(--color-fg-secondary);
-  }
-
-  .field__error {
-    overflow-wrap: anywhere;
-    color: var(--color-error-fg);
-  }
-
-  .field__error:empty {
-    display: none;
-  }
-
-  .input,
-  .select {
-    width: 100%;
-    min-width: 0;
-    height: var(--control-h-field);
-    padding-inline: var(--space-3);
-    border: var(--border-width-1) solid var(--color-border-field);
-    border-radius: var(--control-radius-field);
-    background-color: var(--color-bg-canvas);
-    color: var(--color-fg-primary);
-    transition:
-      border-color var(--duration-fast) var(--ease-out),
-      background-color var(--duration-fast) var(--ease-out);
-  }
-
-  .textarea {
-    width: 100%;
-    min-height: calc(var(--space-16) + var(--space-4));
-    padding-block: var(--space-2);
-    padding-inline: var(--space-3);
-    border: var(--border-width-1) solid var(--color-border-field);
-    border-radius: var(--radius-sm);
-    background-color: var(--color-bg-canvas);
-    color: var(--color-fg-primary);
-    resize: vertical;
-    field-sizing: content;
-    transition:
-      border-color var(--duration-fast) var(--ease-out),
-      background-color var(--duration-fast) var(--ease-out);
-  }
-
-  .input::placeholder,
-  .textarea::placeholder {
-    color: var(--color-fg-muted);
-  }
-
-  .input:where(:not(:disabled, :read-only)):hover,
-  .select:where(:not(:disabled)):hover,
-  .textarea:where(:not(:disabled, :read-only)):hover {
-    border-color: var(--color-border-control-hover);
-  }
-
-  .input:focus-visible,
-  .select:focus-visible,
-  .textarea:focus-visible {
-    border-color: var(--color-border-focus);
-    outline: var(--focus-ring-width) solid var(--color-border-focus);
-    outline-offset: var(--focus-ring-offset);
-  }
-
-  .input[aria-invalid="true"],
-  .select[aria-invalid="true"],
-  .textarea[aria-invalid="true"] {
-    border-color: var(--color-error-fg);
-    background-color: var(--color-error-bg);
-    color: var(--color-fg-primary);
-  }
-
-  .input:read-only,
-  .textarea:read-only {
-    background-color: var(--color-bg-surface);
-    color: var(--color-fg-secondary);
-  }
-
-  .input:disabled,
-  .select:disabled,
-  .textarea:disabled {
-    background-color: var(--color-bg-disabled);
-    color: var(--color-fg-disabled);
-    border-color: var(--color-border-disabled);
-    opacity: 1;
-    cursor: default;
-  }
-
-  .textarea:disabled {
-    resize: none;
-  }
-
-  /* 复选与单选控件基础对齐 */
-  .check-field {
-    display: inline-flex;
-    align-items: flex-start;
-    gap: var(--space-2);
-    color: var(--color-fg-primary);
-    cursor: pointer;
-    user-select: none;
-  }
-
-  .check-field input[type="checkbox"],
-  .check-field input[type="radio"] {
-    width: var(--icon-sm);
-    height: var(--icon-sm);
-    accent-color: var(--color-bg-strong);
-    flex-shrink: 0;
-  }
-
   /* Badge 徽标 */
   .badge {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
     gap: var(--space-1);
-    padding-block: var(--space-1);
-    padding-inline: var(--space-2);
+    padding: var(--control-track-sm) var(--control-padding-choice);
     border-radius: var(--radius-full);
     white-space: nowrap;
   }
 
   .badge--neutral {
-    background-color: var(--color-bg-subtle);
+    background-color: var(--color-bg-feedback);
     color: var(--color-fg-secondary);
   }
 
   .badge--accent {
-    background-color: var(--color-bg-selected);
+    background-color: var(--color-bg-accent-soft);
     color: var(--color-fg-accent);
   }
 
@@ -540,12 +417,17 @@
   /* Banner 反馈横幅 */
   .banner {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: var(--space-2);
-    padding-block: var(--space-3);
-    padding-inline: var(--space-4);
+    min-width: 0;
+    padding: var(--space-2) var(--space-3);
     border: var(--border-width-1) solid var(--color-border-default);
     border-radius: var(--radius-md);
+  }
+
+  .banner__message {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .banner--success {
@@ -602,6 +484,32 @@
     border-radius: var(--radius-full);
     background-color: var(--color-fg-accent);
     transition: width var(--duration-layout) var(--ease-layout);
+  }
+
+  .progress[data-indeterminate] .progress__track {
+    background-color: var(--color-bg-progress-track);
+  }
+
+  .progress[data-indeterminate] .progress__fill {
+    width: 38%;
+  }
+
+  @keyframes progress-sweep {
+    0% {
+      transform: translateX(-100%);
+    }
+    55% {
+      transform: translateX(95%);
+    }
+    100% {
+      transform: translateX(280%);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .progress[data-indeterminate] .progress__fill {
+      animation: progress-sweep calc(7 * var(--duration-layout)) var(--ease-standard) infinite;
+    }
   }
 
   .progress__label {

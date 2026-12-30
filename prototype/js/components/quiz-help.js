@@ -1,17 +1,11 @@
-import { createIcon } from "../icons.js";
 import { AI_QUIZ_PROMPT, SAMPLE_QUIZ_TEMPLATE } from "../import-files.js";
+import { createButton, createIcon, createTabs, createTextarea, setTabsValue } from "../ui/index.js";
 
 function element(tag, className, ...children) {
   const node = document.createElement(tag);
   node.className = className;
   node.append(...children);
   return node;
-}
-
-function button(className, ...children) {
-  const control = element("button", className, ...children);
-  control.type = "button";
-  return control;
 }
 
 async function writeClipboard(text) {
@@ -57,7 +51,7 @@ function createManualView() {
   }
   const title = element("h4", "quiz-help__subtitle");
   title.id = "quiz-help-section";
-  const toggle = button("btn btn--link btn--xs");
+  const toggle = createButton({ variant: "link", size: "xs" });
   const toolbar = element("div", "quiz-help__toolbar", title, toggle);
   const content = element("div", "quiz-help__content", fields, code);
   content.tabIndex = 0;
@@ -78,41 +72,52 @@ function createManualView() {
 }
 
 export function createQuizHelp() {
-  const trigger = button(
-    "import-meta-link",
+  const trigger = createButton(
+    { unstyled: true, className: "import-meta-link" },
     createIcon("circle-question", { size: "xs" }),
     "如何制作题库？",
   );
   const heading = element("h3", "quiz-help__heading", "制作题库");
-  const dismiss = button("btn btn--xs btn--tool btn--circle", createIcon("close"));
-  dismiss.setAttribute("aria-label", "关闭题库制作帮助");
+  const dismiss = createButton(
+    { variant: "tool", size: "xs", shape: "circle", label: "关闭题库制作帮助" },
+    createIcon("close"),
+  );
   const header = element("div", "quiz-help__header", heading, dismiss);
-  const tablist = element("div", "quiz-help__tabs");
-  tablist.setAttribute("role", "tablist");
-  tablist.setAttribute("aria-label", "制作方式");
-
   const steps = element(
     "ol",
     "quiz-help__steps",
     element("li", "", "复制下方提示词，和教材一起发给 AI。"),
     element("li", "", "将返回的 JSON 保存为 .json 文件，在这里导入。"),
   );
-  const prompt = element("textarea", "quiz-help__prompt");
-  prompt.setAttribute("aria-label", "AI 出题提示词");
-  prompt.readOnly = true;
-  prompt.defaultValue = AI_QUIZ_PROMPT.trim();
+  const { control: prompt } = createTextarea({
+    className: "quiz-help__prompt",
+    label: "AI 出题提示词",
+    readOnly: true,
+    value: AI_QUIZ_PROMPT.trim(),
+  });
   const ai = element("div", "quiz-help__ai", steps, prompt);
   const manual = createManualView();
-  const views = [ai, manual.view];
+  const tabs = createTabs({
+    label: "制作方式",
+    className: "quiz-help__tabs",
+    defaultValue: "ai",
+    items: [
+      { value: "ai", label: "AI 出题", panel: ai },
+      { value: "manual", label: "手动编写", panel: manual.view },
+    ],
+    onValueChange: syncActions,
+  });
 
   const note = element("span", "quiz-help__privacy");
   // 两个操作各自保留样式，切换标签时不继承另一按钮的颜色过渡。
-  const copyPrompt = button("btn btn--primary quiz-help__copy");
-  const copyJson = button("btn btn--secondary quiz-help__copy");
-  copyPrompt.setAttribute("aria-label", "复制提示词");
-  copyJson.setAttribute("aria-label", "复制 JSON");
-  const download = button(
-    "btn btn--primary",
+  const copyPrompt = createButton({
+    variant: "primary",
+    className: "quiz-help__copy",
+    label: "复制提示词",
+  });
+  const copyJson = createButton({ className: "quiz-help__copy", label: "复制 JSON" });
+  const download = createButton(
+    { variant: "primary" },
     createIcon("download", { size: "xs" }),
     "下载题库模板",
   );
@@ -128,7 +133,7 @@ export function createQuizHelp() {
     download,
     feedback,
   );
-  const panel = element("section", "popover-panel quiz-help", header, tablist, ...views, footer);
+  const panel = element("section", "popover-panel quiz-help", header, tabs, footer);
   panel.popover = "auto";
   // 点击说明文字或留白时，让焦点留在帮助内，避免外层 dialog 误判为离开。
   panel.tabIndex = -1;
@@ -138,20 +143,6 @@ export function createQuizHelp() {
   trigger.setAttribute("aria-controls", panel.id);
   dismiss.popoverTargetElement = panel;
   dismiss.popoverTargetAction = "hide";
-
-  const tabs = ["AI 出题", "手动编写"].map((name, i) => {
-    const tab = button("tabs__btn", name);
-    tab.id = `quiz-help-tab-${i}`;
-    tab.setAttribute("role", "tab");
-    const view = views[i];
-    view.id = `quiz-help-panel-${i}`;
-    view.setAttribute("role", "tabpanel");
-    view.setAttribute("aria-labelledby", tab.id);
-    tab.setAttribute("aria-controls", view.id);
-    tab.addEventListener("click", () => select(i));
-    tablist.append(tab);
-    return tab;
-  });
 
   let pending;
   let timer;
@@ -169,12 +160,7 @@ export function createQuizHelp() {
     feedback.textContent = "";
   }
 
-  function select(index) {
-    for (const [i, tab] of tabs.entries()) {
-      tab.setAttribute("aria-selected", String(i === index));
-      tab.tabIndex = i === index ? 0 : -1;
-      views[i].hidden = i !== index;
-    }
+  function syncActions() {
     note.hidden = ai.hidden;
     copyPrompt.hidden = ai.hidden;
     copyJson.hidden = !ai.hidden;
@@ -185,22 +171,6 @@ export function createQuizHelp() {
     }
     resetCopy();
   }
-
-  tablist.addEventListener("keydown", (event) => {
-    const index = tabs.indexOf(event.target);
-    const next = {
-      ArrowLeft: (index + tabs.length - 1) % tabs.length,
-      ArrowRight: (index + 1) % tabs.length,
-      Home: 0,
-      End: tabs.length - 1,
-    }[event.key];
-    if (next === undefined || event.isComposing || event.altKey || event.metaKey || event.ctrlKey) {
-      return;
-    }
-    event.preventDefault();
-    select(next);
-    tabs[next].focus();
-  });
 
   manual.toggle.addEventListener("click", () => {
     resetCopy();
@@ -252,7 +222,8 @@ export function createQuizHelp() {
   panel.addEventListener("beforetoggle", (event) => {
     if (event.newState === "open") {
       manualReady = false;
-      select(0);
+      setTabsValue(tabs, "ai");
+      syncActions();
     } else {
       pending = null;
       window.clearTimeout(timer);

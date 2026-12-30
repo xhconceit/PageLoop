@@ -222,15 +222,30 @@ export function parseQuizJson(rawJson, fileName) {
   }
 }
 
+function questionContent(question, index) {
+  const normalized = readQuestion(question, index, true);
+  if (normalized.options) {
+    const options = normalized.options;
+    normalized.options = Object.keys(options).sort().map((key) => [key, options[key]]);
+  }
+  if (normalized.type === "multiple_choice") {
+    normalized.answer = [...normalized.answer].sort();
+  }
+  return JSON.stringify(normalized);
+}
+
+// 文件名与 JSON 字段顺序不影响题库内容。题目顺序决定题号，须逐题对应。
+export function sameQuizContent(left, right) {
+  return (
+    left.length === right.length &&
+    left.every((question, i) => questionContent(question, i) === questionContent(right[i], i))
+  );
+}
+
 export function isSameQuiz(material, questions, fileName) {
   return (
     (material.quizFileName === fileName || Boolean(material.sourceIssue)) &&
-    material.questions.length === questions.length &&
-    material.questions.every(
-      (q, i) =>
-        JSON.stringify(readQuestion(q, i, true)) ===
-        JSON.stringify(readQuestion(questions[i], i, true)),
-    )
+    sameQuizContent(material.questions, questions)
   );
 }
 
@@ -297,10 +312,59 @@ function validAttempt(q, value, result) {
   return result === (correct ? "correct" : "wrong");
 }
 
+export const SKIPPED_ANSWER = "未作答";
+
+function buildBlankSegments(prompt, matches) {
+  const segments = [];
+  let cursor = 0;
+  for (const match of matches) {
+    if (match.start > cursor) {
+      segments.push({ type: "text", text: prompt.slice(cursor, match.start) });
+    }
+    segments.push({ type: "blank", index: match.index });
+    cursor = match.end;
+  }
+  if (cursor < prompt.length) {
+    segments.push({ type: "text", text: prompt.slice(cursor) });
+  }
+  return segments;
+}
+
+export function parseInlineBlanks(prompt, count) {
+  if (!isText(prompt) || !Number.isSafeInteger(count) || count <= 0) {
+    return null;
+  }
+  const numbered = [...prompt.matchAll(/[（(]\s*(\d+)\s*[)）]/gu)];
+  if (numbered.length === count && numbered.every((m, i) => Number(m[1]) === i + 1)) {
+    return buildBlankSegments(
+      prompt,
+      numbered.map((m, i) => ({ start: m.index, end: m.index + m[0].length, index: i })),
+    );
+  }
+  const empty = [...prompt.matchAll(/[（(]\s*[)）]|[_＿]{2,}/gu)];
+  if (empty.length === count) {
+    return buildBlankSegments(
+      prompt,
+      empty.map((m, i) => ({ start: m.index, end: m.index + m[0].length, index: i })),
+    );
+  }
+  return null;
+}
+
+export function isSkippedAnswer(record) {
+  return (
+    record?.skipped === true ||
+    (record?.skipped === undefined &&
+      record?.submitted === SKIPPED_ANSWER &&
+      record?.result === "wrong")
+  );
+}
+
 export function validRecord(q, record) {
   if (
     !isRecord(record) ||
     typeof record.retrying !== "boolean" ||
+    (record.skipped !== undefined && typeof record.skipped !== "boolean") ||
     !validAnswerValue(q, record.draft, true) ||
     !Array.isArray(record.history)
   ) {
@@ -322,6 +386,7 @@ export function validRecord(q, record) {
   if (record.submitted === null) {
     return (
       !record.retrying &&
+      !record.skipped &&
       record.result === null &&
       record.history.length === 0 &&
       record.lockedBlanks == null &&

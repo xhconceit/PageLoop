@@ -26,8 +26,10 @@ import {
 import {
   gradeObjectiveAnswer,
   isSameQuiz,
+  isSkippedAnswer,
   parseCheckedJson,
   parseQuizJson,
+  sameQuizContent,
   validAnswerValue,
 } from "./quiz.js";
 import { parseTextbookText } from "./text-book.js";
@@ -543,7 +545,7 @@ function validateLoadedState(raw) {
   const previousGenerations = raw.previousGenerations ?? [];
   validatePreviousGenerations(previousGenerations, generation, options);
   const pendingRecovery = recoveryReceipt(raw, generation);
-  const validFilter = ["all", "needs_practice", "mastered"].includes(raw.libraryFilter)
+  const validFilter = ["all", "needs_practice", "mastered", "no_quiz"].includes(raw.libraryFilter)
     ? raw.libraryFilter
     : "all";
   const validSort = ["recent", "name", "mastery"].includes(raw.librarySort)
@@ -1037,11 +1039,14 @@ export function getQuizSummary(quiz) {
   const submitted = records.filter((record) => record.submitted != null);
   const completed = submitted.length;
   const mastered = submitted.filter((record) => record.result === "correct").length;
+  const pendingEval = submitted.filter(
+    (record) => record.result === "pending_eval" && !record.retrying,
+  ).length;
   const mistakes = submitted.filter((record) => record.result === "wrong").length;
   const hasDraft = records.some(hasAnswerDraft);
   const ratio = total > 0 ? Math.round((mastered / total) * 100) : 0;
   const finished = total > 0 && mastered === total && !hasDraft;
-  return { total, completed, mastered, mistakes, hasDraft, ratio, finished };
+  return { total, completed, mastered, pendingEval, mistakes, hasDraft, ratio, finished };
 }
 
 export function getPracticeSummary(material, { activeOnly = false } = {}) {
@@ -1050,21 +1055,10 @@ export function getPracticeSummary(material, { activeOnly = false } = {}) {
     const active = getActiveQuiz(material);
     return { ...getQuizSummary(active), quizCount: quizzes.length };
   }
-  if (!quizzes.length) {
-    return {
-      total: 0,
-      completed: 0,
-      mastered: 0,
-      mistakes: 0,
-      hasDraft: false,
-      ratio: 0,
-      finished: false,
-      quizCount: 0,
-    };
-  }
   let total = 0;
   let completed = 0;
   let mastered = 0;
+  let pendingEval = 0;
   let mistakes = 0;
   let hasDraft = false;
   for (const quiz of quizzes) {
@@ -1072,12 +1066,23 @@ export function getPracticeSummary(material, { activeOnly = false } = {}) {
     total += s.total;
     completed += s.completed;
     mastered += s.mastered;
+    pendingEval += s.pendingEval;
     mistakes += s.mistakes;
     hasDraft = hasDraft || s.hasDraft;
   }
   const ratio = total > 0 ? Math.round((mastered / total) * 100) : 0;
   const finished = total > 0 && mastered === total && !hasDraft;
-  return { total, completed, mastered, mistakes, hasDraft, ratio, finished, quizCount: quizzes.length };
+  return {
+    total,
+    completed,
+    mastered,
+    pendingEval,
+    mistakes,
+    hasDraft,
+    ratio,
+    finished,
+    quizCount: quizzes.length,
+  };
 }
 
 function updateActiveQuiz(material, updater) {
@@ -1142,7 +1147,7 @@ export function setSectionIndex(materialId, index) {
   return changeStudyPosition(material, clamped, material.practice ?? initialPractice(material));
 }
 
-export function setPracticePosition(materialId, group, number) {
+export function setPracticePosition(materialId, group, number, { persist = true } = {}) {
   const material = getMaterialById(materialId);
   // 替换题库或恢复资料库后，旧题卡的同一题号不能修改新题库。
   if (!material || !group || group.questions[0] !== material.questions[group.first - 1]) {
@@ -1154,11 +1159,11 @@ export function setPracticePosition(materialId, group, number) {
   if (!practice || (practice === previous && index === material.selectedSectionIndex)) {
     return false;
   }
-  return changeStudyPosition(material, index, practice);
+  return changeStudyPosition(material, index, practice, persist);
 }
 
 // 跨节跳题时，阅读小节和练习位置在同一份快照中生效。
-function changeStudyPosition(material, index, practice) {
+function changeStudyPosition(material, index, practice, persist = true) {
   const base = updateActiveQuiz(material, (quiz) => ({ ...quiz, practice }));
   const next = {
     ...base,
@@ -1170,7 +1175,7 @@ function changeStudyPosition(material, index, practice) {
       ...prev,
       materials: prev.materials.map((m) => (m === material ? next : m)),
     }),
-    { persist: true, reason: "section" },
+    { persist, reason: "section" },
   );
   return true;
 }
@@ -1399,10 +1404,11 @@ function confirmAnswerPosition(material, questionNumber) {
   return { ...material, practice: selectPractice(practice, group, questionNumber) };
 }
 
-export function submitQuestion(materialId, questionNumber, value) {
+export function submitQuestion(materialId, questionNumber, value, options = {}) {
   const mat = getMaterialById(materialId);
   const question = mat?.questions.find((q) => q.number === questionNumber);
   const previous = mat?.answers[questionNumber];
+  const skipped = Boolean(options.skipped);
   if (
     !question ||
     (previous?.submitted != null && !previous.retrying) ||
@@ -1411,9 +1417,14 @@ export function submitQuestion(materialId, questionNumber, value) {
     return null;
   }
 
-  let result = "pending_eval";
+  const isObjective = ["single_choice", "multiple_choice", "fill_blank"].includes(question.type);
+  if (skipped && isObjective) {
+    return null;
+  }
+
+  let result = skipped ? "wrong" : "pending_eval";
   let blankResults = null;
-  if (["single_choice", "multiple_choice", "fill_blank"].includes(question.type)) {
+  if (isObjective) {
     const graded = gradeObjectiveAnswer(question, value);
     result = graded.correct ? "correct" : "wrong";
     blankResults = graded.blankResults;
@@ -1460,7 +1471,8 @@ export function submitQuestion(materialId, questionNumber, value) {
               [questionNumber]: {
                 ...existing,
                 submitted: value,
-                draft: value,
+                draft: skipped ? "" : value,
+                ...(isObjective ? {} : { skipped }),
                 result,
                 blankResults,
                 lockedBlanks: null,
@@ -1537,14 +1549,15 @@ export function startRetryQuestion(materialId, questionNumber) {
         return updateActiveQuiz(confirmed, (quiz) => ({
           ...quiz,
           practice: confirmed.practice,
-          answers: {
-            ...quiz.answers,
-            [questionNumber]: {
-              ...existing,
-              retrying: true,
-              lockedBlanks: lockCorrect ? existing.blankResults.map(Boolean) : null,
+            answers: {
+              ...quiz.answers,
+              [questionNumber]: {
+                ...existing,
+                draft: isSkippedAnswer(existing) ? "" : existing.draft,
+                retrying: true,
+                lockedBlanks: lockCorrect ? existing.blankResults.map(Boolean) : null,
+              },
             },
-          },
         }));
       }),
     }),
@@ -1568,15 +1581,15 @@ export function cancelRetryQuestion(materialId, questionNumber) {
         return updateActiveQuiz(confirmed, (quiz) => ({
           ...quiz,
           practice: confirmed.practice,
-          answers: {
-            ...quiz.answers,
-            [questionNumber]: {
-              ...existing,
-              draft: existing.submitted,
-              lockedBlanks: null,
-              retrying: false,
+            answers: {
+              ...quiz.answers,
+              [questionNumber]: {
+                ...existing,
+                draft: isSkippedAnswer(existing) ? "" : existing.submitted,
+                lockedBlanks: null,
+                retrying: false,
+              },
             },
-          },
         }));
       }),
     }),
@@ -2087,15 +2100,15 @@ function readQuiz({ reuseQuiz, quizFileName, rawQuizJson }) {
   return { questions, quizFileName: finalQuizFileName };
 }
 
-function nextQuizOrdinal(quizzes) {
-  let max = 0;
+function nextQuizOrdinal(quizzes, next = 1) {
+  // 旧资料没有预留的下一编号，仍从现存题库推导。
   for (const quiz of quizzes) {
     const match = /^quiz-(\d+)$/.exec(quiz.id);
     if (match) {
-      max = Math.max(max, Number(match[1]));
+      next = Math.max(next, Number(match[1]) + 1);
     }
   }
-  return max + 1;
+  return next;
 }
 
 function readQuizzesInput(input, materialBase) {
@@ -2218,7 +2231,7 @@ export function removeMaterial(materialId) {
   });
 }
 
-export function setActiveQuiz(materialId, quizId) {
+export function setActiveQuiz(materialId, quizId, { persist = true } = {}) {
   const current = getMaterialById(materialId);
   if (!current) {
     return false;
@@ -2238,9 +2251,26 @@ export function setActiveQuiz(materialId, quizId) {
       ...prev,
       materials: prev.materials.map((m) => (m === current ? next : m)),
     }),
-    { persist: true, reason: "quiz-switch" },
+    { persist, reason: "quiz-switch" },
   );
   return true;
+}
+
+// 同教材已有的题库和本次先选中的题库都参与比对。用户确认之前不分配编号或改变进度。
+export function planQuizAdditions(material, items) {
+  const existing = material ? getMaterialQuizzes(material) : [];
+  const unique = [];
+  const duplicates = [];
+  for (const item of items) {
+    const matches = (quiz) => sameQuizContent(quiz.questions, item.questions);
+    const original = existing.find(matches) ?? unique.find(matches);
+    if (original) {
+      duplicates.push({ item, original });
+    } else {
+      unique.push(item);
+    }
+  }
+  return { unique, duplicates };
 }
 
 export function addQuizzes(materialId, items) {
@@ -2252,7 +2282,10 @@ export function addQuizzes(materialId, items) {
     return { added: [], count: 0, error: "请选择至少一份有效的 JSON 题库。" };
   }
   const existing = getMaterialQuizzes(current);
-  let ordinal = nextQuizOrdinal(existing);
+  let ordinal = nextQuizOrdinal(existing, current.nextQuizId);
+  if (!Number.isSafeInteger(ordinal + items.length)) {
+    return { added: [], count: 0, error: "这本教材的题库编号已用完。" };
+  }
   const added = [];
   for (const item of items) {
     const fileName = item.quizFileName || item.fileName || "配套题库.json";
@@ -2281,6 +2314,7 @@ export function addQuizzes(materialId, items) {
   const next = syncActiveQuizFields({
     ...current,
     quizzes: nextQuizzes,
+    nextQuizId: ordinal,
     activeQuizId: added[0].id,
     updatedAt: Date.now(),
   });
@@ -2318,6 +2352,8 @@ export function removeQuiz(materialId, quizId) {
   const next = syncActiveQuizFields({
     ...current,
     quizzes: remaining,
+    // 删除最高编号后也不复用，避免旧的续答链接落到另一套题库。
+    nextQuizId: nextQuizOrdinal(quizzes, current.nextQuizId),
     activeQuizId: nextActiveId,
     updatedAt: Date.now(),
   });

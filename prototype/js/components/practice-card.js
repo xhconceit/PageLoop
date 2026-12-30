@@ -1,7 +1,7 @@
 import { createIcon } from "../icons.js";
 import { attachImeEnterGuard } from "../ime.js";
 import { finishedAnswer, sourceLabel } from "../practice-navigation.js";
-import { validAnswerValue } from "../quiz.js";
+import { isSkippedAnswer, parseInlineBlanks, SKIPPED_ANSWER, validAnswerValue } from "../quiz.js";
 import {
   cancelRetryQuestion,
   getMaterialById,
@@ -19,8 +19,6 @@ export const TYPE_LABELS = {
   short_answer: "简答题",
   essay: "论述题",
 };
-
-const SKIPPED_ANSWER = "未作答";
 
 function promptHeader(question) {
   const match = question.prompt.match(/^\s*【\s*#(\d+)\s+([^\s】]+)\s*】\s*/u);
@@ -147,6 +145,13 @@ function comparisonLabel(comparing) {
   return comparing ? " · 自评对照" : "";
 }
 
+function syncComparisonLabel(card, comparing) {
+  const badge = card.querySelector(".question-meta-bar > .question-type-badge");
+  if (badge?.lastChild?.nodeType === Node.TEXT_NODE) {
+    badge.lastChild.data = comparisonLabel(comparing);
+  }
+}
+
 function addQuestionHeading(context) {
   const { card, material, question, candidate, record, isWritten, isSubmitted, independent, jump } =
     context;
@@ -191,7 +196,7 @@ function addQuestionHeading(context) {
 
 function appendSelfEvaluation(context) {
   const { card, material, question, record, advance, jump, locate } = context;
-  const skipped = record.submitted === SKIPPED_ANSWER;
+  const skipped = isSkippedAnswer(record);
   const dl = element("dl", "answer-compare");
   dl.setAttribute("aria-label", skipped ? "参考答案" : "自评对照");
   dl.tabIndex = -1;
@@ -231,8 +236,9 @@ function appendSelfEvaluation(context) {
 
 function updateAssessment(context) {
   const { card, record, material, question } = context;
+  syncComparisonLabel(card, false);
   const correct = record.result === "correct";
-  const skipped = record.submitted === SKIPPED_ANSWER;
+  const skipped = isSkippedAnswer(record);
   const actions = card.querySelector(".question-actions");
   const read = actions.querySelector(".answer-read");
   if (read) {
@@ -339,60 +345,167 @@ function choiceFields({ card, material, question, record, isSubmitted }) {
   return current;
 }
 
-function blankFields({ card, material, question, record, isSubmitted, signal }, handleSubmit) {
-  const blanks = question.answer.map((_, index) => question.labels?.[index]);
-  const values = Array.isArray(record.draft) ? [...record.draft] : blanks.map(() => "");
-  const lockedBlanks =
-    record.retrying && Array.isArray(record.lockedBlanks) ? record.lockedBlanks : [];
-  const inputs = [];
+function blankStatus(record, isSubmitted, locked, idx) {
+  if (locked) {
+    return "correct";
+  }
+  if (!isSubmitted || !Array.isArray(record.blankResults)) {
+    return "";
+  }
+  if (record.blankResults[idx] === true) {
+    return "correct";
+  }
+  return record.blankResults[idx] === false ? "wrong" : "";
+}
 
+function advanceOrSubmit(inputs, idx, handleSubmit) {
+  if (inputs[idx]?.value.trim()) {
+    const next =
+      inputs.find((el, i) => i > idx && !el.disabled && !el.value.trim()) ??
+      inputs.find((el) => !el.disabled && !el.value.trim());
+    if (next) {
+      next.focus();
+      return;
+    }
+  }
+  handleSubmit();
+}
+
+function createBlankInput({
+  question,
+  values,
+  idx,
+  label,
+  isSubmitted,
+  locked,
+  status,
+  inline,
+  onEdit,
+  onEnter,
+}) {
+  const input = document.createElement("input");
+  input.id = `q-${question.number}-blank-${idx}`;
+  input.type = "text";
+  input.className = inline ? "answer-input inline-blank__input" : "answer-input";
+  input.value = values[idx] || "";
+  input.disabled = isSubmitted || locked;
+  input.autocomplete = "off";
+  if (inline) {
+    input.placeholder = label || (values.length > 1 ? `第 ${idx + 1} 空` : "输入答案");
+  } else {
+    input.placeholder = label ? `输入${label}…` : `输入第 ${idx + 1} 空答案…`;
+  }
+  const base = label ? `第 ${idx + 1} 空：${label}` : `第 ${idx + 1} 空`;
+  input.setAttribute("aria-label", locked ? `${base}，已答对` : base);
+  if (status) {
+    input.dataset.blankState = status;
+  }
+  if (status === "wrong") {
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", "answer-message");
+  }
+  input.addEventListener("input", () => {
+    values[idx] = input.value;
+    onEdit();
+  });
+  attachImeEnterGuard(input, onEnter);
+  return input;
+}
+
+function createInlineBlank(input, idx, count, status) {
+  const wrapper = document.createElement("span");
+  wrapper.className = "inline-blank";
+  if (status) {
+    wrapper.dataset.blankState = status;
+  }
+  if (count > 1) {
+    const indexBadge = element("span", "inline-blank__index", String(idx + 1));
+    indexBadge.setAttribute("aria-hidden", "true");
+    wrapper.append(indexBadge);
+  }
+  wrapper.append(input);
+  if (status === "correct" || status === "wrong") {
+    const mark = element("span", "inline-blank__mark");
+    mark.setAttribute("aria-hidden", "true");
+    mark.append(createIcon(status === "correct" ? "check" : "close", { size: "xs" }));
+    wrapper.append(mark);
+  }
+  return wrapper;
+}
+
+function renderInlineBlanks({ promptEl, segments, blanks, makeInput }) {
+  promptEl.classList.add("question-prompt--inline-blanks");
+  const fragment = document.createDocumentFragment();
+  for (const segment of segments) {
+    if (segment.type === "text") {
+      fragment.append(segment.text);
+      continue;
+    }
+    const { input, status } = makeInput(segment.index, true);
+    fragment.append(createInlineBlank(input, segment.index, blanks.length, status));
+  }
+  promptEl.replaceChildren(fragment);
+}
+
+function renderStandaloneBlanks({ card, question, blanks, lockedBlanks, makeInput }) {
   const stack = document.createElement("div");
   stack.className = "answer-blanks";
   blanks.forEach((lbl, idx) => {
-    const locked = Boolean(lockedBlanks[idx]);
     const field = document.createElement("div");
     field.className = "answer-blank";
     const label = document.createElement("label");
     label.className = "answer-blank-label";
     label.htmlFor = `q-${question.number}-blank-${idx}`;
     label.append("第 ", String(idx + 1), " 空", lbl ? ` · ${lbl}` : "");
-    if (locked) {
-      label.append(
-        Object.assign(document.createElement("span"), {
-          className: "answer-success",
-          textContent: " · 已答对",
-        }),
-      );
+    if (lockedBlanks[idx]) {
+      label.append(element("span", "answer-success", " · 已答对"));
     }
-    const input = document.createElement("input");
-    input.id = `q-${question.number}-blank-${idx}`;
-    input.type = "text";
-    input.className = "answer-input";
-    input.value = values[idx] || "";
-    input.disabled = isSubmitted || locked;
-    input.autocomplete = "off";
-    if (isSubmitted && Array.isArray(record.blankResults) && record.blankResults[idx] === false) {
-      input.setAttribute("aria-invalid", "true");
-      input.setAttribute("aria-describedby", "answer-message");
-    }
-    input.addEventListener("input", () => {
-      values[idx] = input.value;
-      updateDraft(material.id, question.number, [...values]);
-    });
-    attachImeEnterGuard(
-      input,
-      () => {
-        if (!isSubmitted) {
-          handleSubmit();
-        }
-      },
-      { signal },
-    );
-    inputs.push(input);
+    const { input } = makeInput(idx, false);
     field.append(label, input);
     stack.append(field);
   });
   card.append(stack);
+}
+
+function blankFields({ card, material, question, record, isSubmitted }, handleSubmit) {
+  const blanks = question.answer.map((_, index) => question.labels?.[index]);
+  const source = isSubmitted ? record.submitted : record.draft;
+  const values = blanks.map((_, index) => (Array.isArray(source) ? (source[index] ?? "") : ""));
+  const lockedBlanks =
+    record.retrying && Array.isArray(record.lockedBlanks) ? record.lockedBlanks : [];
+  const inputs = [];
+  const onEdit = () => updateDraft(material.id, question.number, [...values]);
+  const makeInput = (idx, inline) => {
+    const locked = Boolean(lockedBlanks[idx]);
+    const status = blankStatus(record, isSubmitted, locked, idx);
+    const input = createBlankInput({
+      question,
+      values,
+      idx,
+      label: blanks[idx],
+      isSubmitted,
+      locked,
+      status,
+      inline,
+      onEdit,
+      onEnter: () => {
+        if (!isSubmitted) {
+          advanceOrSubmit(inputs, idx, handleSubmit);
+        }
+      },
+    });
+    inputs[idx] = input;
+    return { input, status };
+  };
+
+  const promptEl = card.querySelector(".question-prompt");
+  const segments = parseInlineBlanks(displayPrompt(question), blanks.length);
+  if (segments && promptEl) {
+    renderInlineBlanks({ promptEl, segments, blanks, makeInput });
+  } else {
+    promptEl?.classList.remove("question-prompt--inline-blanks");
+    renderStandaloneBlanks({ card, question, blanks, lockedBlanks, makeInput });
+  }
   return () => inputs.map((el) => el.value);
 }
 
@@ -413,7 +526,7 @@ export function syncDraftStatus(root) {
 }
 
 function writtenField({ card, material, question, record }) {
-  const essay = question.type === "essay";
+  const essay = question.type === "essay" || badgeTypeKey(question) === "essay";
   const editor = element("div", "answer-editor");
   const textarea = element(
     "textarea",
@@ -494,8 +607,7 @@ function appendSubmit(
   let revealBtn = null;
   if (isWritten && !record.retrying) {
     revealBtn = button("不会，直接看答案", "btn--link-muted btn--sm answer-reveal", () => {
-      submitQuestion(material.id, question.number, SKIPPED_ANSWER);
-      selfEvaluateQuestion(material.id, question.number, "wrong");
+      submitQuestion(material.id, question.number, SKIPPED_ANSWER, { skipped: true });
     });
   }
   const syncSubmission = () => {
@@ -620,9 +732,7 @@ function resetAnswer({ card, record, isWritten, isSubmitted }) {
   card.oninput = null;
   card.onsubmit = null;
   if (isWritten) {
-    card.querySelector(".question-meta-bar > span").lastChild.data = comparisonLabel(
-      isSubmitted && record.result === "pending_eval",
-    );
+    syncComparisonLabel(card, isSubmitted && record.result === "pending_eval");
   }
   const replaceable = ":scope > :not(.question-meta-bar, .question-prompt, .choice-set)";
   for (const item of card.querySelectorAll(replaceable)) {
@@ -656,7 +766,6 @@ export function buildQuestionCard({
   independent,
   jump,
   locate,
-  signal,
 }) {
   const { record, isSubmitted, isWritten } = answerState(material, question);
   const reuse = questionByCard.get(previous) === question;
@@ -683,7 +792,6 @@ export function buildQuestionCard({
     independent,
     jump,
     locate,
-    signal,
   };
   card.dataset.result = result;
   if (sameStage && isWritten && isSubmitted) {
@@ -727,8 +835,8 @@ function appendAnswer(details) {
     appendRetry(actions, context);
     appendReadButton(actions, record, locate);
   } else {
-    appendReadButton(actions, record, locate);
     appendSubmit(actions, context, getCurrentValue, handleSubmit);
+    appendReadButton(actions, record, locate);
     card.append(actions);
   }
 }

@@ -51,10 +51,6 @@
     font: var(--weight-medium) var(--text-xs) / var(--leading-snug) var(--font-sans);
   }
 
-  .rename-field .input {
-    font: var(--weight-regular) var(--text-xs) / var(--leading-snug) var(--font-sans);
-  }
-
   .app-header .app-header__save[data-tone="accent"] {
     font: var(--weight-semibold) var(--text-xxs) / var(--leading-snug) var(--font-sans);
   }
@@ -152,6 +148,15 @@
     flex-direction: column;
     align-items: stretch;
     gap: var(--control-gap);
+  }
+
+  .surface-modal .dialog__header:has(> .btn--circle) {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .dialog__heading:has(> p) + .btn--circle {
+    align-self: flex-start;
   }
 
   .surface-modal .dialog__footer {
@@ -254,13 +259,7 @@
 
   .view-recovery .recovery-empty {
     display: flex;
-    align-items: flex-start;
-    gap: var(--space-2);
     color: var(--color-danger-fg);
-  }
-
-  .view-recovery .recovery-empty input {
-    margin: 0;
   }
 
   .app-header .btn--header-pill:disabled {
@@ -376,30 +375,6 @@
     margin: var(--space-1) 0 0;
   }
 
-  .rename-field .field__error[aria-hidden="true"] {
-    visibility: hidden;
-  }
-
-  .rename-field .input {
-    width: 100%;
-    height: var(--control-h-field);
-    padding: 0 var(--space-3);
-    border-radius: var(--control-radius-field);
-  }
-
-  :is(.example-section, .rename-field) :is(.input, .textarea):focus {
-    border-color: var(--color-fg-accent);
-    box-shadow: var(--shadow-field-focus);
-    outline: none;
-  }
-
-  :is(.rename-field, .example-field) .input[aria-invalid="true"]:focus {
-    border-color: var(--color-error-fg);
-    color: var(--color-error-fg);
-    background-color: var(--color-bg-canvas);
-    box-shadow: var(--shadow-field-error);
-  }
-
   .surface-modal .btn--circle {
     border: 0;
     width: var(--control-h-circle);
@@ -414,19 +389,10 @@
   pl-ai-prompt-dialog .textarea {
     height: var(--dialog-prompt-height);
     min-height: var(--dialog-excerpt-height);
-    field-sizing: fixed;
-    border-radius: var(--radius-md);
   }
 
   .surface-modal .textarea {
-    color: var(--color-fg-primary);
     resize: none;
-  }
-
-  .surface-modal .textarea:focus {
-    border-color: var(--color-fg-accent);
-    outline: none;
-    box-shadow: var(--shadow-field-focus);
   }
 
   pl-ai-prompt-dialog [role="status"],
@@ -488,14 +454,8 @@
 
   #note-content-input {
     --_inset: var(--space-3);
-    padding: var(--_inset) var(--control-padding-md);
-    min-height: calc(3lh + 2 * (var(--_inset) + var(--border-width-1)));
-    max-height: calc(6lh + 2 * (var(--_inset) + var(--border-width-1)));
+    padding-inline: var(--control-padding-md);
     border-radius: var(--radius-lg);
-  }
-
-  #note-content-input::placeholder {
-    color: var(--color-fg-secondary);
   }
 
   pl-confirm-dialog .dialog:has(.dialog-summary-box) {
@@ -549,17 +509,15 @@
     overflow: hidden;
   }
 
-  pl-quiz-preview-dialog .surface-modal .dialog__header {
-    flex-direction: row;
-    align-items: center;
+  .quiz-preview__summary {
+    display: flex;
+    white-space: nowrap;
+    gap: var(--space-1);
   }
 
-  #quiz-preview-desc span {
+  .quiz-preview__note {
     display: block;
-  }
-
-  .surface-modal .quiz-table {
-    margin-block-start: var(--space-3);
+    margin-block-start: var(--space-1);
   }
 
   .surface-modal .quiz-table thead {

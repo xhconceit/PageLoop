@@ -272,6 +272,7 @@
 
   .study-drawer-bar {
     min-height: calc(var(--space-12) + var(--space-2));
+    justify-content: flex-end;
   }
 
   .study-drawer-bar > .btn:enabled:not(:hover, :active) {
@@ -282,12 +283,15 @@
   .drawer-dialog .study-pane .study-pane__header {
     position: absolute;
     inset-block-start: 0;
+    inset-inline-start: var(--space-2);
     inset-inline-end: calc(var(--space-12) + var(--space-2));
     min-height: calc(var(--space-12) + var(--space-2));
   }
 
-  .drawer-dialog .study-pane .study-pane__title {
-    display: none;
+  @container application (width < 384px) {
+    .drawer-dialog .practice-quiz-trigger__count {
+      display: none;
+    }
   }
 
   .drawer-dialog .practice-footer {

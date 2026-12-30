@@ -1,8 +1,27 @@
 import { componentDocs } from "./component-docs.js";
-import { afterDialogExit, openModalDialog, requestCloseDialog } from "./dialog.js";
-import { createIcon } from "./icons.js";
 import { attachImeEnterGuard } from "./ime.js";
-import { enhanceSelect } from "./selection.js";
+import { setRouteLink } from "./router.js";
+import {
+  bindValidation,
+  createBadge,
+  createBanner,
+  createButton,
+  createCheckbox,
+  createDialog,
+  createExpander,
+  createIcon,
+  createInput,
+  createPager,
+  createProgress,
+  createRadio,
+  createSegments,
+  createSelect,
+  createTabs,
+  createTextarea,
+  enhanceSelect,
+  openModalDialog,
+  requestCloseDialog,
+} from "./ui/index.js";
 
 function el(tag, className = "", ...children) {
   const node = document.createElement(tag);
@@ -11,16 +30,6 @@ function el(tag, className = "", ...children) {
   }
   node.append(...children);
   return node;
-}
-
-function button(label, action, style = "secondary") {
-  const btn = el("button", `btn btn--${style}`, label);
-  btn.type = "button";
-  btn.disabled = !action;
-  if (action) {
-    btn.addEventListener("click", action);
-  }
-  return btn;
 }
 
 function row(parent, cells, rowHeaders = 0) {
@@ -71,7 +80,7 @@ function inlineDescription(value) {
 
 export function appendProps(host, key) {
   const { rows, note } = componentDocs[key];
-  host.append(el("h3", "example-props", "Props"));
+  host.append(el("h3", "example-props", "React 组件参数"));
   const grid = table(host, `${key[0].toUpperCase()}${key.slice(1)} Props`, [
     "Prop",
     "类型",
@@ -102,142 +111,27 @@ export function appendProps(host, key) {
 }
 
 function expander(host) {
-  const group = el("div", "expander");
-  group.setAttribute("role", "group");
-  group.setAttribute("aria-label", "分栏显隐控件");
-  const value = el("code");
+  const value = el("code", "", "null");
   const status = el("span", "example-note", el("code", "", "collapsed"), ": ", value);
   status.setAttribute("role", "status");
-  const sides = ["left", "right"];
-  const labels = ["向左", "向右"];
-  const update = (active) => {
-    group.dataset.collapsed = active || "";
-    value.textContent = active || "null";
-    for (const [i, btn] of [...group.children].entries()) {
-      btn.hidden = active === sides[i];
-      btn.title = labels[i] + (active ? "恢复双栏" : "收起");
-      btn.setAttribute("aria-label", btn.title);
-      btn.setAttribute("aria-expanded", String(!active));
-    }
-  };
-  for (const side of sides) {
-    const btn = button(createIcon(`chevron-${side}`, { size: "sm" }), () => {
-      const previous = group.dataset.collapsed;
-      update(previous ? null : side);
-      group.querySelector("button:not([hidden])").focus({ preventScroll: true });
-    });
-    btn.className = "expander__btn";
-    btn.dataset.dir = side;
-    group.append(btn);
-  }
-  update(null);
-  host.append(el("div", "example-section__row", group, status));
+  status.setAttribute("aria-live", "polite");
+  const control = createExpander({
+    onCollapsedChange: (side) => {
+      value.textContent = side ?? "null";
+    },
+  });
+  host.append(el("div", "example-section__row", control, status));
 }
 
-function alignIndicator(list) {
-  const marker = list.firstElementChild;
-  const active = list.querySelector('[aria-selected="true"], [aria-pressed="true"]');
-  marker.hidden = !active?.getClientRects().length;
-  if (marker.hidden) {
-    return;
-  }
-  const item = active.getBoundingClientRect();
-  const bounds = list.getBoundingClientRect();
-  const x = item.left - bounds.left - list.clientLeft + list.scrollLeft;
-  const y = item.top - bounds.top - list.clientTop + list.scrollTop;
-  marker.style.setProperty("--_x", `${x}px`);
-  marker.style.setProperty("--_y", `${y}px`);
-  marker.style.setProperty("--_width", `${item.width}px`);
-  marker.style.setProperty("--_height", `${item.height}px`);
-}
-
-let tabSequence = 0;
-function segmented({
-  tabs,
-  labels,
-  name,
-  vertical = false,
-  disabled = false,
-  primary = false,
-  variant = "solid",
-  shape = "pill",
-  size = "md",
-}) {
-  const indicator = el("span", "example-indicator");
-  indicator.hidden = true;
-  indicator.setAttribute("aria-hidden", "true");
-  const list = el("div", "example-segments", indicator);
-  const wrap = el("div", "example-choice", list);
-  Object.assign(list.dataset, { variant, shape, size });
-  list.setAttribute("role", tabs ? "tablist" : "group");
-  list.setAttribute("aria-label", name);
-  if (tabs) {
-    list.setAttribute("aria-orientation", vertical ? "vertical" : "horizontal");
-  }
-  list.dataset.vertical = String(vertical);
-  const pressed = tabs ? "aria-selected" : "aria-pressed";
-  const items = [];
-  const panels = [];
-  let pointerInput = false;
-  const id = `example-${++tabSequence}`;
-  const select = (index) => {
-    items.forEach((item, i) => {
-      item.setAttribute(pressed, String(i === index));
-      item.tabIndex = i === index ? 0 : -1;
-      if (tabs) {
-        panels[i].hidden = i !== index;
-      }
-    });
-    alignIndicator(list);
-  };
-  for (const [i, label] of labels.entries()) {
-    const btn = button(label, () => select(i));
-    btn.className = "example-segment";
-    btn.addEventListener("pointerdown", () => {
-      pointerInput = true;
-    });
-    btn.addEventListener("blur", () => {
-      pointerInput = false;
-    });
-    btn.disabled = disabled || (primary && i === labels.length - 1);
-    items.push(btn);
-    list.append(btn);
-    if (tabs) {
-      const panel = el("div", "example-tabpanel", label, "面板");
-      panel.id = `${id}-panel-${i}`;
-      panel.setAttribute("role", "tabpanel");
-      panel.tabIndex = primary ? 0 : -1;
-      btn.id = `${id}-tab-${i}`;
-      btn.setAttribute("role", "tab");
-      btn.setAttribute("aria-controls", panel.id);
-      panel.setAttribute("aria-labelledby", btn.id);
-      panels.push(panel);
-      wrap.append(panel);
-    }
-    btn.addEventListener("keydown", (event) => {
-      if (!tabs && pointerInput && ["Home", "End"].includes(event.key)) {
-        return;
-      }
-      pointerInput = false;
-      const available = items.filter((item) => !item.disabled);
-      const pos = available.indexOf(btn);
-      const next = {
-        Home: 0,
-        End: available.length - 1,
-        [vertical ? "ArrowUp" : "ArrowLeft"]: (pos + available.length - 1) % available.length,
-        [vertical ? "ArrowDown" : "ArrowRight"]: (pos + 1) % available.length,
-      }[event.key];
-      if (next === undefined) {
-        return;
-      }
-      event.preventDefault();
-      const active = available[next];
-      select(items.indexOf(active));
-      active.focus();
-    });
-  }
-  select(disabled ? -1 : 0);
-  return wrap;
+function choiceExample(tabs, labels, options, disableLast = false) {
+  const items = labels.map((label, index) => ({
+    value: label,
+    label,
+    disabled: disableLast && index === labels.length - 1,
+    panel: tabs ? `${label}面板` : undefined,
+  }));
+  const create = tabs ? createTabs : createSegments;
+  return create({ items, defaultValue: options.disabled ? undefined : labels[0], ...options });
 }
 
 function choiceRow(body, tabs, labels, variant, vertical, shape) {
@@ -250,10 +144,12 @@ function choiceRow(body, tabs, labels, variant, vertical, shape) {
   const headers = cells.length;
   for (const size of ["sm", "md"]) {
     const name = `${variant} ${vertical ? "竖排" : "横排"} ${shape} ${size}`;
-    cells.push(segmented({ tabs, labels, name, vertical, variant, shape, size }));
+    const orientation = vertical ? "vertical" : "horizontal";
+    cells.push(choiceExample(tabs, labels, { label: name, orientation, variant, shape, size }));
   }
   if (!tabs && first) {
-    cells.push([segmented({ tabs, labels, name: `${variant} 禁用`, variant, disabled: true }), 4]);
+    const example = choiceExample(tabs, labels, { label: `${variant} 禁用`, variant, disabled: true });
+    cells.push([example, 4]);
   }
   row(body, cells, headers);
 }
@@ -273,12 +169,16 @@ function addScrollControls(grid, tabs) {
   };
   for (const direction of ["left", "right"]) {
     const right = direction === "right";
-    const arrow = button(
+    const arrow = createButton(
+      {
+        variant: "tool",
+        size: "sm",
+        shape: "circle",
+        label: `${right ? "向右" : "向左"}浏览 ${label}`,
+        onClick: () => move(right),
+      },
       createIcon(`chevron-${direction}`),
-      () => move(right),
-      "tool btn--sm btn--circle",
     );
-    arrow.setAttribute("aria-label", `${right ? "向右" : "向左"}浏览 ${label}`);
     arrow.setAttribute("aria-controls", viewport.id);
     controls.append(arrow);
   }
@@ -290,16 +190,6 @@ export function observeExamples(root, signal) {
     const { trigger } = enhanceSelect(label.nextElementSibling, { signal });
     trigger.id = label.htmlFor;
   }
-  const indicators = new ResizeObserver((entries) => {
-    const lists = new Set(entries.map(({ target }) => target.closest(".example-segments")));
-    for (const list of lists) {
-      alignIndicator(list);
-    }
-  });
-  for (const item of root.querySelectorAll(".example-segments, .example-segment")) {
-    indicators.observe(item);
-  }
-  signal.addEventListener("abort", () => indicators.disconnect(), { once: true });
   for (const bar of root.querySelectorAll(".example-pan")) {
     const viewport = bar.nextElementSibling;
     const [left, right] = bar.querySelectorAll("button");
@@ -339,14 +229,9 @@ export function observeExamples(root, signal) {
 }
 
 function compareChoices(host, tabs) {
-  host.append(
-    segmented({
-      tabs,
-      primary: true,
-      name: tabs ? "标签页示例" : "时间单位",
-      labels: tabs ? ["基本信息", "详情", "预览", "禁用"] : ["日", "周", "月", "年"],
-    }),
-  );
+  const label = tabs ? "标签页示例" : "时间单位";
+  const mainLabels = tabs ? ["基本信息", "详情", "预览", "禁用"] : ["日", "周", "月", "年"];
+  host.append(choiceExample(tabs, mainLabels, { label }, true));
   const fields = [
     ["variant", 2],
     ["orientation", 2],
@@ -380,84 +265,23 @@ function compareChoices(host, tabs) {
 
 function pager(host) {
   const wrap = el("div", "example-section__row example-pagers");
-  for (const [index, title] of ["默认文案", "自定义文案 · 按住连翻", "空状态"].entries()) {
-    let page = [3, 1, 0][index];
-    const value = el("span");
-    value.tabIndex = -1;
-    value.setAttribute("role", "status");
-    value.setAttribute("aria-atomic", "true");
-    const status = el("span", "pager__status", value);
-    if (page) {
-      // 末页文案决定读数列宽，保证翻页按钮不会随数字字宽移动。
-      const measure = el("span", "", index === 1 ? "第 5 / 5 项" : "5 / 5 页");
-      measure.setAttribute("aria-hidden", "true");
-      status.prepend(measure);
-    }
-    const move = (step) => {
-      page = Math.max(1, Math.min(5, page + step));
-      sync();
-    };
-    const controls = [-1, 1].map((step) => {
-      const btn = button(
-        createIcon(step < 0 ? "chevron-left" : "chevron-right", { size: "xs" }),
-        () => move(step),
-        "tool btn--xs btn--circle",
-      );
-      const unit = index === 1 ? "项" : "页";
-      btn.setAttribute("aria-label", (step < 0 ? "上一" : "下一") + unit);
-      if (index === 1) {
-        btn.title = `${btn.getAttribute("aria-label")}（按住连续翻页）`;
-        let timer;
-        const repeat = () => {
-          if (!btn.isConnected || !btn.checkVisibility() || btn.disabled) {
-            return;
-          }
-          move(step);
-          timer = setTimeout(repeat, 150);
-        };
-        btn.addEventListener("pointerdown", (event) => {
-          if (event.button !== 0) {
-            return;
-          }
-          btn.setPointerCapture(event.pointerId);
-          timer = setTimeout(repeat, 400);
-        });
-        btn.addEventListener("lostpointercapture", () => clearTimeout(timer));
-      }
-      return btn;
-    });
-    function sync() {
-      const labels = [`${page} / 5 页`, `第 ${page} / 5 项`, "暂无页码"];
-      value.textContent = labels[index];
-      for (const [i, btn] of controls.entries()) {
-        const disabled = !page || page === [1, 5][i];
-        if (disabled && btn === document.activeElement) {
-          value.focus({ preventScroll: true });
-        }
-        btn.disabled = disabled;
-      }
-    }
-    sync();
-    const nav = el("nav", "pager", controls[0], status, controls[1]);
-    nav.setAttribute("aria-label", ["默认分页", "自定义文案分页", "空状态分页"][index]);
-    wrap.append(el("div", "example-column", el("span", "example-note", title), nav));
-  }
+  const add = (title, options) => {
+    wrap.append(el("div", "example-column", el("span", "example-note", title), createPager(options)));
+  };
+  add("默认文案", { label: "默认分页", page: 3, total: 5 });
+  add("自定义文案 · 按住连翻", {
+    label: "自定义文案分页",
+    page: 1,
+    total: 5,
+    repeatOnHold: true,
+    labels: {
+      previous: "上一项",
+      next: "下一项",
+      status: (page, total) => `第 ${page} / ${total} 项`,
+    },
+  });
+  add("空状态", { label: "空状态分页", page: 0, total: 0 });
   host.append(wrap);
-}
-
-function progressBar(value, show, size) {
-  const track = el("span", "progress__track", el("span", "progress__fill"));
-  const bar = el("div", "progress", track);
-  bar.dataset.size = size;
-  bar.setAttribute("role", "progressbar");
-  bar.setAttribute("aria-label", `${size} 进度${value}${show ? "（百分比）" : ""}`);
-  bar.setAttribute("aria-valuemax", "5");
-  bar.setAttribute("aria-valuenow", String(value));
-  bar.style.setProperty("--_ratio", `${value * 20}%`);
-  if (show) {
-    bar.append(el("span", "progress__label", String(value * 20), "%"));
-  }
-  return bar;
 }
 
 function progress(host) {
@@ -475,7 +299,15 @@ function progress(host) {
     for (const show of [true, false]) {
       const cells = show ? [[String(value), 2], "true"] : ["false"];
       for (const size of ["sm", "md"]) {
-        cells.push(progressBar(value, show, size));
+        cells.push(
+          createProgress({
+            value,
+            max: 5,
+            size,
+            showPercentage: show,
+            label: `${size} 进度${value}${show ? "（百分比）" : ""}`,
+          }),
+        );
       }
       row(body, cells, show ? 2 : 1);
     }
@@ -488,17 +320,7 @@ function feedback(host, badge) {
     ? { neutral: "草稿", accent: "进行中", success: "已完成", error: "失败" }
     : { success: "更改已保存。", error: "保存失败，请重试。" };
   for (const [variant, label] of Object.entries(labels)) {
-    const sample = badge
-      ? el("span", `badge badge--${variant}`, label)
-      : el(
-          "div",
-          `banner banner--${variant}`,
-          createIcon(variant === "error" ? "close" : "check"),
-          el("div", "", label),
-        );
-    if (!badge) {
-      sample.setAttribute("role", variant === "error" ? "alert" : "status");
-    }
+    const sample = badge ? createBadge({ variant }, label) : createBanner({ variant }, label);
     const name =
       variant === "neutral" ? inlineDescription([{ code: variant }, "（默认）"]) : variant;
     row(body, [name, sample], 1);
@@ -534,25 +356,17 @@ function icons(host) {
       el(
         "li",
         "example-section__row",
-        createIcon({ x: "close", file: "file-text" }[name] || name),
+        createIcon(name),
         el("code", "", name),
       ),
     );
   }
   host.append(gallery);
-  const sizes = ["sm", "md", "lg", "xl"];
-  const body = table(host, "Icon 尺寸对照", [["size", 1, 4]], sizes).createTBody();
+  const sizes = ["xs", "sm", "md", "lg", "xl"];
+  const body = table(host, "Icon 尺寸对照", [["size", 1, sizes.length]], sizes).createTBody();
   row(
     body,
-    sizes.map((size, index) => {
-      const icon = createIcon("upload", { size: ["xs", "sm", "lg", "xl"][index] });
-      if (size === "xl") {
-        icon.removeAttribute("aria-hidden");
-        icon.setAttribute("role", "img");
-        icon.setAttribute("aria-label", "上传教材");
-      }
-      return icon;
-    }),
+    sizes.map((size) => createIcon("upload", { size, label: size === "xl" ? "上传教材" : undefined })),
   );
 }
 
@@ -563,15 +377,17 @@ function checks(host, radio) {
     "example-column example-note",
     el(radio ? "legend" : "span", "", radio ? "整组禁用" : "禁用"),
   );
+  const createChoice = radio ? createRadio : createCheckbox;
   const add = (parent, text, checked, locked) => {
-    const input = el("input");
-    input.type = radio ? "radio" : "checkbox";
-    input.name = parent === disabled ? "disabled-example" : "choices";
-    input.checked = checked;
-    input.disabled = locked;
-    input.value = text;
-    parent.append(el("label", "example-control", input, text));
-    return input;
+    const { root, control } = createChoice({
+      label: text,
+      name: parent === disabled ? "disabled-example" : "choices",
+      checked,
+      disabled: locked,
+      value: text,
+    });
+    parent.append(root);
+    return control;
   };
   if (radio) {
     group.append(el("legend", "example-note", "单选组"));
@@ -603,42 +419,21 @@ function checks(host, radio) {
   host.append(el("div", "example-section__row example-checks", group, disabled));
 }
 
-function bindValidation(input, error, message, isInvalid = (value) => !value.trim()) {
-  error.textContent = message;
-  const check = () => {
-    const invalid = isInvalid(input.value);
-    input.setAttribute("aria-invalid", String(invalid));
-    error.setAttribute("aria-hidden", String(!invalid));
-    if (invalid) {
-      input.setAttribute("aria-describedby", error.id);
-    } else {
-      input.removeAttribute("aria-describedby");
-    }
-  };
-  input.addEventListener(input instanceof HTMLSelectElement ? "change" : "input", check);
-  check();
-}
-
 function exampleField(sample, i) {
   const { type, name, values, placeholders, auto, label, message } = sample;
   const multiline = type === "textarea";
-  const control = el(multiline ? "textarea" : "input", multiline ? "textarea" : "input");
-  control.readOnly = i === 1;
-  control.disabled = i === 2;
-  control.value = values[i];
-  control.placeholder = placeholders?.[i] || "";
-  if (multiline) {
-    control.rows = auto ? 3 : 2;
-    control.classList.toggle("example-auto", Boolean(auto));
-  } else {
-    control.type = type;
-  }
+  const props = {
+    readOnly: i === 1,
+    disabled: i === 2,
+    value: values[i],
+    placeholder: placeholders?.[i],
+    label: i || !label ? name + ["", "（只读）", "（禁用）"][i] : undefined,
+  };
+  const { root, control } = multiline
+    ? createTextarea(auto ? { ...props, minRows: 3, maxRows: 6 } : props)
+    : createInput({ ...props, type });
   if (i || !label) {
-    control.setAttribute("aria-label", name + ["", "（只读）", "（禁用）"][i]);
-    if (type === "search") {
-      return el("span", "example-search", createIcon("search", { size: "xs" }), control);
-    }
-    return control;
+    return root;
   }
   const error = el("p", "field__error");
   error.id = multiline ? "message-error" : "quantity-error";
@@ -648,7 +443,7 @@ function exampleField(sample, i) {
     control.inputMode = "numeric";
     bindValidation(control, error, message, (value) => !/^\d+$/.test(value) || Number(value) > 32);
   }
-  return el("div", "example-field", el("label", "", label, control), error);
+  return el("div", "example-field", el("label", "", label, root), error);
 }
 
 function field(host, multiline) {
@@ -708,20 +503,21 @@ function appendFieldRow(body, sample, multiline) {
 function selects(host) {
   const group = el("div", "example-section__row example-selects");
   for (const disabled of [false, true]) {
-    const select = el("select", "select");
-    select.disabled = disabled;
-    select.required = !disabled;
+    const options = [
+      { label: "红色", value: "red" },
+      { label: "绿色", value: "green" },
+      { label: "蓝色", value: "blue" },
+    ];
     if (!disabled) {
-      select.add(new Option("选择颜色", ""));
+      options.unshift({ label: "选择颜色", value: "" });
+      options.push({ label: "灰色（禁用）", value: "gray", disabled: true });
     }
-    select.add(new Option("红色", "red", true, true));
-    select.add(new Option("绿色", "green"));
-    select.add(new Option("蓝色", "blue"));
-    if (!disabled) {
-      const gray = new Option("灰色（禁用）", "gray");
-      gray.disabled = true;
-      select.add(gray);
-    }
+    const { control: select } = createSelect({
+      value: "red",
+      options,
+      disabled,
+      required: !disabled,
+    });
     const error = el("p", "field__error");
     if (!disabled) {
       error.id = "select-color-error";
@@ -738,84 +534,124 @@ function selects(host) {
   host.append(group);
 }
 
-function dialogs(host, sample) {
-  const open = button("打开弹窗", () => openModalDialog(sample, { trigger: open }), "primary");
+function dialogs(host) {
+  const { dialog: sample } = createDialog({
+    title: "使用提示",
+    titleId: "sample-dialog-title",
+    description: "按 Esc 或点击弹窗外部即可关闭。",
+    descriptionId: "sample-dialog-hint",
+    actions: [
+      createButton({ variant: "primary", onClick: () => requestCloseDialog(sample) }, "知道了"),
+    ],
+  });
+  const open = createButton(
+    { variant: "primary", onClick: () => openModalDialog(sample, { trigger: open }) },
+    "打开弹窗",
+  );
+  open.setAttribute("aria-haspopup", "dialog");
+
   let name = "阅读笔记";
-  const rename = button("重命名", () => {
-    const dialog = el("dialog", "dialog dialog--sm");
-    dialog.setAttribute("closedby", "any");
-    dialog.setAttribute("aria-label", "重命名");
-    const input = el("input", "input");
-    input.required = true;
+  const { control: input } = createInput({ required: true, value: name });
+  const error = el("p", "field__error");
+  error.id = "example-name-error";
+  const check = bindValidation(input, error, "请至少输入一个非空白字符。");
+  const save = () => {
+    if (!check()) {
+      input.focus();
+      return;
+    }
+    name = input.value.trim();
+    requestCloseDialog(editor);
+  };
+  attachImeEnterGuard(input, save);
+  const { dialog: editor } = createDialog({
+    title: "重命名",
+    size: "sm",
+    closedBy: "closerequest",
+    description: "输入新名称，取消将保留原名称。",
+    descriptionId: "rename-description",
+    content: [el("div", "rename-field", el("label", "", "名称", input), error)],
+    actions: [
+      createButton({ onClick: () => requestCloseDialog(editor) }, "取消"),
+      createButton({ variant: "primary", onClick: save }, "保存"),
+    ],
+  });
+  const rename = createButton({}, "重命名");
+  rename.setAttribute("aria-haspopup", "dialog");
+  rename.addEventListener("click", () => {
     input.value = name;
-    const error = el("p", "field__error");
-    error.id = "example-name-error";
-    error.textContent = "请至少输入一个非空白字符。";
-    const check = () => {
-      const invalid = !input.value.trim();
-      input.setAttribute("aria-invalid", String(invalid));
-      if (invalid) {
-        input.setAttribute("aria-describedby", error.id);
-      } else {
-        input.removeAttribute("aria-describedby");
-      }
-      error.setAttribute("aria-hidden", String(!invalid));
-      return !invalid;
-    };
-    input.addEventListener("input", check);
     check();
-    const save = () => {
-      if (!check()) {
-        input.focus();
-        return;
-      }
-      name = input.value.trim();
-      requestCloseDialog(dialog);
-    };
-    attachImeEnterGuard(input, save);
-    const desc = el("p", "dialog-description", "输入新名称，取消将保留原名称。");
-    desc.id = "rename-description";
-    dialog.setAttribute("aria-describedby", desc.id);
-    dialog.append(
-      el("div", "dialog__header", el("h2", "dialog__title", "重命名"), desc),
-      el("div", "rename-field", el("label", "", "名称", input), error),
-      el(
-        "div",
-        "dialog__footer",
-        button("取消", () => requestCloseDialog(dialog)),
-        button("保存", save, "primary"),
-      ),
-    );
-    host.append(dialog);
-    dialog.addEventListener("close", () => afterDialogExit(dialog, () => dialog.remove()), {
-      once: true,
-    });
-    openModalDialog(dialog, { trigger: rename, initialFocus: input });
+    openModalDialog(editor, { trigger: rename, initialFocus: input });
     input.select();
   });
-  host.append(
-    el("div", "example-section__row example-dialogs", open, rename, button("已禁用", null)),
-  );
+  const disabled = createButton({ disabled: true }, "已禁用");
+  host.append(el("div", "example-section__row example-dialogs", open, rename, disabled), sample, editor);
 }
 
 function exampleButton(variant, shape, size) {
-  const style = `${variant} btn--${size} btn--${shape}`;
-  const btn = button(
-    shape === "circle"
-      ? "＋"
-      : variant === "link" && size === "md" && shape === "rect"
-        ? "查看尺寸"
-        : "按钮",
-    () => btn.focus({ preventScroll: true }),
-    style,
+  const circle = shape === "circle";
+  const example = variant === "link" && size === "md" && shape === "rect";
+  return createButton(
+    { variant, shape, size, label: circle ? `${variant} 圆形按钮（${size}）` : undefined },
+    circle ? createIcon("plus") : example ? "查看尺寸" : "按钮",
   );
-  if (shape === "circle") {
-    btn.setAttribute("aria-label", `${variant} 圆形按钮（${size}）`);
+}
+
+function libraryButtons(host) {
+  // 示例只维护自己的数量，移除操作不接触学习资料。
+  let count = 2;
+  const total = createBadge({});
+  total.setAttribute("role", "status");
+  total.setAttribute("aria-live", "polite");
+  const add = createButton(
+    { variant: "soft", shape: "pill", size: "xs", onClick: () => update(count + 1) },
+    "添加一套",
+  );
+  const remove = createButton(
+    {
+      variant: "tool",
+      tone: "danger",
+      shape: "circle",
+      size: "xs",
+      label: "移除一套示例题库",
+      onClick: () => update(count - 1),
+    },
+    createIcon("trash", { size: "xs" }),
+  );
+  const clear = createButton(
+    { variant: "link", tone: "danger", size: "sm", onClick: () => update(0) },
+    "清空示例",
+  );
+  const link = createButton({ as: "a", variant: "link-muted" }, "打开资料库");
+  setRouteLink(link, "/library");
+
+  function update(next) {
+    count = next;
+    total.textContent = `示例题库 ${count} 套`;
+    if (!count && (document.activeElement === remove || document.activeElement === clear)) {
+      add.focus({ preventScroll: true });
+    }
+    remove.disabled = !count;
+    clear.disabled = !count;
   }
-  return btn;
+  update(count);
+  const sample = (variant, option, control) =>
+    el("div", "example-column", el("code", "", variant), el("code", "example-note", option), control);
+  host.append(
+    el("h3", "example-section__row", "资料库操作", total),
+    el(
+      "div",
+      "example-section__row example-library-buttons",
+      sample("soft", 'shape="pill"', add),
+      sample("tool", 'tone="danger"', remove),
+      sample("link", 'tone="danger"', clear),
+      sample("link-muted", 'as="a"', link),
+    ),
+  );
 }
 
 function buttons(host) {
+  libraryButtons(host);
   const sizes = ["xs", "sm", "md", "lg"];
   const grid = table(
     host,
@@ -844,7 +680,7 @@ function appendButtonGroup(body, variant, sizes) {
       cells.push(exampleButton(variant, shape, size));
     }
     if (shape === "rect") {
-      cells.push([button("禁用", null, variant), 3]);
+      cells.push([createButton({ variant, disabled: true }, "禁用"), 3]);
     }
     row(body, cells, shape === "rect" ? 2 : 1);
   }
@@ -868,6 +704,6 @@ const examples = {
   button: buttons,
 };
 
-export function buildExample(host, key, sample) {
-  examples[key](host, sample);
+export function buildExample(host, key) {
+  examples[key](host);
 }

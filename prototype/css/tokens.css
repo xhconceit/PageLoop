@@ -339,7 +339,6 @@
     --focus-ring-offset: 2px;
 
     /* 阴影与层级 */
-    --alpha-field-disabled: 1;
     --alpha-disabled: var(--opacity-45);
     --alpha-busy-muted: var(--opacity-50);
     --shadow-xs: 0 2px 9px var(--color-shadow-xs);
@@ -443,7 +442,6 @@
   /* 深色主题：100% 对称覆写全部直接绑定色阶或独立透明度的语义颜色，零尺寸变动 */
   :root.theme-dark {
     color-scheme: dark;
-    --alpha-field-disabled: var(--opacity-60);
     --alpha-disabled: var(--opacity-45);
     --alpha-busy-muted: var(--opacity-50);
     --shadow-segment-elevated: none;

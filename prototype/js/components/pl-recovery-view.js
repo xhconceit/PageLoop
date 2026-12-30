@@ -1,12 +1,5 @@
 import { InvalidBackupArchive } from "../backup-zip.js";
-import {
-  afterDialogExit,
-  bindDialogFocusRestore,
-  openModalDialog,
-  renderSnapshotDetails,
-  requestCloseDialog,
-} from "../dialog.js";
-import { createIcon } from "../icons.js";
+import { bindDialogFocusRestore } from "../dialog.js";
 import { validateLibrary } from "../library-data.js";
 import { navigateTo } from "../router.js";
 import {
@@ -19,6 +12,14 @@ import {
   subscribe,
   verifyRecovery,
 } from "../store.js";
+import {
+  afterDialogExit,
+  createBanner,
+  createCheckbox,
+  openModalDialog,
+  requestCloseDialog,
+} from "../ui/index.js";
+import { renderSnapshotDetails } from "./snapshot-details.js";
 
 function renderPointDetails(point) {
   const wrap = document.createElement("div");
@@ -40,14 +41,7 @@ function renderPointDetails(point) {
 }
 
 function errorBanner(message) {
-  const banner = document.createElement("div");
-  banner.className = "status-error-banner";
-  banner.setAttribute("role", "alert");
-  banner.append(
-    createIcon("close"),
-    Object.assign(document.createElement("div"), { textContent: message }),
-  );
-  return banner;
+  return createBanner({ variant: "error" }, message);
 }
 
 function currentLibrary(state) {
@@ -425,11 +419,7 @@ class PlRecoveryView extends HTMLElement {
   }
 
   #showError(message) {
-    const error = document.createElement("p");
-    error.className = "banner banner--error";
-    error.setAttribute("role", "alert");
-    error.textContent = message;
-    this.#dialogBody.replaceChildren(error);
+    this.#dialogBody.replaceChildren(errorBanner(message));
     const close = document.createElement("button");
     close.type = "button";
     close.className = "btn btn--secondary";
@@ -496,16 +486,15 @@ class PlRecoveryView extends HTMLElement {
     let confirmEmpty = false;
     if (isEmpty) {
       confirmBtn.disabled = true;
-      const lbl = document.createElement("label");
-      lbl.className = "recovery-empty example-control";
-      const chk = document.createElement("input");
-      chk.type = "checkbox";
+      const { root, control: chk } = createCheckbox({
+        className: "recovery-empty",
+        label: "我确认将切换到空库，打开后看不到任何资料和学习记录。",
+      });
       chk.addEventListener("change", () => {
         confirmEmpty = chk.checked;
         confirmBtn.disabled = !confirmEmpty;
       });
-      lbl.append(chk, "我确认将切换到空库，打开后看不到任何资料和学习记录。");
-      bodyFrag.append(lbl);
+      bodyFrag.append(root);
     }
 
     const cancelBtn = document.createElement("button");

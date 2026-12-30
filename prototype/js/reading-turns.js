@@ -1,3 +1,5 @@
+export { bindPager } from "./ui/pager.js";
+
 const distanceThreshold = 56;
 
 function startsOnText(event) {
@@ -28,89 +30,6 @@ function canStart(event, scroll) {
     !event.target.closest("button,input,select,textarea,a,[contenteditable]") &&
     window.getSelection()?.isCollapsed !== false
   );
-}
-
-export function bindPager(button, turn, signal) {
-  let timer;
-  let suppress = false;
-  function stop() {
-    window.clearTimeout(timer);
-    timer = null;
-  }
-  function cancel() {
-    if (timer) {
-      suppress = true;
-    }
-    stop();
-  }
-  function repeat() {
-    suppress = true;
-    if (!button.disabled && button.checkVisibility()) {
-      turn();
-    }
-    if (!button.disabled && button.checkVisibility()) {
-      timer = window.setTimeout(repeat, 160);
-    } else {
-      stop();
-    }
-  }
-  button.addEventListener(
-    "pointerdown",
-    (event) => {
-      if (event.button !== 0 || !event.isPrimary) {
-        return;
-      }
-      stop();
-      suppress = false;
-      timer = window.setTimeout(repeat, 450);
-    },
-    { signal },
-  );
-  button.addEventListener("pointerup", stop, { signal });
-  button.addEventListener(
-    "pointermove",
-    (event) => {
-      if (!timer) {
-        return;
-      }
-      const rect = button.getBoundingClientRect();
-      if (
-        event.clientX < rect.left ||
-        event.clientX >= rect.right ||
-        event.clientY < rect.top ||
-        event.clientY >= rect.bottom
-      ) {
-        cancel();
-      }
-    },
-    { signal },
-  );
-  for (const type of ["pointerleave", "pointercancel", "lostpointercapture", "blur"]) {
-    button.addEventListener(type, cancel, { signal });
-  }
-  button.addEventListener(
-    "contextmenu",
-    (event) => {
-      if (timer) {
-        event.preventDefault();
-      }
-    },
-    { signal },
-  );
-  window.addEventListener("blur", cancel, { signal });
-  document.addEventListener("visibilitychange", cancel, { signal });
-  signal.addEventListener("abort", cancel, { once: true });
-  button.addEventListener(
-    "click",
-    (event) => {
-      if (!suppress || event.detail === 0) {
-        turn();
-      }
-      suppress = false;
-    },
-    { signal },
-  );
-  return cancel;
 }
 
 // 原生 scroll-snap 三槽水平翻页轨道：触控板双指与触屏横滑直走 Chrome 合成器，

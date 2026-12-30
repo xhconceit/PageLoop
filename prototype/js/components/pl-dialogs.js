@@ -1,10 +1,3 @@
-import {
-  bindDialogFocusRestore,
-  openModalDialog,
-  renderSnapshotDetails,
-  requestCloseDialog,
-} from "../dialog.js";
-import { createIcon } from "../icons.js";
 import { showClipPreview } from "../illustration.js";
 import { attachImeEnterGuard } from "../ime.js";
 import {
@@ -14,6 +7,7 @@ import {
   readBook,
   SAMPLE_QUIZ_TEMPLATE,
 } from "../import-files.js";
+import { quizLabels } from "../library-data.js";
 import { MissingMediaError } from "../media.js";
 import { groupQuestions } from "../practice-navigation.js";
 import { readQuizText } from "../quiz.js";
@@ -25,6 +19,7 @@ import {
   deleteNote,
   getActiveQuiz,
   getMaterialById,
+  getMaterialQuizzes,
   getState,
   importMaterial,
   isSessionOnly,
@@ -37,9 +32,23 @@ import {
   startBackupPrepare,
 } from "../store.js";
 import { markSelection, uniqueRange } from "../text-marks.js";
+import {
+  buttonClasses,
+  createBanner,
+  createButton,
+  createDialog,
+  createIcon,
+  createInput,
+  createTextarea,
+  openModalDialog,
+  requestCloseDialog,
+} from "../ui/index.js";
 import { createImportLibrary } from "./import-library.js";
 import { createBookDropzone, createFileRow, createQuizPicker } from "./import-picker.js";
+import { nameParts } from "./library-name.js";
+import { chooseQuizAdditions } from "./quiz-duplicates.js";
 import { createQuizHelp } from "./quiz-help.js";
+import { renderSnapshotDetails } from "./snapshot-details.js";
 
 export { AI_QUIZ_PROMPT };
 
@@ -86,8 +95,6 @@ class PlImportDialog extends HTMLElement {
       this.#buildDom();
       this.#initialized = true;
     }
-
-    bindDialogFocusRestore(this.#dialog, signal);
 
     // 退场动画仍保留表单，立即让出焦点和同名的“更换题库”入口。
     this.#dialog.addEventListener(
@@ -145,20 +152,6 @@ class PlImportDialog extends HTMLElement {
   }
 
   #buildDom() {
-    const dialog = document.createElement("dialog");
-    dialog.className = "import-modal";
-    dialog.setAttribute("closedby", "any");
-    dialog.setAttribute("aria-labelledby", "import-dialog-title");
-
-    const surface = document.createElement("div");
-    surface.className = "dialog";
-
-    const header = document.createElement("div");
-    header.className = "dialog__header";
-    const h2 = document.createElement("h2");
-    h2.id = "import-dialog-title";
-    h2.className = "dialog__title";
-    h2.textContent = "导入学习资料";
     this.#library = createImportLibrary((kind, material, quiz) => {
       if (kind === "book") {
         this.#selectBook({ name: material.fileName, material });
@@ -172,12 +165,11 @@ class PlImportDialog extends HTMLElement {
         return;
       }
       this.#addQuizSelection({
-        name: quiz.fileName,
+        name: quizLabels(getMaterialQuizzes(material)).get(quiz.id),
         reuseKey,
         data: { questions: quiz.questions, quizFileName: quiz.fileName },
       });
     });
-    header.append(h2, this.#library.trigger, this.#library.panel);
 
     const form = document.createElement("form");
     form.id = "import-material-form";
@@ -220,11 +212,8 @@ class PlImportDialog extends HTMLElement {
     const quizListHelp = document.createElement("span");
     quizListHelp.className = "import-quiz-heading";
     quizListHeading.append(quizListTitle, quizListHelp);
-    const quizListAdd = document.createElement("button");
-    quizListAdd.type = "button";
-    quizListAdd.className = "btn btn--secondary btn--xs";
+    const quizListAdd = createButton({ size: "xs" }, createIcon("plus", { size: "xs" }), "继续添加");
     quizListAdd.dataset.action = "pick-quiz";
-    quizListAdd.append(createIcon("plus", { size: "xs" }), "继续添加");
     quizListHead.append(quizListHeading, quizListAdd);
     const quizListEl = document.createElement("div");
     quizListEl.className = "import-quiz-list";
@@ -240,11 +229,10 @@ class PlImportDialog extends HTMLElement {
     const titleLabel = document.createElement("label");
     titleLabel.htmlFor = "import-title-input";
     titleLabel.textContent = "资料名称";
-    const titleInput = document.createElement("input");
-    titleInput.id = "import-title-input";
-    titleInput.type = "text";
-    titleInput.className = "input";
-    titleInput.placeholder = "默认使用教材文件名";
+    const { control: titleInput } = createInput({
+      id: "import-title-input",
+      placeholder: "默认使用教材文件名",
+    });
     titleRow.append(titleLabel, titleInput);
 
     const errorEl = document.createElement("div");
@@ -264,32 +252,30 @@ class PlImportDialog extends HTMLElement {
       titleRow,
     );
 
-    const footer = document.createElement("div");
-    footer.className = "dialog__footer";
     const statusEl = document.createElement("span");
     statusEl.className = "import-footer-status";
     statusEl.setAttribute("role", "status");
 
-    const cancelBtn = document.createElement("button");
-    cancelBtn.type = "button";
-    cancelBtn.className = "btn btn--secondary";
+    const cancelBtn = createButton({}, "取消");
     cancelBtn.dataset.action = "close";
-    cancelBtn.textContent = "取消";
 
-    const submitBtn = document.createElement("button");
-    submitBtn.type = "submit";
-    submitBtn.className = "btn btn--primary";
-    submitBtn.setAttribute("form", "import-material-form");
-    submitBtn.disabled = true;
+    const submitBtn = createButton({ type: "submit", variant: "primary", disabled: true });
+    submitBtn.setAttribute("form", form.id);
     const submitSpinner = createIcon("loader", { size: "xs", className: "import-submit__spinner" });
     submitSpinner.hidden = true;
     const submitLabel = document.createElement("span");
     submitLabel.textContent = "开始学习";
     submitBtn.append(submitSpinner, submitLabel);
-    footer.append(statusEl, cancelBtn, submitBtn);
 
-    surface.append(header, form, footer);
-    dialog.append(surface);
+    const { dialog, header } = createDialog({
+      title: "导入学习资料",
+      titleId: "import-dialog-title",
+      closedBy: "closerequest",
+      className: "import-modal",
+      content: [form],
+      actions: [statusEl, cancelBtn, submitBtn],
+    });
+    header.append(this.#library.trigger, this.#library.panel);
     this.replaceChildren(dialog);
 
     this.#dialog = dialog;
@@ -357,12 +343,7 @@ class PlImportDialog extends HTMLElement {
     row?.row.remove();
     this.#quizRows.delete(id);
     this.#syncLibrary();
-    this.#syncStatus();
-    if (!this.#selectedQuizzes.length) {
-      this.#quizPicker.add.focus({ preventScroll: true });
-    } else {
-      this.#quizListAdd.focus({ preventScroll: true });
-    }
+    this.#syncStatus(true);
   }
 
   async #readBookFile(selection, isCurrent, onProgress) {
@@ -408,24 +389,27 @@ class PlImportDialog extends HTMLElement {
     this.#syncStatus();
   }
 
+  // 整批拒收时，保留之前的选择和校验结果。新文件的提示不阻止提交原文件。
+  #rejectBatch(reason) {
+    const retained = this.#selectedBook || this.#selectedQuizzes.length;
+    const notice = retained ? `${reason} 本次文件未添加，已保留原选择。` : reason;
+    this.#showBatchError([notice, this.#errors.get("batch")].filter(Boolean).join(" "));
+  }
+
   #ingestFiles(files, expected) {
-    this.#pending = null;
     let bookFile = null;
     const quizFiles = [];
     for (const file of files) {
       const kind = /\.json$/i.test(file.name) ? "quiz" : "book";
       if ((expected && kind !== expected) || !/\.(pdf|docx|epub|txt|md|json)$/i.test(file.name)) {
-        this.#errors.set(
-          "batch",
+        this.#rejectBatch(
           `无法使用「${file.name}」。教材支持 PDF、DOCX、EPUB、TXT，题库支持 JSON。`,
         );
-        this.#syncStatus();
         return;
       }
       if (kind === "book") {
         if (bookFile) {
-          this.#errors.set("batch", "一次只能放入一份教材，请重新选择。");
-          this.#syncStatus();
+          this.#rejectBatch("一次只能放入一份教材。");
           return;
         }
         bookFile = file;
@@ -437,29 +421,12 @@ class PlImportDialog extends HTMLElement {
       this.#selectBook({ name: bookFile.name, size: bookFile.size, file: bookFile });
     }
     for (const file of quizFiles) {
-      const duplicate = this.#selectedQuizzes.some(
-        (item) => item.name === file.name && item.size === file.size,
-      );
-      if (!duplicate) {
-        this.#addQuizSelection({ name: file.name, size: file.size, file });
-      }
+      this.#addQuizSelection({ name: file.name, size: file.size, file });
     }
   }
 
   #bindEvents(signal) {
     attachImeEnterGuard(this.#titleInput, () => this.#form.requestSubmit(), { signal });
-    // 一次轻关闭只收起最上层的示例或文件列表，保留当前表单。
-    this.#dialog.addEventListener(
-      "toggle",
-      ({ target }) => {
-        if (target.matches("[popover]")) {
-          this.#dialog.closedBy = this.#dialog.querySelector(":popover-open")
-            ? "closerequest"
-            : "any";
-        }
-      },
-      { capture: true, signal },
-    );
     this.#dialog.addEventListener(
       "focusin",
       ({ target }) => {
@@ -567,9 +534,7 @@ class PlImportDialog extends HTMLElement {
         }
         const files = [...event.dataTransfer.files];
         if (!files.length) {
-          this.#pending = null;
-          this.#errors.set("batch", "未收到可读取的文件，请重新选择。");
-          this.#syncStatus();
+          this.#rejectBatch("未收到可读取的文件，请重新选择。");
         } else {
           this.#ingestFiles(files);
         }
@@ -589,7 +554,7 @@ class PlImportDialog extends HTMLElement {
     );
   }
 
-  #finishImport() {
+  #finishImport(quizzes) {
     const book = this.#selectedBook.data;
     const result = importMaterial({
       author: book.author,
@@ -600,7 +565,7 @@ class PlImportDialog extends HTMLElement {
       format: book.format,
       sections: book.sections,
       reuseBook: this.#selectedBook.material,
-      quizzes: this.#selectedQuizzes.map((item) => item.data).filter(Boolean),
+      quizzes,
     });
     if (result.error) {
       this.#pending = null;
@@ -682,9 +647,22 @@ class PlImportDialog extends HTMLElement {
       return;
     }
 
+    const choice = await chooseQuizAdditions(this.#selectedQuizzes.map((item) => item.data), {
+      trigger: this.#submitBtn,
+      signal: this.#abort.signal,
+    });
+    if (!isCurrent()) {
+      return;
+    }
+    if (!choice) {
+      this.#pending = null;
+      this.#syncStatus();
+      this.#submitBtn.focus({ preventScroll: true });
+      return;
+    }
     const { sections } = this.#selectedBook.data;
     if (!sections.some((section) => section.image || section.images?.length)) {
-      this.#finishImport();
+      this.#finishImport(choice.items);
       return;
     }
     task.saving = true;
@@ -695,7 +673,7 @@ class PlImportDialog extends HTMLElement {
       await commitWithMedia({
         materials: [{ sections }],
         isCurrent,
-        commit: () => this.#finishImport(),
+        commit: () => this.#finishImport(choice.items),
       });
     } catch (error) {
       if (!isCurrent()) {
@@ -718,12 +696,12 @@ class PlImportDialog extends HTMLElement {
     const hasQuiz = this.#selectedQuizzes.length > 0;
     const book = this.#selectedBook?.data;
     const bookError = this.#errors.get("book");
-    const quizError = this.#selectedQuizzes.some((item) => item.error);
+    const invalidQuiz = this.#selectedQuizzes.find((item) => item.error);
     const batchError = this.#errors.get("batch");
     this.#form.setAttribute("aria-busy", String(busy));
-    this.#submitBtn.disabled = busy || !hasBook || Boolean(batchError);
+    this.#submitBtn.disabled = busy || !hasBook || Boolean(batchError || invalidQuiz);
     this.#submitBtn.setAttribute("aria-busy", String(busy));
-    const retry = (bookError || quizError) && !this.#submitBtn.disabled;
+    const retry = bookError && !this.#submitBtn.disabled;
     this.#submitSpinner.hidden = !busy;
     this.#submitLabel.textContent = busy ? "导入中…" : retry ? "重试导入" : "开始学习";
     this.#titleInput.disabled = busy;
@@ -734,12 +712,6 @@ class PlImportDialog extends HTMLElement {
       this.#library.close();
       this.#quizHelp.close();
     }
-    if (retry) {
-      this.#submitBtn.setAttribute("aria-describedby", bookError ? "import-book-hint" : "import-form-error");
-    } else {
-      this.#submitBtn.removeAttribute("aria-describedby");
-    }
-
     const active = document.activeElement;
     this.#dropzone.hidden = hasBook;
     const unit = book?.format === "PDF" ? " 页" : " 个小节";
@@ -782,9 +754,16 @@ class PlImportDialog extends HTMLElement {
       });
     }
 
+    const invalidRow = invalidQuiz && this.#quizRows.get(invalidQuiz.id);
+    const hint = bookError ? this.#book.hint : invalidRow?.hint;
+    if (hint || batchError) {
+      this.#submitBtn.setAttribute("aria-describedby", (hint ?? this.#errorEl).id);
+    } else {
+      this.#submitBtn.removeAttribute("aria-describedby");
+    }
     this.#showBatchError(batchError || "");
-    this.#statusEl.textContent = this.#footerMessage(hasBook, hasQuiz, quizError);
-    this.#restoreFileFocus(active, focus);
+    this.#statusEl.textContent = this.#footerMessage(hasBook, hasQuiz, invalidQuiz);
+    this.#restoreFileFocus(active, focus, invalidRow);
   }
 
   #showBatchError(text) {
@@ -807,7 +786,7 @@ class PlImportDialog extends HTMLElement {
       return "正在读取资料，可随时取消";
     }
     if (quizError) {
-      return hasBook ? "请移除异常题库后继续" : "";
+      return hasBook ? "请先移除异常题库" : "";
     }
     if (hasBook && !hasQuiz) {
       return "可先阅读，稍后添加题库";
@@ -815,12 +794,17 @@ class PlImportDialog extends HTMLElement {
     return hasQuiz && !hasBook ? "请补选教材" : "";
   }
 
-  #restoreFileFocus(active, focus) {
+  #restoreFileFocus(active, focus, invalidRow) {
     if (focus) {
       if (this.#errors.has("book")) {
         this.#book.replace.focus();
+      } else if (invalidRow) {
+        // 等整批校验完成再定位首个错误，避免并行读取的各行依次抢占滚动位置。
+        invalidRow.row.scrollIntoView({ block: "nearest" });
+        invalidRow.clear.focus({ preventScroll: true });
       } else {
-        this.#quizListAdd.focus();
+        const add = this.#selectedQuizzes.length ? this.#quizListAdd : this.#quizPicker.add;
+        add.focus({ preventScroll: true });
       }
     } else if (active === this.#dropzone && this.#dropzone.hidden) {
       this.#book.replace.focus({ preventScroll: true });
@@ -874,7 +858,6 @@ class PlNoteDialog extends HTMLElement {
       this.#buildDom();
       this.#initialized = true;
     }
-    bindDialogFocusRestore(this.#dialog, signal);
 
     window.addEventListener(
       "pl:open-note-dialog",
@@ -1170,21 +1153,7 @@ class PlNoteDialog extends HTMLElement {
   }
 
   #buildDom() {
-    const dialog = document.createElement("dialog");
-    dialog.className = "dialog dialog--sm";
-    dialog.setAttribute("closedby", "closerequest");
-    dialog.setAttribute("aria-labelledby", "note-dialog-title");
-
-    const header = document.createElement("div");
-    header.className = "dialog__header";
-    const h2 = document.createElement("h2");
-    h2.id = "note-dialog-title";
-    h2.className = "dialog__title";
-    h2.textContent = "添加笔记";
-
-    const toggleQuoteBtn = document.createElement("button");
-    toggleQuoteBtn.type = "button";
-    toggleQuoteBtn.className = "btn btn--link btn--sm";
+    const toggleQuoteBtn = createButton({ variant: "link", size: "sm" });
     toggleQuoteBtn.setAttribute("aria-controls", "note-dialog-quote");
     toggleQuoteBtn.hidden = true;
     const toggleQuoteLabel = document.createElement("span");
@@ -1195,19 +1164,11 @@ class PlNoteDialog extends HTMLElement {
     });
     toggleQuoteBtn.append(toggleQuoteLabel, toggleQuoteIcon);
 
-    const closeBtn = document.createElement("button");
-    closeBtn.type = "button";
-    closeBtn.className = "btn btn--tool btn--circle";
-    closeBtn.setAttribute("aria-label", "关闭");
+    const closeBtn = createButton(
+      { variant: "tool", shape: "circle", label: "关闭" },
+      createIcon("close", { size: "sm" }),
+    );
     closeBtn.dataset.action = "close";
-    closeBtn.append(createIcon("close", { size: "sm" }));
-    const row = document.createElement("div");
-    row.className = "note-header";
-    row.append(h2, toggleQuoteBtn, closeBtn);
-    this.#section = document.createElement("p");
-    this.#section.id = "note-section-title";
-    dialog.setAttribute("aria-describedby", this.#section.id);
-    header.append(row, this.#section);
 
     const form = document.createElement("form");
     form.id = "note-editor-form";
@@ -1229,12 +1190,14 @@ class PlNoteDialog extends HTMLElement {
     label.className = "field__label";
     label.htmlFor = "note-content-input";
     label.textContent = "笔记内容";
-    const textarea = document.createElement("textarea");
-    textarea.id = "note-content-input";
-    textarea.className = "textarea";
-    textarea.rows = 3;
-    textarea.required = true;
-    textarea.placeholder = "写下你的理解、易错点或补充推导…";
+    const { control: textarea } = createTextarea({
+      id: "note-content-input",
+      minRows: 3,
+      maxRows: 6,
+      required: true,
+      placeholder: "写下你的理解、易错点或补充推导…",
+    });
+
     const errorEl = document.createElement("p");
     errorEl.id = "note-content-error";
     errorEl.className = "field__error";
@@ -1250,33 +1213,37 @@ class PlNoteDialog extends HTMLElement {
     footer.className = "dialog__footer";
     const draftHint = document.createElement("span");
     draftHint.className = "import-footer-status";
-    const deleteBtn = document.createElement("button");
-    deleteBtn.type = "button";
-    deleteBtn.className = "btn btn--danger btn--sm";
-    deleteBtn.textContent = "删除笔记";
+    const deleteBtn = createButton({ variant: "danger", size: "sm" }, "删除笔记");
     deleteBtn.hidden = true;
-    const cancelBtn = document.createElement("button");
-    cancelBtn.type = "button";
-    cancelBtn.className = "btn btn--secondary";
+    const cancelBtn = createButton({}, "取消");
     cancelBtn.dataset.action = "close";
     cancelBtn.dataset.discard = "true";
-    cancelBtn.textContent = "取消";
-    const saveBtn = document.createElement("button");
-    saveBtn.type = "submit";
-    saveBtn.className = "btn btn--primary";
-    saveBtn.setAttribute("form", "note-editor-form");
-    saveBtn.textContent = "保存笔记";
+    const saveBtn = createButton({ type: "submit", variant: "primary" }, "保存笔记");
+    saveBtn.setAttribute("form", form.id);
     const actions = document.createElement("div");
     actions.className = "note-actions";
     actions.append(cancelBtn, saveBtn);
     footer.append(deleteBtn, draftHint, actions);
     form.append(footer);
-    dialog.append(header, quoteBox, clipSummary, form);
+    const { dialog, header, heading, detail } = createDialog({
+      title: "添加笔记",
+      titleId: "note-dialog-title",
+      description: "",
+      descriptionId: "note-section-title",
+      size: "sm",
+      closedBy: "closerequest",
+      content: [quoteBox, clipSummary, form],
+    });
+    const row = document.createElement("div");
+    row.className = "note-header";
+    row.append(heading, toggleQuoteBtn, closeBtn);
+    header.prepend(row);
     this.replaceChildren(dialog);
 
     this.#dialog = dialog;
     this.#form = form;
-    this.#heading = h2;
+    this.#heading = heading;
+    this.#section = detail;
     this.#toggleQuoteBtn = toggleQuoteBtn;
     this.#toggleQuoteLabel = toggleQuoteLabel;
     this.#toggleQuoteIcon = toggleQuoteIcon;
@@ -1301,6 +1268,7 @@ class PlConfirmDialog extends HTMLElement {
   #bodyEl = null;
   #cancelBtn = null;
   #confirmBtn = null;
+  #danger = false;
   #onConfirm = null;
 
   connectedCallback() {
@@ -1310,25 +1278,24 @@ class PlConfirmDialog extends HTMLElement {
       this.#buildDom();
       this.#initialized = true;
     }
-    bindDialogFocusRestore(this.#dialog, signal);
 
     window.addEventListener(
       "pl:open-confirm",
       (event) => {
         const detail = event.detail || {};
         this.#titleEl.textContent = detail.title || "确认操作";
-        this.#bodyEl.tabIndex = detail.title === "确认移除教材？" ? 0 : -1;
-        this.#bodyEl.classList.toggle(
-          "maintenance-message",
-          detail.title === "重启并进入恢复维护？",
-        );
+        this.#bodyEl.tabIndex = detail.focusableBody ? 0 : -1;
+        this.#bodyEl.classList.toggle("maintenance-message", Boolean(detail.maintenance));
         if (detail.contentNode instanceof Node) {
           this.#bodyEl.replaceChildren(detail.contentNode);
         } else {
           this.#bodyEl.textContent = detail.message || "";
         }
         this.#confirmBtn.textContent = detail.confirmLabel || "确认";
-        this.#confirmBtn.className = detail.danger ? "btn btn--danger" : "btn btn--primary";
+        this.#danger = Boolean(detail.danger);
+        this.#confirmBtn.className = buttonClasses({
+          variant: this.#danger ? "danger" : "primary",
+        });
         this.#onConfirm = typeof detail.onConfirm === "function" ? detail.onConfirm : null;
         openModalDialog(this.#dialog, {
           trigger: detail.trigger || document.activeElement,
@@ -1341,7 +1308,12 @@ class PlConfirmDialog extends HTMLElement {
     this.#cancelBtn.addEventListener("click", () => requestCloseDialog(this.#dialog), { signal });
     this.#confirmBtn.addEventListener(
       "click",
-      () => {
+      (event) => {
+        // 窄窗口中确认键可能恰好出现在原操作下方，连击的第二下不算确认。
+        if (event.detail > 1 && this.#danger) {
+          this.#cancelBtn.focus({ preventScroll: true });
+          return;
+        }
         const cb = this.#onConfirm;
         this.#onConfirm = null;
         this.#dialog.close();
@@ -1359,19 +1331,6 @@ class PlConfirmDialog extends HTMLElement {
   }
 
   #buildDom() {
-    const dialog = document.createElement("dialog");
-    dialog.className = "dialog dialog--sm";
-    dialog.setAttribute("closedby", "closerequest");
-    dialog.setAttribute("aria-labelledby", "confirm-dialog-title");
-    dialog.setAttribute("aria-describedby", "confirm-dialog-desc");
-
-    const header = document.createElement("div");
-    header.className = "dialog__header";
-    const h2 = document.createElement("h2");
-    h2.id = "confirm-dialog-title";
-    h2.className = "dialog__title";
-    header.append(h2);
-
     const body = document.createElement("div");
     body.className = "dialog__body";
     const p = document.createElement("div");
@@ -1379,23 +1338,21 @@ class PlConfirmDialog extends HTMLElement {
     p.className = "t-body";
     body.append(p);
 
-    const footer = document.createElement("div");
-    footer.className = "dialog__footer";
-    const cancelBtn = document.createElement("button");
-    cancelBtn.type = "button";
-    cancelBtn.className = "btn btn--secondary";
-    cancelBtn.textContent = "取消";
-    const confirmBtn = document.createElement("button");
-    confirmBtn.type = "button";
-    confirmBtn.className = "btn btn--danger";
-    confirmBtn.textContent = "确认移除";
-    footer.append(cancelBtn, confirmBtn);
-
-    dialog.append(header, body, footer);
+    const cancelBtn = createButton({}, "取消");
+    const confirmBtn = createButton({ variant: "danger" }, "确认移除");
+    const { dialog, heading } = createDialog({
+      title: "确认操作",
+      titleId: "confirm-dialog-title",
+      size: "sm",
+      closedBy: "closerequest",
+      content: [body],
+      actions: [cancelBtn, confirmBtn],
+    });
+    dialog.setAttribute("aria-describedby", p.id);
     this.replaceChildren(dialog);
 
     this.#dialog = dialog;
-    this.#titleEl = h2;
+    this.#titleEl = heading;
     this.#bodyEl = p;
     this.#cancelBtn = cancelBtn;
     this.#confirmBtn = confirmBtn;
@@ -1425,6 +1382,7 @@ class PlQuizPreviewDialog extends HTMLElement {
   #dialog = null;
   #titleEl = null;
   #descEl = null;
+  #body = null;
   #locationHeader = null;
   #tbody = null;
 
@@ -1435,7 +1393,6 @@ class PlQuizPreviewDialog extends HTMLElement {
       this.#buildDom();
       this.#initialized = true;
     }
-    bindDialogFocusRestore(this.#dialog, signal);
 
     window.addEventListener(
       "pl:open-quiz-preview",
@@ -1455,14 +1412,18 @@ class PlQuizPreviewDialog extends HTMLElement {
         const locationLabel = independentCount > 0 ? "练习分组" : `教材${isPdf ? "页码" : "小节"}`;
         this.#titleEl.textContent = `题目与${locationLabel}`;
         this.#locationHeader.textContent = locationLabel;
-        this.#descEl.replaceChildren(
-          quiz.fileName || material.quizFileName || "配套题库.json",
-          " · 共 ",
-          String(questions.length),
-          " 题",
-        );
+        const labels = quizLabels(getMaterialQuizzes(material));
+        const name = document.createElement("span");
+        name.className = "library-name";
+        name.title = labels.get(quiz.id) ?? quiz.fileName ?? "配套题库.json";
+        name.append(...nameParts(name.title, labels.values()));
+        const summary = document.createElement("span");
+        summary.className = "quiz-preview__summary";
+        summary.append(name, `· 共 ${questions.length} 题`);
+        this.#descEl.replaceChildren(summary);
         if (independentCount) {
           const subtitle = document.createElement("span");
+          subtitle.className = "quiz-preview__note";
           subtitle.textContent = allIndependent
             ? "全部按题库章节独立练习。"
             : `${independentCount} 题按题库章节独立练习。`;
@@ -1473,16 +1434,8 @@ class PlQuizPreviewDialog extends HTMLElement {
         openModalDialog(this.#dialog, {
           trigger: event.detail?.trigger || document.activeElement,
         });
-      },
-      { signal },
-    );
-
-    this.#dialog.addEventListener(
-      "click",
-      (event) => {
-        if (event.target.closest('[data-action="close"]')) {
-          requestCloseDialog(this.#dialog);
-        }
+        // 弹窗在不同题库间复用，仅重置当前预览，保留外层题库列表的位置。
+        this.#body.scrollTop = 0;
       },
       { signal },
     );
@@ -1536,33 +1489,6 @@ class PlQuizPreviewDialog extends HTMLElement {
   }
 
   #buildDom() {
-    const dialog = document.createElement("dialog");
-    dialog.className = "dialog";
-    dialog.setAttribute("closedby", "any");
-    dialog.setAttribute("aria-labelledby", "quiz-preview-title");
-    dialog.setAttribute("aria-describedby", "quiz-preview-desc");
-
-    const header = document.createElement("div");
-    header.className = "dialog__header";
-    const heading = document.createElement("div");
-    heading.className = "dialog__heading";
-    const h2 = document.createElement("h2");
-    h2.id = "quiz-preview-title";
-    h2.className = "dialog__title";
-    h2.textContent = "题目与教材小节";
-    const desc = document.createElement("p");
-    desc.id = "quiz-preview-desc";
-    desc.className = "t-caption";
-    heading.append(h2);
-
-    const closeBtn = document.createElement("button");
-    closeBtn.type = "button";
-    closeBtn.className = "btn btn--tool btn--circle";
-    closeBtn.setAttribute("aria-label", "关闭");
-    closeBtn.dataset.action = "close";
-    closeBtn.append(createIcon("close", { size: "sm" }));
-    header.append(heading, closeBtn);
-
     const body = document.createElement("section");
     body.className = "dialog__body";
     body.setAttribute("aria-label", "题库预览");
@@ -1584,14 +1510,23 @@ class PlQuizPreviewDialog extends HTMLElement {
     thead.append(hr);
     const tbody = document.createElement("tbody");
     table.append(thead, tbody);
-    body.append(desc, table);
+    body.append(table);
 
-    dialog.append(header, body);
+    const { dialog, heading, detail } = createDialog({
+      title: "题目与教材小节",
+      titleId: "quiz-preview-title",
+      description: "",
+      descriptionId: "quiz-preview-desc",
+      showClose: true,
+      content: [body],
+    });
+    detail.className = "t-caption";
     this.replaceChildren(dialog);
 
     this.#dialog = dialog;
-    this.#titleEl = h2;
-    this.#descEl = desc;
+    this.#titleEl = heading;
+    this.#descEl = detail;
+    this.#body = body;
     this.#locationHeader = thLoc;
     this.#tbody = tbody;
   }
@@ -1617,7 +1552,6 @@ class PlAiPromptDialog extends HTMLElement {
       this.#buildDom();
       this.#initialized = true;
     }
-    bindDialogFocusRestore(this.#dialog, signal);
 
     window.addEventListener(
       "pl:open-ai-prompt",
@@ -1691,54 +1625,33 @@ class PlAiPromptDialog extends HTMLElement {
   }
 
   #buildDom() {
-    const dialog = document.createElement("dialog");
-    dialog.className = "dialog";
-    dialog.setAttribute("closedby", "any");
-    dialog.setAttribute("aria-labelledby", "ai-prompt-title");
-    dialog.setAttribute("aria-describedby", "ai-prompt-desc");
-
-    const header = document.createElement("div");
-    header.className = "dialog__header";
-    const heading = document.createElement("div");
-    heading.className = "dialog__heading";
-    const h2 = document.createElement("h2");
-    h2.id = "ai-prompt-title";
-    h2.className = "dialog__title";
-    h2.textContent = "AI 提示词";
-    const desc = document.createElement("p");
-    desc.id = "ai-prompt-desc";
-    desc.className = "t-caption";
-    heading.append(h2, desc);
-
-    header.append(heading);
-    const textarea = document.createElement("textarea");
-    textarea.className = "textarea";
-    textarea.readOnly = true;
-    textarea.rows = 10;
-    textarea.setAttribute("aria-label", "提示词内容");
+    const { control: textarea } = createTextarea({
+      label: "提示词内容",
+      readOnly: true,
+      rows: 10,
+    });
     textarea.autofocus = true;
 
-    const footer = document.createElement("div");
-    footer.className = "dialog__footer";
-    const cancelBtn = document.createElement("button");
-    cancelBtn.type = "button";
-    cancelBtn.className = "btn btn--secondary";
+    const cancelBtn = createButton({}, "关闭");
     cancelBtn.dataset.action = "close";
-    cancelBtn.textContent = "关闭";
-    const copyBtn = document.createElement("button");
-    copyBtn.type = "button";
-    copyBtn.className = "btn btn--primary";
+    const copyBtn = createButton({ variant: "primary" }, "复制提示词");
     copyBtn.dataset.action = "copy";
-    copyBtn.textContent = "复制提示词";
     this.#feedback = document.createElement("span");
     this.#feedback.setAttribute("role", "status");
-    footer.append(this.#feedback, cancelBtn, copyBtn);
-    dialog.append(header, textarea, footer);
+    const { dialog, heading, detail } = createDialog({
+      title: "AI 提示词",
+      titleId: "ai-prompt-title",
+      description: "",
+      descriptionId: "ai-prompt-desc",
+      content: [textarea],
+      actions: [this.#feedback, cancelBtn, copyBtn],
+    });
+    detail.className = "t-caption";
     this.replaceChildren(dialog);
 
     this.#dialog = dialog;
-    this.#titleEl = h2;
-    this.#descEl = desc;
+    this.#titleEl = heading;
+    this.#descEl = detail;
     this.#textarea = textarea;
   }
 }
@@ -1795,7 +1708,6 @@ class PlBackupDialog extends HTMLElement {
       this.#buildDom();
       this.#initialized = true;
     }
-    bindDialogFocusRestore(this.#dialog, signal);
 
     window.addEventListener(
       "pl:open-backup",
@@ -1860,47 +1772,26 @@ class PlBackupDialog extends HTMLElement {
   }
 
   #buildDom() {
-    const dialog = document.createElement("dialog");
-    dialog.className = "dialog dialog--sm";
-    dialog.setAttribute("closedby", "closerequest");
-    dialog.setAttribute("aria-labelledby", "backup-dialog-title");
-
-    const header = document.createElement("div");
-    header.className = "dialog__header";
-    const h2 = document.createElement("h2");
-    h2.id = "backup-dialog-title";
-    h2.className = "dialog__title";
-    h2.textContent = "备份资料库";
-    header.append(h2);
-
     const body = document.createElement("div");
     body.className = "dialog__body";
-    const desc = document.createElement("p");
-    desc.className = "dialog-description";
-    desc.id = "backup-description";
-    dialog.setAttribute("aria-describedby", desc.id);
-    desc.textContent =
-      "备份包含当前资料库的教材内容、题库、答案、草稿、笔记和标注，不含导入的原始文件。ZIP 仅可在当前版本恢复，文件未加密，请妥善保管，并在其他存储设备上另存一份。校验时会在本机暂存明文副本，异常中断后可能保留。";
     const summary = document.createElement("p");
-    header.append(desc);
     body.append(summary);
-
-    const footer = document.createElement("div");
-    footer.className = "dialog__footer";
-    const cancelBtn = document.createElement("button");
-    cancelBtn.type = "button";
-    cancelBtn.className = "btn btn--secondary";
+    const cancelBtn = createButton({}, "取消");
     cancelBtn.dataset.action = "close";
-    cancelBtn.textContent = "取消";
-    const exportBtn = document.createElement("button");
-    exportBtn.type = "button";
-    exportBtn.className = "btn btn--primary";
+    const exportBtn = createButton({ variant: "primary" }, "生成备份快照");
     exportBtn.dataset.action = "start-backup";
     exportBtn.title = "备份仅可在当前版本恢复";
-    exportBtn.textContent = "生成备份快照";
-    footer.append(cancelBtn, exportBtn);
-
-    dialog.append(header, body, footer);
+    const { dialog } = createDialog({
+      title: "备份资料库",
+      titleId: "backup-dialog-title",
+      description:
+        "备份包含当前资料库的教材内容、题库、答案、草稿、笔记和标注，不含导入的原始文件。ZIP 仅可在当前版本恢复，文件未加密，请妥善保管，并在其他存储设备上另存一份。校验时会在本机暂存明文副本，异常中断后可能保留。",
+      descriptionId: "backup-description",
+      size: "sm",
+      closedBy: "closerequest",
+      content: [body],
+      actions: [cancelBtn, exportBtn],
+    });
     this.replaceChildren(dialog);
     this.#dialog = dialog;
     this.#summaryEl = summary;
@@ -1932,7 +1823,6 @@ class PlRestoreDialog extends HTMLElement {
       this.#buildDom();
       this.#initialized = true;
     }
-    bindDialogFocusRestore(this.#dialog, signal);
 
     window.addEventListener(
       "pl:open-restore",
@@ -2041,7 +1931,6 @@ class PlRestoreDialog extends HTMLElement {
     this.#cancelBtn.textContent = this.#preview ? "关闭" : "取消";
     this.#primaryBtn.textContent = "选择备份文件";
     this.#primaryBtn.dataset.action = "choose-backup";
-    this.#primaryBtn.className = "btn btn--primary";
     this.#maintBtn.hidden = false;
   }
 
@@ -2059,7 +1948,6 @@ class PlRestoreDialog extends HTMLElement {
     this.#cancelBtn.textContent = "取消";
     this.#primaryBtn.textContent = "重启并进入维护";
     this.#primaryBtn.dataset.action = "confirm-maintenance";
-    this.#primaryBtn.className = "btn btn--primary";
     this.#maintBtn.hidden = true;
     this.#cancelBtn.focus({ preventScroll: true });
   }
@@ -2086,14 +1974,7 @@ class PlRestoreDialog extends HTMLElement {
       if (!isCurrent()) {
         return;
       }
-      const banner = document.createElement("div");
-      banner.className = "banner banner--success";
-      banner.setAttribute("role", "status");
-      banner.setAttribute("aria-live", "polite");
-      banner.append(
-        createIcon("check", { size: "sm", tone: "success" }),
-        "恢复预检通过。当前资料库未更改。",
-      );
+      const banner = createBanner({ variant: "success" }, "恢复预检通过。当前资料库未更改。");
       this.#preview = [banner, renderSnapshotDetails({ ...summary, fileName: null })];
       this.#statusBox.replaceChildren(...this.#preview);
       this.#primaryBtn.hidden = true;
@@ -2102,14 +1983,9 @@ class PlRestoreDialog extends HTMLElement {
       if (id !== this.#preflightId || !this.#dialog.open || !this.isConnected) {
         return;
       }
-      const banner = document.createElement("div");
-      banner.className = "banner banner--error";
-      banner.setAttribute("role", "alert");
-      banner.append(
-        createIcon("close"),
-        Object.assign(document.createElement("div"), {
-          textContent: `预检未通过。${err.message}当前资料库未更改。`,
-        }),
+      const banner = createBanner(
+        { variant: "error" },
+        `预检未通过。${err.message}当前资料库未更改。`,
       );
       this.#statusBox.replaceChildren(banner);
       this.#primaryBtn.hidden = true;
@@ -2124,59 +2000,36 @@ class PlRestoreDialog extends HTMLElement {
   }
 
   #buildDom() {
-    const dialog = document.createElement("dialog");
-    dialog.className = "dialog dialog--sm";
-    dialog.setAttribute("closedby", "closerequest");
-    dialog.setAttribute("aria-labelledby", "restore-dialog-title");
-
-    const header = document.createElement("div");
-    header.className = "dialog__header";
-    const h2 = document.createElement("h2");
-    h2.id = "restore-dialog-title";
-    h2.className = "dialog__title";
-    h2.textContent = "恢复预检";
-    header.append(h2);
-
     const body = document.createElement("div");
     body.className = "dialog__body";
-    const desc = document.createElement("p");
-    desc.className = "t-meta";
     const statusBox = document.createElement("div");
     statusBox.className = "card-stack";
     const fileInput = document.createElement("input");
     fileInput.type = "file";
     fileInput.accept = ".json,.zip,application/json,application/zip";
     fileInput.hidden = true;
-    desc.className = "dialog-description";
-    desc.id = "restore-description";
-    dialog.setAttribute("aria-describedby", desc.id);
-    header.append(desc);
     body.append(statusBox, fileInput);
 
-    const footer = document.createElement("div");
-    footer.className = "dialog__footer";
-    const cancelBtn = document.createElement("button");
-    cancelBtn.type = "button";
-    cancelBtn.className = "btn btn--secondary";
+    const cancelBtn = createButton({}, "取消");
     cancelBtn.dataset.action = "close";
-    cancelBtn.textContent = "取消";
-    const primaryBtn = document.createElement("button");
-    primaryBtn.type = "button";
-    primaryBtn.className = "btn btn--primary";
+    const primaryBtn = createButton({ variant: "primary" }, "选择备份文件");
     primaryBtn.dataset.action = "choose-backup";
-    primaryBtn.textContent = "选择备份文件";
-    const maintBtn = document.createElement("button");
-    maintBtn.type = "button";
-    maintBtn.className = "btn btn--secondary";
+    const maintBtn = createButton({}, "进入恢复维护");
     maintBtn.dataset.action = "enter-maintenance";
-    maintBtn.textContent = "进入恢复维护";
-    footer.append(cancelBtn, primaryBtn, maintBtn);
-
-    dialog.append(header, body, footer);
+    const { dialog, heading, detail } = createDialog({
+      title: "恢复预检",
+      titleId: "restore-dialog-title",
+      description: "",
+      descriptionId: "restore-description",
+      size: "sm",
+      closedBy: "closerequest",
+      content: [body],
+      actions: [cancelBtn, primaryBtn, maintBtn],
+    });
     this.replaceChildren(dialog);
     this.#dialog = dialog;
-    this.#titleEl = h2;
-    this.#descEl = desc;
+    this.#titleEl = heading;
+    this.#descEl = detail;
     this.#statusBox = statusBox;
     this.#fileInput = fileInput;
     this.#cancelBtn = cancelBtn;

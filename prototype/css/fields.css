@@ -1,0 +1,319 @@
+@layer components {
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .field__label {
+    color: var(--color-fg-primary);
+  }
+
+  .field__hint {
+    color: var(--color-fg-secondary);
+  }
+
+  .field__error {
+    overflow-wrap: anywhere;
+    color: var(--color-error-fg);
+  }
+
+  .field__error:empty {
+    display: none;
+  }
+
+  .field__error[aria-hidden="true"] {
+    visibility: hidden;
+  }
+
+  /* 文本输入和单选下拉共用外框与状态，换主题时保留相同的占位。 */
+  .input,
+  .select,
+  .pl-select__trigger,
+  .textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 0 var(--space-3);
+    border: var(--border-width-1) solid var(--color-border-field);
+    border-radius: var(--control-radius-field);
+    background-color: var(--color-bg-canvas);
+    color: var(--color-fg-primary);
+    transition:
+      border-color var(--duration-fast) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .input,
+  .select,
+  .pl-select__trigger {
+    height: var(--control-h-md);
+  }
+
+  .input-search {
+    position: relative;
+    display: block;
+    min-width: 0;
+  }
+
+  .input-search .icon {
+    position: absolute;
+    inset-inline-start: calc(var(--control-padding-xs) + var(--border-width-1));
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    color: var(--color-fg-secondary);
+  }
+
+  .input-search:has(:disabled) .icon {
+    color: var(--color-fg-disabled);
+  }
+
+  .input-search .input {
+    padding-inline-start: calc(
+      var(--control-padding-xs) + var(--border-width-1) + var(--icon-xs) + var(--control-gap)
+    );
+    text-overflow: ellipsis;
+  }
+
+  .textarea {
+    --_inset: var(--space-2);
+    display: block;
+    min-height: calc(var(--space-16) + var(--space-3));
+    padding-block: var(--_inset);
+    resize: vertical;
+    field-sizing: content;
+  }
+
+  .textarea[data-sizing="fixed"] {
+    field-sizing: fixed;
+  }
+
+  .textarea[data-min-rows] {
+    --_extra: calc(2 * (var(--_inset) + var(--border-width-1)));
+    min-height: calc(attr(data-min-rows type(<integer>)) * 1lh + var(--_extra));
+    resize: none;
+    overscroll-behavior: contain;
+  }
+
+  .textarea[data-max-rows] {
+    max-height: calc(attr(data-max-rows type(<integer>)) * 1lh + var(--_extra));
+    scrollbar-width: thin;
+    scrollbar-gutter: stable;
+  }
+
+  .pl-select {
+    position: relative;
+    display: block;
+    min-width: 0;
+  }
+
+  .pl-select__trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .pl-select__value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :is(.input, .textarea)::placeholder {
+    color: var(--color-fg-secondary);
+  }
+
+  :is(.input, .textarea):where(:not(:disabled, :read-only)):hover,
+  :is(.select, .pl-select__trigger):where(:not(:disabled)):hover {
+    border-color: var(--color-border-control-hover);
+  }
+
+  :is(.input, .select, .textarea, .pl-select__trigger):focus {
+    border-color: var(--color-border-focus);
+    box-shadow: var(--shadow-field-focus);
+    outline: var(--focus-ring-width) solid transparent;
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  :is(.input, .select, .textarea, .pl-select__trigger)[aria-invalid="true"] {
+    border-color: var(--color-error-fg);
+    color: var(--color-error-fg);
+  }
+
+  :is(.input, .select, .textarea, .pl-select__trigger)[aria-invalid="true"]:focus {
+    box-shadow: var(--shadow-field-error);
+  }
+
+  :is(.input, .textarea):read-only {
+    background-color: var(--color-bg-surface);
+  }
+
+  :is(.input, .select, .textarea, .pl-select__trigger):disabled {
+    background-color: var(--color-bg-disabled);
+    color: var(--color-fg-disabled);
+    border-color: var(--color-border-disabled);
+    opacity: 1;
+    cursor: default;
+  }
+
+  :is(.input, .textarea):disabled::placeholder {
+    color: var(--color-fg-disabled);
+  }
+
+  .textarea:disabled {
+    resize: none;
+  }
+
+  .check-field {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    color: var(--color-fg-primary);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .check-field:has(:disabled) {
+    cursor: default;
+    color: var(--color-fg-secondary);
+  }
+
+  .check-field input {
+    width: var(--space-4);
+    height: var(--space-4);
+    margin-block-start: calc((1lh - var(--space-4)) / 2);
+    border: var(--border-width-1) solid var(--color-border-choice);
+    border-radius: var(--radius-xs);
+    color: var(--color-fg-accent);
+    flex-shrink: 0;
+    cursor: pointer;
+    accent-color: currentColor;
+  }
+
+  .check-field input[type="checkbox"] {
+    display: inline-grid;
+    place-content: center;
+  }
+
+  .check-field input[type="radio"] {
+    padding: var(--control-track-sm);
+    border-radius: var(--radius-full);
+    background-clip: content-box;
+  }
+
+  .check-field input:hover:where(:enabled) {
+    border-color: currentColor;
+  }
+
+  .check-field input:is(:checked, :indeterminate) {
+    border-color: currentColor;
+    background-color: currentColor;
+  }
+
+  .check-field input:active:enabled {
+    color: var(--color-fg-primary);
+  }
+
+  .check-field input:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-border-focus);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  .check-field input:disabled {
+    border-color: currentColor;
+    cursor: default;
+    color: var(--color-fg-disabled);
+  }
+
+  @media (forced-colors: none) {
+    .check-field input {
+      appearance: none;
+    }
+    .check-field input[type="checkbox"]:checked:not(:indeterminate)::before {
+      content: "";
+      width: var(--control-track-md);
+      height: var(--control-padding-xs);
+      border: solid var(--color-fg-on-strong);
+      border-width: 0 var(--border-width-2) var(--border-width-2) 0;
+      transform: translateY(calc(-1 * var(--border-width-1))) rotate(45deg);
+    }
+    .check-field input:indeterminate::after {
+      content: "";
+      height: var(--border-width-2);
+      width: var(--space-2);
+      background: var(--color-fg-on-strong);
+    }
+  }
+
+  .pl-select__menu {
+    position: fixed;
+    margin: 0;
+    inset: 0 auto auto 0;
+    width: var(--_width);
+    max-height: var(--_limit);
+    overflow: hidden;
+    transform: translate3d(var(--_x), var(--_y), 0);
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    -webkit-font-smoothing: auto;
+    padding: 0;
+    border: var(--border-width-1) solid var(--color-border-control);
+    border-radius: var(--radius-md);
+    color: var(--color-fg-primary);
+    background-color: var(--color-bg-control);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-regular);
+    line-height: var(--leading-snug);
+    box-shadow: var(--shadow-md);
+    outline: none;
+    text-align: left;
+  }
+  .pl-select__menu:not(:popover-open) {
+    pointer-events: none;
+  }
+  .pl-select__menu:popover-open {
+    pointer-events: auto;
+  }
+  .pl-select__viewport {
+    max-height: calc(var(--_limit) - var(--border-width-2));
+    overflow: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    padding: var(--space-1);
+  }
+  .pl-select__viewport[data-scrollable] {
+    overflow-y: auto;
+  }
+  .pl-select__option,
+  .pl-select__label {
+    display: flex;
+    width: 100%;
+    text-align: left;
+    align-items: center;
+    border: 0;
+    outline: none;
+    background: transparent;
+    white-space: normal;
+    min-height: var(--space-8);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    cursor: default;
+    user-select: none;
+  }
+  .pl-select__option:focus {
+    background-color: var(--color-bg-surface);
+  }
+  .pl-select__option:disabled {
+    color: var(--color-fg-disabled);
+  }
+  .pl-select__label {
+    color: var(--color-fg-secondary);
+    font-size: var(--text-xxs);
+    font-weight: var(--weight-semibold);
+    min-height: 0;
+  }
+}

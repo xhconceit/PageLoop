@@ -1,11 +1,10 @@
 import { createIcon } from "./icons.js";
+import { createButton } from "./ui/button.js";
 
 let nextId = 0;
 
 function button(className, role) {
-  const node = document.createElement("button");
-  node.type = "button";
-  node.className = className;
+  const node = createButton({ unstyled: true, className });
   node.setAttribute("role", role);
   return node;
 }
@@ -270,6 +269,12 @@ export function enhanceSelect(field, { className = "", signal: lifetime, createL
       return;
     }
     search = createTypeahead();
+    if (!list) {
+      // 调用方可能在挂载后才关联 label。直接引用组合框会读出选中值。
+      menu.ariaLabel = trigger.ariaLabel;
+      menu.ariaLabelledByElements =
+        trigger.ariaLabelledByElements ?? (trigger.ariaLabel ? null : [...trigger.labels]);
+    }
     items = list ? list.render() : renderChoices(field, menu, choose);
     menu.showPopover();
     // 同一次轻关闭只由最上层菜单处理。等原生点击完成后再恢复外层弹窗。
@@ -372,13 +377,26 @@ export function enhanceSelect(field, { className = "", signal: lifetime, createL
     if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) {
       return;
     }
+    // 先退出选择，再让页面接管查找和打开快捷键，避免归焦时打断新操作。
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      ["f", "o"].includes(event.key.toLowerCase())
+    ) {
+      close();
+      return;
+    }
     event.stopPropagation();
     if (event.key === "Escape") {
       event.preventDefault();
       close();
     } else if (list?.handleKey(event)) {
       return;
-    } else if (event.key === "Tab" || moveFocus(event.key, items)) {
+    } else if (event.key === "Tab") {
+      // 收起时先还焦到触发器，由浏览器继续正向或反向移焦。
+      close();
+    } else if (moveFocus(event.key, items)) {
       event.preventDefault();
     } else {
       const match = search(event, items);

@@ -1,0 +1,208 @@
+@layer typography {
+  .segments__item {
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-snug);
+  }
+
+  .segments__item:is([aria-selected="true"], [aria-pressed="true"]) {
+    font-weight: var(--weight-semibold);
+  }
+
+  .pager--steps .pager__status {
+    font-weight: var(--weight-regular);
+  }
+}
+
+@layer components {
+  .expander[data-collapsed]:not([data-collapsed=""]) {
+    height: calc(var(--space-12) + var(--control-radio-inset) * 2 + var(--border-width-1) * 2);
+  }
+
+  .expander[data-collapsed]:not([data-collapsed=""]) .expander__btn {
+    height: var(--space-12);
+  }
+
+  .segments-group {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  .segments {
+    position: relative;
+    justify-self: start;
+    isolation: isolate;
+    anchor-scope: --selected-segment;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    display: inline-flex;
+    vertical-align: middle;
+    width: fit-content;
+    gap: var(--space-1);
+    overflow: auto hidden;
+    max-width: 100%;
+    padding: calc(var(--space-1) - var(--border-width-1));
+    border-radius: var(--radius-full);
+    background: var(--color-bg-segment-track);
+  }
+
+  .segments[data-orientation="vertical"] {
+    flex-direction: column;
+    overflow: hidden auto;
+    border-radius: var(--radius-md);
+  }
+
+  .segments[data-shape="rect"] {
+    border-radius: var(--radius-md);
+  }
+
+  .segments[data-size="sm"] {
+    gap: var(--border-width-2);
+  }
+
+  .segments[data-variant="outline"] {
+    background: var(--color-bg-surface);
+    border: var(--border-width-1) solid var(--color-border-default);
+  }
+
+  .segments[data-variant="elevated"] {
+    background: var(--color-bg-control);
+    border: var(--border-width-1) solid var(--color-border-default);
+    box-shadow: var(--shadow-segment-elevated);
+  }
+
+  .segments__item {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding-block: 0;
+    height: calc(var(--control-h-xs) - var(--border-width-1) * 2);
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-full);
+    border: 0;
+    color: var(--color-fg-secondary);
+    background: transparent;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-control) var(--ease-standard),
+      color var(--duration-control) var(--ease-standard);
+  }
+
+  :where(.segments[data-size="sm"]) .segments__item {
+    height: calc(var(--space-6) - var(--border-width-2));
+    padding-inline: var(--space-2);
+  }
+
+  .segments[data-shape="rect"] .segments__item {
+    border-radius: var(--radius-sm);
+  }
+
+  .segments__item:where(:hover:not(:disabled, [aria-disabled="true"])) {
+    color: var(--color-fg-primary);
+    background: var(--color-bg-hover);
+  }
+
+  .segments__item:is([aria-selected="true"], [aria-pressed="true"]) {
+    anchor-name: --selected-segment;
+    color: var(--color-fg-primary);
+  }
+
+  .segments:not([data-variant="solid"])
+    .segments__item:where([aria-selected="true"], [aria-pressed="true"], :hover:enabled) {
+    color: var(--color-fg-accent);
+  }
+
+  /* 同一轨道的指示块只跟随自己的选中项，滚动和容器缩放无需 JS 测量。 */
+  .segments:has(> :is([aria-selected="true"], [aria-pressed="true"]))::after {
+    content: "";
+    position: absolute;
+    position-anchor: --selected-segment;
+    z-index: -1;
+    left: anchor(left);
+    top: anchor(top);
+    width: anchor-size(width);
+    height: anchor-size(height);
+    pointer-events: none;
+    transition:
+      left var(--duration-layout) ease-in-out,
+      top var(--duration-layout) ease-in-out,
+      width var(--duration-layout) ease-in-out,
+      height var(--duration-layout) ease-in-out;
+    border-radius: var(--radius-full);
+    background: var(--color-bg-segment-active);
+    box-shadow: var(--shadow-xs);
+  }
+
+  .segments[data-shape="rect"]::after {
+    border-radius: var(--radius-sm);
+  }
+
+  .segments[data-variant="elevated"]::after {
+    background: var(--color-bg-accent-soft);
+    box-shadow: none;
+  }
+
+  .segments__item:where(:active:not(:disabled, [aria-disabled="true"])) {
+    background: var(--color-bg-pressed);
+  }
+
+  .segments__item:focus-visible,
+  .segments-group__panel:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-border-focus);
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+
+  .segments__item:is(:disabled, [aria-disabled="true"]) {
+    color: var(--color-fg-disabled);
+    cursor: default;
+  }
+
+  .pager--steps .pager__status {
+    display: inline-grid;
+    text-align: end;
+    color: var(--color-fg-primary);
+  }
+
+  .pager--steps .pager__status > span {
+    grid-area: 1 / 1;
+  }
+
+  .pager--steps .pager__status [aria-hidden="true"] {
+    color: transparent;
+    user-select: none;
+    pointer-events: none;
+  }
+
+  .pager--steps [role="status"]:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-border-focus);
+    outline-offset: var(--focus-ring-offset);
+    border-radius: var(--radius-xs);
+  }
+
+  .pager--steps .btn {
+    width: var(--space-6);
+    height: var(--space-6);
+    min-height: var(--space-6);
+    padding: 0;
+    border: 0;
+    background: var(--color-bg-pager);
+    color: var(--color-fg-secondary);
+  }
+
+  .pager--steps .btn:where(:hover:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--color-border-default);
+    color: var(--color-fg-primary);
+  }
+
+  .pager--steps .btn:where(:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--color-bg-pressed);
+  }
+
+  .pager--steps .btn:is(:disabled, [aria-disabled="true"]) {
+    color: var(--color-fg-disabled);
+    cursor: default;
+  }
+}

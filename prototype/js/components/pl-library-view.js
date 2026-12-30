@@ -1,9 +1,8 @@
-import { createIcon } from "../icons.js";
 import { attachImeEnterGuard } from "../ime.js";
-import { displayNumber, materialLabels } from "../library-data.js";
+import { displayNumber, materialLabels, quizLabels } from "../library-data.js";
+import { targetQuestion } from "../practice-target.js";
 import { parseQuizJson, readQuizText } from "../quiz.js";
-import { navigateTo, setRouteLink } from "../router.js";
-import { enhanceSelect } from "../selection.js";
+import { navigateTo, readerPath, setRouteLink } from "../router.js";
 import {
   addQuizzes,
   getActiveQuiz,
@@ -16,14 +15,27 @@ import {
   removeQuiz,
   retryPersist,
   selectMaterial,
-  setActiveQuiz,
   setLibraryControls,
   subscribe,
   switchDemoPreview,
   touchMaterial,
 } from "../store.js";
-
+import {
+  afterDialogExit,
+  createBadge,
+  createBanner,
+  createButton,
+  createDialog,
+  createIcon,
+  createInput,
+  createProgress,
+  createSelect,
+  enhanceSelect,
+  openModalDialog,
+} from "../ui/index.js";
+import { nameParts } from "./library-name.js";
 import { collectAnnotationEntries } from "./notes-panel.js";
+import { chooseQuizAdditions } from "./quiz-duplicates.js";
 
 const COVER_ASSETS = [
   { src: "./assets/media/cover-waves.svg", tone: "dark" },
@@ -49,41 +61,58 @@ function element(tag, className, ...children) {
   return node;
 }
 
-function button(className, ...children) {
-  const node = element("button", className, ...children);
-  node.type = "button";
-  return node;
-}
-
-const normalize = (s) => s.normalize("NFKC").toLocaleLowerCase();
+const normalize = (s) => s.normalize("NFKC").toLocaleLowerCase().trim().replace(/\s+/g, " ");
 const byTitle = new Intl.Collator("zh-CN", { numeric: true });
+const MATCH = { combined: 1, keywords: 2, exact: 3 };
 
 function filteredMaterials(state, labels) {
   const { materials, libraryFilter, librarySort, librarySortDir } = state;
-  if (materials.length < 2) {
-    return materials;
-  }
-  const words = normalize(state.libraryQuery).trim().split(/\s+/).filter(Boolean);
+  const query = normalize(state.libraryQuery);
+  const words = query ? query.split(" ") : [];
   const results = [];
   for (const m of materials) {
     const summary = getPracticeSummary(m);
-    if (libraryFilter !== "all" && summary.finished !== (libraryFilter === "mastered")) {
+    const progress = !summary.total ? "no_quiz" : summary.finished ? "mastered" : "needs_practice";
+    if (libraryFilter !== "all" && libraryFilter !== progress) {
       continue;
     }
-    const text = normalize(
-      [
-        labels.get(m.id),
-        m.bookTitle,
-        m.author,
-        m.fileName,
-        ...getMaterialQuizzes(m).map((q) => q.fileName),
-      ].join("\n"),
-    );
-    if (words.every((word) => text.includes(word))) {
-      results.push({ m, ratio: summary.total ? summary.mastered / summary.total : 0 });
+    const titles = [labels.get(m.id), m.title, m.bookTitle, m.fileName].filter(Boolean).map(normalize);
+    const text = [...titles, normalize(m.author ?? "")].join("\n");
+    const unmatched = words.filter((word) => !text.includes(word));
+    const bookRank = unmatched.length ? 0 : titles.includes(query) ? MATCH.exact : MATCH.keywords;
+    const hits = [];
+    if (words.length) {
+      const quizzes = getMaterialQuizzes(m);
+      const names = quizLabels(quizzes);
+      for (const quiz of quizzes) {
+        const label = names.get(quiz.id);
+        const name = normalize(label);
+        // 书名命中的词可能也是分册、卷号，不能从题库自身的匹配条件中删去。
+        const direct = words.every((word) => name.includes(word));
+        if (!direct && (!unmatched.length || !unmatched.every((word) => name.includes(word)))) {
+          continue;
+        }
+        const exact = [name, normalize(quiz.fileName)].some(
+          (value) => value === query || value.replace(/\.json$/, "") === query,
+        );
+        const rank = exact ? MATCH.exact : direct ? MATCH.keywords : MATCH.combined;
+        hits.push({ quiz, label, names, rank });
+      }
+      hits.sort((a, b) => b.rank - a.rank);
+    }
+    if (bookRank || hits.length) {
+      results.push({
+        m,
+        hits,
+        bookRank,
+        rank: Math.max(bookRank, hits[0]?.rank ?? 0),
+        ratio: summary.total ? summary.mastered / summary.total : 0,
+      });
     }
   }
-  if (librarySort !== "recent") {
+  if (librarySort === "recent" && query) {
+    results.sort((a, b) => b.rank - a.rank);
+  } else if (librarySort !== "recent") {
     results.sort((a, b) => {
       const byName = byTitle.compare(a.m.title, b.m.title);
       return librarySort === "name"
@@ -91,7 +120,7 @@ function filteredMaterials(state, labels) {
         : (a.ratio - b.ratio) * librarySortDir || byName;
     });
   }
-  return results.map((item) => item.m);
+  return results;
 }
 
 function getCoverForMaterial(material, index) {
@@ -100,67 +129,22 @@ function getCoverForMaterial(material, index) {
   return COVER_ASSETS[ordinal % COVER_ASSETS.length];
 }
 
-function targetQuestion(material, summary) {
-  const { answers, questions, id } = material;
-  const first = questions[0]?.number;
-  if (!first) {
-    return null;
-  }
-  if (summary.finished) {
-    return { number: first, label: "回顾练习" };
-  }
-  const active = document.querySelector("pl-reader-view")?.getActiveQuestionNumber?.(id);
-  const ids = questions.map((q) => q.number);
-  if (ids.includes(active)) {
-    ids.unshift(active);
-  }
-  const draft = ids.find((idNumber) => {
-    const record = answers[idNumber];
-    return (
-      record?.retrying ||
-      (record?.submitted == null && [record?.draft].flat().some((part) => part?.trim()))
-    );
-  });
-  const mistake = ids.find((idNumber) => answers[idNumber]?.result === "wrong");
-  const waiting = ids.find((idNumber) => answers[idNumber]?.result === "pending_eval");
-  const number =
-    draft ?? mistake ?? waiting ?? ids.find((n) => answers[n]?.result !== "correct") ?? first;
-  if (!draft && mistake) {
-    return { number, label: `回到第 ${number} 题` };
-  }
-  const start = !draft && !summary.completed && number === first;
-  return { number, label: start ? "进入练习" : `继续第 ${number} 题` };
-}
-
-function readerPath(id, panel) {
-  return `/reader/${id}${panel ? `/${panel}` : ""}`;
-}
-
-function openMaterial(id, panel, number) {
-  if (number) {
-    document.querySelector("pl-reader-view")?.openQuestion?.(id, number);
-  }
+function openMaterial(id, panel, target) {
   touchMaterial(id);
-  navigateTo(readerPath(id, panel));
+  navigateTo(readerPath(id, panel, target));
 }
 
-function resumeMaterial(id) {
-  const m = getMaterialById(id);
-  if (!m) {
-    return;
-  }
-  const summary = getPracticeSummary(m);
-  if (summary.hasDraft || summary.mistakes) {
-    openMaterial(id, "practice", targetQuestion(m, summary)?.number);
-  } else {
-    openMaterial(id);
-  }
+function openQuiz(material, quiz) {
+  openMaterial(material.id, "practice", targetQuestion(material, getQuizSummary(quiz), quiz));
 }
 
-function materialLink(material, className, panel, number) {
-  const link = element("a", className);
-  setRouteLink(link, readerPath(material.id, panel), () => {
-    openMaterial(material.id, panel, number);
+function materialLink(material, options, panel, target) {
+  const link = createButton({ as: "a", ...options });
+  if (target && getMaterialQuizzes(material).length > 1) {
+    link.title = quizLabels(getMaterialQuizzes(material)).get(target.quiz.id);
+  }
+  setRouteLink(link, readerPath(material.id, panel, target), () => {
+    openMaterial(material.id, panel, target);
   });
   return link;
 }
@@ -206,8 +190,8 @@ function createBookCover(material, index, miniature = false) {
 }
 
 function summarizeQuizTypes(questions) {
-  const names = [...new Set(questions.map((q) => TYPE_SHORT_NAMES[q.type] || "练习"))];
-  return names.join(" / ");
+  const first = questions[0]?.type;
+  return questions.some((q) => q.type !== first) ? "混合题型" : TYPE_SHORT_NAMES[first] || "练习";
 }
 
 function readingPosText(material) {
@@ -215,55 +199,27 @@ function readingPosText(material) {
   return `第 ${material.selectedSectionIndex + 1} / ${material.sections.length} ${unit}`;
 }
 
-function statDot(className = "") {
-  const node = element("span", `hero-card__dot ${className}`.trim(), "·");
-  node.setAttribute("aria-hidden", "true");
-  return node;
-}
-
-function parseBookTitle(label) {
-  const match = label.match(/^(#\d+)\s*·\s*(.*)$/);
-  const duplicateTag = match ? match[1] : null;
-  const full = match ? match[2] : label;
-  const authorMatch = full.match(/^(.*?)\s*[（(]([^（）()]+)[）)]\s*$/);
-  return {
-    title: (authorMatch ? authorMatch[1] : full).trim() || full,
-    author: authorMatch ? authorMatch[2].trim() : null,
-    duplicateTag,
-  };
-}
-
-function createHeroStats(material, summary, multiple) {
-  const { total, mastered, mistakes, hasDraft } = summary;
+function createHeroStats(material, summary) {
+  const { mistakes, pendingEval } = summary;
   const totalSections = material.sections?.length || 1;
   const currentSection = Math.min(totalSections, (material.selectedSectionIndex ?? 0) + 1);
   const ratio = Math.round((currentSection / totalSections) * 100);
-  const progress = element("span", "progress hero-card__progress");
-  progress.setAttribute("aria-hidden", "true");
-  progress.style.setProperty("--_ratio", `${ratio}%`);
-  progress.append(element("span", "progress__track", element("span", "progress__fill")));
+  const progress = createProgress({
+    value: currentSection,
+    max: totalSections,
+    showPercentage: false,
+    decorative: true,
+    className: "hero-card__progress",
+  });
   const position = element("span", "hero-card__reading", progress, readingPosText(material), ` (${ratio}%)`);
   const stats = element("p", "hero-card__stats", position);
-  const showMastered = !multiple && total;
-  if (showMastered) {
-    stats.append(
-      element(
-        "span",
-        "",
-        statDot("hero-card__dot--wide"),
-        "已掌握 ",
-        mastered,
-        " / ",
-        total,
-        " 题",
-      ),
-    );
-  }
+  const dot = element("span", "hero-card__dot", "·");
+  dot.setAttribute("aria-hidden", "true");
   stats.append(
     element(
       "span",
-      "",
-      statDot(showMastered ? "" : "hero-card__dot--wide"),
+      "hero-card__notes",
+      dot,
       "笔记 ",
       collectAnnotationEntries(material).length,
       " 条",
@@ -272,35 +228,27 @@ function createHeroStats(material, summary, multiple) {
   if (mistakes) {
     const link = materialLink(
       material,
-      "btn btn--link btn--xs btn--pill hero-card__mistakes",
+      { variant: "soft", size: "xs", shape: "pill", className: "hero-card__mistakes" },
       "mistakes",
     );
-    link.addEventListener("click", () => {
-      const active = getActiveQuiz(material);
-      if (getQuizSummary(active).mistakes === 0) {
-        const target = getMaterialQuizzes(material).find((q) => getQuizSummary(q).mistakes > 0);
-        if (target) {
-          setActiveQuiz(material.id, target.id);
-        }
-      }
-    });
     link.append("待订正 ", mistakes, " 题");
     stats.append(link);
   }
-  if (hasDraft) {
-    stats.append(element("span", "badge badge--neutral", "有作答草稿"));
+  if (pendingEval) {
+    stats.append(createBadge({}, `待自评 ${pendingEval} 题`));
   }
   return stats;
 }
 
-function createRemoveButton(material, summary, label, refocus) {
-  const remove = button(
-    "btn btn--link btn--sm hero-card__remove",
+function createRemoveButton(material, summary, label, more, refocus) {
+  const remove = createButton(
+    { variant: "link", tone: "danger", size: "sm", className: "hero-menu__item" },
     createIcon("trash", { size: "xs" }),
     "移除教材",
   );
   remove.setAttribute("aria-haspopup", "dialog");
   remove.addEventListener("click", () => {
+    more.popoverTargetElement.hidePopover();
     const content = document.createDocumentFragment();
     const lead = element("p", "", "将清除这本教材的阅读进度、标注和笔记");
     if (summary.total) {
@@ -326,9 +274,10 @@ function createRemoveButton(material, summary, label, refocus) {
         detail: {
           title: "确认移除教材？",
           contentNode: content,
+          focusableBody: true,
           confirmLabel: "确认移除",
           danger: true,
-          trigger: remove,
+          trigger: more,
           onConfirm: () => {
             removeMaterial(material.id);
             refocus();
@@ -340,16 +289,13 @@ function createRemoveButton(material, summary, label, refocus) {
   return remove;
 }
 
-function renderCatalogRow(row, mat, origIndex, label) {
+function renderCatalogRow(row, mat, origIndex, label, peers) {
   const summary = getPracticeSummary(mat);
-  const quizzes = getMaterialQuizzes(mat);
-  const info = summary.total
-    ? quizzes.length > 1
-      ? `${mat.format} + ${quizzes.length} 套题库（${summary.total} 题）`
-      : `${mat.format} + ${summary.total} 题配套题库`
+  const info = summary.quizCount
+    ? `${mat.format} · ${summary.quizCount} 套题库`
     : bookDescription(mat);
   const description = mat.author ? `${mat.author} · ${info}` : info;
-  const title = element("strong", "catalog-row__title", label);
+  const title = element("strong", "catalog-row__title library-name", ...nameParts(label, peers));
   title.title = label;
   const desc = element("span", "catalog-row__desc", description);
   desc.title = description;
@@ -365,33 +311,36 @@ function renderCatalogRow(row, mat, origIndex, label) {
       " 题",
     );
   } else {
-    masteryCol.textContent = "未添加";
+    masteryCol.textContent = "未添加题库";
   }
   const value = mat.selectedSectionIndex + 1;
   const total = mat.sections.length;
-  const track = element("span", "progress__track", element("span", "progress__fill"));
-  const progress = element("span", "progress catalog-row__mini-progress", track);
-  progress.setAttribute("role", "progressbar");
-  progress.setAttribute("aria-label", `${label}阅读位置`);
-  progress.setAttribute("aria-valuemin", "0");
-  progress.setAttribute("aria-valuemax", String(total));
-  progress.setAttribute("aria-valuenow", String(value));
-  progress.setAttribute("aria-valuetext", readingPosText(mat));
-  progress.style.setProperty("--_ratio", `${(100 * value) / total}%`);
+  const progress = createProgress({
+    value,
+    max: total,
+    decorative: true,
+    size: "sm",
+    showPercentage: false,
+    className: "catalog-row__mini-progress",
+  });
   const posCol = element("span", "catalog-row__position", progress, readingPosText(mat));
   row.title = label;
   row.replaceChildren(bookCol, masteryCol, posCol);
 }
 
-function bindCatalogRow(row) {
-  row.addEventListener("click", () => row.focus());
-  row.addEventListener("focus", () => {
-    const id = row.dataset.materialId;
-    if (getState().selectedMaterialId !== id) {
-      selectMaterial(id);
-    }
-  });
-  row.addEventListener("dblclick", () => resumeMaterial(row.dataset.materialId));
+function bindCatalogRow(row, openResult) {
+  if (openResult) {
+    row.addEventListener("click", openResult);
+  } else {
+    row.addEventListener("click", () => row.focus());
+    row.addEventListener("focus", () => {
+      const id = row.dataset.materialId;
+      if (getState().selectedMaterialId !== id) {
+        selectMaterial(id);
+      }
+    });
+    row.addEventListener("dblclick", () => openMaterial(row.dataset.materialId));
+  }
   row.addEventListener("keydown", (event) => {
     if (!plainKey(event)) {
       return;
@@ -399,7 +348,11 @@ function bindCatalogRow(row) {
     if (event.key === "Enter") {
       event.preventDefault();
       if (!event.repeat) {
-        resumeMaterial(row.dataset.materialId);
+        if (openResult) {
+          row.click();
+        } else {
+          openMaterial(row.dataset.materialId);
+        }
       }
       return;
     }
@@ -416,11 +369,15 @@ function bindCatalogRow(row) {
   });
 }
 
-function fileInfo(name, description) {
-  const title = element("strong", "file-card__name", name);
+function fileInfo(name, description, peers, detail) {
+  const parts = peers ? nameParts(name, peers, { hideExtension: true }) : [name];
+  const title = element("strong", "file-card__name library-name", ...parts);
   title.title = name;
-  const desc = element("span", "file-card__desc", description);
-  desc.title = description;
+  const desc = element("span", "file-card__desc", element("span", "", description));
+  if (detail) {
+    desc.append(element("span", "", ` · ${detail}`));
+  }
+  desc.title = desc.textContent;
   return element("span", "file-card__info", title, desc);
 }
 
@@ -453,12 +410,15 @@ class PlLibraryView extends HTMLElement {
   #container = null;
   #emptySlot = null;
   #heroSlot = null;
+  #readingLink = null;
+  #practiceLink = null;
   #filesSlot = null;
   #catalogSection = null;
   #catalogCount = null;
   #catalogTip = null;
   #recentSortBtn = null;
   #searchInput = null;
+  #isSearchComposing;
   #filterSelect = null;
   #nameSortBtn = null;
   #masterySortBtn = null;
@@ -467,11 +427,13 @@ class PlLibraryView extends HTMLElement {
   #quizPickerTargetId = null;
   #quizRequest = 0;
   #catalogRows = new Map();
+  #searchOrigin = null;
   #filterMenu;
   #activeMaterial;
   #activeLabel;
-  #multiple;
   #quizAdd;
+  #quizAddLabel;
+  #more;
   #remove;
   #lastNextId;
   #lastGeneration;
@@ -494,6 +456,12 @@ class PlLibraryView extends HTMLElement {
       }
       if (!this.#root.hidden) {
         const restoreFromError = this.#startupErrorSlot.contains(document.activeElement);
+        if (meta.reason === "library-controls") {
+          // 列表缩短时保留当前可见区域，避免浏览器将滚动位置强制拉回页首。
+          const { scrollTop, clientHeight } = this.#scroll;
+          const bottom = scrollTop > 0 ? scrollTop + clientHeight : 0;
+          this.#container.style.setProperty("--_visible-bottom", `${bottom}px`);
+        }
         this.#sync();
         if (restoreFromError) {
           this.#restorePosition(true);
@@ -566,6 +534,8 @@ class PlLibraryView extends HTMLElement {
   }
 
   #restorePosition(fresh) {
+    const origin = this.#searchOrigin;
+    this.#searchOrigin = null;
     if (!this.#startupErrorSlot.hidden) {
       this.#startupErrorSlot.querySelector("button")?.focus({ preventScroll: true });
       return;
@@ -582,9 +552,15 @@ class PlLibraryView extends HTMLElement {
         if (this.#headImportBtn.hidden || document.activeElement !== this.#heading) {
           return;
         }
-        const row = this.#catalogRows.get(getState().materials[0]?.id)?.row;
+        // 打开练习会更新最近学习顺序，按原题库行定位，避免跳回教材行。
+        const result = !fresh && origin ? this.#catalogRows.get(origin.id)?.row : null;
+        if (result) {
+          this.#scroll.scrollTop += result.getBoundingClientRect().top - origin.top;
+        }
+        const bookId = origin?.materialId ?? getState().materials[0]?.id;
+        const row = result ?? this.#catalogRows.get(bookId)?.row;
         const target = fresh || this.#catalogSection.hidden
-          ? this.#heroSlot?.querySelector(".btn--primary")
+          ? this.#readingLink
           : (row ?? this.#searchInput);
         target?.focus({ preventScroll: true });
         target?.scrollIntoView({ block: "nearest" });
@@ -616,10 +592,8 @@ class PlLibraryView extends HTMLElement {
     this.#quickActionsSlot.setAttribute("aria-label", "所选资料操作");
     this.#quickActionsSlot.hidden = true;
 
-    this.#headImportBtn = document.createElement("button");
-    this.#headImportBtn.type = "button";
-    this.#headImportBtn.className = "btn btn--secondary";
-    this.#headImportBtn.append(
+    this.#headImportBtn = createButton(
+      { variant: "secondary" },
       createIcon("plus", { size: "sm" }),
       element("span", "", "导入学习资料"),
     );
@@ -668,11 +642,11 @@ class PlLibraryView extends HTMLElement {
     this.#catalogCount.setAttribute("role", "status");
     this.#catalogCount.setAttribute("aria-live", "polite");
 
-    this.#recentSortBtn = document.createElement("button");
-    this.#recentSortBtn.type = "button";
-    this.#recentSortBtn.className = "btn btn--link btn--xs btn--pill";
+    this.#recentSortBtn = createButton(
+      { variant: "tool", size: "xs", shape: "pill" },
+      "最近学习优先",
+    );
     this.#recentSortBtn.title = "按最近打开的顺序排列";
-    this.#recentSortBtn.textContent = "最近学习优先";
 
     this.#catalogTip = element("span", "catalog-tip", "单击选择，双击打开");
     this.#catalogTip.id = "catalog-tip";
@@ -680,55 +654,38 @@ class PlLibraryView extends HTMLElement {
     const right = document.createElement("div");
     right.className = "catalog-toolbar__right";
 
-    this.#searchInput = document.createElement("input");
-    this.#searchInput.type = "search";
-    this.#searchInput.className = "catalog-search";
-    this.#searchInput.setAttribute("aria-keyshortcuts", "Control+F Meta+F");
-    this.#searchInput.title = "查找资料（Ctrl+F / ⌘F）";
-    this.#searchInput.dataset.role = "library-search";
-    this.#searchInput.placeholder = "搜索书名或题库…";
-    this.#searchInput.setAttribute("aria-label", "搜索书名或题库");
-
-    this.#filterSelect = document.createElement("select");
-    this.#filterSelect.className = "catalog-filter";
-    this.#filterSelect.title = "全部答对且没有重答草稿时计为全部掌握";
-    this.#filterSelect.setAttribute("aria-label", "筛选掌握进度");
-    for (const opt of [
-      { value: "all", label: "全部进度" },
-      { value: "needs_practice", label: "仍需练习" },
-      { value: "mastered", label: "全部掌握" },
-    ]) {
-      const o = document.createElement("option");
-      o.value = opt.value;
-      o.textContent = opt.label;
-      this.#filterSelect.append(o);
-    }
-
-    const query = element(
-      "span",
-      "catalog-query",
-      createIcon("search", { size: "xs", tone: "muted" }),
-      this.#searchInput,
-    );
-    query.addEventListener("mousedown", (event) => {
-      if (event.target !== this.#searchInput) {
-        event.preventDefault();
-        this.#searchInput.focus();
-      }
+    const query = createInput({
+      type: "search",
+      className: "catalog-search",
+      label: "搜索书名或题库",
+      title: "查找资料（Ctrl+F / ⌘F）",
+      placeholder: "搜索书名或题库…",
     });
-    right.append(query, this.#filterSelect);
+    this.#searchInput = query.control;
+    this.#searchInput.setAttribute("aria-keyshortcuts", "Control+F Meta+F");
+    this.#searchInput.dataset.role = "library-search";
+
+    const filter = createSelect({
+      className: "catalog-filter",
+      title: "全部答对且没有重答草稿时计为全部掌握",
+      label: "筛选掌握进度",
+      options: [
+        { value: "all", label: "全部进度" },
+        { value: "needs_practice", label: "仍需练习" },
+        { value: "mastered", label: "全部掌握" },
+        { value: "no_quiz", label: "未添加题库" },
+      ],
+    });
+    this.#filterSelect = filter.control;
+    right.append(query.root, filter.root);
     toolbar.append(catH2, this.#catalogCount, this.#recentSortBtn, this.#catalogTip, right);
 
     const gridHead = document.createElement("div");
     gridHead.className = "catalog-grid-head";
 
-    this.#nameSortBtn = document.createElement("button");
-    this.#nameSortBtn.type = "button";
-    this.#nameSortBtn.className = "btn btn--link btn--xs catalog-sort-btn";
-
-    this.#masterySortBtn = document.createElement("button");
-    this.#masterySortBtn.type = "button";
-    this.#masterySortBtn.className = "btn btn--link btn--xs catalog-sort-btn";
+    const sortOptions = { variant: "tool", size: "xs", className: "catalog-sort-btn" };
+    this.#nameSortBtn = createButton(sortOptions);
+    this.#masterySortBtn = createButton(sortOptions);
 
     const posHead = document.createElement("span");
     posHead.textContent = "阅读位置";
@@ -766,10 +723,11 @@ class PlLibraryView extends HTMLElement {
     const actions = document.createElement("div");
     actions.className = "library-empty__actions";
 
-    const importBtn = document.createElement("button");
-    importBtn.type = "button";
-    importBtn.className = "btn btn--ink btn--lg btn--empty-import";
-    importBtn.append(createIcon("plus", { size: "sm" }), "导入学习资料");
+    const importBtn = createButton(
+      { variant: "ink", size: "lg", className: "btn--empty-import" },
+      createIcon("plus", { size: "sm" }),
+      "导入学习资料",
+    );
     importBtn.addEventListener("click", () => {
       window.dispatchEvent(new CustomEvent("pl:open-import", { detail: { trigger: importBtn } }));
     });
@@ -785,11 +743,12 @@ class PlLibraryView extends HTMLElement {
 
   #buildStartupError() {
     const title = element("h1", "", "暂时无法打开本地资料库");
-    const detail = element("div", "", getState().loadError || "本地资料库索引无法完成校验。");
-    const banner = element("div", "startup-error__banner", createIcon("close"), detail);
-    banner.setAttribute("role", "alert");
+    const banner = createBanner(
+      { variant: "error", className: "startup-error__banner" },
+      getState().loadError || "本地资料库索引无法完成校验。",
+    );
     const message = element("p", "", "已暂停自动保存，原有资料不会被空白记录覆盖。");
-    const retry = button("btn btn--primary", "重新读取");
+    const retry = createButton({ variant: "primary" }, "重新读取");
     retry.addEventListener("click", () => {
       if (getState().loadError) {
         retryPersist();
@@ -797,7 +756,7 @@ class PlLibraryView extends HTMLElement {
         switchDemoPreview(getState().resumeDemo);
       }
     });
-    const maintain = button("btn btn--secondary", "进入恢复维护");
+    const maintain = createButton({ variant: "secondary" }, "进入恢复维护");
     maintain.setAttribute("aria-haspopup", "dialog");
     maintain.addEventListener("click", () => {
       const contentNode = document.createDocumentFragment();
@@ -817,6 +776,7 @@ class PlLibraryView extends HTMLElement {
         new CustomEvent("pl:open-confirm", {
           detail: {
             title: "重启并进入恢复维护？",
+            maintenance: true,
             contentNode,
             confirmLabel: "重启并进入维护",
             danger: false,
@@ -834,6 +794,21 @@ class PlLibraryView extends HTMLElement {
     );
   }
 
+  #searchResult() {
+    // 显式排序可能改变教材顺序。回车和方向键均取最佳匹配，同等级优先当前教材。
+    let best;
+    for (const entry of this.#catalogRows.values()) {
+      if (
+        !best ||
+        entry.rank > best.rank ||
+        (entry.rank === best.rank && entry.mat === this.#activeMaterial && best.mat !== entry.mat)
+      ) {
+        best = entry;
+      }
+    }
+    return best;
+  }
+
   #bindEvents(signal) {
     this.#headImportBtn.addEventListener(
       "click",
@@ -847,44 +822,61 @@ class PlLibraryView extends HTMLElement {
 
     this.#recentSortBtn.addEventListener(
       "click",
-      () => setLibraryControls({ librarySort: "recent", librarySortDir: -1 }),
+      (event) => {
+        const header = getState().librarySort === "name" ? this.#nameSortBtn : this.#masterySortBtn;
+        setLibraryControls({ librarySort: "recent", librarySortDir: -1 });
+        if (event.detail === 0) {
+          header.focus();
+        }
+      },
       { signal },
     );
 
-    this.#searchInput.addEventListener(
-      "input",
-      () => setLibraryControls({ libraryQuery: this.#searchInput.value }),
-      { signal },
-    );
-
-    attachImeEnterGuard(
+    this.#isSearchComposing = attachImeEnterGuard(
       this.#searchInput,
       (event) => {
+        const result = this.#searchResult();
         if (
-          this.#activeMaterial &&
+          result &&
           !event.repeat &&
           !event.ctrlKey &&
           !event.metaKey &&
           !event.altKey &&
           !event.shiftKey
         ) {
-          resumeMaterial(this.#activeMaterial.id);
+          if (result.quiz) {
+            result.row.click();
+          } else {
+            openMaterial(result.mat.id);
+          }
         }
       },
       { signal },
     );
+    // 组词时不改变列表。上屏时 input 和 compositionend 可能先后送达。
+    const commitQuery = (event) => {
+      if (event.isComposing || this.#isSearchComposing()) {
+        return;
+      }
+      const libraryQuery = this.#searchInput.value;
+      if (libraryQuery !== getState().libraryQuery) {
+        setLibraryControls({ libraryQuery });
+      }
+    };
+    this.#searchInput.addEventListener("input", commitQuery, { signal });
+    this.#searchInput.addEventListener("compositionend", commitQuery, { signal });
     this.#searchInput.addEventListener(
       "keydown",
       (event) => {
-        if (!plainKey(event)) {
+        if (this.#isSearchComposing() || !plainKey(event)) {
           return;
         }
         if (event.key === "Escape" && this.#searchInput.value) {
           event.preventDefault();
           setLibraryControls({ libraryQuery: "" });
-        } else if (event.key === "ArrowDown" && this.#activeMaterial) {
+        } else if (event.key === "ArrowDown") {
           event.preventDefault();
-          this.#catalogRows.get(this.#activeMaterial.id)?.row.focus();
+          this.#searchResult()?.row.focus();
         }
       },
       { signal },
@@ -965,6 +957,7 @@ class PlLibraryView extends HTMLElement {
   }
 
   #clearSelection() {
+    this.#container.style.removeProperty("--_visible-bottom");
     this.#quizRequest++;
     this.#quizPickerTargetId = null;
     this.#observer?.disconnect();
@@ -972,60 +965,54 @@ class PlLibraryView extends HTMLElement {
     this.#heroSlot?.remove();
     this.#filesSlot?.remove();
     this.#heroSlot = null;
+    this.#readingLink = null;
+    this.#practiceLink = null;
     this.#filesSlot = null;
     this.#quizAdd = null;
+    this.#quizAddLabel = null;
+    this.#more = null;
     this.#remove = null;
     this.#activeMaterial = null;
   }
 
   #syncSelection(state) {
     const labels = materialLabels(state.materials);
-    const filtered = filteredMaterials(state, labels);
+    // 搜索只筛选列表；选中另一行后才切换上方的教材与配套题库。
     const material =
-      filtered.find((m) => m.id === state.selectedMaterialId) ??
-      filtered.find((m) => m === state.materials[0]) ??
-      filtered[0];
-    const multiple = state.materials.length > 1;
+      state.materials.find((m) => m.id === state.selectedMaterialId) ?? state.materials[0];
+    const showCatalog = state.materials.length > 1 || getMaterialQuizzes(material).length > 1;
     const before = this.#activeMaterial;
-    const label = labels.get(material?.id);
+    const label = labels.get(material.id);
     this.#emptySlot.hidden = true;
-    this.#catalogSection.hidden = !multiple;
+    this.#catalogSection.hidden = !showCatalog;
 
-    // 预览卡和配套文件随教材切换，搜索栏、筛选框和列表保留各自的焦点。
-    if (before?.id !== material?.id) {
+    if (before?.id !== material.id) {
       this.#clearSelection();
     }
-    if (
-      this.#activeMaterial !== material ||
-      this.#activeLabel !== label ||
-      this.#multiple !== multiple
-    ) {
+    if (this.#activeMaterial !== material || this.#activeLabel !== label) {
       this.#activeMaterial = material;
       this.#activeLabel = label;
-      this.#multiple = multiple;
       this.#quizRequest++;
-      if (material) {
-        if (!this.#heroSlot) {
-          this.#heroSlot = element("section", "hero-card");
-          this.#filesSlot = element("section", "files-section");
-          this.#filesSlot.setAttribute("aria-labelledby", "files-section-title");
-          this.#catalogSection.before(this.#heroSlot, this.#filesSlot);
-        }
-        const index = state.materials.indexOf(material);
-        const sameBook = before?.id === material.id && before.sections === material.sections;
-        this.#syncHeroCard(material, index, multiple, sameBook);
-        this.#syncFilesSection(material);
-        this.#observeHeroCard();
-      } else {
-        this.#compact = false;
+      if (!this.#heroSlot) {
+        this.#heroSlot = element("section", "hero-card");
+        this.#filesSlot = element("section", "files-section");
+        this.#filesSlot.setAttribute("aria-labelledby", "files-section-title");
+        this.#catalogSection.before(this.#heroSlot, this.#filesSlot);
       }
+      const index = state.materials.indexOf(material);
+      const sameBook = before?.id === material.id && before.sections === material.sections;
+      const summary = getPracticeSummary(material);
+      const target = targetQuestion(material, summary);
+      this.#syncHeroCard(material, index, sameBook, summary, target, labels.values());
+      this.#syncFilesSection(material, target);
+      this.#observeHeroCard();
       this.#syncHeaderCompact(material);
     }
-    if (multiple) {
-      this.#syncCatalogSection(state, material, filtered, labels);
-      if (!before && material && this.#searchInput === document.activeElement) {
-        this.#searchInput.scrollIntoView({ block: "center" });
-      }
+    if (showCatalog) {
+      this.#syncCatalogSection(state, material, filteredMaterials(state, labels), labels);
+    } else {
+      this.#catalogRows.clear();
+      this.#listSlot.replaceChildren();
     }
   }
 
@@ -1037,23 +1024,26 @@ class PlLibraryView extends HTMLElement {
     if (!compact) {
       return;
     }
-    const title = element("strong", "quick-actions__title", this.#activeLabel);
+    const title = element("strong", "quick-actions__title library-name", ...nameParts(this.#activeLabel));
     title.title = this.#activeLabel;
-    const link = materialLink(material, "btn btn--primary btn--sm");
+    const link = materialLink(material, { variant: "primary", size: "sm" });
     link.textContent = "打开";
     const nodes = [title, link];
     const target = targetQuestion(material, getPracticeSummary(material));
     if (target) {
       const practice = materialLink(
         material,
-        "btn btn--secondary btn--sm",
+        { variant: "secondary", size: "sm" },
         "practice",
-        target.number,
+        target,
       );
       practice.textContent = "练习";
+      if (practice.title) {
+        practice.setAttribute("aria-label", `${practice.title}，${target.label}`);
+      }
       nodes.push(practice);
     }
-    const notes = materialLink(material, "btn btn--link btn--sm", "notes");
+    const notes = materialLink(material, { variant: "link", size: "sm" }, "notes");
     notes.textContent = "笔记";
     this.#quickActionsSlot.replaceChildren(...nodes, notes);
   }
@@ -1077,11 +1067,10 @@ class PlLibraryView extends HTMLElement {
   }
 
   #focusReading() {
-    const opener = this.#heroSlot?.querySelector(".btn--primary");
     const fallback = this.#catalogSection.hidden
       ? this.querySelector(".library-empty__actions button")
       : this.#searchInput;
-    (opener ?? fallback)?.focus();
+    (this.#readingLink ?? fallback)?.focus();
   }
 
   #chooseQuiz(material) {
@@ -1090,17 +1079,15 @@ class PlLibraryView extends HTMLElement {
   }
 
   #quizError(message) {
-    const banner = this.#filesSlot.querySelector(".files-feedback");
-    banner.hidden = !message;
-    banner.querySelector(".files-feedback__text").textContent = message;
-    if (!this.#quizAdd) {
+    const feedback = this.#filesSlot.querySelector(".files-feedback");
+    if (!message) {
+      feedback.hidePopover();
       return;
     }
-    if (message) {
-      this.#quizAdd.setAttribute("aria-describedby", "library-quiz-error");
-    } else {
-      this.#quizAdd.removeAttribute("aria-describedby");
-    }
+    const text = feedback.querySelector("[role=alert]");
+    text.textContent = message;
+    this.#quizAdd.setAttribute("aria-describedby", text.id);
+    feedback.showPopover({ source: this.#quizAdd });
   }
 
   #quizLoading(loading) {
@@ -1111,11 +1098,9 @@ class PlLibraryView extends HTMLElement {
       return;
     }
     this.#quizAdd.disabled = loading;
-    if (this.#quizAdd.classList.contains("files-heading__add")) {
-      const label = loading ? "正在核对…" : "添加题库";
-      if (this.#quizAdd.lastChild?.textContent !== label) {
-        this.#quizAdd.lastChild.textContent = label;
-      }
+    this.#quizAdd.setAttribute("aria-busy", String(loading));
+    if (this.#quizAddLabel) {
+      this.#quizAddLabel.data = loading ? "正在核对…" : "添加题库";
     }
   }
 
@@ -1151,7 +1136,15 @@ class PlLibraryView extends HTMLElement {
         }
         parsed.push({ quizFileName: file.name, questions });
       }
-      const result = addQuizzes(targetId, parsed);
+      const choice = await chooseQuizAdditions(parsed, { material, trigger: this.#quizAdd, signal });
+      if (!current() || !choice) {
+        return;
+      }
+      if (choice.openQuiz) {
+        openQuiz(material, choice.openQuiz);
+        return;
+      }
+      const result = addQuizzes(targetId, choice.items);
       if (result.error) {
         this.#quizError(result.error);
       }
@@ -1167,23 +1160,29 @@ class PlLibraryView extends HTMLElement {
     } finally {
       if (current()) {
         this.#quizLoading(false);
+        if (document.activeElement === document.body) {
+          this.#quizAdd.focus({ preventScroll: true });
+        }
       }
     }
   }
 
-  #syncHeroCard(material, index, multiple, sameBook) {
+  #syncHeroCard(material, index, sameBook, summary, target, peers) {
     const isMostRecent = index === 0;
-    const summary = getPracticeSummary(material);
     const context = isMostRecent ? "最近学习" : "所选资料";
-    const stats = createHeroStats(material, summary, multiple);
-    const remove = createRemoveButton(material, summary, this.#activeLabel, () =>
+    const stats = createHeroStats(material, summary);
+    const more = sameBook
+      ? this.#more
+      : createButton(
+          { variant: "tool", shape: "circle", className: "hero-card__more", label: "更多操作" },
+          createIcon("ellipsis"),
+        );
+    const remove = createRemoveButton(material, summary, this.#activeLabel, more, () =>
       this.#focusReading(),
     );
-    remove.className = "btn btn--link btn--sm hero-menu__item hero-menu__item--danger";
-    this.#heroSlot.dataset.multiple = String(multiple);
     this.#heroSlot.setAttribute("aria-label", context);
-    const parsed = parseBookTitle(this.#activeLabel);
-    const eyebrowText = [context, parsed.duplicateTag, parsed.author].filter(Boolean).join(" · ");
+    const duplicateTag = this.#activeLabel === material.title ? null : `#${displayNumber(material)}`;
+    const eyebrowText = [context, duplicateTag, material.author].filter(Boolean).join(" · ");
     // 同一教材更换题库时，封面、阅读入口和文件选择器的触发按钮留在原位。
     if (sameBook) {
       const eyebrow = this.#heroSlot.querySelector(".hero-card__eyebrow");
@@ -1192,110 +1191,137 @@ class PlLibraryView extends HTMLElement {
       }
       const title = this.#heroSlot.querySelector(".hero-card__title");
       if (title.title !== this.#activeLabel) {
-        title.textContent = parsed.title;
+        title.replaceChildren(...nameParts(material.title, peers));
         title.title = this.#activeLabel;
       }
       this.#remove.replaceWith(remove);
       this.#remove = remove;
       this.#heroSlot.querySelector(".hero-card__stats").replaceWith(stats);
-      this.#syncActions(
-        this.#heroSlot.querySelector(".hero-card__actions"),
-        material,
-        summary,
-        isMostRecent,
-      );
+      this.#syncActions(material, target, isMostRecent);
       return;
     }
     const eyebrow = element("p", "hero-card__eyebrow", eyebrowText);
     this.#remove = remove;
-    remove.addEventListener("click", () => menu.hidePopover(), { capture: true });
+    this.#more = more;
     const menu = element("div", "popover-panel hero-menu", remove);
     menu.id = `hero-more-menu-${material.id}`;
     menu.popover = "auto";
-    menu.setAttribute("role", "menu");
-    const more = button("btn btn--tool btn--circle hero-card__more", createIcon("ellipsis"));
-    more.setAttribute("aria-label", "更多操作");
     more.setAttribute("popovertarget", menu.id);
     more.setAttribute("aria-controls", menu.id);
     more.setAttribute("aria-expanded", "false");
+    more.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" && plainKey(event) && menu.matches(":popover-open")) {
+        event.preventDefault();
+        this.#remove.focus();
+      }
+    });
     menu.addEventListener("beforetoggle", (event) => {
       more.setAttribute("aria-expanded", String(event.newState === "open"));
     });
     const top = element("div", "hero-card__top", eyebrow, more, menu);
-    const h2 = element("h2", "t-hero hero-card__title", parsed.title);
+    const h2 = element("h2", "t-hero hero-card__title library-name", ...nameParts(material.title, peers));
     h2.title = this.#activeLabel;
     const body = element("div", "hero-card__body", h2, stats);
     const actions = this.#actions(material);
-    this.#syncActions(actions, material, summary, isMostRecent);
+    this.#syncActions(material, target, isMostRecent);
     const commands = element("div", "hero-card__commands", actions);
     const cover = element("div", "hero-card__cover", createBookCover(material, index));
     this.#heroSlot.replaceChildren(top, body, commands, cover);
   }
 
   #actions(material) {
-    const open = materialLink(material, "btn btn--primary");
-    const notes = materialLink(material, "btn btn--link", "notes");
+    this.#readingLink = materialLink(material, { variant: "primary" });
+    const notes = materialLink(material, { variant: "link-muted" }, "notes");
     notes.textContent = "查看笔记";
     const links = element("div", "hero-card__links", notes);
-    return element("div", "hero-card__actions", open, links);
+    return element("div", "hero-card__actions", this.#readingLink, links);
   }
 
-  #syncActions(actions, material, summary, recent) {
-    const open = actions.firstElementChild;
+  #syncActions(material, target, recent) {
+    const open = this.#readingLink;
     const text = !recent ? "打开资料" : "继续阅读";
     if (open.textContent !== text) {
       open.textContent = text;
     }
-    actions.querySelector(".btn--secondary")?.remove();
-    const target = targetQuestion(material, summary);
+    this.#practiceLink?.remove();
+    this.#practiceLink = null;
     if (target) {
-      const practice = materialLink(material, "btn btn--secondary", "practice", target.number);
-      practice.textContent = target.label;
+      const practice = materialLink(
+        material,
+        { variant: "secondary", className: "hero-card__practice" },
+        "practice",
+        target,
+      );
+      if (practice.title) {
+        const peers = quizLabels(getMaterialQuizzes(material)).values();
+        const parts = nameParts(practice.title, peers, { hideExtension: true });
+        const name = element("span", "library-name", ...parts);
+        practice.append(name, "·");
+        practice.setAttribute("aria-label", `${name.textContent}，${target.label}`);
+      }
+      practice.append(element("span", "hero-card__task", target.label));
       open.after(practice);
+      this.#practiceLink = practice;
     }
   }
 
   #fileHeading(material, count = 0) {
     const h2 = element("h2", "t-h2", "配套题库");
     h2.id = "files-section-title";
-    const text = element("div", "files-feedback__text");
-    const banner = element(
-      "div",
-      "files-feedback__banner",
+    const text = element("p", "files-feedback__text");
+    text.id = "library-quiz-error";
+    text.setAttribute("role", "alert");
+    const close = createButton(
+      { variant: "tool", shape: "circle", size: "xs", label: "关闭题库错误提示" },
       createIcon("close"),
-      element("div", "", text),
     );
-    banner.id = "library-quiz-error";
-    banner.setAttribute("role", "alert");
-    const close = button("btn btn--link btn--sm", "关闭");
-    close.setAttribute("aria-label", "关闭题库错误提示");
-    close.addEventListener("click", () => {
-      this.#quizError("");
-      (this.#quizAdd ?? this.#heroSlot?.querySelector(".hero-card__more"))?.focus();
+    // 错误提示脱离标题行，关掉提示或切换教材时不改变下方双击目标的位置。
+    const feedback = element("div", "popover-panel files-feedback", text, close);
+    feedback.popover = "auto";
+    feedback.addEventListener("beforetoggle", (event) => {
+      if (event.newState === "closed") {
+        this.#quizAdd?.removeAttribute("aria-describedby");
+      }
     });
-    const feedback = element("div", "files-feedback", banner, close);
-    feedback.hidden = true;
+    close.addEventListener("click", () => {
+      feedback.hidePopover();
+      this.#quizAdd?.focus({ preventScroll: true });
+    });
     const heading = element("div", "files-heading", h2);
     if (count > 0) {
-      heading.append(element("span", "files-heading__count t-num", `${count} 套`));
+      heading.append(createBadge({ className: "files-heading__count" }, `${count} 套`));
     }
-    heading.append(feedback);
+    if (count > 1) {
+      const all = createButton(
+        { variant: "link", size: "xs", className: "files-heading__all", label: "查看全部题库" },
+        element("span", "", element("span", "files-heading__verb", "查看"), "全部"),
+      );
+      all.setAttribute("aria-haspopup", "dialog");
+      all.addEventListener("click", () => this.#openQuizList(material, all));
+      if (count === 2) {
+        all.classList.add("files-heading__all--narrow");
+      }
+      heading.append(all);
+    }
     if (count > 0) {
-      const add = button(
-        "btn btn--secondary btn--xs files-heading__add",
+      this.#quizAddLabel = document.createTextNode("添加题库");
+      const add = createButton(
+        { size: "xs", className: "files-heading__add" },
         createIcon("plus", { size: "xs" }),
-        "添加题库",
+        this.#quizAddLabel,
       );
       add.addEventListener("click", () => this.#chooseQuiz(material));
       heading.append(add);
       this.#quizAdd = add;
     }
+    heading.append(feedback);
     return heading;
   }
 
-  #confirmRemoveQuiz(material, quiz, trigger) {
+  #confirmRemoveQuiz(material, quiz, label, trigger) {
     const qs = getQuizSummary(quiz);
     const apply = () => {
+      trigger.closest("dialog")?.close();
       removeQuiz(material.id, quiz.id);
       if (this.#quizAdd) {
         this.#quizAdd.focus({ preventScroll: true });
@@ -1303,22 +1329,22 @@ class PlLibraryView extends HTMLElement {
         this.#focusReading();
       }
     };
-    if (!qs.completed && !qs.hasDraft) {
-      apply();
-      return;
-    }
+    // 未作答的题库也需确认，防止连击误删原位补上的下一套题库。
+    const hasProgress = qs.completed > 0 || qs.hasDraft;
     const content = document.createDocumentFragment();
     content.append(
       element(
         "p",
         "",
-        "仅清除这套题库的作答记录、草稿、自评和错题，无法撤销。其他题库、阅读进度和笔记会保留。",
+        hasProgress
+          ? "这套题库的作答记录、草稿、自评和错题将一并清除，无法撤销。其他题库、阅读进度和笔记会保留。"
+          : "原始文件会保留，之后可以重新添加这套题库。",
       ),
       element(
         "div",
         "dialog-summary-box",
-        element("strong", "", quiz.fileName),
-        element("span", "", `共 ${qs.total} 题 · 已作答 ${qs.completed} 题`),
+        element("strong", "", label),
+        element("span", "", `共 ${qs.total} 题` + (hasProgress ? ` · 已作答 ${qs.completed} 题` : "")),
       ),
     );
     window.dispatchEvent(
@@ -1335,11 +1361,80 @@ class PlLibraryView extends HTMLElement {
     );
   }
 
-  #syncFilesSection(material) {
+  #quizCard(material, quiz, labels, mode) {
+    const label = labels.get(quiz.id);
+    const qs = getQuizSummary(quiz);
+    const preview = createButton(
+      { unstyled: true, className: "file-card" },
+      createIcon("square-menu", { size: "xl" }),
+    );
+    const detail = qs.pendingEval ? `待自评 ${qs.pendingEval} 题` : summarizeQuizTypes(quiz.questions);
+    const description = `已掌握 ${qs.mastered} / ${qs.total} 题`;
+    preview.append(fileInfo(label, description, mode === "list" ? null : labels.values(), detail));
+    // 摘要中的「当前」只标在续答目标上。完整列表保留阅读器当前选中的题库。
+    const current = labels.size > 1 && quiz.id === material.activeQuizId && mode !== "other";
+    if (current) {
+      preview.setAttribute("aria-current", "true");
+    }
+    if (qs.hasDraft || current) {
+      preview.append(
+        createBadge(
+          { variant: qs.hasDraft ? "neutral" : "accent", className: "file-card__active" },
+          qs.hasDraft ? "有草稿" : "当前",
+        ),
+      );
+    }
+    preview.setAttribute("aria-haspopup", "dialog");
+    preview.addEventListener("click", () =>
+      window.dispatchEvent(
+        new CustomEvent("pl:open-quiz-preview", {
+          detail: { material, quiz, trigger: preview },
+        }),
+      ),
+    );
+    const practice = createButton({ variant: "tool", size: "xs" }, "练习");
+    practice.setAttribute("aria-label", `练习 ${label}`);
+    practice.addEventListener("click", () => {
+      practice.closest("dialog")?.close();
+      openQuiz(material, quiz);
+    });
+    const remove = createButton(
+      { variant: "tool", tone: "danger", shape: "circle", size: "xs", className: "file-card__remove" },
+      createIcon("trash", { size: "xs" }),
+    );
+    remove.setAttribute("aria-label", `移除题库 ${label}`);
+    remove.setAttribute("aria-haspopup", "dialog");
+    remove.title = "移除题库";
+    remove.addEventListener("click", () => this.#confirmRemoveQuiz(material, quiz, label, remove));
+    return element(
+      "div", "file-card-wrap", preview, element("div", "file-card-actions", practice, remove),
+    );
+  }
+
+  #openQuizList(material, trigger) {
+    const quizzes = getMaterialQuizzes(material);
+    const labels = quizLabels(quizzes);
+    const list = element("div", "dialog__body quiz-collection");
+    for (const quiz of quizzes) {
+      list.append(this.#quizCard(material, quiz, labels, "list"));
+    }
+    const { dialog, closeButton } = createDialog({
+      title: "全部题库",
+      titleId: "all-quizzes-title",
+      showClose: true,
+      content: [list],
+    });
+    this.#root.append(dialog);
+    dialog.addEventListener("close", () => afterDialogExit(dialog, () => dialog.remove()), { once: true });
+    openModalDialog(dialog, { trigger, initialFocus: closeButton });
+  }
+
+  #syncFilesSection(material, target) {
     const quizzes = getMaterialQuizzes(material);
     if (!quizzes.length) {
-      const quiz = button("file-card");
+      const quiz = createButton({ unstyled: true, className: "file-card" });
       this.#quizAdd = quiz;
+      this.#quizAddLabel = null;
       quiz.append(
         createIcon("square-menu", { size: "xl", tone: "muted" }),
         fileInfo("添加配套题库", "支持同时选择多份 JSON"),
@@ -1348,55 +1443,20 @@ class PlLibraryView extends HTMLElement {
       quiz.addEventListener("click", () => this.#chooseQuiz(material));
       this.#filesSlot.replaceChildren(
         this.#fileHeading(material, 0),
-        element("div", "files-strip files-strip--single", quiz),
+        element("div", "files-strip", quiz),
       );
       return;
     }
 
+    const labels = quizLabels(quizzes);
     const active = getActiveQuiz(material);
     const strip = element("div", "files-strip");
-    for (const quiz of quizzes) {
-      const qs = getQuizSummary(quiz);
-      const isCurrent = quizzes.length > 1 && quiz.id === active?.id;
-      const previewBtn = button("file-card");
-      const info = fileInfo(
-        quiz.fileName,
-        `${summarizeQuizTypes(quiz.questions)} · 已掌握 ${qs.mastered} / ${qs.total} 题`,
-      );
-      const tail = element("span", "file-card__tail", element("span", "", qs.total, " 题"));
-      if (isCurrent) {
-        tail.prepend(element("span", "file-card__active", "当前"));
-      }
-      previewBtn.append(createIcon("square-menu", { size: "xl" }), info, tail);
-      previewBtn.setAttribute("aria-haspopup", "dialog");
-      previewBtn.addEventListener("click", () =>
-        window.dispatchEvent(
-          new CustomEvent("pl:open-quiz-preview", {
-            detail: { material, quiz, trigger: previewBtn },
-          }),
-        ),
-      );
-
-      const practiceBtn = button("btn btn--tool btn--xs", "练习");
-      practiceBtn.addEventListener("click", () => {
-        setActiveQuiz(material.id, quiz.id);
-        openMaterial(material.id, "practice");
-      });
-      const removeBtn = button(
-        "btn btn--tool btn--circle btn--xs file-card__remove",
-        createIcon("trash", { size: "xs" }),
-      );
-      removeBtn.setAttribute("aria-label", `移除题库 ${quiz.fileName}`);
-      removeBtn.title = "移除题库";
-      removeBtn.addEventListener("click", () => this.#confirmRemoveQuiz(material, quiz, removeBtn));
-
-      const wrap = element(
-        "div",
-        "file-card-wrap",
-        previewBtn,
-        element("div", "file-card-actions", practiceBtn, removeBtn),
-      );
-      strip.append(wrap);
+    // 首张卡片始终是主卡的练习目标，窄窗口只展示这一张。
+    const first = target?.quiz ?? active;
+    strip.append(this.#quizCard(material, first, labels, "target"));
+    const other = first.id === active.id ? quizzes.find((q) => q.id !== first.id) : active;
+    if (other) {
+      strip.append(this.#quizCard(material, other, labels, "other"));
     }
     this.#filesSlot.replaceChildren(this.#fileHeading(material, quizzes.length), strip);
   }
@@ -1410,7 +1470,7 @@ class PlLibraryView extends HTMLElement {
     }
     this.#recentSortBtn.setAttribute("aria-pressed", String(state.librarySort === "recent"));
     this.#recentSortBtn.hidden = state.librarySort === "recent";
-    if (this.#searchInput.value !== state.libraryQuery) {
+    if (!this.#isSearchComposing() && this.#searchInput.value !== state.libraryQuery) {
       this.#searchInput.value = state.libraryQuery;
     }
     if (this.#filterSelect.value !== state.libraryFilter) {
@@ -1423,24 +1483,39 @@ class PlLibraryView extends HTMLElement {
   }
 
   #showEmptyFilter(query, filter) {
-    const message = filter === "mastered" ? "还没有全部掌握的资料" : "没有仍需练习的资料";
+    const message = {
+      mastered: "还没有全部掌握的资料",
+      needs_practice: "没有仍需练习的资料",
+      no_quiz: "所有教材都已添加题库",
+    };
     const emptyFilter = element(
       "div",
       "catalog-none",
-      element("p", "", query ? "没有找到匹配的教材或题库" : message),
+      element("p", "", query ? "没有找到匹配的教材或题库" : message[filter]),
     );
-    const clearBtn = button("btn btn--link", filter === "all" ? "清空搜索" : "清除筛选");
-    clearBtn.addEventListener("click", () => {
-      this.#searchInput.focus();
-      setLibraryControls({ libraryFilter: "all", libraryQuery: "" });
-    });
-    emptyFilter.append(clearBtn);
+    const addReset = (label, patch) => {
+      const reset = createButton({ variant: "link" }, label);
+      reset.addEventListener("click", () => {
+        this.#searchInput.focus();
+        setLibraryControls(patch);
+      });
+      emptyFilter.append(reset);
+    };
+    if (filter !== "all") {
+      addReset("清除筛选", { libraryFilter: "all" });
+    }
+    if (query) {
+      addReset("清空搜索", { libraryQuery: "" });
+    }
+    if (query && filter !== "all") {
+      addReset("全部重置", { libraryFilter: "all", libraryQuery: "" });
+    }
     this.#listSlot.replaceChildren(emptyFilter);
   }
 
   #syncCatalogRows(filtered, activeMaterial, state, labels) {
     const focused = this.#listSlot.contains(document.activeElement);
-    const currentId = focused ? document.activeElement.dataset.materialId : null;
+    const currentId = focused ? document.activeElement.dataset.entryId : null;
     const before = [...this.#catalogRows.keys()].indexOf(currentId);
     if (filtered.length === 0) {
       this.#catalogRows.clear();
@@ -1454,17 +1529,24 @@ class PlLibraryView extends HTMLElement {
     const list = this.#listSlot.querySelector(".catalog-list") || document.createElement("div");
     const next = new Map();
     const activeId = activeMaterial.id;
-    const tabId = filtered.some((m) => m.id === activeId) ? activeId : filtered[0].id;
+    const tabId = filtered.some(({ m }) => m.id === activeId) ? activeId : filtered[0].m.id;
     const indices = new Map(state.materials.map((m, index) => [m.id, index]));
     list.className = "catalog-list";
     list.setAttribute("role", "listbox");
     list.setAttribute("aria-label", "学习资料列表");
     list.setAttribute("aria-describedby", "catalog-tip");
-    for (const mat of filtered) {
-      const entry = this.#catalogEntry(mat, indices.get(mat.id), labels.get(mat.id));
+    for (const { m: mat, hits, bookRank } of filtered) {
+      const entry = this.#catalogEntry(mat, indices.get(mat.id), labels);
+      entry.rank = bookRank;
       entry.row.tabIndex = mat.id === tabId ? 0 : -1;
       entry.row.setAttribute("aria-selected", String(mat.id === activeId));
       next.set(mat.id, entry);
+      for (const hit of hits) {
+        const id = `${mat.id}:${hit.quiz.id}`;
+        const match = this.#quizEntry(id, mat, entry.label, hit);
+        match.rank = hit.rank;
+        next.set(id, match);
+      }
     }
     this.#reorderCatalog(list, next);
     if (focused) {
@@ -1474,20 +1556,58 @@ class PlLibraryView extends HTMLElement {
     }
   }
 
-  #catalogEntry(mat, origIndex, label) {
-    const previous = this.#catalogRows.get(mat.id);
-    const row = previous?.row || document.createElement("button");
+  #quizEntry(id, mat, materialLabel, { quiz, label, names }) {
+    const previous = this.#catalogRows.get(id);
+    const row = previous?.row ?? createButton({ unstyled: true, className: "catalog-quiz" });
     if (!previous) {
       row.dataset.materialId = mat.id;
-      row.type = "button";
-      row.className = "catalog-row";
+      row.dataset.entryId = id;
+      row.tabIndex = -1;
+      row.setAttribute("role", "option");
+      row.setAttribute("aria-selected", "false");
+      bindCatalogRow(row, () => {
+        const entry = this.#catalogRows.get(id);
+        if (entry) {
+          this.#searchOrigin = { id, materialId: entry.mat.id, top: row.getBoundingClientRect().top };
+          openQuiz(entry.mat, entry.quiz);
+        }
+      });
+    }
+    // 题库可能跨教材重名。教材的重名编号也可能在移除另一本教材后改变。
+    if (previous?.label !== label || previous.materialLabel !== materialLabel) {
+      row.setAttribute("aria-label", `练习题库 ${label}，教材 ${materialLabel}`);
+    }
+    if (previous?.label !== label || previous.mat.quizzes !== mat.quizzes) {
+      row.title = label;
+      const parts = nameParts(label, names.values(), { result: true, hideExtension: true });
+      row.replaceChildren(
+        createIcon("square-menu", { size: "sm", tone: "muted" }),
+        element("span", "library-name", ...parts),
+        element("span", "catalog-quiz__action", "练习"),
+      );
+    }
+    return { row, mat, quiz, label, materialLabel };
+  }
+
+  #catalogEntry(mat, origIndex, labels) {
+    const label = labels.get(mat.id);
+    const previous = this.#catalogRows.get(mat.id);
+    const row = previous?.row ?? createButton({ unstyled: true, className: "catalog-row" });
+    if (!previous) {
+      row.dataset.materialId = mat.id;
+      row.dataset.entryId = mat.id;
       row.setAttribute("role", "option");
       bindCatalogRow(row);
     }
-    if (previous?.mat !== mat || previous.origIndex !== origIndex || previous.label !== label) {
-      renderCatalogRow(row, mat, origIndex, label);
+    if (
+      previous?.mat !== mat ||
+      previous.origIndex !== origIndex ||
+      previous.label !== label ||
+      previous.bookCount !== labels.size
+    ) {
+      renderCatalogRow(row, mat, origIndex, label, labels.values());
     }
-    return { row, mat, origIndex, label };
+    return { row, mat, origIndex, label, bookCount: labels.size };
   }
 
   #reorderCatalog(list, next) {

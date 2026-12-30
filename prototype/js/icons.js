@@ -220,12 +220,17 @@ const ICON_PATHS = {
  * 创建统一描边粗细的内联 SVG 图标容器（采用原生 DOM API 构建，无 Emoji）
  */
 export function createIcon(name, options = {}) {
-  const { size = "sm", tone = "", className = "" } = options;
+  const { size = "sm", tone = "", className = "", label } = options;
   const wrapper = document.createElement("span");
   wrapper.className = ["icon", size ? `icon--${size}` : "", tone ? `icon--${tone}` : "", className]
     .filter(Boolean)
     .join(" ");
-  wrapper.setAttribute("aria-hidden", "true");
+  if (label) {
+    wrapper.setAttribute("role", "img");
+    wrapper.setAttribute("aria-label", label);
+  } else {
+    wrapper.setAttribute("aria-hidden", "true");
+  }
 
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", name === "import-files" ? "0 0 58 58" : "0 0 24 24");
@@ -235,7 +240,8 @@ export function createIcon(name, options = {}) {
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
 
-  const paths = ICON_PATHS[name] || ICON_PATHS["file-text"];
+  const iconName = name === "x" ? "close" : name === "file" ? "file-text" : name;
+  const paths = ICON_PATHS[iconName] || ICON_PATHS["file-text"];
   for (const shape of paths) {
     const [tag, attributes] = typeof shape === "string" ? ["path", { d: shape }] : shape;
     const element = document.createElementNS(SVG_NS, tag);

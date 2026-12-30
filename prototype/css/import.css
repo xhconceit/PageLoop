@@ -259,6 +259,9 @@
   .import-file--quiz {
     min-height: var(--_quiz-height);
   }
+  .import-file--quiz {
+    flex-shrink: 0;
+  }
 
   .import-quiz-empty,
   .import-quiz-heading,
@@ -288,12 +291,6 @@
 
   .import-title .input {
     flex: 1;
-    min-width: 0;
-    height: var(--control-rail);
-  }
-
-  .import-title .input::placeholder {
-    color: var(--color-fg-secondary);
   }
 
   .import-quiz-list {
@@ -421,35 +418,8 @@
     position: absolute;
     inset-inline: 0;
     inset-block-end: 0;
-    height: var(--control-track-sm);
-    background-color: var(--color-bg-progress-track);
+    width: 100%;
     pointer-events: none;
-  }
-
-  .import-file__progress-bar {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: 0;
-    width: 38%;
-    border-radius: var(--radius-full);
-    background-color: var(--color-fg-accent);
-  }
-
-  .import-file[data-progress="determinate"] .import-file__progress-bar {
-    width: var(--_progress);
-    transition: width var(--duration-control) var(--ease-out);
-  }
-
-  @keyframes import-progress-sweep {
-    0% {
-      transform: translateX(-100%);
-    }
-    55% {
-      transform: translateX(95%);
-    }
-    100% {
-      transform: translateX(280%);
-    }
   }
 
   @keyframes import-file-spin {
@@ -459,10 +429,6 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .import-file[data-loading]:not([data-progress="determinate"]) .import-file__progress-bar {
-      animation: import-progress-sweep calc(7 * var(--duration-layout)) var(--ease-standard) infinite;
-    }
-
     .import-submit__spinner {
       animation: import-file-spin calc(4 * var(--duration-layout)) linear infinite;
     }
@@ -754,24 +720,16 @@
 
   .quiz-help__tabs {
     display: flex;
+    gap: 0;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1;
+  }
+
+  .quiz-help__tabs .segments {
     flex-shrink: 0;
-    gap: var(--space-5);
-    padding-inline: var(--space-4);
-    border-bottom: var(--border-width-1) solid var(--color-border-default);
-  }
-
-  .quiz-help__tabs .tabs__btn {
-    min-height: var(--control-h-lg);
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background-color: transparent;
-    outline-offset: calc(-1 * var(--focus-ring-width));
-  }
-
-  .quiz-help__tabs [aria-selected="true"] {
-    color: var(--color-fg-accent);
-    box-shadow: inset 0 calc(-1 * var(--border-width-2)) var(--color-fg-accent);
+    align-self: flex-start;
+    margin-inline: var(--space-4);
   }
 
   .quiz-help [role="tabpanel"] {
@@ -804,11 +762,7 @@
     flex: 1 1 auto;
     min-height: 3lh;
     width: 100%;
-    padding: var(--space-3);
     resize: none;
-    border-radius: var(--radius-sm);
-    border: var(--border-width-1) solid var(--color-border-default);
-    background: var(--color-bg-surface);
     overflow-wrap: anywhere;
   }
 
@@ -824,8 +778,7 @@
     overscroll-behavior: contain;
   }
 
-  .quiz-help__content:focus-visible,
-  .quiz-help__prompt:focus-visible {
+  .quiz-help__content:focus-visible {
     outline: var(--focus-ring-width) solid var(--color-border-focus);
     outline-offset: calc(-1 * var(--focus-ring-width));
   }
@@ -914,8 +867,8 @@
       display: none;
     }
 
-    .quiz-help__tabs {
-      padding-inline-end: var(--space-12);
+    .quiz-help__tabs .segments {
+      margin-inline-end: var(--space-12);
     }
 
     .quiz-help__ai,

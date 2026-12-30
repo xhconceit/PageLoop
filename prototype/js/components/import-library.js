@@ -1,14 +1,6 @@
-import { createIcon } from "../icons.js";
-import { materialLabels } from "../library-data.js";
+import { materialLabels, quizLabels } from "../library-data.js";
 import { getMaterialQuizzes } from "../store.js";
-
-function button(className, ...children) {
-  const node = document.createElement("button");
-  node.type = "button";
-  node.className = className;
-  node.append(...children);
-  return node;
-}
+import { createButton, createIcon } from "../ui/index.js";
 
 function createGroup(kind, title) {
   const section = document.createElement("section");
@@ -47,8 +39,8 @@ function createGroup(kind, title) {
     for (const [i, entry] of entries.entries()) {
       let row = list.children[i];
       if (!row) {
-        row = button(
-          "btn btn--tool import-library__item",
+        row = createButton(
+          { variant: "tool", className: "import-library__item" },
           document.createElement("span"),
           document.createElement("small"),
           createIcon("check"),
@@ -70,8 +62,8 @@ function createGroup(kind, title) {
 }
 
 export function createImportLibrary(onSelect) {
-  const trigger = button(
-    "btn btn--xs btn--tool import-library-trigger",
+  const trigger = createButton(
+    { variant: "tool", size: "xs", className: "import-library-trigger" },
     createIcon("library"),
     "从资料库选",
   );
@@ -119,13 +111,15 @@ export function createImportLibrary(onSelect) {
     );
     const quizEntries = [];
     for (const material of items) {
-      for (const quiz of getMaterialQuizzes(material)) {
+      const entries = getMaterialQuizzes(material);
+      const names = quizLabels(entries);
+      for (const quiz of entries) {
         const key = `${material.id}:${quiz.id}`;
         quizEntries.push({
           material,
           quiz,
           key,
-          fileName: quiz.fileName,
+          fileName: names.get(quiz.id),
           current: chosenKeys.has(key),
         });
       }

@@ -29,6 +29,8 @@
     <link rel="stylesheet" href="./css/typography.css" />
     <link rel="stylesheet" href="./css/icons.css" />
     <link rel="stylesheet" href="./css/ui.css" />
+    <link rel="stylesheet" href="./css/fields.css" />
+    <link rel="stylesheet" href="./css/navigation.css" />
     <link rel="stylesheet" href="./css/layout.css" />
     <link rel="stylesheet" href="./css/reading.css" />
     <link rel="stylesheet" href="./css/illustration.css" />
@@ -108,16 +110,7 @@
                 >
                   <span><span class="app-header__restore-prefix">恢复</span>预检</span>
                 </button>
-                <button
-                  type="button"
-                  class="btn btn--theme btn--xs btn--pill"
-                  data-action="toggle-theme"
-                  aria-label="深色模式"
-                  aria-pressed="false"
-                >
-                  <span data-icon-slot="moon"></span>
-                  <span class="app-header__theme-label">深色模式</span>
-                </button>
+                <template data-theme-button></template>
               </div>
             </header>
 
