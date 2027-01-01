@@ -139,7 +139,7 @@ it.each([
   ["study", "../features/notes/notes-panel"],
   ["features/import", "../library/catalog-entries"],
   ["features/notes", "../reader/text/reading-text"],
-  ["features/practice", "../reader/study-panels"],
+  ["features/practice", "../reader/workspace/study-panels"],
 ])("阻止 %s 反向依赖 %s", async (layer, source) => {
   const [result] = await eslint.lintText(`import "${source}";`, {
     filePath: `apps/web/src/${layer}/example.ts`,
@@ -191,7 +191,10 @@ it.each([
     "apps/web/src/features/import/import-form.tsx",
     'import "../../../../../examples/路由选择入门.json?raw";',
   ],
-  ["apps/web/src/features/reader/study-panels.tsx", 'import "../practice/practice-panel";'],
+  [
+    "apps/web/src/features/reader/workspace/study-panels.tsx",
+    'import "../../practice/practice-panel";',
+  ],
   ["apps/web/src/documents/ocr/ocr-worker.ts", 'type Message = import("./ocr-input").OcrInput;'],
   ["packages/ui/src/components/input.tsx", 'import "../lib/field-props";'],
 ])("允许 %s 使用 %s", async (filePath, code) => {

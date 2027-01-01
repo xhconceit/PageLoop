@@ -127,11 +127,14 @@ DOCX、EPUB 和 TXT 用「Aa」调整字号。点击 DOCX 或 EPUB 插图可查�
 
 开发页面和组件时，先按[组件开发规范](docs/component-architecture.md)划分职责、确定状态归属、选择复用方式并明确交互行为。组件、Hook 和共享状态的实现遵循 [React 开发规范](docs/react.md)。提交前按[合并前检查](docs/react.md#合并前检查)逐项核对。
 
-`apps/web/src/features/` 按功能组织页面和组件。首页和导入弹窗分别位于 `library/` 和 `import/`。[学习页](apps/web/src/features/reader/reader-page.tsx)组合阅读区、练习和笔记面板。[阅读区](apps/web/src/features/reader/reading-pane.tsx)按职责调用四组模块。
+`apps/web/src/features/` 按功能组织页面和组件。首页和导入弹窗分别位于 `library/` 和 `import/`。[学习页](apps/web/src/features/reader/reader-page.tsx)确定当前教材、小节和题目。[学习工作区](apps/web/src/features/reader/workspace/study-workspace.tsx)组合[阅读区](apps/web/src/features/reader/reading-pane.tsx)、练习和笔记面板。
 
+- [`reader/workspace/`](apps/web/src/features/reader/workspace/) 管理分栏、窄屏抽屉、面板切换和笔记编辑后的焦点恢复。
+- [`reader/toolbar/`](apps/web/src/features/reader/toolbar/) 提供目录跳转、显示模式、字号和缩放选项。
 - [`reader/pdf/`](apps/web/src/features/reader/pdf/) 管理原页画布、可选文字层、缩放和翻页预绘。
 - [`reader/text/`](apps/web/src/features/reader/text/) 排版正文、插图和扫描页识别结果。
-- [`reader/navigation/`](apps/web/src/features/reader/navigation/) 处理目录跳转和翻页手势，恢复滚动位置，从题目或笔记定位到原文。
+- [`reader/navigation/`](apps/web/src/features/reader/navigation/) 恢复滚动位置，从题目或笔记定位到原文，支持返回错题重答。
+- [`reader/gestures/`](apps/web/src/features/reader/gestures/) 处理滚轮、触控板和指针拖动翻页，共用方向判断和翻页条件。
 - [`reader/selection/`](apps/web/src/features/reader/selection/) 处理文字选区、PDF 框选、高亮、下划线和摘录笔记入口。
 
 首页同步挂载导入按钮和快捷键，打开弹窗时才加载[导入表单](apps/web/src/features/import/import-form.tsx)。

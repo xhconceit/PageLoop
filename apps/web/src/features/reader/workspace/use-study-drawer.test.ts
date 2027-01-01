@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { createIntersectionStub } from "../../../test/stub-intersections";
+import { createIntersectionStub } from "../../../../test/stub-intersections";
 import { useStudyDrawer } from "./use-study-drawer";
 
 afterEach(() => {

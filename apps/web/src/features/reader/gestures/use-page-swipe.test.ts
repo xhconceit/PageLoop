@@ -9,22 +9,22 @@ function openReader() {
   const ref = { current: scroll };
   const selectSection = vi.fn();
   const { rerender, unmount } = renderHook(
-    (index) =>
+    ({ index, editingNote }) =>
       usePageSwipe(ref, {
         mode: "original",
         effect: "slide",
         size: "100%",
-        editingNote: false,
+        editingNote,
         index,
         total: 4,
         selectSection,
       }),
-    { initialProps: 1 },
+    { initialProps: { index: 1, editingNote: false } },
   );
   return {
     scroll,
     selectSection,
-    rerender,
+    rerender: (index: number, editingNote = false) => rerender({ index, editingNote }),
     unmount,
     wheel(deltaX: number, timeStamp: number, options: WheelEventInit = {}) {
       const event = createEvent.wheel(scroll, { deltaX, ...options });
@@ -125,6 +125,26 @@ it("零散滚动不跨停顿或目录跳页累计，卸载后不再处理横滚"
   unmount();
   wheel(-120, 800);
   expect(selectSection).toHaveBeenCalledTimes(1);
+});
+
+it("打开笔记中断拖动并清空横滚距离，关闭后只响应新手势", () => {
+  const { wheel, press, release, selectSection, rerender } = openReader();
+  wheel(35, 0);
+  press();
+  rerender(1, true);
+  release();
+  expect(wheel(80, 16)).toBe(true);
+  press();
+  rerender(1);
+  release();
+  wheel(35, 32);
+  expect(selectSection).not.toHaveBeenCalled();
+  wheel(35, 48);
+  expect(selectSection).toHaveBeenCalledExactlyOnceWith(2);
+  rerender(2);
+  press();
+  release();
+  expect(selectSection.mock.calls).toEqual([[2], [3]]);
 });
 
 it("纵向滚动、缩放和框选交给原有操作，首尾页不越界", () => {

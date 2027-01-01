@@ -11,7 +11,7 @@ import { useStudyStore } from "../../state/study-store";
 import { emptyMarks, type TextRange } from "../../state/text-marks";
 import { readingGutter, studyScroll } from "../../study/study-styles";
 import type { NoteRequest } from "../notes/note-dialog";
-import { usePageSwipe } from "./navigation/use-page-swipe";
+import { usePageSwipe } from "./gestures/use-page-swipe";
 import { type ReadingHandle, useReadingSource } from "./navigation/use-reading-source";
 import { PdfCanvasLayer, PdfPageBuffer } from "./pdf/pdf-page-buffer";
 import type { PdfDisplay } from "./pdf/use-pdf-display";

@@ -62,7 +62,7 @@ function toggleOption() {
 - Zustand 只订阅渲染需要的数据或操作。只需提交操作时使用 `useStudyStore((state) => state.submitAnswer)`。禁止订阅整个 store 后再解构，也禁止用 `getState()` 代替需要随数据更新的订阅。事件中读取即时值或明确的一次性快照可以使用 `getState()`。
 - 相同输入下 selector 必须返回稳定的结果。选择多个字段时分开订阅，需要组合对象时可使用 [Zustand 的 useShallow](https://zustand.docs.pmnd.rs/learn/guides/prevent-rerenders-with-use-shallow)。禁止在未处理相等性的 selector 中每次创建新对象或数组。
 
-例如，[阅读页](../apps/web/src/features/reader/reader-page.tsx)根据教材、小节和节内页码确定当前题目。[练习面板](../apps/web/src/features/reader/study-panels.tsx)单独订阅作答记录。输入草稿时，阅读页无需重新计算当前题目。
+例如，[阅读页](../apps/web/src/features/reader/reader-page.tsx)根据教材、小节和节内页码确定当前题目。[练习面板](../apps/web/src/features/reader/workspace/study-panels.tsx)单独订阅作答记录。输入草稿时，阅读页无需重新计算当前题目。
 
 ## Props、类型和用户操作
 
@@ -90,7 +90,7 @@ type SelectionProps =
 | 调用方拒绝或转换受控更新          | 可见文案、实际选中项及表单提交值与调用方最终传入的值一致。                              |
 | 修改 `form` 后重置新表单          | 旧表单不再控制该字段。非受控值恢复默认，受控值遵循调用方，显示与提交值一致。            |
 
-焦点跨越弹窗边界时，检查最终获得焦点的元素。例如，窄屏从教材跳回错题，等[学习抽屉](../apps/web/src/features/reader/study-tools.tsx)打开后再聚焦题干。[浏览器测试](../apps/web/e2e/mistake-review.spec.ts)同时检查草稿和焦点。
+焦点跨越弹窗边界时，检查最终获得焦点的元素。例如，窄屏从教材跳回错题，等[学习抽屉](../apps/web/src/features/reader/workspace/study-tools.tsx)打开后再聚焦题干。[浏览器测试](../apps/web/e2e/mistake-review.spec.ts)同时检查草稿和焦点。
 
 ## 事件、Effect 和异步任务
 

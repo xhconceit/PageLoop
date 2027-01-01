@@ -177,6 +177,21 @@ test("960px 时教材和练习按 52% 与 48% 分栏，独立滚动，切换笔�
   await expect(text).toHaveJSProperty("scrollTop", 300);
 });
 
+test("全宽阅读时临时打开笔记，关闭后仍只显示教材并回焦笔记入口", async ({ page }) => {
+  const { reader, practice, practiceButton, notesButton } = await openStudy(page, 1160);
+  await practiceButton.press("Enter");
+  await expect(practice).toBeHidden();
+  await notesButton.press("Enter");
+  const notes = page.getByRole("region", { name: "笔记" });
+  await expect(notes).toBeVisible();
+  await expect(reader).toBeVisible();
+  await notes.getByRole("button", { name: "关闭笔记" }).press("Enter");
+  await expect(notesButton).toBeFocused();
+  await expect(notes).toBeHidden();
+  await expect(practice).toBeHidden();
+  await expect(reader).toBeVisible();
+});
+
 test("全宽笔记按 Escape 回到双栏，再关闭笔记恢复之前的练习布局", async ({ page }) => {
   const { reader, practice, notesButton } = await openStudy(page, 1160);
   await page.getByRole("button", { name: "向左收起" }).click();
