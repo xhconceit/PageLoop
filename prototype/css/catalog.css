@@ -68,10 +68,12 @@
   }
 
   .hero-menu {
+    position: fixed;
+    inset: auto;
+    margin: 0;
     position-anchor: --hero-more;
     inset-block-start: calc(anchor(bottom) + var(--space-1));
     inset-inline-end: anchor(right);
-    inset-inline-start: auto;
     min-width: calc(9 * var(--space-4));
     padding: var(--space-1);
     display: flex;

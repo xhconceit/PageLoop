@@ -214,10 +214,8 @@
     color: var(--color-fg-primary);
   }
 
-  /* 标题栏主题开关（1:1 还原固定月亮图标 + 固定「深色模式」文案） */
+  /* 标题栏主题开关 */
   .btn--theme {
-    min-height: var(--control-h-xs);
-    padding-inline: var(--control-padding-xs);
     background-color: var(--color-bg-control);
     color: var(--color-fg-secondary);
     border-color: var(--color-border-control);

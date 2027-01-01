@@ -177,7 +177,6 @@
     font-weight: var(--weight-medium);
   }
 
-  .btn--theme,
   .btn--soft {
     font-size: var(--text-xxs);
     font-weight: var(--weight-medium);

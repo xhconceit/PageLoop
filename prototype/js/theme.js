@@ -11,13 +11,9 @@ export function isDarkTheme() {
 }
 
 export function createThemeButton() {
-  const text = document.createElement("span");
-  text.className = "theme-label";
-  text.textContent = "深色模式";
   const button = createButton(
-    { variant: "theme", size: "xs", shape: "pill", label: text.textContent },
+    { variant: "theme", size: "xs", shape: "circle", label: "深色模式" },
     createIcon("moon", { size: "xs" }),
-    text,
   );
   button.dataset.action = "toggle-theme";
   button.setAttribute("aria-pressed", String(isDarkTheme()));

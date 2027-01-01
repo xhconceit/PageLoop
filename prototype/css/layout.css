@@ -1797,27 +1797,6 @@
       position: absolute;
       clip-path: inset(50%);
     }
-
-  }
-
-  @container (width < 768px) {
-    /* Web 预览在 640px 起可同时显示主题名称。 */
-    .theme-label {
-      position: absolute;
-      width: var(--border-width-1);
-      height: var(--border-width-1);
-      padding: 0;
-      margin: calc(var(--border-width-1) * -1);
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-
-    .btn--theme {
-      width: var(--control-h-xs);
-      min-width: var(--control-h-xs);
-      padding-inline: 0;
-    }
   }
 
   @container (width >= 384px) {
@@ -1835,22 +1814,6 @@
 
     .app-header__save {
       max-width: var(--container-header-side);
-    }
-  }
-
-  @container (640px <= width < 768px) {
-    [data-platform="web"] .theme-label {
-      position: static;
-      width: auto;
-      height: auto;
-      margin: 0;
-      overflow: visible;
-      clip-path: none;
-    }
-
-    [data-platform="web"] .btn--theme {
-      width: auto;
-      padding-inline: var(--control-padding-xs);
     }
   }
 
