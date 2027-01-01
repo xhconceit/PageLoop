@@ -1,6 +1,8 @@
 import { type LibraryStorage, RevisionConflict } from "@pageloop/storage";
 import type { LibraryItem, StudyData } from "../state/material";
-import { prepareSave, type Snapshot, sameMaterial, storedEntry } from "./library-snapshot";
+import { sameMaterial } from "./lazy-material";
+import { type Snapshot, storedEntry } from "./library-snapshot";
+import { prepareSave } from "./prepare-save";
 
 export type SaveStatus =
   | { phase: "saving" | "saved" }
@@ -17,6 +19,8 @@ export function storageError(cause: unknown) {
 function materialIndex({ materials }: StudyData, id: number, index: number) {
   return materials[index]?.id === id ? index : materials.findIndex((entry) => entry.id === id);
 }
+
+export type SaveQueue = ReturnType<typeof createSaveQueue>;
 
 export function createSaveQueue(
   storage: LibraryStorage,

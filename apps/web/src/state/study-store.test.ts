@@ -1,6 +1,6 @@
 import { practiceSummary } from "@pageloop/quiz/practice";
 import type { Textbook } from "@pageloop/reader";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ImportedQuiz } from "./material";
 import { activeQuestion } from "./selectors";
 import { useStudyStore } from "./study-store";
@@ -446,6 +446,33 @@ describe("笔记编辑与练习位置", () => {
     expect(useStudyStore.getState().practiceReturn).toBeNull();
     store.resumePractice();
     expect(useStudyStore.getState().materials).toMatchObject([{ id: 1, selectedSectionIndex: 1 }]);
+  });
+
+  it("移除当前教材时一次性通知清单、阅读目标、草稿和练习返回位置的变化", () => {
+    const store = useStudyStore.getState();
+    const note = addSectionNote(1, "匹配规则");
+    store.selectSection(0);
+    store.visitNote(note);
+    store.setNoteDraft(1, 1, null, "尚未保存");
+    const listener = vi.fn();
+    const stop = useStudyStore.subscribe(listener);
+    store.removeMaterial(1);
+    stop();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith(
+      expect.objectContaining({
+        materials: [],
+        lastRemovedId: 1,
+        currentMaterialId: null,
+        practiceReturn: null,
+        noteDrafts: {},
+      }),
+      expect.objectContaining({
+        currentMaterialId: 1,
+        practiceReturn: expect.objectContaining({ selectedSectionIndex: 0 }),
+        noteDrafts: { 1: [expect.objectContaining({ content: "尚未保存" })] },
+      }),
+    );
   });
 
   it("切换教材会清除临时返回位置，再次打开时保留笔记所在的阅读小节", () => {

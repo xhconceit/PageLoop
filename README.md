@@ -142,8 +142,9 @@ DOCX、EPUB 和 TXT 用「Aa」调整字号。点击 DOCX 或 EPUB 插图可查�
 - [`apps/web/src/materials/`](apps/web/src/materials/) 提供资料名称、教材和题库摘要、目录视图类型。导入和打开教材时都通过 `@pageloop/reader` 解析教材。导入、重新打开和写入题库时共用 [readQuiz](apps/web/src/materials/read-quiz.ts)。
 - [`apps/web/src/study/`](apps/web/src/study/) 放学习面板共用的样式、滚动定位和 AI 提示词弹窗。
 - [`apps/web/src/documents/`](apps/web/src/documents/) 管理阅读区和笔记共用的 PDF 文档、摘录绘制和本地 OCR。PDF 文档在最后一个使用者离开时释放，OCR 在发起识别时加载。
-- `apps/web/src/state/` 管理跨页面共享的学习状态。[material.ts](apps/web/src/state/material.ts) 定义资料模型和题库比较规则，[useStudyStore](apps/web/src/state/study-store.ts) 统一更新阅读位置、作答、标注和笔记。[currentMaterial](apps/web/src/state/selectors.ts) 按窗口内的 `currentMaterialId` 查询当前教材。
-- `apps/web/src/persistence/` 启动时载入资料清单和学习记录，按需解析原件并核对进度。保存队列只提交有变更的资料和顺序。
+- [`state/actions/`](apps/web/src/state/actions/) 按资料、题库、阅读、练习和笔记划分操作。[useStudyStore](apps/web/src/state/study-store.ts) 将这些操作组合到同一个 Zustand store。[currentMaterial](apps/web/src/state/selectors.ts) 按窗口内的 `currentMaterialId` 查询当前教材。
+- [资料库快照](apps/web/src/persistence/library-snapshot.ts) 启动时载入清单和学习记录，打开教材时才[解析原件](apps/web/src/persistence/lazy-material.ts)。[保存队列](apps/web/src/persistence/save-queue.ts) 以已确认的快照为基准[构造增量请求](apps/web/src/persistence/prepare-save.ts)，只上传尚未入库的原件。
+- [持久化入口](apps/web/src/persistence/persistence.ts) 协调[启动恢复与自动保存](apps/web/src/persistence/library-session.ts)、[教材释放](apps/web/src/persistence/material-retention.ts)和[退出与刷新保护](apps/web/src/persistence/leave-guard.ts)。切书时保留未保存的教材，收到回执后再释放。
 
 Web 应用通过 pnpm 工作区依赖引用 `packages/` 下的四个包。TypeScript 和 Vite 都按各包 `package.json` 的 `exports` 解析公开入口。
 

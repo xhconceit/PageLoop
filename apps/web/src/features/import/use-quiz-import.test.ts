@@ -4,7 +4,7 @@ import { assert, beforeEach, describe, expect, it, vi } from "vitest";
 import routingQuiz from "../../../../../examples/路由选择入门.json?raw";
 import routingBook from "../../../../../examples/路由选择入门.txt?raw";
 import { readQuiz } from "../../materials/read-quiz";
-import { browserEntry } from "../../persistence/library-snapshot";
+import { browserEntry } from "../../persistence/lazy-material";
 import { useStorageState } from "../../persistence/persistence";
 import * as materials from "../../state/material";
 import { useStudyStore } from "../../state/study-store";

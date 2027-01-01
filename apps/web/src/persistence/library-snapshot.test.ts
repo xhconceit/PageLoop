@@ -3,7 +3,8 @@ import type { LibrarySource, StoredMaterial } from "@pageloop/storage";
 import { afterEach, assert, describe, expect, it, vi } from "vitest";
 import { catalogInfo } from "../materials/material-label";
 import type { StudyData } from "../state/material";
-import { prepareSave, readSnapshot } from "./library-snapshot";
+import { readSnapshot } from "./library-snapshot";
+import { prepareSave } from "./prepare-save";
 
 const text = "1.1 路由\n第一节正文\n1.2 交换\n第二节正文";
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -118,6 +119,18 @@ describe("按需打开资料", () => {
     expect(source.readAsset).toHaveBeenCalledTimes(2);
     expect(again.book.sections).not.toBe(a?.book.sections);
     expect(reads).not.toHaveBeenCalled();
+  });
+
+  it("只读预览不占用阅读页加载结果，正式打开同一条目不会产生保存请求", async () => {
+    const saved = await readSnapshot(library([first]));
+    const item = entry(saved.state);
+    const preview = await item.preview(new AbortController().signal);
+    expect(item.loaded()).toBeUndefined();
+    const opened = await item.load();
+    expect(opened).not.toBe(preview);
+    expect(item.loaded()).toBe(opened);
+    const state = { ...saved.state, materials: [opened] };
+    expect(await prepareSave(saved, state, new Set())).toBeNull();
   });
 
   it("清单、打开教材和滚动保存共用已校验的学习记录，编辑不改变原快照", async () => {

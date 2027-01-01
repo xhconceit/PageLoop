@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { assert, expect, it, vi } from "vitest";
 import { readQuiz } from "../../materials/read-quiz";
-import { browserEntry } from "../../persistence/library-snapshot";
+import { browserEntry } from "../../persistence/lazy-material";
 import { createPersistence } from "../../persistence/persistence";
 import { useStudyStore } from "../../state/study-store";
 import { type CatalogEntry, selectCatalog } from "./catalog-entries";

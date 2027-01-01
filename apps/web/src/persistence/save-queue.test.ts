@@ -734,6 +734,35 @@ describe("桌面读写生命周期", () => {
     expect(storage.save).not.toHaveBeenCalled();
   });
 
+  it("确认放弃草稿后，保存回执期间产生的新草稿仍须再次确认", async () => {
+    const storage = mockStorage();
+    const session = createPersistence(storage, useStudyStore);
+    stops.push(session.start());
+    await vi.waitFor(() => expect(session.useStatus.getState().status.phase).toBe("ready"));
+    await openMaterials();
+    const actions = useStudyStore.getState();
+    actions.setNoteDraft(2, 0, null, "原草稿");
+    await session.close(false);
+    expect(session.useStatus.getState().closing).toBe("draft-close");
+    actions.saveNote(null, "已确认的笔记");
+    const stop = session.useStatus.subscribe(({ status }) => {
+      if (status.phase === "saved") {
+        stop();
+        actions.setNoteDraft(2, 0, null, "新草稿");
+      }
+    });
+    session.discardDrafts();
+    await vi.waitFor(() => expect(session.useStatus.getState().closing).toBe("draft-close"));
+    expect(storage.close).not.toHaveBeenCalled();
+    expect(storage.save).toHaveBeenCalledTimes(1);
+    expect(storage.save.mock.calls[0]?.[0].upserts[0]?.progress).toMatchObject({
+      notes: [{ content: "已确认的笔记" }],
+    });
+    session.discardDrafts();
+    await vi.waitFor(() => expect(storage.close).toHaveBeenCalledTimes(1));
+    expect(storage.save).toHaveBeenCalledTimes(1);
+  });
+
   it("桌面刷新必须等最后一笔成功，失败后留在原页面并用同一请求重试", async () => {
     const storage = mockStorage();
     const session = createPersistence(storage, useStudyStore);
