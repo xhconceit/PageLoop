@@ -27,7 +27,7 @@ export function RecoveryPage({ session }: SessionProps) {
     <div className="bg-background text-foreground min-h-dvh font-sans antialiased">
       <header
         data-tauri-drag-region="true"
-        className="h-title-bar border-control-border text-muted-foreground flex items-center justify-center border-b text-xs font-semibold select-none"
+        className="border-control-border text-muted-foreground flex h-11 items-center justify-center border-b text-xs font-semibold select-none"
       >
         PageLoop · 恢复维护
       </header>

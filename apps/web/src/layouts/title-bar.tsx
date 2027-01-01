@@ -32,7 +32,7 @@ export function TitleBar({ title, showBack }: TitleBarProps) {
         data-macos={isMacOSDesktop || undefined}
         data-tauri-drag-region={isMacOSDesktop ? "deep" : undefined}
         className={cn(
-          "h-title-bar flex shrink-0 items-center justify-between gap-2 px-2 select-none sm:gap-3 sm:px-3",
+          "flex h-11 shrink-0 items-center justify-between gap-2 px-2 select-none sm:gap-3 sm:px-3",
           "bg-background border-control-border from-background to-practice-surface border-b bg-linear-to-b",
         )}
       >
@@ -95,7 +95,7 @@ export function TitleBar({ title, showBack }: TitleBarProps) {
         {isMacOSDesktop ? (
           <div
             aria-hidden="true"
-            className="h-title-bar pointer-events-auto fixed inset-x-0 top-0 z-100 hidden in-[body:has([data-slot=dialog-overlay])]:block"
+            className="pointer-events-auto fixed inset-x-0 top-0 z-100 hidden h-11 in-[body:has([data-slot=dialog-overlay])]:block"
             data-tauri-drag-region="true"
             onMouseDown={(event) => event.preventDefault()}
             onPointerDown={(event) => event.stopPropagation()}
