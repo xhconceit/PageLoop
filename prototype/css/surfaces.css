@@ -1,131 +1,3 @@
-@layer typography {
-  .note-header .btn--sm.btn--link {
-    font: var(--weight-semibold) var(--text-xs) / var(--leading-snug) var(--font-sans);
-  }
-
-  .recovery-review h3 {
-    font: var(--weight-semibold) var(--text-sm) / var(--leading-normal) var(--font-sans);
-  }
-
-  .view-recovery .recovery-point-meta p,
-  .view-recovery .t-num {
-    font-variant-numeric: var(--font-numeric);
-  }
-
-  .recovery-review .recovery-source,
-  .view-recovery .surface-modal .recovery-point-meta .t-caption,
-  .backup-progress,
-  .backup-progress__body .backup-progress__msg,
-  .backup-progress .snapshot-details,
-  pl-restore-dialog .surface-modal .banner {
-    font: var(--weight-medium) var(--text-xs) / var(--leading-snug) var(--font-sans);
-  }
-
-  .surface-modal .snapshot-details {
-    font: var(--weight-regular) var(--text-sm) / var(--leading-normal) var(--font-sans);
-  }
-
-  .surface-modal .snapshot-details,
-  .backup-progress .snapshot-details {
-    font-variant-numeric: var(--font-numeric);
-  }
-
-  .recovery-main h1 {
-    font: var(--weight-semibold) var(--text-xl) / var(--leading-snug) var(--font-sans);
-  }
-
-  .recovery-section h2 {
-    font: var(--weight-semibold) var(--text-sm) / var(--leading-normal) var(--font-sans);
-  }
-
-  .view-recovery .recovery-header {
-    line-height: var(--leading-snug);
-  }
-
-  #confirm-dialog-desc.maintenance-message p:last-child {
-    font: var(--weight-regular) var(--text-sm) / var(--leading-normal) var(--font-sans);
-  }
-
-  .rename-field,
-  .rename-field .field__error {
-    font: var(--weight-medium) var(--text-xs) / var(--leading-snug) var(--font-sans);
-  }
-
-  .app-header .app-header__save[data-tone="accent"] {
-    font: var(--weight-semibold) var(--text-xxs) / var(--leading-snug) var(--font-sans);
-  }
-
-  .surface-modal > .dialog {
-    font: var(--weight-regular) var(--text-sm) / var(--leading-normal) var(--font-sans);
-    -webkit-font-smoothing: antialiased;
-    overflow-wrap: anywhere;
-  }
-
-  .surface-modal
-    :is(
-      .dialog-description,
-      .t-caption:not(.recovery-point-meta .t-caption),
-      #note-section-title,
-      #confirm-dialog-desc,
-      .dialog-summary-box
-    ) {
-    font: var(--weight-regular) var(--text-xs) / var(--leading-control) var(--font-sans);
-    color: var(--color-fg-secondary);
-    text-wrap: wrap;
-  }
-
-  .surface-modal :is(.dialog-summary-box strong, .quiz-table, .quiz-table tbody th) {
-    font: var(--weight-regular) var(--text-sm) / var(--leading-normal) var(--font-sans);
-  }
-
-  .surface-modal #confirm-dialog-desc .dialog-summary-box strong {
-    font-weight: var(--weight-semibold);
-  }
-
-  .surface-modal :is(.quiz-table thead, .quiz-table__type, .dialog-kv, .dialog-danger-counts) {
-    font: var(--weight-medium) var(--text-xs) / var(--leading-snug) var(--font-sans);
-  }
-
-  .surface-modal .quiz-table thead th {
-    font: inherit;
-    font-weight: var(--weight-bold);
-  }
-
-  .surface-modal .quiz-table td:last-child .quiz-table__type {
-    font-size: var(--text-xxs);
-    font-weight: var(--weight-semibold);
-  }
-
-  .surface-modal #confirm-dialog-desc .dialog-danger-counts {
-    font-variant-numeric: var(--font-numeric);
-    font-weight: var(--weight-semibold);
-  }
-
-  pl-ai-prompt-dialog .textarea {
-    font: var(--weight-regular) var(--text-sm) / var(--leading-normal) var(--font-sans);
-  }
-
-  pl-ai-prompt-dialog [role="status"] {
-    font: var(--weight-regular) var(--text-xs) / var(--leading-snug) var(--font-sans);
-  }
-
-  .note-header .dialog__title {
-    font-size: var(--text-xl);
-  }
-
-  #note-content-input {
-    font: var(--weight-regular) var(--text-md) / var(--leading-loose) var(--font-sans);
-  }
-
-  #note-dialog-quote {
-    font: var(--weight-regular) var(--text-sm) / var(--leading-loose) var(--font-sans);
-  }
-
-  pl-note-dialog .import-footer-status {
-    font: var(--weight-semibold) var(--text-xxs) / var(--leading-snug) var(--font-sans);
-  }
-}
-
 @layer layout {
   .surface-modal--sm {
     width: min(calc(var(--_overlay-width) - var(--space-8)), var(--container-dialog-sm));
@@ -135,13 +7,16 @@
     padding: var(--space-6);
     gap: var(--space-5);
     overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-control) transparent;
   }
 
   .surface-modal :is(.dialog__header, .dialog__body, .dialog__footer) {
     padding: 0;
     border: 0;
     background: transparent;
-    scrollbar-gutter: auto;
   }
 
   .surface-modal :is(.dialog__header, .dialog__heading) {
@@ -163,20 +38,13 @@
     flex-wrap: wrap;
   }
 
-  .surface-modal .btn--secondary:where(:not(:hover, :active)) {
-    border-color: var(--color-border-default);
-    color: var(--color-fg-primary);
-    background-color: var(--color-bg-control);
-  }
-
-  #import-title-input {
+  .import-title-input {
     padding-block: 0;
   }
 
-  #import-title-input:focus {
-    border-color: var(--color-fg-accent);
-    box-shadow: var(--shadow-field-focus);
-    outline: none;
+  .import-title-input:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-border-focus);
+    outline-offset: var(--focus-ring-offset);
   }
 
   .note-header .btn--sm.btn--link {
@@ -201,6 +69,10 @@
   .backup-progress {
     max-height: 50dvh;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-control) transparent;
   }
 
   :root[data-framed] .backup-progress {
@@ -262,20 +134,6 @@
     color: var(--color-danger-fg);
   }
 
-  .app-header .btn--header-pill:disabled {
-    background-color: var(--color-bg-control);
-    border-color: var(--color-border-default);
-    color: var(--color-fg-secondary);
-    opacity: var(--alpha-disabled);
-  }
-
-  .view-recovery .btn--danger:disabled {
-    background-color: var(--color-danger-bg);
-    border-color: var(--color-danger-border);
-    color: var(--color-danger-fg);
-    opacity: var(--alpha-disabled);
-  }
-
   pl-restore-dialog .surface-modal .banner {
     display: flex;
     align-items: center;
@@ -290,15 +148,6 @@
     display: none;
   }
 
-  :root:has(pl-backup-dialog [open]) .btn--header-pill,
-  :root:has(pl-restore-dialog [open]) [data-action="open-backup"] {
-    opacity: var(--alpha-disabled);
-  }
-
-  :is(.startup-error, .view-recovery, .backup-progress) .btn--secondary:not(:hover, :active) {
-    border-color: var(--color-border-default);
-  }
-
   .example-section .example-segment:focus-visible {
     outline-offset: calc(-1 * var(--border-width-2));
   }
@@ -307,8 +156,10 @@
     background-color: var(--color-bg-strong-hover);
   }
 
-  [data-host-window] .app-header__left {
-    padding-inline-start: var(--macos-controls-inset);
+  @container application (width >= 640px) {
+    [data-host-window][data-device="full"] .app-header__left {
+      padding-inline-start: var(--macos-controls-inset);
+    }
   }
 
   :root:has([data-host-window] .app-header:not([hidden])) :is(.surface-modal, .import-modal) {
@@ -323,7 +174,7 @@
   }
 
   .recovery-scroll {
-    scrollbar-gutter: auto;
+    scrollbar-gutter: stable;
     background-color: var(--color-bg-canvas);
   }
 
@@ -395,7 +246,7 @@
     resize: none;
   }
 
-  pl-ai-prompt-dialog [role="status"],
+  pl-ai-prompt-dialog :is([role="status"], [role="alert"]),
   pl-note-dialog .import-footer-status {
     margin-inline-end: auto;
     color: var(--color-fg-secondary);
@@ -417,16 +268,19 @@
     margin-inline-end: auto;
   }
 
-  #note-section-title {
+  .note-section-title {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  #note-dialog-quote {
+  .note-dialog-quote {
     max-height: var(--dialog-excerpt-height);
     flex-shrink: 0;
     overflow: auto;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-control) transparent;
     overscroll-behavior: contain;
     margin: 0;
     border: 0;
@@ -438,21 +292,21 @@
     padding: var(--control-padding-xs) var(--control-padding-md);
   }
 
-  #note-editor-form {
+  .note-editor-form {
     overflow: visible;
   }
 
-  #note-editor-form:has(.clip-preview:not([hidden])),
-  .clip-preview:not([hidden]) + #note-editor-form {
+  .note-editor-form:has(.clip-preview:not([hidden])),
+  .clip-preview:not([hidden]) + .note-editor-form {
     gap: var(--space-3);
   }
 
-  #note-editor-form .field {
+  .note-editor-form .field {
     min-height: 0;
     gap: 0;
   }
 
-  #note-content-input {
+  .note-content-input {
     --_inset: var(--space-3);
     padding-inline: var(--control-padding-md);
     border-radius: var(--radius-lg);
@@ -462,7 +316,7 @@
     gap: var(--space-4);
   }
 
-  #confirm-dialog-desc .dialog-summary-box {
+  .confirm-dialog-desc .dialog-summary-box {
     margin-block-start: var(--space-3);
   }
 
@@ -481,24 +335,24 @@
     margin-block-start: var(--control-padding-md);
   }
 
-  #confirm-dialog-desc:has(.dialog-kv) > * {
+  .confirm-dialog-desc:has(.dialog-kv) > * {
     margin: 0;
   }
 
-  #confirm-dialog-desc:has(.dialog-kv) {
+  .confirm-dialog-desc:has(.dialog-kv) {
     display: grid;
     gap: var(--space-5);
   }
 
-  #confirm-dialog-desc .dialog-kv {
+  .confirm-dialog-desc .dialog-kv {
     color: var(--color-fg-primary);
   }
 
-  #confirm-dialog-desc .dialog-independent {
+  .confirm-dialog-desc .dialog-independent {
     display: block;
   }
 
-  #confirm-dialog-desc .dialog-danger-counts {
+  .confirm-dialog-desc .dialog-danger-counts {
     color: var(--color-danger-fg);
     display: flex;
     flex-wrap: wrap;
@@ -537,8 +391,8 @@
     padding-block-start: 0;
   }
 
-  .surface-modal .quiz-table tbody tr {
-    border-top: var(--border-width-1) solid var(--color-border-default);
+  .surface-modal .quiz-table tbody tr + tr {
+    border-block-start: var(--border-width-1) solid var(--color-border-subtle);
   }
 
   .surface-modal .quiz-table tbody th {
@@ -566,12 +420,12 @@
       padding-block: var(--space-3);
     }
 
-    #note-dialog-quote {
+    .note-dialog-quote {
       max-height: var(--space-12);
       padding-block: var(--space-1);
     }
 
-    #note-content-input {
+    .note-content-input {
       --_inset: var(--space-1);
     }
   }

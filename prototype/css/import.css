@@ -24,51 +24,6 @@
   }
 }
 
-@layer typography {
-  .import-command,
-  .import-quiz-heading strong,
-  .import-file__name,
-  .import-title label {
-    font-size: var(--text-sm);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-normal);
-  }
-
-  .import-caption,
-  .import-meta-link {
-    font-size: var(--text-xxs);
-    font-weight: var(--weight-regular);
-    line-height: var(--leading-control);
-  }
-
-  .quiz-help {
-    font-size: var(--text-xs);
-    line-height: var(--leading-normal);
-  }
-
-  .quiz-help__heading {
-    font-size: var(--text-md);
-    font-weight: var(--weight-semibold);
-  }
-
-  .quiz-help__subtitle {
-    font-size: var(--text-xs);
-    font-weight: var(--weight-semibold);
-  }
-
-  .quiz-help__fields dt,
-  .import-example-pre {
-    font-family: var(--font-mono);
-    font-size: var(--text-xxs);
-    font-weight: var(--weight-regular);
-  }
-
-  .quiz-help__privacy,
-  .quiz-help__note {
-    font-size: var(--text-xxs);
-  }
-}
-
 @layer layout {
   /* 让原生 dialog 的命中区域与表面重合，遮罩的轻关闭交给 closedby。 */
   :is(.import-modal, .surface-modal) {
@@ -86,6 +41,7 @@
     background-color: transparent;
     overflow: visible;
     overscroll-behavior: contain;
+    pointer-events: none;
     opacity: 0;
     transition:
       opacity var(--duration-layout) var(--ease-layout),
@@ -114,6 +70,7 @@
 
   :is(.import-modal, .surface-modal)[open] {
     display: flex;
+    pointer-events: auto;
     align-items: center;
     justify-content: center;
     opacity: 1;
@@ -177,7 +134,7 @@
   .import-modal .dialog__body {
     position: relative;
     gap: var(--control-padding-md);
-    scrollbar-gutter: auto;
+    scrollbar-gutter: stable;
   }
 
   .import-modal .dialog__body > * {
@@ -299,6 +256,9 @@
     gap: var(--space-2);
     max-height: calc(var(--space-16) * 3 + var(--space-4));
     overflow-y: auto;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-control) transparent;
     overscroll-behavior: contain;
   }
 
@@ -385,7 +345,6 @@
 
   .import-file__meta {
     white-space: nowrap;
-    font-variant-numeric: var(--font-numeric);
   }
 
   .import-file__info .import-quiz-heading {
@@ -410,8 +369,6 @@
 
   .import-file[data-loading] .import-file__hint {
     color: var(--color-fg-accent);
-    font-weight: var(--weight-medium);
-    font-variant-numeric: var(--font-numeric);
   }
 
   .import-file__progress {
@@ -432,11 +389,6 @@
     .import-submit__spinner {
       animation: import-file-spin calc(4 * var(--duration-layout)) linear infinite;
     }
-  }
-
-  .import-modal .dialog__body[aria-busy="true"] > :is(.import-quiz-empty, .import-title, .import-file:not([data-loading])) {
-    opacity: var(--alpha-busy-muted);
-    transition: opacity var(--duration-control) var(--ease-standard);
   }
 
   .import-modal .dialog__footer .btn--primary {
@@ -738,6 +690,9 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-control) transparent;
     overscroll-behavior: contain;
   }
 
@@ -755,7 +710,6 @@
 
   .quiz-help__steps li::marker {
     color: var(--color-fg-accent);
-    font-weight: var(--weight-semibold);
   }
 
   .quiz-help__prompt {
@@ -775,6 +729,9 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-control) transparent;
     overscroll-behavior: contain;
   }
 

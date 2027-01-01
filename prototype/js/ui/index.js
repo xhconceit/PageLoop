@@ -12,5 +12,5 @@ export {
   createTextarea,
 } from "./fields.js";
 export { enhanceSelect } from "../selection.js";
-export { afterDialogExit, createDialog, openModalDialog, requestCloseDialog } from "../dialog.js";
+export { afterOverlayExit, createDialog, openModalDialog, requestCloseDialog } from "../dialog.js";
 export { buttonClasses, createButton } from "./button.js";

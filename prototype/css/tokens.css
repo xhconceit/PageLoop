@@ -1,20 +1,15 @@
 /*
  * PageLoop Design Tokens（唯一业务消费源）
  * 标准断点契约表（@media / @container 直接使用下方固定像素，禁止 @media 内写 var()）：
- *   练习面板容器: 256px / 352px / 400px / 480px / 760px
- *   --bp-reader-compact: 320px （阅读工具栏图标收纳）
- *   --bp-footer: 384px     （原项目阅读页脚 @sm）
- *   --bp-modal: 407px      （441px 扣除两侧各 16px 外距、1px 边框）
- *   --bp-xs: 441px         （导入表单横排和资料库列数）
- *   --bp-empty: 512px      （资料库空态横排，原项目 @lg）
- *   --bp-art: 576px        （空态插图最小档，原项目 @xl）
- *   --bp-sm: 640px         （操作栏横排）
- *   --bp-md-header: 768px  （顶栏与组件示例目录折叠分界）
- *   --bp-md: 960px         （桌面端双栏阅读/练习分界）
- *   --bp-lg: 1024px        （宽屏阅读与插图）
- *   题库制作帮助: 1152px 侧栏布局，容器宽度不足 384px 时字段分行，高度不足 352px 时合并标题栏
- *   --bp-xl: 1280px        （大屏阅读与插图）
- *   --bp-2xl: 1536px       （超宽屏留白）
+ *   局部容器宽度（阅读、练习、资料卡与导入）
+ *   256px / 320px / 330px / 352px / 360px / 374px / 384px / 407px / 432px
+ *   440px / 441px / 448px / 480px / 512px / 520px / 576px / 640px / 768px
+ *   局部容器高度（练习与题库帮助）
+ *   256px / 280px / 352px / 384px / 480px
+ *   视口宽度（弹窗与设备框）480px / 544px / 640px / 960px / 1152px
+ *   视口高度（横屏与低矮窗口）374px / 384px / 400px / 432px / 480px / 660px
+ *   应用宽度（资料库、顶栏、阅读与示例目录）
+ *   384px / 390px / 441px / 640px / 768px / 960px / 1024px / 1280px / 1536px
  */
 
 @layer tokens {
@@ -108,9 +103,9 @@
 
     /* 边框与焦点语义色 */
     --color-border-default: var(--neutral-200);
-    --color-border-field: var(--neutral-500);
+    --color-border-field: var(--neutral-450);
     --color-border-control: var(--color-border-field);
-    --color-border-control-hover: var(--neutral-700);
+    --color-border-control-hover: var(--neutral-500);
     --color-border-strong: var(--neutral-300);
     --color-border-subtle: var(--neutral-150);
     --color-border-disabled: var(--neutral-200);
@@ -149,7 +144,7 @@
     --color-danger-bg-hover: var(--vermilion-100);
     --color-danger-bg-pressed: var(--vermilion-200);
     --color-danger-fg: var(--red-700);
-    --color-danger-border: var(--vermilion-200);
+    --color-danger-border: var(--red-500);
 
     --color-warning-fg: var(--amber-700);
     --color-warning-bg: var(--amber-50);
@@ -198,6 +193,7 @@
       "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     --font-numeric: tabular-nums;
+    --font-pdf: sans-serif;
 
     /* 流式标题按应用内屏宽度缩放，设备预览和全宽使用相同字阶。 */
     /* theme.css 的辅助字阶等于 23px 的一半。 */
@@ -220,6 +216,7 @@
     --leading-control: 1.5;
     --leading-normal: 1.55;
     --leading-loose: 1.75;
+    --leading-inline-blanks: 2.15;
 
     /* 字重与字距 */
     --weight-regular: 400;
@@ -245,6 +242,7 @@
     --empty-art-sm: 186px;
     --empty-art-md: 224px;
     --empty-art-lg: 264px;
+    --device-title-height: 38px;
     --device-desktop-w: 1280px;
     --device-desktop-h: 800px;
     --device-tablet-w: 820px;
@@ -302,7 +300,6 @@
     --macos-controls-inset: 72px;
     --container-header-side: 140px;
     --container-header-title: 540px;
-    --container-header-side-sm: 232px;
     --container-header-side-md: 288px;
     --control-h-lg: 40px;
     --header-height: 44px;
@@ -339,8 +336,6 @@
     --focus-ring-offset: 2px;
 
     /* 阴影与层级 */
-    --alpha-disabled: var(--opacity-45);
-    --alpha-busy-muted: var(--opacity-50);
     --shadow-xs: 0 2px 9px var(--color-shadow-xs);
     --shadow-sm: 0 3px 12px var(--color-shadow-xs);
     --shadow-md: 0 7px 24px var(--color-shadow-sm);
@@ -363,11 +358,6 @@
       var(--color-fg-primary) var(--opacity-15),
       transparent
     );
-    --color-border-catalog: color-mix(
-      in oklab,
-      var(--color-border-control) var(--opacity-70),
-      transparent
-    );
     --color-reading-source: color-mix(
       in oklab,
       var(--color-fg-accent) var(--opacity-25),
@@ -384,7 +374,8 @@
       transparent
     );
     --color-focus-entry: color-mix(in oklab, var(--color-fg-accent) var(--opacity-14), transparent);
-    --color-pdf-saved: color-mix(in oklab, var(--color-fg-accent) var(--opacity-65), transparent);
+    --color-pdf-saved: var(--vermilion-700);
+    --color-pdf-saved-inverted: var(--vermilion-400);
     --color-pdf-located: color-mix(in oklab, var(--color-fg-accent) var(--opacity-20), transparent);
     --color-pdf-selection: color-mix(
       in oklab,
@@ -442,8 +433,6 @@
   /* 深色主题：100% 对称覆写全部直接绑定色阶或独立透明度的语义颜色，零尺寸变动 */
   :root.theme-dark {
     color-scheme: dark;
-    --alpha-disabled: var(--opacity-45);
-    --alpha-busy-muted: var(--opacity-50);
     --shadow-segment-elevated: none;
     /* 正式版 field-styles.ts 为深色单行输入框单独指定 h-8.25 与 rounded-sm。 */
     --control-h-field: 33px;
@@ -498,7 +487,7 @@
     --color-bg-ink-hover: var(--neutral-700);
     --color-bg-ink-pressed: var(--neutral-700);
     --color-fg-on-ink: var(--neutral-200);
-    --color-border-ink: var(--neutral-700);
+    --color-border-ink: var(--neutral-400);
 
     /* 前景文字与图标语义色 */
     --color-fg-primary: var(--neutral-200);
@@ -536,9 +525,9 @@
 
     /* 边框与焦点语义色 */
     --color-border-default: var(--neutral-700);
-    --color-border-field: var(--neutral-400);
+    --color-border-field: var(--neutral-475);
     --color-border-control: var(--color-border-field);
-    --color-border-control-hover: var(--neutral-200);
+    --color-border-control-hover: var(--neutral-400);
     --color-border-strong: var(--neutral-600);
     --color-border-subtle: var(--neutral-800);
     --color-border-disabled: var(--neutral-750);
@@ -581,7 +570,7 @@
     --color-danger-bg-hover: var(--vermilion-800);
     --color-danger-bg-pressed: var(--vermilion-700);
     --color-danger-fg: var(--red-50);
-    --color-danger-border: var(--red-700);
+    --color-danger-border: var(--red-500);
 
     --color-warning-fg: var(--amber-400);
     --color-warning-bg: var(--amber-900);
@@ -606,11 +595,6 @@
       var(--color-fg-primary) var(--opacity-15),
       transparent
     );
-    --color-border-catalog: color-mix(
-      in oklab,
-      var(--color-border-control) var(--opacity-70),
-      transparent
-    );
     --color-reading-source: color-mix(
       in oklab,
       var(--color-fg-accent) var(--opacity-25),
@@ -627,7 +611,8 @@
       transparent
     );
     --color-focus-entry: color-mix(in oklab, var(--color-fg-accent) var(--opacity-14), transparent);
-    --color-pdf-saved: color-mix(in oklab, var(--color-fg-accent) var(--opacity-65), transparent);
+    --color-pdf-saved: var(--vermilion-700);
+    --color-pdf-saved-inverted: var(--vermilion-400);
     --color-pdf-located: color-mix(in oklab, var(--color-fg-accent) var(--opacity-20), transparent);
     --color-pdf-selection: color-mix(
       in oklab,
@@ -669,14 +654,6 @@
       var(--color-fg-accent) var(--opacity-7),
       transparent
     );
-  }
-
-  /* Web 沿用轻描边，输入和选择区域始终保留可辨认的边界。 */
-  @media (prefers-contrast: no-preference) {
-    :root[data-platform="web"] {
-      --color-border-control: var(--color-border-default);
-      --color-border-control-hover: var(--color-fg-secondary);
-    }
   }
 
   /* 让所有控件的时长在减少动态效果时归零，包括与 JS 翻页共享的变量。 */

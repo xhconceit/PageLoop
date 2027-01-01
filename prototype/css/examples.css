@@ -1,43 +1,3 @@
-@layer typography {
-  .view-components {
-    -webkit-font-smoothing: auto;
-    font-size: var(--text-md);
-    line-height: var(--leading-control);
-  }
-
-  .components-nav__link {
-    line-height: var(--leading-normal);
-  }
-
-  .components-nav__link > .t-caption,
-  .example-section__row,
-  .example-table tbody th {
-    font-weight: var(--weight-medium);
-  }
-
-  .example-table thead th {
-    font-weight: var(--weight-bold);
-  }
-
-  .example-section code {
-    font-weight: inherit;
-  }
-
-  .example-section > .segments-group {
-    font-size: var(--text-sm);
-    line-height: var(--leading-normal);
-  }
-
-  .example-table--choices .segments-group__panel {
-    font-size: var(--text-xxs);
-    line-height: var(--leading-snug);
-  }
-
-  .example-table {
-    line-height: var(--leading-snug);
-  }
-}
-
 @layer components {
   .demo-panel fieldset {
     min-width: 0;
@@ -51,7 +11,9 @@
   .example-overflow {
     border: var(--border-width-1) solid var(--color-border-default);
     border-radius: var(--radius-md);
-    overflow-x: auto;
+    overflow: auto hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
   }
 
   .example-table {
@@ -135,8 +97,7 @@
   .components-scroll {
     background: var(--color-bg-canvas);
     padding-block: 0;
-    scrollbar-gutter: auto;
-    scrollbar-width: none;
+    scrollbar-gutter: stable;
   }
 
   .components-wrap {
@@ -177,7 +138,7 @@
   }
 
   .components-nav__links {
-    overscroll-behavior: auto;
+    overscroll-behavior: contain;
     gap: var(--space-3);
   }
 
@@ -256,6 +217,7 @@
   @container application (width >= 768px) {
     .components-body .components-nav__links {
       max-height: none;
+      overflow: visible;
       padding-block-end: var(--space-3);
       margin-block-start: 0;
     }
@@ -267,6 +229,10 @@
       width: calc(var(--space-16) * 4 + var(--space-4));
       max-height: calc(100cqh - var(--space-8));
       overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-border-control) transparent;
     }
   }
 
@@ -286,13 +252,17 @@
     }
 
     .components-nav {
+      anchor-name: --component-directory;
       inset-block-start: 0;
       padding-block: calc(var(--space-1) + var(--border-width-2));
     }
 
     .components-nav__links {
-      position: absolute;
-      inset: 100% 0 auto;
+      position: fixed;
+      position-anchor: --component-directory;
+      position-area: bottom;
+      inset: auto;
+      width: anchor-size(width);
       margin: 0;
       padding: var(--space-2);
       max-height: 60cqh;
@@ -306,17 +276,6 @@
       scroll-margin-top: calc(var(--space-12) + var(--space-2));
     }
   }
-}
-
-@layer typography {
-  .example-table--choices .segments-group__panel {
-    font-weight: var(--weight-semibold);
-  }
-
-  .example-table--buttons th[scope="row"] {
-    font-weight: var(--weight-regular);
-  }
-
 }
 
 @layer components {
@@ -357,8 +316,13 @@
     vertical-align: top;
   }
 
+  .example-table--props tbody:first-of-type,
   .example-table--buttons tbody:first-of-type {
     border-block-start: var(--border-width-1) solid var(--color-border-default);
+  }
+
+  .example-table--props tbody tr + tr {
+    border-block-start-color: var(--color-border-subtle);
   }
 
   .example-table--buttons tbody [rowspan="3"] {

@@ -21,7 +21,7 @@ import {
   touchMaterial,
 } from "../store.js";
 import {
-  afterDialogExit,
+  afterOverlayExit,
   createBadge,
   createBanner,
   createButton,
@@ -386,12 +386,11 @@ function sortButton(node, field, state) {
   const active = state.librarySort === field;
   const ascending = active ? state.librarySortDir === -1 : field === "name";
   const current = state.librarySortDir === 1 ? "升序" : "降序";
-  const arrow = state.librarySortDir === 1 ? "↑" : "↓";
+  const arrow = state.librarySortDir === 1 ? "arrow-up" : "arrow-down";
   node.title = `按${field === "name" ? label : "已掌握题目比例"}${ascending ? "升序" : "降序"}排列`;
   node.setAttribute("aria-pressed", String(active));
   node.setAttribute("aria-label", `${label}排序${active ? `，当前${current}` : ""}`);
-  const indicator = element("span", "", active ? arrow : "↕");
-  indicator.setAttribute("aria-hidden", "true");
+  const indicator = createIcon(active ? arrow : "arrow-up-down", { size: "xs" });
   node.replaceChildren(label, indicator);
 }
 class PlLibraryView extends HTMLElement {
@@ -549,19 +548,15 @@ class PlLibraryView extends HTMLElement {
         if (fresh) {
           this.#scroll.scrollTop = 0;
         }
-        if (this.#headImportBtn.hidden || document.activeElement !== this.#heading) {
+        if (fresh || !origin || this.#headImportBtn.hidden || document.activeElement !== this.#heading) {
           return;
         }
         // 打开练习会更新最近学习顺序，按原题库行定位，避免跳回教材行。
-        const result = !fresh && origin ? this.#catalogRows.get(origin.id)?.row : null;
+        const result = this.#catalogRows.get(origin.id)?.row;
         if (result) {
           this.#scroll.scrollTop += result.getBoundingClientRect().top - origin.top;
         }
-        const bookId = origin?.materialId ?? getState().materials[0]?.id;
-        const row = result ?? this.#catalogRows.get(bookId)?.row;
-        const target = fresh || this.#catalogSection.hidden
-          ? this.#readingLink
-          : (row ?? this.#searchInput);
+        const target = result ?? this.#catalogRows.get(origin.materialId)?.row ?? this.#searchInput;
         target?.focus({ preventScroll: true });
         target?.scrollIntoView({ block: "nearest" });
       }),
@@ -1425,7 +1420,7 @@ class PlLibraryView extends HTMLElement {
       content: [list],
     });
     this.#root.append(dialog);
-    dialog.addEventListener("close", () => afterDialogExit(dialog, () => dialog.remove()), { once: true });
+    dialog.addEventListener("close", () => afterOverlayExit(dialog, () => dialog.remove()), { once: true });
     openModalDialog(dialog, { trigger, initialFocus: closeButton });
   }
 

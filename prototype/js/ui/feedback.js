@@ -7,16 +7,23 @@ export function createBadge({ variant = "neutral", className = "" } = {}, ...chi
   return badge;
 }
 
+// 错误由 alert 立即播报。复用同一节点时不要留下上一状态的播报优先级。
+export function setFeedbackRole(node, role = "status") {
+  node.setAttribute("role", role);
+  if (role === "status" || role === "log") {
+    node.setAttribute("aria-live", "polite");
+  } else {
+    node.removeAttribute("aria-live");
+  }
+}
+
 export function createBanner(
   { variant, role = variant === "error" ? "alert" : "status", className = "" },
   ...children
 ) {
   const banner = document.createElement("div");
   banner.className = `banner banner--${variant} ${className}`.trim();
-  banner.setAttribute("role", role);
-  if (role === "status") {
-    banner.setAttribute("aria-live", "polite");
-  }
+  setFeedbackRole(banner, role);
   const message = document.createElement("div");
   message.className = "banner__message";
   message.append(...children);

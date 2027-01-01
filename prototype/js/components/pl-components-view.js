@@ -42,14 +42,16 @@ class PlComponentsView extends HTMLElement {
     }
 
     observeExamples(this.#root, signal);
-    const nav = this.#navToggle.closest("nav");
-    const dismissOutside = (event) => {
-      if (this.#navToggle.ariaExpanded === "true" && !nav.contains(event.target)) {
-        this.#setNavOpen(false);
+    const observer = new ResizeObserver(() => this.#syncNavMode());
+    observer.observe(this.#root);
+    signal.addEventListener("abort", () => observer.disconnect(), { once: true });
+    this.#navLinks.addEventListener("toggle", () => {
+      const open = this.#navLinks.matches(":popover-open");
+      this.#navToggle.ariaExpanded = String(open);
+      if (open && !this.#navLinks.contains(document.activeElement)) {
+        this.#navLinks.querySelector('[aria-current="location"]')?.focus();
       }
-    };
-    document.addEventListener("focusin", dismissOutside, { signal });
-    document.addEventListener("pointerdown", dismissOutside, { signal, capture: true });
+    }, { signal });
 
     this.#root.addEventListener(
       "scroll",
@@ -89,8 +91,11 @@ class PlComponentsView extends HTMLElement {
       return;
     }
     this.#root.hidden = !visible;
-    this.#setNavOpen(false);
+    if (this.#navLinks.matches(":popover-open")) {
+      this.#navLinks.hidePopover();
+    }
     if (visible) {
+      this.#syncNavMode();
       for (const link of this.#navLinks.querySelectorAll("a")) {
         setRouteLink(link, `/components/${link.dataset.target.replace(/-title$/, "")}`);
       }
@@ -113,9 +118,32 @@ class PlComponentsView extends HTMLElement {
     });
   }
 
-  #setNavOpen(open) {
-    this.#navLinks.dataset.open = String(open);
-    this.#navToggle.ariaExpanded = String(open);
+  #syncNavMode() {
+    if (this.#root.hidden) {
+      return;
+    }
+    // 沿用 CSS 容器断点，窄屏交给浏览器托管顶层、轻关闭和焦点归还。
+    const compact = this.#navToggle.checkVisibility();
+    if (compact === this.#navLinks.hasAttribute("popover")) {
+      return;
+    }
+    const focusedLink = this.#navLinks.contains(document.activeElement);
+    if (compact) {
+      this.#navLinks.popover = "auto";
+      if (focusedLink) {
+        this.#navToggle.focus({ preventScroll: true });
+      }
+    } else {
+      if (this.#navLinks.matches(":popover-open")) {
+        this.#navLinks.hidePopover();
+      }
+      this.#navLinks.removeAttribute("popover");
+      if (focusedLink) {
+        this.#navLinks.querySelector('[aria-current="location"]')?.focus({ preventScroll: true });
+      }
+    }
+    this.#navLinks.classList.toggle("popover-panel", compact);
+    this.#navToggle.ariaExpanded = "false";
   }
 
   #syncActiveLink() {
@@ -170,22 +198,13 @@ class PlComponentsView extends HTMLElement {
       createIcon("chevron-down"),
     );
     this.#navToggle.setAttribute("aria-expanded", "false");
-    this.#navToggle.addEventListener("click", () => {
-      this.#setNavOpen(this.#navToggle.ariaExpanded !== "true");
-    });
-    nav.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && this.#navToggle.ariaExpanded === "true") {
-        event.preventDefault();
-        this.#setNavOpen(false);
-        this.#navToggle.focus();
-      }
-    });
     nav.append(this.#navToggle);
 
     this.#navLinks = document.createElement("div");
     this.#navLinks.className = "components-nav__links";
     this.#navLinks.id = "component-examples-links";
     this.#navToggle.setAttribute("aria-controls", this.#navLinks.id);
+    this.#navToggle.setAttribute("popovertarget", this.#navLinks.id);
     for (const cat of CATEGORIES) {
       const group = document.createElement("div");
       group.append(

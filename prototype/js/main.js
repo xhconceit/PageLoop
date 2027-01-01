@@ -1,3 +1,4 @@
+import { setFeedbackRole } from "./ui/feedback.js";
 import { downloadQuizTemplate, registerDialogs } from "./components/pl-dialogs.js";
 import { registerLibraryView } from "./components/pl-library-view.js";
 import { registerReaderView } from "./components/pl-reader-view.js";
@@ -18,9 +19,9 @@ import {
 import {
   cancelBackupTask,
   clearRecoveredBanner,
+  discardsDemoChanges,
   getMaterialById,
   getState,
-  isSessionOnly,
   libraryPlatform,
   librarySwitchBlocker,
   publishBackupSnapshot,
@@ -49,7 +50,13 @@ function mountStaticIcons() {
   }
 }
 
-function showToast({ message, tone = "neutral", undoLabel = "", onUndo = null }) {
+function showToast({
+  message,
+  tone = "neutral",
+  undoLabel = "",
+  onUndo = null,
+  returnFocus = document.activeElement,
+}) {
   const region = document.querySelector("[data-toast-region]");
   if (!region) {
     return;
@@ -57,7 +64,7 @@ function showToast({ message, tone = "neutral", undoLabel = "", onUndo = null })
   const toast = document.createElement("div");
   toast.className = "toast";
   toast.dataset.tone = tone;
-  toast.setAttribute("role", tone === "error" ? "alert" : "status");
+  setFeedbackRole(toast, tone === "error" ? "alert" : "status");
 
   const text = document.createElement("span");
   text.textContent = message;
@@ -68,16 +75,27 @@ function showToast({ message, tone = "neutral", undoLabel = "", onUndo = null })
     undoBtn.addEventListener("click", () => {
       onUndo();
       toast.remove();
+      if (document.activeElement === document.body && returnFocus?.isConnected) {
+        returnFocus.focus({ preventScroll: true });
+      }
     });
     toast.append(undoBtn);
   }
 
   region.replaceChildren(toast);
-  window.setTimeout(() => {
-    if (toast.isConnected) {
+  const dismiss = () => {
+    if (toast.isConnected && !toast.contains(document.activeElement) && !toast.matches(":hover")) {
       toast.remove();
     }
-  }, 4500);
+  };
+  const timeout = undoLabel ? 10000 : 4500;
+  let timer = window.setTimeout(dismiss, timeout);
+  const extend = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(dismiss, timeout);
+  };
+  toast.addEventListener("focusout", extend);
+  toast.addEventListener("pointerleave", extend);
 }
 
 function syncThemeButton(dark = isDarkTheme()) {
@@ -277,7 +295,7 @@ function renderBackupProgress(slot, state) {
   body.className = "backup-progress__body";
   const msg = document.createElement("p");
   msg.className = "backup-progress__msg";
-  msg.setAttribute("role", backupState.phase === "failed" ? "alert" : "status");
+  setFeedbackRole(msg, backupState.phase === "failed" ? "alert" : "status");
 
   if (backupState.phase === "validating") {
     msg.textContent = "正在试读备份中的教材、题库和学习记录。现在可以继续编辑。";
@@ -299,7 +317,7 @@ function renderBackupProgress(slot, state) {
   if (["validating", "review", "publishing"].includes(backupState.phase)) {
     const hint = document.createElement("p");
     hint.className = "backup-progress__hint";
-    hint.setAttribute("role", "status");
+    setFeedbackRole(hint);
     hint.textContent = "请在备份任务结束后关闭或刷新窗口。";
     body.append(hint);
   }
@@ -446,7 +464,7 @@ function bootstrap() {
   // 普通操作结果在原有标题位置短暂显示。带操作的通知与错误仍保留各自的语义和控件。
   function showFeedback(detail) {
     clearFeedback();
-    if (appHeader.hidden || detail.tone === "error" || detail.onUndo) {
+    if (appHeader.hidden || detail.tone === "error" || detail.onUndo || detail.notice) {
       showToast({ ...detail, message: (detail.subject ?? "") + detail.message });
     } else {
       feedback = detail;
@@ -467,6 +485,7 @@ function bootstrap() {
     const hint = backupSlot.querySelector(".backup-progress__hint");
     if (!backupSlot.hidden && hint) {
       // 就地提示，避免浮层挡住取消、导出按钮。
+      setFeedbackRole(hint, "alert");
       hint.dataset.tone = "error";
       hint.textContent = message + "备份期间请勿关闭或刷新窗口。";
       return;
@@ -483,8 +502,8 @@ function bootstrap() {
     stage.dataset.platform = platform;
     demoFab.hidden = web || standaloneDesktop;
     stage.toggleAttribute("data-host-window", standaloneDesktop && !web);
-    for (const control of appHeader.querySelectorAll(".window-lights")) {
-      control.hidden = web || standaloneDesktop;
+    for (const control of appHeader.querySelectorAll(".btn--header-pill")) {
+      control.hidden = web;
     }
     for (const choice of demoPopover.querySelectorAll('[data-action="set-platform"]')) {
       choice.setAttribute("aria-pressed", String(choice.dataset.platform === platform));
@@ -495,13 +514,14 @@ function bootstrap() {
   let lastBackup;
   let lastNotice;
   const leaveDialog = document.getElementById("leave-dialog");
+  const backupButton = document.querySelector('[data-action="open-backup"]');
   const restoreButton = document.querySelector('[data-action="open-restore"]');
   const syncPreflight = (s) => {
-    restoreButton.disabled =
-      s.simulatedError ||
-      Boolean(s.storageError) ||
-      !["idle", "confirm"].includes(s.backupState.phase) ||
-      leaveDialog.open;
+    const blocked =
+      s.simulatedError || Boolean(s.pendingRecovery || s.loadError) ||
+      !["idle", "confirm"].includes(s.backupState.phase) || leaveDialog.open;
+    backupButton.disabled = blocked || Boolean(s.storageError);
+    restoreButton.disabled = blocked || Boolean(s.storageError) || saveStatus() === "saving";
   };
   leaveDialog.addEventListener("toggle", () => syncPreflight(getState()));
   const syncSaving = (s) => {
@@ -535,8 +555,6 @@ function bootstrap() {
     appHeader.hidden = standalonePage || Boolean(s.simulatedError || s.pendingRecovery);
     demoFab.disabled = Boolean(s.pendingRecovery);
     syncSaving(s);
-    const backupBusy = !["idle", "confirm"].includes(s.backupState.phase);
-    document.querySelector('[data-action="open-backup"]').disabled = s.simulatedError || backupBusy;
     if (appHeader.hidden) {
       backupSlot.hidden = storageSlot.hidden = true;
       lastBackup = lastNotice = undefined;
@@ -761,12 +779,34 @@ function bootstrap() {
       if (getState().demoPreview === mode) {
         return;
       }
-      const error = switchDemoPreview(mode);
-      if (error) {
-        showSwitchError(error);
-        return;
+      const current = getState();
+      const changeDemo = () => {
+        if (getState().generation !== current.generation || getState().demoPreview !== current.demoPreview) {
+          return;
+        }
+        const error = switchDemoPreview(mode);
+        if (error) {
+          showSwitchError(error);
+          return;
+        }
+        navigateTo("/library");
+      };
+      if (discardsDemoChanges(mode)) {
+        window.dispatchEvent(
+          new CustomEvent("pl:open-confirm", {
+            detail: {
+              title: mode ? "切换演示场景？" : "退出演示预览？",
+              message: "当前演示中的修改和草稿将丢失。你的个人资料库不受影响。",
+              confirmLabel: mode ? "放弃修改并切换" : "放弃修改并退出",
+              danger: true,
+              trigger: demoFab,
+              onConfirm: changeDemo,
+            },
+          }),
+        );
+      } else {
+        changeDemo();
       }
-      navigateTo("/library");
     } else if (["open-import", "open-backup", "open-restore"].includes(action)) {
       window.dispatchEvent(new CustomEvent(`pl:${action}`, { detail: { trigger } }));
     }
@@ -803,7 +843,7 @@ function bootstrap() {
     const material = event.detail?.material;
     if (material) {
       const announce = !standaloneDesktop && stage.dataset.platform !== "web" && !getState().storageError;
-      navigateWithFeedback(`/reader/${material.id}`, announce ? `已导入《${material.title}》` : "");
+      navigateWithFeedback(`/reader/${material.id}`, announce ? "已导入" : "");
     }
   });
 
@@ -842,7 +882,7 @@ function bootstrap() {
     if (route.expiredPractice) {
       showFeedback({ message: "练习链接已失效，请从资料库重新选择题库。", tone: "error" });
     } else if (message) {
-      showFeedback({ message, tone: "success" });
+      showFeedback({ message, tone: "success", notice: reading });
     } else {
       syncHeaderTitle();
     }

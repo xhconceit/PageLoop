@@ -1,3 +1,4 @@
+import { setFeedbackRole } from "../ui/feedback.js";
 import { AI_QUIZ_PROMPT, SAMPLE_QUIZ_TEMPLATE } from "../import-files.js";
 import { createButton, createIcon, createTabs, createTextarea, setTabsValue } from "../ui/index.js";
 
@@ -123,7 +124,7 @@ export function createQuizHelp() {
   );
   download.dataset.action = "download-tpl";
   const feedback = element("span", "sr-only");
-  feedback.setAttribute("aria-live", "polite");
+  setFeedbackRole(feedback);
   const footer = element(
     "div",
     "quiz-help__footer",
@@ -152,6 +153,7 @@ export function createQuizHelp() {
     window.clearTimeout(timer);
     const copy = ai.hidden ? copyJson : copyPrompt;
     copy.removeAttribute("aria-disabled");
+    copy.removeAttribute("aria-busy");
     copy.replaceChildren(createIcon("copy", { size: "xs" }), copy.ariaLabel);
     note.textContent = "";
     if (!manual.code.hidden) {
@@ -201,6 +203,8 @@ export function createQuizHelp() {
     const ticket = Symbol();
     pending = ticket;
     copy.setAttribute("aria-disabled", "true");
+    copy.setAttribute("aria-busy", "true");
+    setFeedbackRole(feedback);
     const copied = await writeClipboard(copy === copyJson ? SAMPLE_QUIZ_TEMPLATE : prompt.value);
     // 切换视图或关闭浮层后，旧请求不能再改变选区或焦点。
     if (pending !== ticket || !panel.matches(":popover-open")) {
@@ -208,7 +212,9 @@ export function createQuizHelp() {
     }
     pending = null;
     copy.removeAttribute("aria-disabled");
+    copy.removeAttribute("aria-busy");
     if (!copied) {
+      setFeedbackRole(feedback, "alert");
       selectForManualCopy();
       return;
     }

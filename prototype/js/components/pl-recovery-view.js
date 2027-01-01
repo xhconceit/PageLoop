@@ -1,3 +1,4 @@
+import { setFeedbackRole } from "../ui/feedback.js";
 import { InvalidBackupArchive } from "../backup-zip.js";
 import { bindDialogFocusRestore } from "../dialog.js";
 import { validateLibrary } from "../library-data.js";
@@ -13,7 +14,7 @@ import {
   verifyRecovery,
 } from "../store.js";
 import {
-  afterDialogExit,
+  afterOverlayExit,
   createBanner,
   createCheckbox,
   openModalDialog,
@@ -94,7 +95,7 @@ class PlRecoveryView extends HTMLElement {
         if (!this.#dialog.open) {
           this.#preflightId++;
           this.#dialogBody.removeAttribute("aria-busy");
-          void afterDialogExit(this.#dialog, () => {
+          void afterOverlayExit(this.#dialog, () => {
             this.#dialogBody.replaceChildren();
             this.#dialogFooter.replaceChildren();
           });
@@ -311,6 +312,7 @@ class PlRecoveryView extends HTMLElement {
       this.#receiptSlot.replaceChildren(
         Object.assign(document.createElement("p"), {
           role: "status",
+          ariaLive: "polite",
           textContent: "正在检查待验证的资料库…",
         }),
       );
@@ -378,7 +380,7 @@ class PlRecoveryView extends HTMLElement {
         textContent: "正在逐本试读教材、题库和学习记录…",
       }),
     );
-    this.#dialogBody.firstChild.setAttribute("role", "status");
+    setFeedbackRole(this.#dialogBody.firstChild);
 
     const cancelBtn = document.createElement("button");
     cancelBtn.type = "button";
@@ -388,7 +390,6 @@ class PlRecoveryView extends HTMLElement {
     this.#dialogFooter.replaceChildren(cancelBtn);
     openModalDialog(this.#dialog, { trigger, initialFocus: cancelBtn });
     this.#dialogBody.setAttribute("aria-busy", "true");
-    this.#dialogBody.firstChild.setAttribute("aria-live", "polite");
     try {
       const isCurrent = () => this.#preflightId === id && this.#dialog.open && this.isConnected;
       const target = await readTarget(isCurrent);
@@ -538,12 +539,11 @@ class PlRecoveryView extends HTMLElement {
 
   #showReceipt({ kind }, failed) {
     const banner = document.createElement("p");
-    banner.setAttribute("role", "status");
-    banner.setAttribute("aria-live", "polite");
+    setFeedbackRole(banner);
     banner.textContent = `${kind === "rollback" ? "回退" : "恢复"}切换已提交。请重新启动 PageLoop 验证全部学习记录。`;
     function showFailure() {
       banner.className = "banner banner--error";
-      banner.setAttribute("role", "alert");
+      setFeedbackRole(banner, "alert");
       banner.textContent =
         "新库未能重新打开，数据已保留。请重试验证，或在下方重新预检备份、回退到旧库。";
     }
@@ -561,7 +561,7 @@ class PlRecoveryView extends HTMLElement {
         section.inert = true;
       }
       banner.className = "";
-      banner.setAttribute("role", "status");
+      setFeedbackRole(banner);
       banner.textContent = "正在重新启动，请等待资料库完整打开…";
       try {
         await verifyRecovery();

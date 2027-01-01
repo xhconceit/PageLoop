@@ -281,11 +281,16 @@ export function createPdfInk({ onDone, onTool, onAction }) {
     syncHistory(page);
   }
 
-  function finishText(stroke) {
+  function finishText(stroke, restoreFocus) {
     commitText = null;
     if (stroke) {
       layer.append(strokePath(stroke));
       save([...page.strokes, stroke]);
+    }
+    if (restoreFocus) {
+      const text = toolbar.querySelector('button[data-tool="text"]');
+      const control = text?.checkVisibility() ? text : toolbar.querySelector(".pdf-ink-more-btn");
+      control?.focus({ preventScroll: true });
     }
   }
 

@@ -1,3 +1,5 @@
+import { setFeedbackRole } from "../ui/feedback.js";
+import { removeWithUndo } from "../annotation-actions.js";
 import { showClipPreview } from "../illustration.js";
 import { attachImeEnterGuard } from "../ime.js";
 import {
@@ -16,7 +18,6 @@ import {
   addAnnotation,
   checkRecoverySpace,
   commitWithMedia,
-  deleteNote,
   getActiveQuiz,
   getMaterialById,
   getMaterialQuizzes,
@@ -33,6 +34,7 @@ import {
 } from "../store.js";
 import { markSelection, uniqueRange } from "../text-marks.js";
 import {
+  afterOverlayExit,
   buttonClasses,
   createBanner,
   createButton,
@@ -64,6 +66,7 @@ class PlImportDialog extends HTMLElement {
   #batchInput = null;
   #bookFileInput = null;
   #quizFileInput = null;
+  #replacingQuizId = null;
   #library;
   #book;
   #quizListWrap = null;
@@ -96,14 +99,6 @@ class PlImportDialog extends HTMLElement {
       this.#initialized = true;
     }
 
-    // 退场动画仍保留表单，立即让出焦点和同名的“更换题库”入口。
-    this.#dialog.addEventListener(
-      "beforetoggle",
-      (event) => {
-        this.#dialog.inert = event.newState === "closed";
-      },
-      { signal },
-    );
     this.#dialog.addEventListener(
       "close",
       () => {
@@ -113,7 +108,8 @@ class PlImportDialog extends HTMLElement {
         this.#library.close();
         delete this.#form.dataset.dragging;
         this.#quizHelp.close();
-        this.#releaseSelection();
+        this.#pending = null;
+        void afterOverlayExit(this.#dialog, () => this.#releaseSelection());
         window.dispatchEvent(
           new CustomEvent("pl:import-dialog-toggle", { detail: { open: false } }),
         );
@@ -233,6 +229,7 @@ class PlImportDialog extends HTMLElement {
       id: "import-title-input",
       placeholder: "默认使用教材文件名",
     });
+    titleInput.classList.add("import-title-input");
     titleRow.append(titleLabel, titleInput);
 
     const errorEl = document.createElement("div");
@@ -254,7 +251,7 @@ class PlImportDialog extends HTMLElement {
 
     const statusEl = document.createElement("span");
     statusEl.className = "import-footer-status";
-    statusEl.setAttribute("role", "status");
+    setFeedbackRole(statusEl);
 
     const cancelBtn = createButton({}, "取消");
     cancelBtn.dataset.action = "close";
@@ -315,35 +312,33 @@ class PlImportDialog extends HTMLElement {
   }
 
   #selectBook(selection = null) {
-    this.#pending = null;
-    this.#errors.delete("batch");
     this.#errors.delete("book");
     this.#selectedBook = selection;
     const material = selection?.material;
     const name = selection?.name.replace(/\.[^.]+$/, "") || "";
     this.#updateTitle(material?.bookTitle || material?.title || name);
-    this.#syncLibrary();
-    this.#syncStatus();
+    this.#refreshSelection();
   }
 
-  #addQuizSelection(entry) {
-    this.#pending = null;
-    this.#errors.delete("batch");
-    const id = String(++this.#quizSeq);
-    this.#selectedQuizzes.push({ id, error: "", ...entry });
-    this.#syncLibrary();
-    this.#syncStatus();
+  #addQuizSelection(entry, replaceId) {
+    if (replaceId) {
+      const index = this.#selectedQuizzes.findIndex((item) => item.id === replaceId);
+      if (index < 0) {
+        return;
+      }
+      this.#selectedQuizzes[index] = { id: replaceId, error: "", ...entry };
+    } else {
+      this.#selectedQuizzes.push({ id: String(++this.#quizSeq), error: "", ...entry });
+    }
+    this.#refreshSelection();
   }
 
   #removeQuizSelection(id) {
-    this.#pending = null;
-    this.#errors.delete("batch");
     this.#selectedQuizzes = this.#selectedQuizzes.filter((item) => item.id !== id);
     const row = this.#quizRows.get(id);
     row?.row.remove();
     this.#quizRows.delete(id);
-    this.#syncLibrary();
-    this.#syncStatus(true);
+    this.#refreshSelection(true);
   }
 
   async #readBookFile(selection, isCurrent, onProgress) {
@@ -393,10 +388,18 @@ class PlImportDialog extends HTMLElement {
   #rejectBatch(reason) {
     const retained = this.#selectedBook || this.#selectedQuizzes.length;
     const notice = retained ? `${reason} 本次文件未添加，已保留原选择。` : reason;
-    this.#showBatchError([notice, this.#errors.get("batch")].filter(Boolean).join(" "));
+    this.#errors.set("rejected", notice);
+    this.#syncStatus();
   }
 
-  #ingestFiles(files, expected) {
+  #ingestFiles(files, expected, replaceId) {
+    if (this.#pending?.committing || !this.#dialog.open) {
+      return;
+    }
+    if (replaceId && files.length !== 1) {
+      this.#rejectBatch("每次只能更换一套题库。");
+      return;
+    }
     let bookFile = null;
     const quizFiles = [];
     for (const file of files) {
@@ -421,7 +424,7 @@ class PlImportDialog extends HTMLElement {
       this.#selectBook({ name: bookFile.name, size: bookFile.size, file: bookFile });
     }
     for (const file of quizFiles) {
-      this.#addQuizSelection({ name: file.name, size: file.size, file });
+      this.#addQuizSelection({ name: file.name, size: file.size, file }, replaceId);
     }
   }
 
@@ -454,11 +457,12 @@ class PlImportDialog extends HTMLElement {
             this.#bookFileInput.click();
             break;
           case "pick-quiz":
+            this.#replacingQuizId = target.dataset.quizKey || null;
+            this.#quizFileInput.multiple = !this.#replacingQuizId;
             this.#quizFileInput.click();
             break;
           case "clear-book":
             this.#selectBook();
-            this.#dropzone.focus({ preventScroll: true });
             break;
           case "remove-quiz":
             this.#removeQuizSelection(target.dataset.quizKey);
@@ -482,7 +486,8 @@ class PlImportDialog extends HTMLElement {
           const files = [...input.files];
           input.value = "";
           if (files.length) {
-            this.#ingestFiles(files, expected);
+            const replaceId = input === this.#quizFileInput && this.#replacingQuizId;
+            this.#ingestFiles(files, expected, replaceId);
           }
         },
         { signal },
@@ -498,9 +503,6 @@ class PlImportDialog extends HTMLElement {
     this.#dialog.addEventListener(
       "dragover",
       (event) => {
-        if (this.#pending) {
-          return;
-        }
         if (event.dataTransfer.types.includes("Files")) {
           event.preventDefault();
           if (overSurface(event.target)) {
@@ -525,7 +527,7 @@ class PlImportDialog extends HTMLElement {
       "drop",
       (event) => {
         resetDrag();
-        if (this.#pending || !event.dataTransfer.types.includes("Files")) {
+        if (!event.dataTransfer.types.includes("Files")) {
           return;
         }
         event.preventDefault();
@@ -584,7 +586,7 @@ class PlImportDialog extends HTMLElement {
     if (!questions?.length) {
       return "";
     }
-    const summary = `已校验 ${questions.length} 道题`;
+    const summary = describeQuiz(questions);
     if (!book) {
       return summary;
     }
@@ -597,13 +599,23 @@ class PlImportDialog extends HTMLElement {
     const linked = matched.reduce((count, group) => count + group.questions.length, 0);
     if (linked !== questions.length) {
       const prefix = linked ? `${linked} 题已关联教材，` : "";
-      return `${prefix + (questions.length - linked)} 题按题库章节独立练习。`;
+      return `${summary}，${prefix}${questions.length - linked} 题按题库章节独立练习。`;
     }
     return `${summary}，覆盖 ${matched.length}${book.format === "PDF" ? " 页" : " 个小节"}`;
   }
 
-  async #startImport() {
-    const task = { saving: false, bookProgress: null, bookStatus: "" };
+  async #refreshSelection(focus = false) {
+    // 换选时才清除拒收提示，之前文件的进度更新不能覆盖新提示。
+    this.#errors.delete("rejected");
+    this.#errors.delete("batch");
+    // 合并同一批的选择变更。替换、取消或关闭会使旧任务失效。
+    const task = { committing: false, bookProgress: null, bookStatus: "" };
+    this.#pending = task;
+    await Promise.resolve();
+    if (this.#pending !== task || !this.#dialog.open) {
+      return;
+    }
+    this.#syncLibrary();
     const isCurrent = () => this.#pending === task && this.#dialog.open;
     const updateBookProgress = ({ stage, done, total }) => {
       if (!isCurrent()) {
@@ -630,9 +642,7 @@ class PlImportDialog extends HTMLElement {
         this.#syncStatus();
       }
     };
-    this.#pending = task;
-    this.#errors.clear();
-    this.#syncStatus();
+    this.#syncStatus(focus);
     await Promise.all([
       this.#readBookFile(this.#selectedBook, isCurrent, updateBookProgress),
       ...this.#selectedQuizzes.map((item) => this.#readQuizSelection(item, isCurrent)),
@@ -640,13 +650,20 @@ class PlImportDialog extends HTMLElement {
     if (!isCurrent()) {
       return;
     }
-    const hasQuizErrors = this.#selectedQuizzes.some((item) => item.error);
-    if (this.#errors.size || hasQuizErrors) {
-      this.#pending = null;
-      this.#syncStatus(true);
+    this.#pending = null;
+    const hasErrors = this.#errors.has("book") || this.#selectedQuizzes.some((item) => item.error);
+    this.#syncStatus(hasErrors && document.activeElement !== this.#titleInput);
+  }
+
+  async #startImport() {
+    if (this.#pending || !this.#selectedBook?.data || this.#selectedQuizzes.some((item) => !item.data)) {
       return;
     }
-
+    const task = { committing: true, saving: false };
+    this.#pending = task;
+    const isCurrent = () => this.#pending === task && this.#dialog.open;
+    this.#errors.clear();
+    this.#syncStatus();
     const choice = await chooseQuizAdditions(this.#selectedQuizzes.map((item) => item.data), {
       trigger: this.#submitBtn,
       signal: this.#abort.signal,
@@ -692,23 +709,28 @@ class PlImportDialog extends HTMLElement {
 
   #syncStatus(focus = false) {
     const busy = Boolean(this.#pending);
+    const committing = Boolean(this.#pending?.committing);
     const hasBook = Boolean(this.#selectedBook);
     const hasQuiz = this.#selectedQuizzes.length > 0;
     const book = this.#selectedBook?.data;
     const bookError = this.#errors.get("book");
     const invalidQuiz = this.#selectedQuizzes.find((item) => item.error);
     const batchError = this.#errors.get("batch");
+    const rejected = this.#errors.get("rejected");
     this.#form.setAttribute("aria-busy", String(busy));
-    this.#submitBtn.disabled = busy || !hasBook || Boolean(batchError || invalidQuiz);
+    this.#submitBtn.disabled =
+      busy || !book || Boolean(batchError) || this.#selectedQuizzes.some((item) => !item.data);
     this.#submitBtn.setAttribute("aria-busy", String(busy));
     const retry = bookError && !this.#submitBtn.disabled;
     this.#submitSpinner.hidden = !busy;
-    this.#submitLabel.textContent = busy ? "导入中…" : retry ? "重试导入" : "开始学习";
-    this.#titleInput.disabled = busy;
-    this.#quizPicker.add.disabled = busy;
-    this.#quizListAdd.disabled = busy;
-    this.#library.trigger.disabled = busy;
-    if (busy) {
+    this.#submitLabel.textContent = committing
+      ? "导入中…"
+      : busy ? "正在核对…" : retry ? "重试导入" : "开始学习";
+    this.#titleInput.disabled = committing;
+    this.#quizPicker.add.disabled = committing;
+    this.#quizListAdd.disabled = committing;
+    this.#library.trigger.disabled = committing;
+    if (committing) {
       this.#library.close();
       this.#quizHelp.close();
     }
@@ -719,7 +741,7 @@ class PlImportDialog extends HTMLElement {
       loading:
         busy &&
         ((this.#selectedBook?.file && !book && !bookError) || Boolean(this.#pending?.saving)),
-      busy,
+      busy: committing,
       progress: this.#pending?.bookProgress ?? null,
       statusText: this.#pending?.bookStatus ?? "",
       summary: !this.#pending?.saving && book ? `已识别 ${book.sections.length}${unit}` : "",
@@ -739,6 +761,7 @@ class PlImportDialog extends HTMLElement {
       let rowCtrl = this.#quizRows.get(item.id);
       if (!rowCtrl) {
         rowCtrl = createFileRow("quiz", { suffix: item.id, hideReplace: true });
+        rowCtrl.replace.dataset.quizKey = item.id;
         rowCtrl.clear.dataset.action = "remove-quiz";
         rowCtrl.clear.dataset.quizKey = item.id;
         this.#quizRows.set(item.id, rowCtrl);
@@ -747,21 +770,21 @@ class PlImportDialog extends HTMLElement {
       const questions = item.data?.questions;
       rowCtrl.sync(item, {
         loading: busy && item.file && !questions && !item.error,
-        busy,
+        busy: committing,
         summary: this.#quizSummary(questions, book),
         error: item.error,
-        description: questions ? describeQuiz(questions) : "",
       });
     }
 
     const invalidRow = invalidQuiz && this.#quizRows.get(invalidQuiz.id);
     const hint = bookError ? this.#book.hint : invalidRow?.hint;
-    if (hint || batchError) {
-      this.#submitBtn.setAttribute("aria-describedby", (hint ?? this.#errorEl).id);
+    const errorIds = [hint?.id, (batchError || rejected) && this.#errorEl.id].filter(Boolean);
+    if (errorIds.length) {
+      this.#submitBtn.setAttribute("aria-describedby", errorIds.join(" "));
     } else {
       this.#submitBtn.removeAttribute("aria-describedby");
     }
-    this.#showBatchError(batchError || "");
+    this.#showBatchError([rejected, batchError].filter(Boolean).join(" "));
     this.#statusEl.textContent = this.#footerMessage(hasBook, hasQuiz, invalidQuiz);
     this.#restoreFileFocus(active, focus, invalidRow);
   }
@@ -783,10 +806,10 @@ class PlImportDialog extends HTMLElement {
       return "";
     }
     if (this.#pending) {
-      return "正在读取资料，可随时取消";
+      return this.#pending.committing ? "" : "正在读取资料，可随时取消";
     }
     if (quizError) {
-      return hasBook ? "请先移除异常题库" : "";
+      return "请更换或移除异常题库";
     }
     if (hasBook && !hasQuiz) {
       return "可先阅读，稍后添加题库";
@@ -801,11 +824,15 @@ class PlImportDialog extends HTMLElement {
       } else if (invalidRow) {
         // 等整批校验完成再定位首个错误，避免并行读取的各行依次抢占滚动位置。
         invalidRow.row.scrollIntoView({ block: "nearest" });
-        invalidRow.clear.focus({ preventScroll: true });
+        invalidRow.replace.focus({ preventScroll: true });
       } else {
         const add = this.#selectedQuizzes.length ? this.#quizListAdd : this.#quizPicker.add;
         add.focus({ preventScroll: true });
       }
+    } else if (active === this.#book.clear && this.#dropzone.hidden === false) {
+      this.#dropzone.focus({ preventScroll: true });
+    } else if (active.closest(".import-file__actions") && active.hidden) {
+      active.closest(".import-file__actions").querySelector("button:not([hidden])")?.focus();
     } else if (active === this.#dropzone && this.#dropzone.hidden) {
       this.#book.replace.focus({ preventScroll: true });
     } else if (active === this.#quizPicker.add && this.#quizPicker.empty.hidden) {
@@ -815,11 +842,10 @@ class PlImportDialog extends HTMLElement {
 
   #resetForm() {
     this.#form.reset();
+    this.#releaseSelection();
+    this.#replacingQuizId = null;
+    this.#quizFileInput.multiple = true;
     this.#errors.clear();
-    this.#selectedBook = null;
-    this.#selectedQuizzes = [];
-    this.#quizRows.clear();
-    this.#quizListEl.replaceChildren();
     this.#updateTitle("");
     this.#syncLibrary();
     this.#syncStatus();
@@ -941,19 +967,7 @@ class PlNoteDialog extends HTMLElement {
         if (!this.#context?.materialId || !this.#context?.id) {
           return;
         }
-        const isClip = Boolean(this.#context.area);
-        const deleted = deleteNote(this.#context.materialId, this.#context.id);
-        if (deleted) {
-          window.dispatchEvent(
-            new CustomEvent("pl:toast", {
-              detail: {
-                subject: isClip ? "框选标注" : "笔记",
-                message: "已删除",
-                tone: "neutral",
-              },
-            }),
-          );
-        }
+        removeWithUndo(this.#context.materialId, this.#context.id, "note");
         this.#dialog.close();
       },
       { signal },
@@ -970,40 +984,17 @@ class PlNoteDialog extends HTMLElement {
         if (this.#context?.materialId) {
           setNoteDraft({ ...this.#context, content: this.#textarea.value });
         }
-        if (
-          this.#textarea.getAttribute("aria-invalid") === "true" &&
-          this.#textarea.validity.valid
-        ) {
-          this.#textarea.removeAttribute("aria-invalid");
-          this.#errorEl.textContent = "";
-        }
         this.#syncSaveState();
       },
       { signal },
     );
 
-    // 晚报早消：失焦时校验
-    this.#textarea.addEventListener(
-      "blur",
-      () => {
-        if (!this.#context?.area && this.#dirty && !this.#textarea.value.trim()) {
-          this.#textarea.setAttribute("aria-invalid", "true");
-          this.#textarea.setAttribute("aria-describedby", this.#errorEl.id);
-          this.#errorEl.textContent = "请输入笔记内容后再保存。";
-        }
-      },
-      { signal },
-    );
-
+    this.#textarea.addEventListener("blur", () => this.#syncSaveState(this.#dirty), { signal });
     this.#form.addEventListener(
       "submit",
       (event) => {
         event.preventDefault();
-        const isClip = Boolean(this.#context?.area);
-        if (!isClip && (!this.#form.checkValidity() || !this.#textarea.value.trim())) {
-          this.#textarea.setAttribute("aria-invalid", "true");
-          this.#textarea.setAttribute("aria-describedby", this.#errorEl.id);
-          this.#errorEl.textContent = "请输入笔记内容后再保存。";
+        if (!this.#syncSaveState(true)) {
           this.#textarea.focus();
           return;
         }
@@ -1127,7 +1118,8 @@ class PlNoteDialog extends HTMLElement {
       new CustomEvent("pl:toast", {
         detail: {
           subject,
-          message: result,
+          message: temporary ? `${result}，仅本次会话保留，刷新后清空` : result,
+          notice: temporary,
           tone: "success",
         },
       }),
@@ -1140,16 +1132,28 @@ class PlNoteDialog extends HTMLElement {
     this.#toggleQuoteIcon.dataset.expanded = String(this.#quoteExpanded);
   }
 
-  #syncSaveState() {
+  #syncSaveState(showError = this.#textarea.ariaInvalid === "true") {
     const isClip = Boolean(this.#context?.area);
     const hasVal = this.#textarea.value.trim().length > 0;
+    const valid = this.#textarea.validity.valid && (isClip || hasVal);
+    if (showError && !valid) {
+      this.#textarea.setAttribute("aria-invalid", "true");
+      this.#textarea.setAttribute("aria-describedby", this.#errorEl.id);
+      this.#errorEl.textContent = "请输入笔记内容后再保存。";
+    } else {
+      this.#textarea.removeAttribute("aria-invalid");
+      this.#textarea.removeAttribute("aria-describedby");
+      this.#errorEl.textContent = "";
+    }
     this.#saveBtn.textContent = isClip ? (hasVal ? "保存笔记" : "保存标注") : "保存笔记";
-    this.#saveBtn.disabled = !(hasVal || isClip);
+    this.#saveBtn.disabled = !valid;
+    setFeedbackRole(this.#draftHint, getState().storageError ? "alert" : "status");
     this.#draftHint.textContent = getState().storageError
       ? "未能写入本机，请重试保存"
       : this.#dirty
         ? "草稿仅本次保留，取消会丢弃"
         : "";
+    return valid;
   }
 
   #buildDom() {
@@ -1173,11 +1177,11 @@ class PlNoteDialog extends HTMLElement {
     const form = document.createElement("form");
     form.id = "note-editor-form";
     form.setAttribute("novalidate", "");
-    form.className = "dialog__body";
+    form.className = "dialog__body note-editor-form";
 
     const quoteBox = document.createElement("blockquote");
     quoteBox.id = "note-dialog-quote";
-    quoteBox.className = "study-card__quote";
+    quoteBox.className = "study-card__quote note-dialog-quote";
     quoteBox.hidden = true;
 
     const clipSummary = document.createElement("div");
@@ -1201,8 +1205,8 @@ class PlNoteDialog extends HTMLElement {
     const errorEl = document.createElement("p");
     errorEl.id = "note-content-error";
     errorEl.className = "field__error";
-    errorEl.setAttribute("role", "status");
-    errorEl.setAttribute("aria-live", "polite");
+    errorEl.setAttribute("role", "alert");
+    textarea.classList.add("note-content-input");
     field.append(label, textarea, errorEl);
 
     quoteBox.setAttribute("aria-label", "原文摘录");
@@ -1243,6 +1247,7 @@ class PlNoteDialog extends HTMLElement {
     this.#dialog = dialog;
     this.#form = form;
     this.#heading = heading;
+    detail.classList.add("note-section-title");
     this.#section = detail;
     this.#toggleQuoteBtn = toggleQuoteBtn;
     this.#toggleQuoteLabel = toggleQuoteLabel;
@@ -1335,7 +1340,7 @@ class PlConfirmDialog extends HTMLElement {
     body.className = "dialog__body";
     const p = document.createElement("div");
     p.id = "confirm-dialog-desc";
-    p.className = "t-body";
+    p.className = "t-body confirm-dialog-desc";
     body.append(p);
 
     const cancelBtn = createButton({}, "取消");
@@ -1563,9 +1568,11 @@ class PlAiPromptDialog extends HTMLElement {
         this.#textarea.value = (detail.content || AI_ANSWER_BASE_PROMPT).trim();
         this.#textarea.setSelectionRange(0, 0);
         this.#textarea.scrollTop = 0;
+        setFeedbackRole(this.#feedback);
         this.#feedback.textContent = "";
         const copy = this.#dialog.querySelector('[data-action="copy"]');
         copy.removeAttribute("aria-disabled");
+        copy.removeAttribute("aria-busy");
         copy.textContent = "复制提示词";
         this.#copyRequest++;
         openModalDialog(this.#dialog, {
@@ -1598,6 +1605,9 @@ class PlAiPromptDialog extends HTMLElement {
     }
     const request = this.#copyRequest;
     target.setAttribute("aria-disabled", "true");
+    target.setAttribute("aria-busy", "true");
+    setFeedbackRole(this.#feedback);
+    this.#feedback.textContent = "";
     target.textContent = "正在复制…";
     try {
       await navigator.clipboard.writeText(this.#textarea.value);
@@ -1608,11 +1618,13 @@ class PlAiPromptDialog extends HTMLElement {
       if (request === this.#copyRequest && this.#dialog.open) {
         this.#textarea.focus();
         this.#textarea.select();
+        setFeedbackRole(this.#feedback, "alert");
         this.#feedback.textContent = "无法自动复制，请手动复制上方文字。";
       }
     } finally {
       if (request === this.#copyRequest) {
         target.removeAttribute("aria-disabled");
+        target.removeAttribute("aria-busy");
         target.textContent = "复制提示词";
       }
     }
@@ -1637,7 +1649,7 @@ class PlAiPromptDialog extends HTMLElement {
     const copyBtn = createButton({ variant: "primary" }, "复制提示词");
     copyBtn.dataset.action = "copy";
     this.#feedback = document.createElement("span");
-    this.#feedback.setAttribute("role", "status");
+    setFeedbackRole(this.#feedback);
     const { dialog, heading, detail } = createDialog({
       title: "AI 提示词",
       titleId: "ai-prompt-title",
@@ -1713,6 +1725,8 @@ class PlBackupDialog extends HTMLElement {
       "pl:open-backup",
       (event) => {
         const picker = typeof window.showDirectoryPicker === "function";
+        this.#summaryEl.removeAttribute("role");
+        this.#dialog.querySelector('[data-action="download-backup"]').hidden = true;
         this.#dialog.querySelector('[data-action="start-backup"]').textContent = picker
           ? "选择文件夹"
           : "生成备份快照";
@@ -1734,6 +1748,9 @@ class PlBackupDialog extends HTMLElement {
           requestCloseDialog(this.#dialog);
         } else if (action === "start-backup") {
           void this.#chooseFolder();
+        } else if (action === "download-backup") {
+          this.#dialog.close();
+          void startBackupPrepare();
         }
       },
       { signal },
@@ -1747,6 +1764,7 @@ class PlBackupDialog extends HTMLElement {
       return;
     }
     choose.disabled = true;
+    choose.setAttribute("aria-busy", "true");
     const controller = new AbortController();
     dialog.addEventListener("close", () => controller.abort(), { signal: controller.signal });
     try {
@@ -1757,12 +1775,18 @@ class PlBackupDialog extends HTMLElement {
       dialog.close();
       void startBackupPrepare(directory);
     } catch (error) {
-      if (error.name !== "AbortError" && dialog.open) {
-        this.#summaryEl.textContent = "无法访问文件夹，请检查浏览器权限后重新选择。";
+      if (error.name !== "AbortError" && dialog.open && !controller.signal.aborted) {
+        this.#summaryEl.setAttribute("role", "alert");
+        this.#summaryEl.textContent = "无法访问文件夹。请重新选择，或生成快照后用浏览器下载。";
+        dialog.querySelector('[data-action="download-backup"]').hidden = false;
       }
     } finally {
       controller.abort();
       choose.disabled = false;
+      choose.removeAttribute("aria-busy");
+      if (dialog.open && document.activeElement === document.body) {
+        choose.focus();
+      }
     }
   }
 
@@ -1778,6 +1802,9 @@ class PlBackupDialog extends HTMLElement {
     body.append(summary);
     const cancelBtn = createButton({}, "取消");
     cancelBtn.dataset.action = "close";
+    const downloadBtn = createButton({}, "改用浏览器下载");
+    downloadBtn.dataset.action = "download-backup";
+    downloadBtn.hidden = true;
     const exportBtn = createButton({ variant: "primary" }, "生成备份快照");
     exportBtn.dataset.action = "start-backup";
     exportBtn.title = "备份仅可在当前版本恢复";
@@ -1790,7 +1817,7 @@ class PlBackupDialog extends HTMLElement {
       size: "sm",
       closedBy: "closerequest",
       content: [body],
-      actions: [cancelBtn, exportBtn],
+      actions: [cancelBtn, downloadBtn, exportBtn],
     });
     this.replaceChildren(dialog);
     this.#dialog = dialog;
@@ -1961,8 +1988,7 @@ class PlRestoreDialog extends HTMLElement {
     this.#maintBtn.hidden = true;
     this.#statusBox.setAttribute("aria-busy", "true");
     const progress = document.createElement("p");
-    progress.setAttribute("role", "status");
-    progress.setAttribute("aria-live", "polite");
+    setFeedbackRole(progress);
     progress.textContent = "正在逐本试读教材、题库和学习记录…";
     this.#statusBox.replaceChildren(progress);
     try {
@@ -1988,7 +2014,8 @@ class PlRestoreDialog extends HTMLElement {
         `预检未通过。${err.message}当前资料库未更改。`,
       );
       this.#statusBox.replaceChildren(banner);
-      this.#primaryBtn.hidden = true;
+      this.#primaryBtn.textContent = "重新选择备份文件";
+      this.#primaryBtn.hidden = false;
     } finally {
       if (id === this.#preflightId) {
         this.#descEl.textContent = "";
@@ -2007,6 +2034,7 @@ class PlRestoreDialog extends HTMLElement {
     const fileInput = document.createElement("input");
     fileInput.type = "file";
     fileInput.accept = ".json,.zip,application/json,application/zip";
+    fileInput.setAttribute("aria-label", "选择预检备份文件");
     fileInput.hidden = true;
     body.append(statusBox, fileInput);
 

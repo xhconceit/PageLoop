@@ -574,7 +574,7 @@ function validateLoadedState(raw) {
     pdfMode: validPdfMode,
     pdfZoom: validPdfZoom,
     pdfEffect: validPdfEffect,
-    pdfNight: Boolean(raw.pdfNight),
+    pdfNight: raw.pdfNight === true,
     libraryFilter: validFilter,
     librarySort: validSort,
     librarySortDir: validSortDir,
@@ -876,7 +876,7 @@ export function switchLibraryPlatform(platform) {
     return error;
   }
   // 两端的原资料库和演示数据成对暂存，只有桌面端可以读写本地资料库。
-  const previous = { state, originalState };
+  const previous = { state, originalState, platform: libraryPlatform };
   libraryPlatform = platform;
   state = parkedSession?.state ?? loadInitialState();
   originalState = parkedSession?.originalState ?? null;
@@ -885,15 +885,36 @@ export function switchLibraryPlatform(platform) {
   return "";
 }
 
-function containsDrafts(library) {
-  if (Object.keys(library.noteDrafts).length > 0) {
+// 桌面端确认落盘的普通作答草稿可恢复，笔记草稿和会话内编辑则会随窗口关闭丢失。
+function hasVolatileEdits(library, platform = libraryPlatform) {
+  if (!library) {
+    return false;
+  }
+  if (Object.keys(library.noteDrafts).length || library.sessionEdits) {
     return true;
   }
-  return library.materials.some((m) => Object.values(m.answers || {}).some((r) => r?.retrying));
+  // 演示题库自带的草稿可随时重新载入，无需在未编辑的场景中提示丢失。
+  if (library.demoPreview && library.revision === 0) {
+    return false;
+  }
+  const temporary = platform === "web" || params.get("preview") === "1" || library.demoPreview;
+  return library.materials.some((material) =>
+    getMaterialQuizzes(material).some((quiz) =>
+      Object.values(quiz.answers ?? {}).some(
+        (record) => record.retrying || (temporary && hasAnswerDraft(record)),
+      ),
+    ),
+  );
 }
 
-export function hasUnsavedDrafts() {
-  return containsDrafts(state);
+export function discardsDemoChanges(mode) {
+  if (!state.demoPreview || mode === state.demoPreview || mode === "error") {
+    return false;
+  }
+  if (state.demoPreview === "error" && mode === state.resumeDemo) {
+    return false;
+  }
+  return state.revision > 0 || hasVolatileEdits(state);
 }
 
 export function backupBlocksLeave() {
@@ -910,9 +931,10 @@ window.addEventListener("beforeunload", (event) => {
     persistNow();
   }
   if (
-    [state, originalState, parkedSession?.state, parkedSession?.originalState].some(
-      (library) => library && containsDrafts(library),
-    ) ||
+    hasVolatileEdits(state) ||
+    hasVolatileEdits(originalState) ||
+    hasVolatileEdits(parkedSession?.state, parkedSession?.platform) ||
+    hasVolatileEdits(parkedSession?.originalState, parkedSession?.platform) ||
     (state.storageError && !state.loadError) ||
     backupBlocksLeave()
   ) {
@@ -954,6 +976,8 @@ function updateState(updater, options = { persist: true, reason: "state" }) {
     }
     if (!isSessionOnly()) {
       schedulePersist();
+    } else if (["notes", "annotation", "answer"].includes(options.reason)) {
+      state = { ...state, sessionEdits: true };
     }
   }
   notify({ reason: options.reason || "state" });
@@ -1310,50 +1334,55 @@ export function saveNote(materialId, noteData) {
   return noteId;
 }
 
-export function deleteNote(materialId, noteId) {
+// 撤销只恢复这次删除的集合和对应草稿，保留期间的翻页、作答及其余修改。
+export function removeReadingEntry(materialId, id, kind) {
   const material = getMaterialById(materialId);
-  const target = material?.notes.find((n) => n.id === noteId);
-  if (!target) {
+  const collection = kind === "mark" ? "highlights" : "notes";
+  const target = material?.[collection].find((item) => item.id === id);
+  if (!target || state.loadError || state.pendingRecovery) {
     return null;
   }
-  const draftKey = makeNoteDraftKey({ materialId, ...target });
-  updateState(
-    (prev) => {
-      const nextDrafts = { ...prev.noteDrafts };
-      delete nextDrafts[draftKey];
-      return {
-        ...prev,
-        revision: prev.revision + 1,
-        noteDrafts: nextDrafts,
-        materials: prev.materials.map((m) =>
-          m.id === materialId
-            ? { ...m, notes: m.notes.filter((n) => n.id !== noteId), updatedAt: Date.now() }
-            : m,
-        ),
-      };
-    },
-    { persist: true, reason: "notes" },
-  );
-  return target;
-}
-
-export function removeHighlight(materialId, highlightId) {
-  const material = getMaterialById(materialId);
-  if (!material?.highlights.some((h) => h.id === highlightId)) {
-    return false;
+  const { generation } = state;
+  const key = kind === "note" ? makeNoteDraftKey({ materialId, id }) : null;
+  const draft = key && state.noteDrafts[key];
+  const remaining = material[collection].filter((item) => item !== target);
+  function commit(items, restore) {
+    updateState(
+      (prev) => {
+        const noteDrafts = { ...prev.noteDrafts };
+        if (draft) {
+          if (restore) {
+            noteDrafts[key] = draft;
+          } else {
+            delete noteDrafts[key];
+          }
+        }
+        return {
+          ...prev,
+          noteDrafts,
+          materials: prev.materials.map((m) =>
+            m.id === materialId ? { ...m, [collection]: items, updatedAt: Date.now() } : m,
+          ),
+        };
+      },
+      { persist: true, reason: restore ? "annotation-undo" : kind === "note" ? "notes" : "annotation" },
+    );
   }
-  updateState(
-    (prev) => ({
-      ...prev,
-      materials: prev.materials.map((m) =>
-        m.id === materialId
-          ? { ...m, highlights: m.highlights.filter((h) => h.id !== highlightId) }
-          : m,
-      ),
-    }),
-    { persist: true, reason: "annotation" },
-  );
-  return true;
+  commit(remaining, false);
+  return {
+    target,
+    undo() {
+      // 换库、同类记录被改写或操作已撤销时，不能用旧快照覆盖新内容。
+      if (
+        generation !== state.generation || state.loadError || state.pendingRecovery ||
+        getMaterialById(materialId)?.[collection] !== remaining || (key && state.noteDrafts[key])
+      ) {
+        return false;
+      }
+      commit(material[collection], true);
+      return true;
+    },
+  };
 }
 
 export function updateDraft(materialId, questionNumber, draft) {
@@ -2273,7 +2302,7 @@ export function planQuizAdditions(material, items) {
   return { unique, duplicates };
 }
 
-export function addQuizzes(materialId, items) {
+export function addQuizzes(materialId, items, { activate = true } = {}) {
   const current = getMaterialById(materialId);
   if (!current) {
     return { added: [], count: 0, error: "原教材已移除，请重新选择。" };
@@ -2315,7 +2344,7 @@ export function addQuizzes(materialId, items) {
     ...current,
     quizzes: nextQuizzes,
     nextQuizId: ordinal,
-    activeQuizId: added[0].id,
+    activeQuizId: activate || !current.activeQuizId ? added[0].id : current.activeQuizId,
     updatedAt: Date.now(),
   });
   delete next.sourceIssue;

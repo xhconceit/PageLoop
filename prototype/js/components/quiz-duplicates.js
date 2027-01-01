@@ -1,7 +1,7 @@
 import { quizLabels } from "../library-data.js";
 import { getMaterialQuizzes, getQuizSummary, planQuizAdditions } from "../store.js";
 import {
-  afterDialogExit,
+  afterOverlayExit,
   createButton,
   createDialog,
   openModalDialog,
@@ -76,7 +76,7 @@ export async function chooseQuizAdditions(items, { material, trigger, signal }) 
   openModalDialog(dialog, { trigger, initialFocus: cancel });
   const choice = await result;
   signal.removeEventListener("abort", close);
-  void afterDialogExit(dialog, () => dialog.remove());
+  void afterOverlayExit(dialog, () => dialog.remove());
   if (signal.aborted || !choice) {
     return null;
   }

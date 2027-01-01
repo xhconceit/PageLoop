@@ -61,6 +61,7 @@ function group(name, className) {
 function panel(trigger, id, label) {
   const menu = group(label, "popover-panel pdf-ink-menu");
   menu.id = id;
+  menu.classList.add(`${id}-panel`);
   menu.popover = "auto";
   trigger.setAttribute("popovertarget", id);
   const heading = document.createElement("h3");

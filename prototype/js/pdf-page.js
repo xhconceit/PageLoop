@@ -1,5 +1,9 @@
+import { setFeedbackRole } from "./ui/feedback.js";
 import { mediaBlob } from "./media.js";
 import { routingSheet, routingSheetSync } from "./reading-routing.js";
+
+// 原版画布与可选中文字使用相同字形，保持测量和选区一致。
+const pdfFont = getComputedStyle(document.documentElement).getPropertyValue("--font-pdf").trim();
 
 // 原件、选区、页边注记和图片摘录共用一份页面坐标。页面缩放只改变像素密度。
 function pageText(section) {
@@ -18,7 +22,7 @@ function handout(texts) {
     const size = index ? 17 : 24;
     const lines = [];
     let line = "";
-    measure.font = `${size}px sans-serif`;
+    measure.font = `${size}px ${pdfFont}`;
     for (const char of text) {
       if (line && measure.measureText(line + char).width > width - 88) {
         lines.push(line);
@@ -38,7 +42,7 @@ function rowsFor(texts, boxes) {
   const context = document.createElement("canvas").getContext("2d");
   return boxes.flatMap((box, i) => {
     const { x, y, width, size, lines, leading = 1 } = box;
-    context.font = `${size}px sans-serif`;
+    context.font = `${size}px ${pdfFont}`;
     return (lines ?? [texts[i]]).map((text, n) => {
       const metrics = context.measureText(text);
       const ascent = metrics.fontBoundingBoxAscent;
@@ -79,7 +83,7 @@ function paintRow(context, row) {
   context.save();
   context.translate(row.x, row.y + row.baseline);
   context.scale(row.stretch, 1);
-  context.font = `${row.size}px sans-serif`;
+  context.font = `${row.size}px ${pdfFont}`;
   if (row.inks) {
     let pen = 0;
     for (const [i, [start, color]] of row.inks.entries()) {
@@ -135,7 +139,7 @@ function selectedText(sheet, area, positions) {
     if (row.y + row.size * 0.75 <= top || row.y + row.size * 0.25 >= bottom) {
       continue;
     }
-    measure.font = `${row.size}px sans-serif`;
+    measure.font = `${row.size}px ${pdfFont}`;
     let cursor = 0;
     let text = "";
     for (const [i, char] of [...row.text].entries()) {
@@ -388,7 +392,9 @@ class PdfPage extends HTMLElement {
   connectedCallback() {
     this.#pending = new AbortController();
     const { signal } = this.#pending;
-    const status = this.querySelector("[role=status]");
+    const status = this.querySelector(".pdf-page-status");
+    setFeedbackRole(status);
+    status.textContent = "正在读取原页…";
     const surface = this.querySelector(".reading-page-image");
     const host = this.closest("article");
     // 解码前即占好原页位置，避免慢速读图时继承上一页尺寸。
@@ -417,6 +423,7 @@ class PdfPage extends HTMLElement {
         if (!signal.aborted) {
           window.clearTimeout(this.#statusTimer);
           this.#statusTimer = null;
+          setFeedbackRole(status, "alert");
           status.textContent = "无法读取这一页，请检查教材原件后重新导入。";
           status.hidden = false;
         }
@@ -449,8 +456,7 @@ export function createPdfPage(section, paragraphs, margin, number) {
   const clip = document.createElement("div");
   clip.className = "pdf-page-clip";
   const status = document.createElement("span");
-  status.setAttribute("role", "status");
-  status.textContent = "正在读取原页…";
+  status.className = "pdf-page-status";
   clip.append(surface, status);
   page.append(clip);
   page.margin = margin;

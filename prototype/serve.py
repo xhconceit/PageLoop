@@ -5,6 +5,11 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 
+class PreviewServer(ThreadingHTTPServer):
+    # Chrome 冷启动会并行请求样式表与模块。避免短连接突发时挤满系统的等待队列。
+    request_queue_size = 128
+
+
 class PreviewHandler(SimpleHTTPRequestHandler):
     def send_head(self):
         # 旧静态服务的资源可能仍在缓存有效期内。换一个入口路径，
@@ -27,7 +32,7 @@ class PreviewHandler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     handler = partial(PreviewHandler, directory=Path(__file__).resolve().parent)
-    with ThreadingHTTPServer(("127.0.0.1", 8000), handler) as server:
+    with PreviewServer(("127.0.0.1", 8000), handler) as server:
         print("PageLoop 原型 http://127.0.0.1:8000/preview/", flush=True)
         try:
             server.serve_forever()

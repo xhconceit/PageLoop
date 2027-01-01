@@ -1,3 +1,5 @@
+import { attachImeEnterGuard } from "./ime.js";
+
 // 输入框按屏幕尺寸排版，保存的基线和宽度使用原稿坐标，截图与缩放共用。
 function textStroke(value, position, bounds, brush, size, family) {
   const measure = document.createElement("canvas").getContext("2d");
@@ -40,11 +42,14 @@ export function editInkText(layer, point, bounds, brush, onFinish) {
   input.style.setProperty("--_width", `${(100 * (bounds.right - left)) / view.width}%`);
   input.style.setProperty("--_size", `${(size * layer.clientWidth) / view.width}px`);
 
-  function finish(cancel = false) {
+  function finish(cancel = false, restoreFocus = false) {
     input.removeEventListener("blur", commit);
     const value = input.value.trim();
     input.remove();
-    onFinish(!cancel && value ? textStroke(value, point, bounds, brush, size, family) : null);
+    onFinish(
+      !cancel && value ? textStroke(value, point, bounds, brush, size, family) : null,
+      restoreFocus,
+    );
   }
 
   function commit() {
@@ -52,13 +57,17 @@ export function editInkText(layer, point, bounds, brush, onFinish) {
   }
 
   input.addEventListener("blur", commit);
+  const composing = attachImeEnterGuard(input, (event) => {
+    event.stopPropagation();
+    finish(false, true);
+  });
   input.addEventListener("keydown", (event) => {
-    if (event.isComposing || !["Escape", "Enter"].includes(event.key)) {
+    if (event.key !== "Escape" || composing() || event.isComposing || event.keyCode === 229) {
       return;
     }
     event.preventDefault();
     event.stopPropagation();
-    finish(event.key === "Escape");
+    finish(true, true);
   });
   layer.parentElement.append(input);
   input.focus({ preventScroll: true });

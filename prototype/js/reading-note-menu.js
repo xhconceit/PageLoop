@@ -1,4 +1,5 @@
 import { createNotesPanel } from "./components/notes-panel.js";
+import { afterOverlayExit } from "./dialog.js";
 import { createIcon } from "./icons.js";
 
 export function createReadingNoteMenu({
@@ -44,6 +45,7 @@ export function createReadingNoteMenu({
   let currentAll = false;
   function refresh() {
     if (popover.matches(":popover-open")) {
+      currentAll = panel.position(document.activeElement).all;
       const top = panel.scroll.scrollTop;
       panel.open(getMaterial(), getInkPages(), { all: currentAll });
       panel.scroll.scrollTop = top;
@@ -108,19 +110,17 @@ export function createReadingNoteMenu({
       currentAll = Boolean(pending?.all);
       panel.open(getMaterial(), getInkPages(), pending);
       pending = null;
-    } else {
-      // 隐藏后无法重置滚动位置。
-      panel.scroll.scrollTop = 0;
     }
   });
   // 等浏览器把焦点还给入口，再释放可能仍持有焦点的列表按钮。
   popover.addEventListener("toggle", (event) => {
     if (event.newState === "open") {
       if (!popover.contains(document.activeElement)) {
+        panel.scroll.scrollTop = 0;
         panel.scopes.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
       }
     } else if (event.newState === "closed") {
-      panel.close();
+      void afterOverlayExit(popover, panel.close);
     }
   });
 

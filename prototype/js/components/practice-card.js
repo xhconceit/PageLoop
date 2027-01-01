@@ -1,3 +1,4 @@
+import { setFeedbackRole } from "../ui/feedback.js";
 import { createIcon } from "../icons.js";
 import { attachImeEnterGuard } from "../ime.js";
 import { finishedAnswer, sourceLabel } from "../practice-navigation.js";
@@ -250,7 +251,7 @@ function updateAssessment(context) {
   let change = actions.querySelector(".answer-reassess");
   if (!badge) {
     badge = element("span", "answer-badge");
-    badge.setAttribute("role", "status");
+    setFeedbackRole(badge);
     change = button("", "btn--link-muted btn--sm answer-reassess", () => {
       const next = card.dataset.result === "correct" ? "wrong" : "correct";
       selfEvaluateQuestion(material.id, question.number, next);
@@ -272,7 +273,7 @@ function updateAssessment(context) {
   const steps = document.createDocumentFragment();
   if (context.finished) {
     const completed = element("span", "answer-complete", "本组练习已完成");
-    completed.setAttribute("role", "status");
+    setFeedbackRole(completed);
     steps.append(completed);
   }
   appendRetry(steps, context);
@@ -690,7 +691,7 @@ function showFeedback({ record, question, finished }) {
     correct ? "answer-banner answer-success" : "answer-banner answer-error",
   );
   banner.id = "answer-message";
-  banner.setAttribute("role", correct ? "status" : "alert");
+  setFeedbackRole(banner, correct ? "status" : "alert");
   const text = element(
     "div",
     "",
@@ -808,9 +809,15 @@ export function buildQuestionCard({
     card.dataset.type = question.type;
     addQuestionHeading(context);
   }
+  // 题头在重答时复用，随作答阶段更新提示词入口。主观题讲解位于自评对照区。
+  const metaBar = card.querySelector(".question-meta-bar");
+  metaBar.querySelector(".question-meta-bar__right")?.remove();
   if (isWritten && isSubmitted) {
     appendSelfEvaluation(context);
   } else {
+    const actions = element("div", "question-meta-bar__right");
+    actions.append(answerPromptButton(material, question, isSubmitted ? "review" : "practice"));
+    metaBar.append(actions);
     appendAnswer(context);
   }
   return card;

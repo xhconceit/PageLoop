@@ -130,9 +130,21 @@ const KIND_LABELS = {
   page: "页面批注",
 };
 
+function noteLocation(material, sectionIndex, note) {
+  const section = material.sections[sectionIndex];
+  if (material.format === "TXT" && note) {
+    const range = rangeOf(section.paragraphs, note);
+    const line = range && section.lines?.[range.startParagraph];
+    if (line) {
+      return `第 ${line} 行`;
+    }
+  }
+  return sourceLabel(material, null, sectionIndex);
+}
+
 function noteRow(material, entry, handlers, signal) {
   const { kind: entryKind, sectionIndex, strokeCount, note, mark } = entry;
-  const page = sourceLabel(material, null, sectionIndex);
+  const page = noteLocation(material, sectionIndex, note ?? mark);
   const actions = element("div", "note-row__actions");
   const kind = element("span", "note-kind", KIND_LABELS[entryKind]);
   const location = element("span", "note-location", page);
@@ -197,7 +209,7 @@ function noteRow(material, entry, handlers, signal) {
 
   const target = note ?? mark;
   const quote = target.quote ?? "";
-  const hasBody = Boolean(note?.content && note.content !== note.quote);
+  const hasBody = Boolean(note?.content?.trim());
   row.dataset.noteId = target.id;
   actions.append(
     action("跳到原文", () => handlers.read(material, target)),
@@ -210,7 +222,7 @@ function noteRow(material, entry, handlers, signal) {
             quote: mark.quote,
             range: mark.range,
           }),
-          content: hasBody ? note.content : "",
+          content: note?.content ?? "",
         }),
       true,
     ),
@@ -266,7 +278,7 @@ export function createNotesPanel(handlers) {
   }
 
   function draftRow(draft) {
-    const label = sourceLabel(material, null, draft.sectionIndex);
+    const label = noteLocation(material, draft.sectionIndex, draft);
     const text = element(
       "span",
       "note-drafts__text",

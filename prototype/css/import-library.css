@@ -1,14 +1,3 @@
-@layer typography {
-  .import-library :is(h3, small, p) {
-    font-size: var(--text-xxs);
-    line-height: var(--leading-normal);
-  }
-
-  .import-library h3 {
-    font-weight: var(--weight-semibold);
-  }
-}
-
 @layer layout {
   .import-library-trigger {
     anchor-name: --import-library-trigger;
@@ -70,6 +59,7 @@
 
   .import-library__list {
     overflow-y: auto;
+    scrollbar-color: var(--color-border-control) transparent;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
     scrollbar-width: thin;

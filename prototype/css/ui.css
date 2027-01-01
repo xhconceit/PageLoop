@@ -220,11 +220,11 @@
     padding-inline: var(--control-padding-xs);
     background-color: var(--color-bg-control);
     color: var(--color-fg-secondary);
-    border-color: var(--color-border-default);
+    border-color: var(--color-border-control);
   }
 
   .btn--header-pill:where(:not(:disabled, [aria-disabled="true"])):hover {
-    border-color: var(--color-fg-secondary);
+    border-color: var(--color-border-control-hover);
     color: var(--color-fg-primary);
   }
 
@@ -239,7 +239,7 @@
     padding-inline: var(--control-padding-xs);
     background-color: var(--color-bg-control);
     color: var(--color-fg-secondary);
-    border-color: var(--color-border-default);
+    border-color: var(--color-border-control);
   }
 
   .btn--theme[aria-pressed="true"] {
@@ -249,7 +249,11 @@
 
   .btn--theme:where(:not(:disabled, [aria-disabled="true"])):hover {
     color: var(--color-fg-accent);
-    border-color: var(--color-fg-secondary);
+    border-color: var(--color-border-control-hover);
+  }
+
+  .btn--theme:where(:not(:disabled, [aria-disabled="true"])):active {
+    background-color: var(--color-bg-control-pressed);
   }
 
   /* 空态导入主按钮尺寸 */
@@ -354,15 +358,6 @@
     background-color: var(--color-bg-strong-disabled);
     color: var(--color-fg-on-strong-disabled);
     border-color: transparent;
-  }
-
-  /* Web 禁用按钮随父表面合成，保持浅色、深色和不同面板上的正确颜色。 */
-  :root[data-platform="web"]
-    .btn--primary:is(:disabled, [aria-disabled="true"], [data-validation-error]) {
-    background-color: var(--color-bg-strong);
-    color: var(--color-fg-on-strong);
-    opacity: var(--alpha-disabled);
-    cursor: not-allowed;
   }
 
   .btn--tool:disabled,
@@ -922,7 +917,7 @@
     justify-content: center;
     width: var(--control-h-lg);
     height: var(--control-h-lg);
-    border: var(--border-width-1) solid var(--color-border-default);
+    border: var(--border-width-1) solid var(--color-border-control);
     border-radius: var(--radius-full);
     background-color: var(--color-bg-elevated);
     color: var(--color-fg-secondary);
@@ -962,7 +957,7 @@
 
   .demo-fab:where(:not(:disabled, [aria-disabled="true"])):hover {
     background-color: var(--color-bg-hover);
-    border-color: var(--color-border-strong);
+    border-color: var(--color-border-control-hover);
     color: var(--color-fg-primary);
   }
 
@@ -1018,7 +1013,7 @@
     gap: var(--space-2);
     min-height: var(--control-h-sm);
     padding-inline: var(--space-2);
-    border: var(--border-width-1) solid var(--color-border-default);
+    border: var(--border-width-1) solid var(--color-border-control);
     border-radius: var(--radius-sm);
     background-color: var(--color-bg-control);
     color: var(--color-fg-primary);
@@ -1033,7 +1028,7 @@
 
   .demo-tile:where(:not(:disabled, [aria-disabled="true"])):hover {
     background-color: var(--color-bg-hover);
-    border-color: var(--color-border-strong);
+    border-color: var(--color-border-control-hover);
     color: var(--color-fg-primary);
   }
 

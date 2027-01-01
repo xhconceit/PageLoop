@@ -67,14 +67,18 @@
             </span>
           </div>
 
+          <div class="device-title-bar" aria-hidden="true">
+            <span class="window-lights">
+              <span class="window-lights__dot window-lights__dot--close"></span>
+              <span class="window-lights__dot window-lights__dot--min"></span>
+              <span class="window-lights__dot window-lights__dot--max"></span>
+            </span>
+            <span>循页</span>
+          </div>
+
           <div class="app-shell">
             <header class="app-header" data-app-header>
               <div class="app-header__left">
-                <span class="window-lights" aria-hidden="true">
-                  <span class="window-lights__dot window-lights__dot--close"></span>
-                  <span class="window-lights__dot window-lights__dot--min"></span>
-                  <span class="window-lights__dot window-lights__dot--max"></span>
-                </span>
                 <a
                   class="btn btn--tool btn--xs"
                   href="#/library"
@@ -88,10 +92,10 @@
                 </a>
               </div>
 
-              <div class="app-header__center" data-header-title role="status">循页 PageLoop</div>
+              <div class="app-header__center" data-header-title role="status" aria-live="polite">循页 PageLoop</div>
 
               <div class="app-header__right">
-                <span class="app-header__save" data-save-indicator role="status" hidden></span>
+                <span class="app-header__save" data-save-indicator role="status" aria-live="polite" hidden></span>
                 <button
                   type="button"
                   class="btn btn--header-pill btn--xs btn--pill"
@@ -320,8 +324,29 @@
     <pl-backup-dialog></pl-backup-dialog>
     <pl-restore-dialog></pl-restore-dialog>
 
-    <div class="toast-region" data-toast-region aria-live="polite" aria-atomic="true"></div>
+    <div class="toast-region" data-toast-region></div>
 
-    <script type="module" src="./js/main.js"></script>
+    <section class="startup-failure" role="alert" hidden>
+      <h1 class="t-page-h1">无法加载循页</h1>
+      <p>页面资源未能完整加载。请检查本地服务后重试。</p>
+      <button type="button" class="btn btn--primary btn--md">重试加载</button>
+    </section>
+    <script type="module">
+      try {
+        const styles = document.querySelectorAll('link[rel="stylesheet"]');
+        if ([...styles].some((link) => !link.sheet?.cssRules.length)) {
+          throw new Error("样式表加载失败");
+        }
+        await import("./js/main.js");
+      } catch {
+        // reset.css 也可能加载失败，不能依赖它的隐藏规则让出视口。
+        const notice = document.querySelector(".startup-failure");
+        document.body.replaceChildren(notice);
+        notice.hidden = false;
+        const retry = notice.querySelector("button");
+        retry.addEventListener("click", () => location.reload());
+        retry.focus({ preventScroll: true });
+      }
+    </script>
   </body>
 </html>

@@ -1,11 +1,3 @@
-@layer typography {
-  .pdf-ink-editor {
-    font-family: var(--font-sans);
-    font-size: max(var(--text-sm), var(--_size));
-    line-height: var(--leading-normal);
-  }
-}
-
 @layer layout {
   .pdf-ink-layer[data-tool="text"] {
     cursor: text;

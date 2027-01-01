@@ -107,10 +107,10 @@ export function requestCloseDialog(dialog) {
   dialog.requestClose();
 }
 
-// close 时弹窗仍可能在淡出。只延后清理画面，焦点归还和任务取消仍在关闭时执行。
-export async function afterDialogExit(dialog, cleanup) {
+// 关闭时弹窗和浮层仍可能在淡出。只延后清理画面，焦点归还和任务取消仍在关闭时执行。
+export async function afterOverlayExit(overlay, cleanup) {
   if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const exit = dialog
+    const exit = overlay
       .getAnimations()
       .find((animation) => animation.transitionProperty === "display");
     if (exit) {
@@ -118,7 +118,7 @@ export async function afterDialogExit(dialog, cleanup) {
     }
   }
   // 快速重开会取消退场，旧回调不能移走当前显示的内容。
-  if (!dialog.open && !dialog.checkVisibility()) {
+  if (!overlay.matches("[open], :popover-open") && !overlay.checkVisibility()) {
     cleanup();
   }
 }
@@ -141,6 +141,14 @@ export function bindDialogFocusRestore(dialog, signal) {
   if (!(dialog instanceof HTMLDialogElement)) {
     return;
   }
+  // 退场期间仍有布局盒。立即移出键盘与辅助技术的交互范围，重开时恢复。
+  dialog.addEventListener(
+    "beforetoggle",
+    (event) => {
+      dialog.inert = event.newState === "closed";
+    },
+    { signal },
+  );
   dialog.addEventListener(
     "close",
     () => {

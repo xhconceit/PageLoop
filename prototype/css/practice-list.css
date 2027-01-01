@@ -1,17 +1,3 @@
-@layer typography {
-  .practice-list__heading,
-  .practice-list__size,
-  .practice-list__search [role="status"] {
-    font-size: var(--text-xxs);
-    font-variant-numeric: var(--font-numeric);
-  }
-
-  .practice-list__heading,
-  .practice-list [aria-selected="true"] {
-    font-weight: var(--weight-semibold);
-  }
-}
-
 @layer layout {
   .practice-group-picker {
     container: practice-picker / inline-size;
@@ -48,7 +34,6 @@
     --_height: calc(var(--control-practice) + 2 * var(--_heading) + 9 * var(--_row));
     width: min(var(--_available), max(var(--_width), calc(var(--space-16) * 5)));
     max-height: min(var(--_limit), calc(var(--_height) + var(--space-2)));
-    border-color: var(--color-border-strong);
     border-radius: var(--radius-lg);
     background-color: var(--color-bg-elevated);
     color: var(--color-fg-primary);
@@ -106,6 +91,8 @@
   .practice-list .pl-select__viewport {
     min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
     padding: 0 var(--control-gap) var(--control-gap);
     scrollbar-width: thin;
     scrollbar-color: var(--color-border-strong) transparent;

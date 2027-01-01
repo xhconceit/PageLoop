@@ -1,3 +1,4 @@
+import { attachImeEnterGuard } from "./ime.js";
 import { createIcon } from "./icons.js";
 
 const PAGE_COLUMNS = 5;
@@ -31,26 +32,41 @@ function pageJump(choose, locate) {
   const hint = document.createElement("span");
   hint.id = "toc-page-error";
   hint.className = "field__error";
-  hint.setAttribute("role", "status");
-  input.setAttribute("aria-describedby", hint.id);
+  hint.setAttribute("role", "alert");
   form.append(current, hint, input, submit);
 
   let total = 0;
-  function resetError() {
-    current.hidden = false;
-    hint.textContent = "";
-    input.removeAttribute("aria-invalid");
-    submit.disabled = !input.value.trim();
-  }
-  input.addEventListener("input", resetError);
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
+  function pageNumber() {
     const raw = input.value.normalize("NFKC").trim();
     const number = Number(raw);
-    if (!/^\d+$/.test(raw) || number < 1 || number > total) {
-      current.hidden = true;
-      hint.textContent = `请输入 1–${total} 页`;
+    return /^\d+$/.test(raw) && number >= 1 && number <= total ? number : null;
+  }
+
+  function validate(showError) {
+    const number = pageNumber();
+    const invalid = showError && number === null;
+    current.hidden = invalid;
+    hint.textContent = invalid ? `请输入 1–${total} 页` : "";
+    if (invalid) {
       input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", hint.id);
+    } else {
+      input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-describedby");
+    }
+    submit.disabled = number === null;
+    return number;
+  }
+
+  attachImeEnterGuard(input, () => form.requestSubmit());
+  input.addEventListener("input", () => validate(input.ariaInvalid === "true"));
+  input.addEventListener("blur", () => {
+    validate(input.ariaInvalid === "true" || Boolean(input.value.trim()));
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const number = validate(true);
+    if (number === null) {
       input.focus();
       input.select();
       return;
@@ -62,7 +78,7 @@ function pageJump(choose, locate) {
     reset(count) {
       total = count;
       input.value = "";
-      resetError();
+      validate(false);
     },
   };
 }

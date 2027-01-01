@@ -67,26 +67,50 @@ export function syncThemeScope(platform, preview) {
   applyThemeClass(themes.get(scope) ?? themes.get(platform) ?? false);
 }
 
+function saveDesktopTheme(retry = false) {
+  if (isPreviewMode || !themes.has("desktop")) {
+    return;
+  }
+  const notify = (detail) => window.dispatchEvent(new CustomEvent("pl:toast", { detail }));
+  try {
+    localStorage.setItem(THEME_KEY, themes.get("desktop") ? "dark" : "light");
+    if (retry) {
+      notify({ message: "已保存桌面版主题", tone: "success", notice: true });
+    }
+  } catch {
+    notify({
+      message: "桌面版主题暂未保存，重新打开时可能还原。",
+      tone: "error",
+      undoLabel: "重试",
+      onUndo: () => saveDesktopTheme(true),
+    });
+  }
+}
+
 export function toggleTheme() {
   const nextDark = !(themes.get(scope) ?? isDarkTheme());
   const target = scope;
   themes.set(target, nextDark);
-  if (target === "desktop" && !isPreviewMode) {
-    try {
-      window.localStorage.setItem(THEME_KEY, nextDark ? "dark" : "light");
-    } catch {
-      // 无痕或存储受限时保持内存态
-    }
+  if (target === "desktop") {
+    saveDesktopTheme();
   }
-  const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (prefersReduced) {
-    applyThemeClass(nextDark);
+  const apply = () => {
+    if (target === scope && themes.get(target) === nextDark && isDarkTheme() !== nextDark) {
+      applyThemeClass(nextDark);
+    }
+  };
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced || typeof document.startViewTransition !== "function") {
+    apply();
   } else {
-    document.startViewTransition(() => {
-      if (target === scope && themes.get(scope) === nextDark) {
-        applyThemeClass(nextDark);
-      }
-    });
+    try {
+      const transition = document.startViewTransition(apply);
+      // 连续切换可以跳过过渡，始终以最后一次选择为准。
+      transition.ready.catch(() => {});
+      transition.finished.catch(apply);
+    } catch {
+      apply();
+    }
   }
   return nextDark;
 }

@@ -1,16 +1,3 @@
-@layer typography {
-  .reading-pane__bar .size-anchor-btn > span {
-    font-size: var(--text-sm);
-    line-height: var(--leading-normal);
-  }
-
-  .reading-pane__footer .pager__status,
-  .practice-nav,
-  .practice-footer {
-    line-height: var(--leading-snug);
-  }
-}
-
 @layer layout {
   .reading-pane__bar {
     container-type: inline-size;
@@ -59,10 +46,6 @@
     scrollbar-width: none;
   }
 
-  .reading-viewport[data-turn-track]::-webkit-scrollbar {
-    display: none;
-  }
-
   .reading-viewport[data-turn-track]:is([data-turn-jumping], [data-turn-dragging]) {
     scroll-snap-type: none;
   }
@@ -77,6 +60,9 @@
     scroll-snap-stop: always;
     overflow-x: hidden;
     overflow-y: auto;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-control) transparent;
     overscroll-behavior-x: auto;
     overscroll-behavior-y: contain;
   }
@@ -209,8 +195,7 @@
 
   :is(.reading-pane__footer, .practice-nav, .practice-footer__nav)
     .btn--circle:is(:disabled, [aria-disabled="true"]) {
-    color: var(--color-fg-secondary);
-    opacity: var(--alpha-disabled);
+    color: var(--color-fg-disabled);
   }
 
   .choice-list--single > .choice-item + .choice-item::before {
@@ -305,8 +290,16 @@
   }
 
   @container application (width < 960px) {
+    .app-header:has([data-nav-back]:not([hidden])) {
+      border-block-end-color: var(--color-border-subtle);
+    }
+
     .view-reader:has(> .reader-shell) {
       overflow: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-border-control) transparent;
     }
 
     .reader-shell .reader-workspace {

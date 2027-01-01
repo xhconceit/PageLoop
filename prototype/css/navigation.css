@@ -1,18 +1,3 @@
-@layer typography {
-  .segments__item {
-    font-weight: var(--weight-medium);
-    line-height: var(--leading-snug);
-  }
-
-  .segments__item:is([aria-selected="true"], [aria-pressed="true"]) {
-    font-weight: var(--weight-semibold);
-  }
-
-  .pager--steps .pager__status {
-    font-weight: var(--weight-regular);
-  }
-}
-
 @layer components {
   .expander[data-collapsed]:not([data-collapsed=""]) {
     height: calc(var(--space-12) + var(--control-radio-inset) * 2 + var(--border-width-1) * 2);
@@ -49,6 +34,7 @@
   .segments[data-orientation="vertical"] {
     flex-direction: column;
     overflow: hidden auto;
+    scrollbar-gutter: stable;
     border-radius: var(--radius-md);
   }
 
@@ -62,12 +48,12 @@
 
   .segments[data-variant="outline"] {
     background: var(--color-bg-surface);
-    border: var(--border-width-1) solid var(--color-border-default);
+    border: var(--border-width-1) solid var(--color-border-control);
   }
 
   .segments[data-variant="elevated"] {
     background: var(--color-bg-control);
-    border: var(--border-width-1) solid var(--color-border-default);
+    border: var(--border-width-1) solid var(--color-border-control);
     box-shadow: var(--shadow-segment-elevated);
   }
 

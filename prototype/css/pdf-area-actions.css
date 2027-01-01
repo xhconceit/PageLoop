@@ -1,29 +1,3 @@
-@layer typography {
-  .pdf-area-mode {
-    font-size: var(--text-sm);
-    font-weight: var(--weight-semibold);
-  }
-
-  .pdf-area-page,
-  .pdf-area-help {
-    font-size: var(--text-xs);
-    font-weight: var(--weight-regular);
-    line-height: var(--leading-normal);
-  }
-
-  .pdf-area-page {
-    font-variant-numeric: var(--font-numeric);
-  }
-
-  .pdf-area-help kbd {
-    font: inherit;
-  }
-
-  .clip-result .textarea {
-    font: var(--weight-regular) var(--text-sm) / var(--leading-loose) var(--font-sans);
-  }
-}
-
 @layer layout {
   .pdf-area-mode {
     display: flex;
@@ -82,7 +56,7 @@
     scroll-margin-block: var(--space-2) var(--space-16);
   }
 
-  .clip-preview > [hidden] + [role="status"],
+  .clip-preview > [hidden] + :is([role="status"], [role="alert"]),
   .clip-result {
     grid-column: 1 / -1;
   }
@@ -97,6 +71,10 @@
     min-width: 0;
     max-height: calc(2 * var(--dialog-excerpt-height));
     overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-control) transparent;
   }
 
   .clip-result .note-actions {

@@ -1,3 +1,4 @@
+import { setFeedbackRole } from "../ui/feedback.js";
 import { createButton, createIcon, createProgress, setProgressValue } from "../ui/index.js";
 
 function span(className, ...content) {
@@ -67,13 +68,15 @@ export function createFileRow(kind, { suffix: idSuffix = "", hideReplace = false
   const suffix = span("import-file__suffix");
   const name = span("import-file__name", prefix, suffix);
   name.id = `${idBase}-name`;
+  row.setAttribute("role", "group");
+  row.setAttribute("aria-labelledby", name.id);
   const meta = span("import-file__meta");
   meta.id = `${idBase}-meta`;
   const check = createIcon("circle-check", { size: "xs" });
   const message = span("import-file__message");
   const hint = span("import-file__hint", check, message);
   hint.id = `${idBase}-hint`;
-  hint.setAttribute("role", "status");
+  setFeedbackRole(hint);
   const replace = createButton({ variant: "tool", size: "sm" }, "更换");
   replace.dataset.action = `pick-${kind}`;
   replace.hidden = hideReplace;
@@ -100,7 +103,7 @@ export function createFileRow(kind, { suffix: idSuffix = "", hideReplace = false
 
   function sync(
     file,
-    { loading, busy = false, progress: ratio = null, statusText = "", summary, error, description = "" },
+    { loading, busy = false, progress: ratio = null, statusText = "", summary, error },
   ) {
     const fileName = file?.name || "";
     const isLoading = Boolean(loading);
@@ -118,9 +121,12 @@ export function createFileRow(kind, { suffix: idSuffix = "", hideReplace = false
     row.toggleAttribute("data-loading", isLoading);
     row.toggleAttribute("data-valid", valid);
     row.toggleAttribute("data-invalid", Boolean(error));
-    replace.hidden = hideReplace || isLoading;
-    replace.disabled = Boolean(busy) && !isLoading;
-    clear.disabled = Boolean(busy) && !isLoading;
+    replace.hidden = hideReplace && !error;
+    replace.disabled = busy;
+    clear.disabled = busy;
+    if (!book) {
+      replace.setAttribute("aria-label", `更换题库 ${fileName}`);
+    }
     const clearLabel = isLoading
       ? book
         ? "取消读取教材"
@@ -143,10 +149,15 @@ export function createFileRow(kind, { suffix: idSuffix = "", hideReplace = false
       const value = Number.isFinite(ratio) ? Math.max(4, Math.round(ratio * 100)) : null;
       setProgressValue(progress, { value });
     }
-    hint.setAttribute("role", error ? "alert" : "status");
+    setFeedbackRole(hint, error ? "alert" : "status");
     check.hidden = !valid;
-    replace.setAttribute("aria-invalid", String(Boolean(error)));
-    hint.title = valid ? description : "";
+    if (error) {
+      row.setAttribute("aria-describedby", hint.id);
+      replace.setAttribute("aria-invalid", "true");
+    } else {
+      row.removeAttribute("aria-describedby");
+      replace.removeAttribute("aria-invalid");
+    }
     const fallbackProgress = book ? "正在读取…" : "正在校验…";
     const text = error || summary || (isLoading ? statusText || fallbackProgress : "");
     hint.hidden = !text;

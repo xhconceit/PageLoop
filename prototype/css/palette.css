@@ -7,6 +7,8 @@
     --neutral-200: #e3e6eb;
     --neutral-300: #cbd0da;
     --neutral-400: #9aa1ae;
+    --neutral-450: #7c8492;
+    --neutral-475: #707887;
     --neutral-500: #636975;
     --neutral-600: #5b616d;
     --neutral-700: #343a47;
@@ -85,7 +87,6 @@
     --opacity-25: 25%;
     --opacity-35: 35%;
     --opacity-50: 50%;
-    --opacity-70: 70%;
     --opacity-30: 30%;
     --opacity-55: 55%;
   }

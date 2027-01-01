@@ -1,4 +1,6 @@
-import { afterDialogExit } from "../dialog.js";
+import { setFeedbackRole } from "../ui/feedback.js";
+import { removeWithUndo } from "../annotation-actions.js";
+import { afterOverlayExit } from "../dialog.js";
 import { createIcon } from "../icons.js";
 import { appendIllustrations, createScannedText } from "../illustration.js";
 import { quizLabels } from "../library-data.js";
@@ -34,14 +36,12 @@ import { navigateTo, setRouteLink } from "../router.js";
 import {
   addAnnotation,
   addQuizzes,
-  deleteNote,
   getActiveQuiz,
   getMaterialById,
   getMaterialQuizzes,
   getPracticeSummary,
   getQuizSummary,
   getState,
-  removeHighlight,
   setActiveQuiz,
   setPdfDisplay,
   setPracticePosition,
@@ -127,6 +127,8 @@ class PlReaderView extends HTMLElement {
   #quizSwitchPopover = null;
   #quizSwitchList = null;
   #readerQuizInput = null;
+  #readerQuizRequest = null;
+  #readerQuizProgress = null;
   #readerQuizError = null;
   #readerQuizErrorText = null;
   #reviewMistakesBtn = null;
@@ -145,6 +147,7 @@ class PlReaderView extends HTMLElement {
   #drawerSlot = null;
   #drawerTrigger = null;
   #heading = null;
+  #collapsedHeading = null;
   #activeSectionIndex = -1;
   #areaValue = null;
 
@@ -244,9 +247,13 @@ class PlReaderView extends HTMLElement {
       }
       switch (meta.reason) {
         case "draft":
-          return;
         case "answer":
-          this.#syncAnswer(mat);
+          if (this.#readerQuizRequest) {
+            this.#readerQuizRequest.keepActive = true;
+          }
+          if (meta.reason === "answer") {
+            this.#syncAnswer(mat);
+          }
           return;
         case "pdf-display":
           this.#syncToolbar(mat, state);
@@ -259,6 +266,11 @@ class PlReaderView extends HTMLElement {
           this.#article.dataset.fontSize = state.readingFontSize;
           return;
         case "note-draft":
+          return;
+        case "annotation-undo":
+          this.#sync();
+          this.#noteMenu.refresh();
+          this.#position.capture();
           return;
         case "annotation":
           // 标注后文字节点已经拆分，旧 Range 会落回段首。
@@ -302,6 +314,8 @@ class PlReaderView extends HTMLElement {
     }
     this.#noteMenu.close();
     if (this.#materialId !== materialId) {
+      this.#setReaderQuizRequest(null);
+      this.#setReaderQuizError("");
       this.#inkActive = false;
       this.#ink.setActive(false);
       this.#clearSelection(true);
@@ -336,7 +350,8 @@ class PlReaderView extends HTMLElement {
     } else if (panel && this.#isNarrow()) {
       this.#openDrawer();
     } else if (shouldFocusHeading) {
-      this.#heading.focus({ preventScroll: true });
+      const title = this.#collapsedHeading.checkVisibility() ? this.#collapsedHeading : this.#heading;
+      title.focus({ preventScroll: true });
     }
   }
 
@@ -345,6 +360,7 @@ class PlReaderView extends HTMLElement {
       return;
     }
     this.#noteMenu.close();
+    this.#setReaderQuizRequest(null);
     this.#removeExcerpt?.();
     this.#turns.cancel();
     this.#inkActive = false;
@@ -405,6 +421,10 @@ class PlReaderView extends HTMLElement {
 
     this.#workspace = document.createElement("div");
     this.#workspace.className = "reader-workspace";
+    this.#collapsedHeading = document.createElement("h1");
+    this.#collapsedHeading.tabIndex = -1;
+    this.#collapsedHeading.className = "reader-workspace__title sr-only";
+    this.#workspace.append(this.#collapsedHeading);
 
     // === 左侧阅读栏（持久外壳） ===
     this.#readingPane = document.createElement("section");
@@ -494,7 +514,7 @@ class PlReaderView extends HTMLElement {
 
     this.#sourceHint = document.createElement("p");
     this.#sourceHint.className = "reading-source-hint t-caption";
-    this.#sourceHint.setAttribute("role", "status");
+    setFeedbackRole(this.#sourceHint);
     this.#sourceHint.hidden = true;
 
     barGroup.append(this.#sizeBtn, this.#sizePopover, this.#tocBtn, this.#directory.popover);
@@ -555,32 +575,8 @@ class PlReaderView extends HTMLElement {
       read: (material, note) =>
         this.#locateQuoteInBook(material, note.sectionTitle, note.quote, null, note),
       editInk: (index) => this.#editInkPage(index),
-      removeNote: (materialId, noteId) => {
-        const deleted = deleteNote(materialId, noteId);
-        if (deleted) {
-          window.dispatchEvent(
-            new CustomEvent("pl:toast", {
-              detail: {
-                subject: deleted.area ? "框选标注" : "笔记",
-                message: "已删除",
-                tone: "neutral",
-              },
-            }),
-          );
-        }
-        return Boolean(deleted);
-      },
-      removeMark: (materialId, highlightId) => {
-        const removed = removeHighlight(materialId, highlightId);
-        if (removed) {
-          window.dispatchEvent(
-            new CustomEvent("pl:toast", {
-              detail: { subject: "高亮标注", message: "已移除", tone: "neutral" },
-            }),
-          );
-        }
-        return removed;
-      },
+      removeNote: (materialId, noteId) => removeWithUndo(materialId, noteId, "note"),
+      removeMark: (materialId, id) => removeWithUndo(materialId, id, "mark"),
       getMaterial: () => getMaterialById(this.#materialId),
       getInkPages: () => this.#ink.notedPages(getState().generation, this.#materialId),
     });
@@ -677,7 +673,12 @@ class PlReaderView extends HTMLElement {
     this.#quizSwitchName.className = "practice-quiz-trigger__name library-name";
     this.#quizSwitchCount = document.createElement("span");
     this.#quizSwitchCount.className = "practice-quiz-trigger__count";
+    this.#readerQuizProgress = document.createElement("span");
+    this.#readerQuizProgress.hidden = true;
+    this.#readerQuizProgress.textContent = "正在核对…";
+    setFeedbackRole(this.#readerQuizProgress);
     this.#quizSwitchTrigger.append(
+      this.#readerQuizProgress,
       createIcon("square-check", { size: "sm", tone: "accent" }),
       this.#quizSwitchName,
       this.#quizSwitchCount,
@@ -697,6 +698,7 @@ class PlReaderView extends HTMLElement {
     quizSwitchDivider.className = "quiz-switch-divider";
     const popoverAddQuizBtn = document.createElement("button");
     popoverAddQuizBtn.type = "button";
+    popoverAddQuizBtn.dataset.addQuiz = "";
     popoverAddQuizBtn.className = "btn btn--tool quiz-switch-add";
     popoverAddQuizBtn.append(createIcon("plus", { size: "xs" }), "添加题库");
     popoverAddQuizBtn.addEventListener("click", () => {
@@ -754,7 +756,7 @@ class PlReaderView extends HTMLElement {
     this.#practiceFooter.className = "practice-footer";
     const mastery = document.createElement("span");
     mastery.className = "practice-mastery t-num";
-    mastery.setAttribute("role", "status");
+    setFeedbackRole(mastery);
     const progress = document.createElement("span");
     progress.className = "progress";
     progress.setAttribute("aria-hidden", "true");
@@ -854,6 +856,7 @@ class PlReaderView extends HTMLElement {
       );
     }
     this.#bindMenu(this.#sizePopover, ".demo-segment__btn", signal);
+    this.#bindMenu(this.#quizSwitchPopover, "button:enabled", signal);
     this.#turns = bindPageTurns(
       this.#readingViewport,
       this.#readingScroll,
@@ -989,7 +992,7 @@ class PlReaderView extends HTMLElement {
         if (this.#drawerDialog.open) {
           return;
         }
-        void afterDialogExit(this.#drawerDialog, () => {
+        void afterOverlayExit(this.#drawerDialog, () => {
           if (!signal.aborted && this.#studyPane.parentElement === this.#drawerSlot) {
             this.#workspace.append(this.#studyPane);
             this.#restoreMistakeScroll();
@@ -1147,7 +1150,7 @@ class PlReaderView extends HTMLElement {
     this.#temporaryMarksAnnounced = true;
     window.dispatchEvent(
       new CustomEvent("pl:toast", {
-        detail: { message: "批注仅在当前窗口保留，刷新前可复制图片" },
+        detail: { message: "刷新会清空手写批注，可先复制图片", notice: true },
       }),
     );
   }
@@ -1221,7 +1224,7 @@ class PlReaderView extends HTMLElement {
           return;
         }
         const buttons = [...menu.querySelectorAll(selector)];
-        const selected = buttons.find((b) => b.matches('[aria-pressed="true"],[aria-current]'));
+        const selected = buttons.find((b) => b.matches('[aria-pressed="true"],[aria-current="true"]'));
         (selected ?? buttons[0])?.focus();
       },
       { signal },
@@ -1229,7 +1232,7 @@ class PlReaderView extends HTMLElement {
     menu.addEventListener(
       "keydown",
       (event) => {
-        if (event.isComposing || !event.target.matches(selector)) {
+        if (event.isComposing || event.keyCode === 229 || !event.target.matches(selector)) {
           return;
         }
         const buttons = [...menu.querySelectorAll(selector)];
@@ -1522,23 +1525,45 @@ class PlReaderView extends HTMLElement {
     this.#readerQuizError.hidden = !message;
   }
 
+  #setReaderQuizRequest(request) {
+    this.#readerQuizRequest = request;
+    const busy = Boolean(request);
+    this.#readerQuizInput.disabled = busy;
+    this.#quizSwitchTrigger.setAttribute("aria-busy", String(busy));
+    this.#readerQuizProgress.hidden = !busy;
+    this.#quizSwitchName.hidden = busy;
+    for (const button of this.#studyPane.querySelectorAll("[data-add-quiz]")) {
+      button.disabled = busy;
+      button.setAttribute("aria-busy", String(busy));
+      button.lastChild.data = busy ? "正在核对…" : "添加题库";
+    }
+  }
+
   async #onReaderQuizFiles(signal) {
     const files = [...(this.#readerQuizInput.files || [])];
     this.#readerQuizInput.value = "";
     const materialId = this.#materialId;
     const material = getMaterialById(materialId);
-    if (!files.length || !material) {
+    if (!files.length || !material || this.#readerQuizRequest) {
       return;
     }
+    const request = { keepActive: false };
+    this.#setReaderQuizRequest(request);
+    const generation = getState().generation;
+    const quizzes = getMaterialQuizzes(material);
+    // 作答会替换题库的外层对象。仅教材、题目或库代次变化时放弃已读结果。
     const current = () => {
       const latest = getMaterialById(materialId);
+      const list = getMaterialQuizzes(latest);
       return (
         !signal.aborted &&
         !this.#root.hidden &&
         this.#materialId === materialId &&
-        latest !== null &&
-        latest.sections === material.sections &&
-        latest.quizzes === material.quizzes
+        this.#readerQuizRequest === request &&
+        getState().generation === generation &&
+        latest?.sections === material.sections &&
+        list.length === quizzes.length &&
+        list.every((quiz, i) => quiz.id === quizzes[i].id && quiz.questions === quizzes[i].questions)
       );
     };
     this.#setReaderQuizError("");
@@ -1557,7 +1582,7 @@ class PlReaderView extends HTMLElement {
         parsed.push({ quizFileName: file.name, questions: result.questions });
       }
       const choice = await chooseQuizAdditions(parsed, {
-        material,
+        material: getMaterialById(materialId),
         trigger: document.activeElement,
         signal,
       });
@@ -1569,9 +1594,19 @@ class PlReaderView extends HTMLElement {
       if (existing) {
         setActiveQuiz(materialId, existing.id);
       } else {
-        const added = addQuizzes(materialId, choice.items);
+        const keepActive =
+          request.keepActive || getMaterialById(materialId).activeQuizId !== material.activeQuizId;
+        const added = addQuizzes(materialId, choice.items, { activate: !keepActive });
         if (added.error) {
           this.#setReaderQuizError(added.error);
+          return;
+        }
+        if (keepActive) {
+          window.dispatchEvent(
+            new CustomEvent("pl:toast", {
+              detail: { message: `已添加 ${added.added.length} 套题库`, tone: "success", notice: true },
+            }),
+          );
           return;
         }
       }
@@ -1588,6 +1623,10 @@ class PlReaderView extends HTMLElement {
     } catch (error) {
       if (current()) {
         this.#setReaderQuizError(error.message || "无法读取题库文件，请重试。");
+      }
+    } finally {
+      if (this.#readerQuizRequest === request) {
+        this.#setReaderQuizRequest(null);
       }
     }
   }
@@ -1619,6 +1658,7 @@ class PlReaderView extends HTMLElement {
       this.#clearSelection(true);
       this.#endArea();
     }
+    updateText(this.#collapsedHeading, mat.title);
     this.#syncLayoutControls();
     this.#syncToolbar(mat, state);
     this.#syncArticle(mat, state);
@@ -2059,7 +2099,9 @@ class PlReaderView extends HTMLElement {
       longRet.className = "reading-pane__footer-long";
       longRet.textContent = "重答";
       label.append("回第 ", String(returnNumber), " 题", longRet);
-      retBtn.append(label);
+      retBtn.title = `回第 ${returnNumber} 题重答`;
+      retBtn.setAttribute("aria-label", retBtn.title);
+      retBtn.append(createIcon("undo-2", { size: "sm" }), label);
       retBtn.addEventListener("click", () => this.#retryMistake(this.#materialId, returnNumber));
       this.#footerRightSlot.replaceChildren(retBtn);
       return;
@@ -2083,7 +2125,8 @@ class PlReaderView extends HTMLElement {
     longLoc.className = "reading-pane__footer-long";
     longLoc.textContent = "到当前题目";
     label.append("定位", longLoc, "出处");
-    locateBtn.append(label);
+    locateBtn.title = "定位到当前题目出处";
+    locateBtn.append(createIcon("locate", { size: "sm" }), label);
     locateBtn.onclick = locate;
     this.#footerRightSlot.replaceChildren(locateBtn);
   }
@@ -2166,6 +2209,7 @@ class PlReaderView extends HTMLElement {
       const item = document.createElement("button");
       item.type = "button";
       item.className = "quiz-switch-item";
+      item.dataset.quizId = quiz?.id ?? "";
       item.setAttribute("aria-current", String(isCurrent));
       const copy = document.createElement("span");
       copy.className = "quiz-switch-item__copy";
@@ -2213,14 +2257,21 @@ class PlReaderView extends HTMLElement {
       });
       frag.append(item);
     }
+    const focused = this.#quizSwitchList.contains(document.activeElement)
+      ? document.activeElement.dataset.quizId
+      : null;
     this.#quizSwitchList.replaceChildren(frag);
+    if (focused != null) {
+      const item = [...this.#quizSwitchList.children].find((el) => el.dataset.quizId === focused);
+      (item ?? this.#quizSwitchList.firstElementChild)?.focus({ preventScroll: true });
+    }
   }
 
   #studyHeading(material, summary, allQuizzes) {
     const quizzes = getMaterialQuizzes(material);
     const active = getActiveQuiz(material);
     const hasQuestions = quizzes.length > 0 && material.questions.length > 0;
-    this.#studyStaticTitle.hidden = hasQuestions;
+    this.#studyStaticTitle.classList.toggle("sr-only", hasQuestions);
     this.#quizSwitchTrigger.hidden = !hasQuestions;
     if (hasQuestions && active) {
       const labels = quizLabels(quizzes);
@@ -2325,6 +2376,7 @@ class PlReaderView extends HTMLElement {
       });
       const addBtn = document.createElement("button");
       addBtn.type = "button";
+      addBtn.dataset.addQuiz = "";
       addBtn.className = "btn btn--secondary btn--sm";
       addBtn.append(createIcon("plus", { size: "xs" }), "添加题库");
       addBtn.addEventListener("click", () => this.#readerQuizInput.click());
@@ -2340,6 +2392,7 @@ class PlReaderView extends HTMLElement {
         back,
       );
       this.#studyScroll.replaceChildren(empty);
+      this.#setReaderQuizRequest(this.#readerQuizRequest);
       return;
     }
 

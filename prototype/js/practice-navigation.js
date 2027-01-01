@@ -1,3 +1,4 @@
+import { setFeedbackRole } from "./ui/feedback.js";
 import { createPracticeList, practiceOptions } from "./practice-list.js";
 import { createDirectoryList } from "./reading-directory.js";
 import { enhanceSelect } from "./selection.js";
@@ -36,7 +37,7 @@ export function createPagerReadout() {
   const element = document.createElement("span");
   element.className = "pager__status";
   const status = document.createElement("span");
-  status.setAttribute("role", "status");
+  setFeedbackRole(status);
   status.setAttribute("aria-atomic", "true");
   element.append(status);
   function update(index, count, prefix = "", suffix = "", extentCount = count) {
@@ -65,7 +66,7 @@ function createQuestionPicker(createIcon, jump) {
   const statusWrap = document.createElement("span");
   statusWrap.className = "pager__status";
   const statusText = document.createElement("span");
-  statusText.setAttribute("role", "status");
+  setFeedbackRole(statusText);
   statusText.setAttribute("aria-atomic", "true");
   statusWrap.append(statusText);
   const arrow = createIcon("chevron-down", { size: "xs" });

@@ -26,6 +26,10 @@
     max-width: calc(var(--_screen-width) - var(--space-4));
     max-height: calc(var(--_screen-height) - var(--space-4));
     overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-control) transparent;
   }
 
   [data-framed] .toast-region {

@@ -1,4 +1,5 @@
-import { afterDialogExit, openModalDialog, requestCloseDialog } from "./dialog.js";
+import { setFeedbackRole } from "./ui/feedback.js";
+import { afterOverlayExit, openModalDialog, requestCloseDialog } from "./dialog.js";
 import { createIcon } from "./icons.js";
 import { mediaBlob } from "./media.js";
 import { drawClip } from "./pdf-page.js";
@@ -43,6 +44,7 @@ function recognitionAction({
     const task = new AbortController();
     current = task;
     button.textContent = "取消识别";
+    setFeedbackRole(status);
     status.textContent = working ?? "正在本机识别文字…";
     onState?.("working");
     try {
@@ -61,6 +63,7 @@ function recognitionAction({
       }
     } catch {
       if (!task.signal.aborted) {
+        setFeedbackRole(status, "alert");
         status.textContent = failed ?? "文字识别失败，请重试或返回原图核对。";
         button.textContent = "重新识别";
         onState?.("error");
@@ -90,7 +93,7 @@ function recognitionPanel(blob, dialog) {
   const row = document.createElement("div");
   row.className = "illustration-controls";
   const status = document.createElement("p");
-  status.setAttribute("role", "status");
+  setFeedbackRole(status);
   status.textContent = "在本机识别简体中文和英文";
   const result = document.createElement("textarea");
   result.className = "textarea";
@@ -178,7 +181,7 @@ function showPicture(trigger, image, blob) {
         trigger.setAttribute("aria-expanded", "false");
         trigger.removeAttribute("aria-controls");
       }
-      void afterDialogExit(dialog, () => {
+      void afterOverlayExit(dialog, () => {
         URL.revokeObjectURL(url);
         dialog.remove();
       });
@@ -348,7 +351,7 @@ class ScannedText extends HTMLElement {
     copy.className = "scanned-ocr__copy";
     const status = document.createElement("p");
     status.className = "scanned-ocr__title";
-    status.setAttribute("role", "status");
+    setFeedbackRole(status);
     const hint = document.createElement("p");
     hint.className = "scanned-ocr__hint";
     copy.append(status, hint);
@@ -478,7 +481,7 @@ export function showClipPreview({ host, section, area, textarea, signal, pageNum
   const button = pictureButton("识别文字", "secondary btn--sm");
   button.disabled = true;
   const status = document.createElement("span");
-  status.setAttribute("role", "status");
+  setFeedbackRole(status);
   status.textContent = "正在加载图片摘录…";
   host.replaceChildren(frame, button, status);
   const positions = [];
@@ -535,6 +538,7 @@ export function showClipPreview({ host, section, area, textarea, signal, pageNum
     })
     .catch(() => {
       if (!signal.aborted) {
+        setFeedbackRole(status, "alert");
         status.textContent = "图片摘录加载失败，请返回原页查看。";
       }
     });

@@ -1,4 +1,4 @@
-import { afterDialogExit, openModalDialog, requestCloseDialog } from "./dialog.js";
+import { afterOverlayExit, openModalDialog, requestCloseDialog } from "./dialog.js";
 import { createIcon } from "./icons.js";
 import { drawClip } from "./pdf-page.js";
 import { uniqueRange } from "./reading-selection.js";
@@ -74,7 +74,7 @@ function chooseNote(section, materialId, entries, trigger) {
     "close",
     () => {
       pending.abort();
-      void afterDialogExit(dialog, () => dialog.remove());
+      void afterOverlayExit(dialog, () => dialog.remove());
       if (chosen && trigger.isConnected) {
         editNote(materialId, chosen, trigger);
       }
