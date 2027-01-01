@@ -8,7 +8,7 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
   return value;
 });
 
-export function crc32(bytes) {
+function crc32(bytes) {
   let sum = 0xffffffff;
   for (const byte of bytes) {
     sum = crcTable[(sum ^ byte) & 255] ^ (sum >>> 8);
@@ -27,8 +27,8 @@ function cleanName(name) {
   return !/[\\:\p{Cc}]/u.test(name) && parts.every((part) => part && part !== "." && part !== "..");
 }
 
-async function readDirectory(file, strict) {
-  check(file.size >= 22 && file.size <= (strict ? 1024 : 256) * MiB);
+async function readDirectory(file) {
+  check(file.size >= 22 && file.size <= 256 * MiB);
   const start = Math.max(0, file.size - 65557);
   const tail = new DataView(await file.slice(start).arrayBuffer());
   let end = tail.byteLength - 22;
@@ -43,14 +43,13 @@ async function readDirectory(file, strict) {
   const count = tail.getUint16(end + 10, true);
   const size = tail.getUint32(end + 12, true);
   const offset = tail.getUint32(end + 16, true);
-  check(count && count <= (strict ? 4099 : 4096) && tail.getUint16(end + 8, true) === count);
+  check(count && count <= 4096 && tail.getUint16(end + 8, true) === count);
   check(size <= 8 * MiB && offset + size === start + end);
-  check(!strict || tail.getUint16(end + 20, true) === 0);
   const buffer = await file.slice(offset, offset + size).arrayBuffer();
-  return parseDirectory(buffer, count, offset, strict);
+  return parseDirectory(buffer, count, offset);
 }
 
-function parseDirectory(buffer, count, offset, strict) {
+function parseDirectory(buffer, count, offset) {
   const size = buffer.byteLength;
   const dir = new DataView(buffer);
   const entries = new Map();
@@ -71,11 +70,6 @@ function parseDirectory(buffer, count, offset, strict) {
     check(cleanName(name) && !entries.has(name));
     check([0, 8].includes(method) && !(flags & ~0x080e) && integer(24) <= 128 * MiB);
     check(platform !== 3 || [0, 4, 8].includes(mode));
-    if (strict) {
-      check([0, 3].includes(platform) && [10, 20].includes(word(6)));
-      check(!method && !extra && !(flags & ~0x0800) && !name.endsWith("/"));
-      check(!(integer(38) & 0x18) && (!mode || mode === 8));
-    }
     entries.set(name, {
       header: new Uint8Array(buffer, pos + 6, 22),
       raw,
@@ -98,7 +92,7 @@ function parseDirectory(buffer, count, offset, strict) {
   return entries;
 }
 
-async function entryStream(file, entry, strict) {
+async function entryStream(file, entry) {
   const { raw, header, offset, flags, compressed, method, size } = entry;
   const local = new DataView(await file.slice(offset, offset + 30 + raw.length).arrayBuffer());
   check(local.getUint32(0, true) === 0x04034b50 && local.getUint16(26, true) === raw.length);
@@ -108,7 +102,7 @@ async function entryStream(file, entry, strict) {
   const extra = local.getUint16(28, true);
   const start = offset + local.byteLength + extra;
   const end = start + compressed;
-  check(end <= entry.end && (!strict || (!extra && end === entry.end)));
+  check(end <= entry.end);
   if (descriptor) {
     const length = entry.end - end;
     check(length === 12 || length === 16);
@@ -127,9 +121,9 @@ async function entryStream(file, entry, strict) {
   return method ? stream.pipeThrough(new DecompressionStream("deflate-raw")) : stream;
 }
 
-export async function openArchive(file, isCurrent = () => true, { strict = false } = {}) {
-  const entries = await readDirectory(file, strict);
-  let remaining = (strict ? 1024 : 128) * MiB;
+export async function openArchive(file, isCurrent = () => true) {
+  const entries = await readDirectory(file);
+  let remaining = 128 * MiB;
   let xmlBytes = 64 * MiB;
   let reads = 0;
   async function bytes(name) {
@@ -138,7 +132,7 @@ export async function openArchive(file, isCurrent = () => true, { strict = false
     remaining -= entry.size;
     const output = new Uint8Array(entry.size);
     let written = 0;
-    for await (const chunk of await entryStream(file, entry, strict)) {
+    for await (const chunk of await entryStream(file, entry)) {
       if (!isCurrent()) {
         throw new DOMException("已取消读取。", "AbortError");
       }
@@ -155,5 +149,5 @@ export async function openArchive(file, isCurrent = () => true, { strict = false
     xmlBytes -= size;
     return decoder.decode(await bytes(name));
   }
-  return { names: [...entries.keys()], has: (name) => entries.has(name), bytes, text };
+  return { has: (name) => entries.has(name), bytes, text };
 }

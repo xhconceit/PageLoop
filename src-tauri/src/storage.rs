@@ -1,23 +1,18 @@
 #![forbid(unsafe_code)]
 
 mod assets;
-pub(crate) mod backup;
 mod disk;
-pub(super) mod maintenance;
-mod migration;
 mod progress;
-pub(super) mod publication;
-pub(super) mod restore;
 mod source;
+mod startup;
 #[cfg(unix)]
 mod unix_files;
 
 #[cfg(test)]
-mod legacy;
-#[cfg(test)]
 mod tests;
 
 use std::collections::{HashMap, HashSet};
+#[cfg(test)]
 use std::fs;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
@@ -32,8 +27,8 @@ use assets::Reference;
 use disk::Disk;
 use progress::Progress;
 
-const VERSION: i64 = 1;
-const SCHEMA_VERSION: i64 = 2;
+const PROTOCOL_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 4;
 const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 const REVISION_CONFLICT: &str = "CONFLICT";
 
@@ -41,33 +36,29 @@ const REVISION_CONFLICT: &str = "CONFLICT";
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Library {
     version: i64,
-    pub(super) generation: String,
+    generation: String,
     revision: i64,
     next_material_id: i64,
     materials: Vec<StoredMaterial>,
-}
-
-impl Library {
-    fn referenced_digests(&self) -> impl Iterator<Item = &str> {
-        self.materials.iter().flat_map(|item| {
-            std::iter::once(&item.book)
-                .chain(&item.quiz)
-                .map(|file| file.digest.as_str())
-        })
-    }
 }
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct SaveRequest {
     version: i64,
-    // 代号单独在写锁内比对，指纹的字节布局须与既有 v1 回执兼容。
+    // 代号单独在写锁内比对，指纹只标识同一资料库内的请求内容。
     #[serde(skip_serializing)]
     pub(super) generation: String,
     request_id: String,
     expected_revision: i64,
     next_material_id: i64,
-    order: Vec<i64>,
+    // 缺省表示保留已有顺序，空数组表示清单已清空。显式 null 不是有效的顺序。
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::unwrap_or_skip"
+    )]
+    order: Option<Vec<i64>>,
     upserts: Vec<StoredMaterial>,
     removed_ids: Vec<i64>,
     assets: Vec<Upload>,
@@ -149,7 +140,7 @@ impl StoredMaterial {
         let mut find = tx
             .prepare_cached(
                 "SELECT id,material_name,book_name,book_digest,quiz_name,quiz_digest,progress
-             FROM library_entries WHERE id=?1",
+             FROM library_entries e JOIN library_order o ON o.material_id=e.id WHERE e.id=?1",
             )
             .map_err(database_error)?;
         let mut rows = find.query([id]).map_err(database_error)?;
@@ -198,8 +189,7 @@ impl StoredMaterial {
 pub(super) struct Storage {
     disk: Disk,
     conn: Mutex<Connection>,
-    // 最后释放，保证 SQLite 连接与原件句柄都在共享锁保护下。
-    managed: Option<maintenance::Lease>,
+    generation: String,
 }
 
 fn database_error(error: rusqlite::Error) -> String {
@@ -213,6 +203,7 @@ fn database_error(error: rusqlite::Error) -> String {
 }
 
 struct Metadata {
+    generation: String,
     revision: i64,
     next_id: i64,
     request_id: Option<String>,
@@ -242,7 +233,7 @@ pub(super) fn valid_uuid_v4(id: &str) -> bool {
 fn generation(conn: &Connection) -> Result<String, String> {
     let id: String = conn
         .query_row(
-            "SELECT generation FROM library_identity WHERE id=1",
+            "SELECT generation FROM library_meta WHERE id=1",
             [],
             |row| row.get(0),
         )
@@ -253,20 +244,22 @@ fn generation(conn: &Connection) -> Result<String, String> {
     Ok(id)
 }
 
+fn check_version(conn: &Connection) -> Result<(), String> {
+    let version: i64 = conn
+        .pragma_query_one(None, "user_version")
+        .map_err(database_error)?;
+    if version != SCHEMA_VERSION {
+        return Err("资料库版本不兼容，请使用匹配版本的 PageLoop。".into());
+    }
+    Ok(())
+}
+
 fn metadata(conn: &Connection) -> Result<Metadata, String> {
-    migration::check_version(conn)?;
-    // 登记了副本但资料清单丢失时，不能把它当成空库，更不能在下一次保存时清理副本。
+    check_version(conn)?;
     let current = conn
         .query_row(
-            "SELECT revision,next_material_id,request_id,fingerprint FROM library_meta
-             WHERE id=1 AND next_material_id > COALESCE((SELECT MAX(id) FROM library_entries), 0)
-               AND NOT EXISTS (SELECT 1 FROM pragma_foreign_key_check('library_entries'))
-               AND NOT EXISTS (SELECT 1 FROM pragma_foreign_key_check('library_order'))
-               AND NOT EXISTS (
-                   SELECT 1 FROM library_assets a WHERE NOT EXISTS (
-                       SELECT 1 FROM library_entries WHERE book_digest=a.digest OR quiz_digest=a.digest
-                   )
-               )",
+            "SELECT revision,next_material_id,request_id,fingerprint,generation FROM library_meta
+             WHERE id=1 AND next_material_id > COALESCE((SELECT MAX(id) FROM library_entries), 0)",
             [],
             |row| {
                 Ok(Metadata {
@@ -274,6 +267,7 @@ fn metadata(conn: &Connection) -> Result<Metadata, String> {
                     next_id: row.get(1)?,
                     request_id: row.get(2)?,
                     fingerprint: row.get(3)?,
+                    generation: row.get(4)?,
                 })
             },
         )
@@ -294,11 +288,32 @@ fn metadata(conn: &Connection) -> Result<Metadata, String> {
     Ok(current)
 }
 
+// 启动和增删资料等操作需要检查全库引用，防止把清单丢失误判为空库并清理原件。
+fn check_references(conn: &Connection) -> Result<(), String> {
+    let broken: bool = conn
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_check('library_entries'))
+             OR EXISTS (SELECT 1 FROM pragma_foreign_key_check('library_order'))
+             OR EXISTS (
+                SELECT 1 FROM library_assets a WHERE NOT EXISTS (
+                    SELECT 1 FROM library_entries WHERE book_digest=a.digest OR quiz_digest=a.digest
+                )
+             )",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(database_error)?;
+    if broken {
+        return Err("资料清单或原件引用不完整，请检查资料库。".into());
+    }
+    Ok(())
+}
+
 // 只让仍对应当前数据库文件的连接提供回执或判定文件无引用。
 fn check_database(_conn: &Connection, disk: &Disk) -> Result<(), String> {
-    let missing = disk.database_size()?.is_none();
+    disk.check_database_file()?;
     #[cfg(unix)]
-    let changed = {
+    {
         let mut moved = -1;
         _conn
             .file_control(
@@ -306,37 +321,90 @@ fn check_database(_conn: &Connection, disk: &Disk) -> Result<(), String> {
                 rusqlite::FileControl::HasMoved(&mut moved),
             )
             .map_err(database_error)?;
-        missing || moved != 0
-    };
-    #[cfg(windows)]
-    let changed = missing;
-    if changed {
-        return Err("资料库文件已变化，请检查数据库后重新打开应用。".into());
+        if moved != 0 {
+            return Err("资料库文件已变化，请检查数据库后重新打开应用。".into());
+        }
     }
     Ok(())
 }
 
 impl Storage {
-    pub(super) fn open(base_dir: &Path) -> Result<Self, String> {
-        fs::create_dir_all(base_dir).map_err(|_| "无法创建本地资料目录，请检查写入权限。")?;
-        let disk = Disk::open(base_dir)?;
-        if matches!(disk.database_size()?, None | Some(0)) {
-            disk.check_empty()?;
+    #[cfg(test)]
+    fn open(base_dir: &Path) -> Result<Self, String> {
+        fs::create_dir_all(base_dir).map_err(|e| e.to_string())?;
+        if disk::Directory::open_root(base_dir)
+            .and_then(|root| root.has_entries())
+            .map_err(|e| e.to_string())?
+        {
+            Self::existing(base_dir)
+        } else {
+            Self::create(base_dir)
         }
-        let mut conn = Connection::open_with_flags(
+    }
+
+    fn connect(disk: &Disk) -> Result<Connection, String> {
+        disk.check_database_file()?;
+        let conn = Connection::open_with_flags(
             disk.database(),
-            OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW,
         )
         .map_err(database_error)?;
         conn.busy_timeout(Duration::from_secs(3))
             .map_err(database_error)?;
-        conn.execute_batch("PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL;")
+        conn.execute_batch(
+            "PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL; PRAGMA trusted_schema=OFF;",
+        )
+        .map_err(database_error)?;
+        check_database(&conn, disk)?;
+        Ok(conn)
+    }
+
+    fn create(base_dir: &Path) -> Result<Self, String> {
+        let disk = Disk::open(base_dir)?;
+        disk.create_database()?;
+        let mut conn = Self::connect(&disk)?;
+        let tx = conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(database_error)?;
-        migration::initialize(&mut conn, &disk)?;
+        if tx
+            .pragma_query_one::<i64>(None, "user_version")
+            .map_err(database_error)?
+            != 0
+            || tx
+                .prepare("SELECT 1 FROM sqlite_schema")
+                .and_then(|mut stmt| stmt.exists([]))
+                .map_err(database_error)?
+        {
+            return Err("数据库已有内容，已停止初始化。请核对资料目录。".into());
+        }
+        tx.execute_batch(include_str!("storage/library.sql"))
+            .map_err(database_error)?;
+        let generation = new_uuid_v4()?;
+        tx.execute(
+            "INSERT INTO library_meta(id,generation,revision,next_material_id) VALUES(1,?1,0,1)",
+            [&generation],
+        )
+        .map_err(database_error)?;
+        tx.pragma_update(None, "user_version", SCHEMA_VERSION)
+            .map_err(database_error)?;
+        check_database(&tx, &disk)?;
+        tx.commit().map_err(database_error)?;
         Ok(Self {
             disk,
             conn: Mutex::new(conn),
-            managed: None,
+            generation,
+        })
+    }
+
+    fn existing(base_dir: &Path) -> Result<Self, String> {
+        let disk = Disk::existing(base_dir)?;
+        let conn = Self::connect(&disk)?;
+        check_version(&conn)?;
+        let generation = generation(&conn)?;
+        Ok(Self {
+            disk,
+            conn: Mutex::new(conn),
+            generation,
         })
     }
 
@@ -346,28 +414,22 @@ impl Storage {
             .lock()
             .map_err(|_| "资料库连接中断，请重启应用。")?;
         check_database(&conn, &self.disk)?;
-        if let Some(lease) = &self.managed {
-            lease
-                .check(&conn)
-                .map_err(|_| "活动库记录或文件已变化，请停止编辑并重启检查。")?;
-        }
         Ok(conn)
     }
 
     pub(super) fn load_library(&self) -> Result<Library, String> {
         let mut conn = self.connection()?;
         let tx = conn.transaction().map_err(database_error)?;
-        Self::read_library(&tx)
-    }
-
-    // 启动和导出各自持有事务，复用同一个清单读取与校验入口。
-    fn read_library(tx: &Connection) -> Result<Library, String> {
         let Metadata {
+            generation,
             revision,
             next_id: next_material_id,
             ..
-        } = metadata(tx)?;
-        let generation = generation(tx)?;
+        } = metadata(&tx)?;
+        if generation != self.generation {
+            return Err(REVISION_CONFLICT.into());
+        }
+        check_references(&tx)?;
         let mut stmt = tx.prepare(
             "SELECT e.id,e.material_name,e.book_name,e.book_digest,e.quiz_name,e.quiz_digest,e.progress,o.position
              FROM library_entries e LEFT JOIN library_order o ON o.material_id=e.id
@@ -383,7 +445,7 @@ impl Storage {
             materials.push(StoredMaterial::from_row(row, next_material_id)?);
         }
         Ok(Library {
-            version: VERSION,
+            version: PROTOCOL_VERSION,
             generation,
             revision,
             next_material_id,
@@ -395,28 +457,21 @@ impl Storage {
         &self,
         digest: &str,
         expected_generation: &str,
-    ) -> Result<String, String> {
+    ) -> Result<Vec<u8>, String> {
         let mut conn = self.connection()?;
         let tx = conn.transaction().map_err(database_error)?;
-        migration::check_version(&tx)?;
-        if generation(&tx)? != expected_generation {
+        check_version(&tx)?;
+        if expected_generation != self.generation || generation(&tx)? != expected_generation {
             return Err(REVISION_CONFLICT.into());
         }
         if !assets::registered(&tx, digest)? {
             return Err("找不到资料原件，请检查本地资料库。".into());
         }
-        let bytes = self.disk.read(digest)?;
-        // 文件内容已经读完，编码期间不再占用事务和连接锁。
-        drop(tx);
-        drop(conn);
-        Ok(BASE64_STANDARD.encode(bytes))
+        self.disk.read(digest)
     }
 
     pub(super) fn save_library(&self, request: &SaveRequest) -> Result<i64, String> {
-        if self.managed.as_ref().is_some_and(|lease| !lease.writable()) {
-            return Err("资料库仍在重开核验，请完成初始化后再保存。".into());
-        }
-        if request.version != VERSION
+        if request.version != PROTOCOL_VERSION
             || !valid_request_id(&request.request_id, request.expected_revision)
             || !(0..MAX_SAFE_INTEGER).contains(&request.expected_revision)
             || !(1..=MAX_SAFE_INTEGER).contains(&request.next_material_id)
@@ -427,12 +482,11 @@ impl Storage {
         serde_json::to_writer(&mut hasher, request).map_err(|_| "无法核对保存请求，请重试。")?;
         let fingerprint = format!("{:x}", hasher.finalize());
         let mut conn = self.connection()?;
-        write_transaction(&mut conn, &self.disk, |tx, files| {
+        write_transaction(&mut conn, &self.disk, |tx, files, current| {
             // 必须先核对代号。不同代可能恰好有相同版本、回执或摘要。
-            if files.generation.as_deref() != Some(request.generation.as_str()) {
+            if request.generation != self.generation || current.generation != request.generation {
                 return Err(REVISION_CONFLICT.into());
             }
-            let current = metadata(tx)?;
             // 请求标识绑定基准版本。只有最近一笔可以重放，早期请求无法改用新版本。
             if current.request_id.as_ref() == Some(&request.request_id) {
                 if current.fingerprint.as_ref() != Some(&fingerprint) {
@@ -466,14 +520,15 @@ impl Storage {
 fn write_transaction<T>(
     conn: &mut Connection,
     disk: &Disk,
-    apply: impl FnOnce(&Connection, &mut assets::Files) -> Result<T, String>,
+    apply: impl FnOnce(&Connection, &mut assets::Files, &Metadata) -> Result<T, String>,
 ) -> Result<T, String> {
     let tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(database_error)?;
     check_database(&tx, disk)?;
-    let mut files = assets::Files::new(disk, &tx)?;
-    let result = match apply(&tx, &mut files).and_then(|value| {
+    let current = metadata(&tx)?;
+    let mut files = assets::Files::new(disk, &current.generation);
+    let result = match apply(&tx, &mut files, &current).and_then(|value| {
         files.before_commit()?;
         check_database(&tx, disk)?;
         Ok(value)
@@ -489,10 +544,11 @@ fn write_transaction<T>(
 }
 
 fn load_order(tx: &Connection) -> Result<Vec<i64>, String> {
+    // 调序时不依赖全库外键检查。两侧缺项都要拒绝，不能用新顺序覆盖损坏的清单。
     let mut stmt = tx
         .prepare(
             "SELECT e.id, o.position FROM library_entries e
-                      LEFT JOIN library_order o ON o.material_id=e.id ORDER BY o.position",
+                      FULL JOIN library_order o ON o.material_id=e.id ORDER BY o.position",
         )
         .map_err(database_error)?;
     let mut rows = stmt.query([]).map_err(database_error)?;
@@ -514,7 +570,12 @@ impl SaveRequest {
         files: &mut assets::Files,
         next_id: i64,
     ) -> Result<(), String> {
-        if self.next_material_id != next_id || self.order != load_order(tx)? {
+        if self.next_material_id != next_id {
+            return Err("下一资料编号与保存回执不一致，请检查资料库。".into());
+        }
+        if let Some(order) = &self.order
+            && *order != load_order(tx)?
+        {
             return Err("资料清单与保存回执不一致，请检查资料库。".into());
         }
         let mut checked = HashSet::new();
@@ -531,28 +592,51 @@ impl SaveRequest {
         Ok(())
     }
 
+    // 普通进度更新只按 ID 读取涉及的资料。增删必须提交变更后的完整顺序。
+    fn changed_order(&self, tx: &Connection, next_id: i64) -> Result<Option<&[i64]>, String> {
+        let mut new_ids = self
+            .upserts
+            .iter()
+            .map(|item| item.id)
+            .filter(|&id| id >= next_id);
+        let Some(order) = self.order.as_deref() else {
+            if !self.removed_ids.is_empty() || new_ids.next().is_some() {
+                return Err("增删资料时缺少完整顺序，请重新打开资料库。".into());
+            }
+            return Ok(None);
+        };
+        let previous = load_order(tx)?;
+        let mut live: HashSet<_> = previous.iter().copied().collect();
+        for &id in &self.removed_ids {
+            if !live.remove(&id) {
+                return Err("移除的资料编号重复或不存在。".into());
+            }
+        }
+        live.extend(new_ids);
+        if order.len() != live.len() || !order.iter().all(|id| live.remove(id)) {
+            return Err("资料顺序缺项或重复，请重新打开资料库。".into());
+        }
+        Ok((order != previous).then_some(order))
+    }
+
     fn apply(
         &self,
         tx: &Connection,
         files: &mut assets::Files,
         next_id: i64,
     ) -> Result<(), String> {
-        let previous_order = load_order(tx)?;
-        let mut live: HashSet<_> = previous_order.iter().copied().collect();
-        let mut touched = HashSet::new();
+        if self.next_material_id < next_id {
+            return Err("下一资料编号不能倒退，请重新打开资料库。".into());
+        }
+        let mut touched: HashSet<_> = self.removed_ids.iter().copied().collect();
         let mut writes = Vec::new();
         let mut references = HashMap::new();
         let mut removed_source = !self.removed_ids.is_empty();
-        for &id in &self.removed_ids {
-            if !live.remove(&id) || !touched.insert(id) {
-                return Err("移除的资料编号重复或不存在。".into());
-            }
-        }
         for item in &self.upserts {
             item.validate(self.next_material_id)?;
-            let is_new = live.insert(item.id);
-            if !touched.insert(item.id) || (is_new && item.id < next_id) {
-                return Err("资料编号重复或已被移除，请重新打开资料库。".into());
+            let is_new = item.id >= next_id;
+            if !touched.insert(item.id) {
+                return Err("资料编号重复，请检查资料清单。".into());
             }
             let prior = if is_new {
                 None
@@ -583,14 +667,14 @@ impl SaveRequest {
                 }
             }
         }
-        if self.next_material_id < next_id
-            || self.order.len() != live.len()
-            || !self.order.iter().all(|id| live.remove(id))
+        if removed_source
+            || self.next_material_id != next_id
+            || (self.order.is_some() && !self.upserts.is_empty())
         {
-            return Err("资料顺序缺项、重复或下一编号倒退，请重新打开资料库。".into());
+            check_references(tx)?;
         }
-        let reordered = previous_order != self.order;
-        if writes.is_empty() && !reordered && self.next_material_id == next_id {
+        let order = self.changed_order(tx, next_id)?;
+        if writes.is_empty() && order.is_none() && self.next_material_id == next_id {
             return Err("保存请求没有变化，请检查应用版本。".into());
         }
         for upload in &self.assets {
@@ -619,8 +703,8 @@ impl SaveRequest {
                 return Err("未能移除指定资料，已取消本次保存，请检查资料库。".into());
             }
         }
-        if reordered {
-            save_order(tx, &self.order)?;
+        if let Some(order) = order {
+            save_order(tx, order)?;
         }
         if removed_source {
             files.retire_unused(tx)?;

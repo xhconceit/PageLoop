@@ -249,50 +249,21 @@ function readPosition(value: unknown): ReadingPosition {
   return { top, left };
 }
 
-export function progressVersion(
-  notes: ReadingNote[],
-  practice: PracticeSession,
-  position?: ReadingPosition,
-) {
-  if (position) {
-    return 4;
-  }
-  if (practice.independent) {
-    return 3;
-  }
-  return notes.some((note) => note.area) ? 2 : 1;
-}
-
-// 旧记录的题库在导入时已全部匹配，恢复时仍须拒绝错配的教材原件。
+// 只有带独立章节进度的题库才允许存在与教材小节不匹配的题目。
 export function quizModeForRestore(value: unknown) {
-  return isRecord(value) &&
-    (value.version === 3 ||
-      (value.version === 4 && isRecord(value.practice) && "independent" in value.practice))
+  return isRecord(value) && isRecord(value.practice) && "independent" in value.practice
     ? "auto"
     : "strict";
 }
 
 export function readProgress(value: unknown, book: Textbook, questions: QuizQuestion[]): Progress {
-  if (
-    !isRecord(value, [
-      "version",
-      "selectedSectionIndex",
-      "readingPosition",
-      "practice",
-      "marks",
-      "notes",
-    ]) ||
-    (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== 4)
-  ) {
-    invalid("版本");
+  if (!isRecord(value, ["selectedSectionIndex", "readingPosition", "practice", "marks", "notes"])) {
+    invalid("记录结构");
   }
   const notes = readNotes(value.notes, book);
   const practice = readPractice(value.practice, questions);
   const readingPosition =
     "readingPosition" in value ? readPosition(value.readingPosition) : undefined;
-  if (value.version !== progressVersion(notes, practice, readingPosition)) {
-    invalid("版本");
-  }
   const { selectedSectionIndex } = value;
   if (!isIndex(selectedSectionIndex) || !book.sections[selectedSectionIndex]) {
     invalid("阅读位置");

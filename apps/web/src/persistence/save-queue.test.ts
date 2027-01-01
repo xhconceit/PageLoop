@@ -15,7 +15,6 @@ const record = {
   book: { fileName: "网络.txt", digest: "a".repeat(64) },
   quiz: null,
   progress: {
-    version: 1,
     selectedSectionIndex: 0,
     practice: { pages: {}, answers: {} },
     notes: [],
@@ -36,11 +35,7 @@ function mockStorage() {
       .fn<LibraryStorage["readAsset"]>()
       .mockResolvedValue(new TextEncoder().encode(text)),
     save: vi.fn(async (request: SaveRequest) => request.expectedRevision + 1),
-    ready: vi.fn<LibraryStorage["ready"]>().mockResolvedValue(null),
-    acknowledgeRecovery: vi
-      .fn<LibraryStorage["acknowledgeRecovery"]>()
-      .mockResolvedValue(undefined),
-    enterMaintenance: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    ready: vi.fn<LibraryStorage["ready"]>().mockResolvedValue(undefined),
     reload: vi.fn<LibraryStorage["reload"]>().mockResolvedValue(undefined),
     close: vi.fn<LibraryStorage["close"]>().mockResolvedValue(undefined),
   };
@@ -89,14 +84,15 @@ describe("学习记录保存队列", () => {
       order: [3, 2],
       assets: [],
       upserts: [
-        { id: 3, progress: { version: 4, readingPosition: second, notes: [] } },
-        { id: 2, progress: { version: 4, readingPosition: first, notes: [] } },
+        { id: 3, progress: { readingPosition: second, notes: [] } },
+        { id: 2, progress: { readingPosition: first, notes: [] } },
       ],
     });
     actions.rememberPosition(3, 0, second);
     expect(queue.hasChanges()).toBe(false);
     actions.rememberPosition(3, 0, { top: 0, left: 0 });
     await queue.flush();
+    expect(storage.save.mock.calls[1]?.[0]).not.toHaveProperty("order");
     expect(storage.save.mock.calls[1]?.[0].upserts[0]?.progress).toEqual(record.progress);
     expect(useStudyStore.getState().noteDrafts[2]?.[0]?.content).toBe("未确认的笔记");
     actions.removeMaterial(2);
@@ -115,9 +111,36 @@ describe("学习记录保存队列", () => {
     expect(storage.save).toHaveBeenCalledTimes(1);
     expect(storage.save.mock.calls[0]?.[0]).toMatchObject({
       expectedRevision: 7,
-      order: [2, 3],
       removedIds: [],
     });
+  });
+
+  it("只切换最近教材时单独提交顺序，下一次进度更新不重复发送", async () => {
+    const { storage, queue, actions } = await createWriter();
+    actions.openMaterial(3);
+    await queue.flush();
+    expect(storage.save.mock.calls[0]?.[0]).toMatchObject({
+      order: [3, 2],
+      removedIds: [],
+      upserts: [],
+      assets: [],
+    });
+    actions.selectSection(1);
+    await queue.flush();
+    const next = storage.save.mock.calls[1]?.[0];
+    expect(next).not.toHaveProperty("order");
+    expect(next?.upserts).toMatchObject([{ id: 3, progress: { selectedSectionIndex: 1 } }]);
+  });
+
+  it("尚未保存就移除的资料只推进编号，不发送清单", async () => {
+    const { storage, queue, actions } = await createWriter();
+    const book = await parseBookFile(new File([text], "新书.txt"));
+    actions.replaceBook(book, { fileName: "新书.txt" });
+    actions.removeMaterial(4);
+    await queue.flush();
+    const request = storage.save.mock.calls[0]?.[0];
+    expect(request).not.toHaveProperty("order");
+    expect(request).toMatchObject({ nextMaterialId: 5, removedIds: [], assets: [], upserts: [] });
   });
 
   it("同批移除多本时只提交已入库的编号，丢失回执重试不会误删新书", async () => {
@@ -177,10 +200,10 @@ describe("学习记录保存队列", () => {
     const saving = queue.flush();
     await vi.waitFor(() => expect(storage.save).toHaveBeenCalledTimes(1));
     const first = storage.save.mock.calls[0]?.[0];
+    expect(first).not.toHaveProperty("order");
     expect(first).toMatchObject({
       generation,
       expectedRevision: 7,
-      order: [2, 3],
       assets: [],
       upserts: [{ id: 2, progress: { notes: [{ content: "第一本" }] } }],
     });
@@ -204,6 +227,37 @@ describe("学习记录保存队列", () => {
       upserts: [{ id: 3, progress: { selectedSectionIndex: 1, notes: [{ content: "第二本" }] } }],
     });
     expect(report).toHaveBeenLastCalledWith({ phase: "saved" });
+  });
+
+  it("复用已确认的教材并移除原资料时，新编号沿用摘要且不重读原件", async () => {
+    const { storage, queue, actions } = await createWriter();
+    const book = actions.materials[0]?.book;
+    if (!book?.originalFile) {
+      throw new Error("缺少教材原件");
+    }
+    const read = vi.spyOn(book.originalFile, "arrayBuffer");
+    actions.replaceBook(book, { fileName: record.book.fileName });
+    actions.removeMaterial(2);
+    actions.removeMaterial(3);
+    await queue.flush();
+    expect(read).not.toHaveBeenCalled();
+    expect(storage.save.mock.calls[0]?.[0]).toMatchObject({
+      order: [4],
+      removedIds: [2, 3],
+      upserts: [{ id: 4, book: record.book }],
+      assets: [],
+    });
+  });
+
+  it("重新选择同名但内容不同的教材时上传新原件", async () => {
+    const { storage, queue, actions } = await createWriter();
+    const file = new File(["1.1 新编教材\n另一段正文"], record.book.fileName);
+    actions.replaceBook(await parseBookFile(file), { fileName: file.name });
+    await queue.flush();
+    const request = storage.save.mock.calls[0]?.[0];
+    expect(request?.assets).toHaveLength(1);
+    expect(request?.assets[0]?.digest).not.toBe(record.book.digest);
+    expect(request?.upserts[0]?.book.digest).toBe(request?.assets[0]?.digest);
   });
 
   it("定时合并两次导入，同名同内容的教材只有一份上传字节，资料编号互相独立", async () => {
@@ -231,6 +285,7 @@ describe("学习记录保存队列", () => {
     storage.save.mockRejectedValueOnce(new Error("回执丢失"));
     actions.selectSection(1);
     await expect(queue.flush()).rejects.toThrow("回执丢失");
+    expect(storage.save.mock.calls[0]?.[0]).not.toHaveProperty("order");
     actions.selectSection(0);
     await vi.runAllTimersAsync();
     expect(storage.save).toHaveBeenCalledTimes(1);
@@ -260,30 +315,24 @@ describe("学习记录保存队列", () => {
 });
 
 describe("桌面读写生命周期", () => {
-  it("重开时签收前不接收旧回调的写入，签收失败后重新试读只建立一个保存队列", async () => {
+  it("宿主就绪前不保存旧回调的写入，失败重试只建立一个保存队列", async () => {
     const storage = mockStorage();
-    const receipt = {
-      operationId: "bb43d928-e82c-4493-b44f-371872e2909a",
-      generation,
-      kind: "rollback",
-    } as const;
-    storage.ready.mockResolvedValue(receipt);
     let fail: (cause: Error) => void = () => {
-      throw new Error("尚未签收");
+      throw new Error("尚未就绪确认");
     };
-    storage.acknowledgeRecovery.mockReturnValueOnce(
+    storage.ready.mockReturnValueOnce(
       new Promise((_, reject) => {
         fail = reject;
       }),
     );
     const session = createPersistence(storage, useStudyStore);
     stops.push(session.start());
-    await vi.waitFor(() => expect(storage.acknowledgeRecovery).toHaveBeenCalledWith(receipt));
+    await vi.waitFor(() => expect(storage.ready).toHaveBeenCalledTimes(1));
     useStudyStore.setState({ nextMaterialId: 998, lastRemovedId: 2 });
     const beforeReceipt = useStudyStore.getState();
     expect(session.useStatus.getState().status).toEqual({ phase: "loading" });
     expect(storage.save).not.toHaveBeenCalled();
-    fail(new Error("签收失败"));
+    fail(new Error("就绪确认失败"));
     await vi.waitFor(() => expect(session.useStatus.getState().status.phase).toBe("load-error"));
     expect(useStudyStore.getState()).toBe(beforeReceipt);
     session.retry();
@@ -291,11 +340,10 @@ describe("桌面读写生命周期", () => {
     await vi.waitFor(() =>
       expect(session.useStatus.getState().status).toEqual({
         phase: "ready",
-        recovered: "rollback",
       }),
     );
     expect(storage.load).toHaveBeenCalledTimes(2);
-    expect(storage.acknowledgeRecovery).toHaveBeenCalledTimes(2);
+    expect(storage.ready).toHaveBeenCalledTimes(2);
     expect(storage.save).not.toHaveBeenCalled();
     expect(useStudyStore.getState().nextMaterialId).toBe(4);
     expect(useStudyStore.getState().lastRemovedId).toBeNull();
@@ -309,22 +357,7 @@ describe("桌面读写生命周期", () => {
     });
   });
 
-  it("切换回执和实际打开的代号不匹配时禁止签收和编辑", async () => {
-    const storage = mockStorage();
-    storage.ready.mockResolvedValue({
-      operationId: "bb43d928-e82c-4493-b44f-371872e2909a",
-      generation: "5d81a39d-d5a5-4982-89ca-cfc479e65f97",
-      kind: "restore",
-    });
-    const session = createPersistence(storage, useStudyStore);
-    stops.push(session.start());
-    await vi.waitFor(() => expect(session.useStatus.getState().status.phase).toBe("load-error"));
-    expect(storage.acknowledgeRecovery).not.toHaveBeenCalled();
-    expect(useStudyStore.getState().materials).toHaveLength(0);
-    expect(storage.save).not.toHaveBeenCalled();
-  });
-
-  it("未确认的笔记阻止直接刷新和切换资料库，取消草稿后解除保护", async () => {
+  it("未确认的笔记阻止直接刷新，取消草稿后解除保护", async () => {
     const storage = mockStorage();
     const session = createPersistence(storage, useStudyStore);
     stops.push(session.start());
@@ -333,67 +366,9 @@ describe("桌面读写生命周期", () => {
     actions.setNoteDraft(2, 0, null, "尚未确认");
     const reload = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
     expect(reload()).toBe(false);
-    await session.enterMaintenance();
-    expect(storage.enterMaintenance).not.toHaveBeenCalled();
-    expect(session.useStatus.getState().maintenanceError).toContain("笔记草稿");
     actions.setNoteDraft(2, 0, null, null);
     expect(reload()).toBe(true);
-    await session.enterMaintenance();
-    expect(storage.enterMaintenance).toHaveBeenCalledTimes(1);
     expect(storage.save).not.toHaveBeenCalled();
-  });
-
-  it("进入维护前排空回执期间的新编辑，拒绝重复进入、关闭、导入和刷新", async () => {
-    const storage = mockStorage();
-    const session = createPersistence(storage, useStudyStore);
-    stops.push(session.start());
-    await vi.waitFor(() => expect(session.useStatus.getState().status.phase).toBe("ready"));
-    const done = session.beginQuizImport(new AbortController().signal);
-    await session.enterMaintenance();
-    expect(storage.enterMaintenance).not.toHaveBeenCalled();
-    done?.();
-    const actions = useStudyStore.getState();
-    actions.selectSection(1);
-    const stop = session.useStatus.subscribe(({ status }) => {
-      if (status.phase === "saved") {
-        stop();
-        actions.saveNote(null, "最后确认的笔记");
-      }
-    });
-    const entering = session.enterMaintenance();
-    await session.enterMaintenance();
-    await session.close(false);
-    session.requestReload();
-    expect(session.beginQuizImport(new AbortController().signal)).toBeUndefined();
-    await entering;
-    expect(storage.save).toHaveBeenCalledTimes(2);
-    expect(storage.save.mock.calls[1]?.[0]).toMatchObject({
-      expectedRevision: 8,
-      upserts: [{ id: 2, progress: { notes: [{ content: "最后确认的笔记" }] } }],
-    });
-    expect(storage.enterMaintenance).toHaveBeenCalledTimes(1);
-    expect(storage.save).toHaveBeenCalledBefore(storage.enterMaintenance);
-    expect(storage.close).not.toHaveBeenCalled();
-    expect(storage.reload).not.toHaveBeenCalled();
-  });
-
-  it("维护前丢失回执时保留草稿，不得放弃后进入维护", async () => {
-    const storage = mockStorage();
-    const session = createPersistence(storage, useStudyStore);
-    stops.push(session.start());
-    await vi.waitFor(() => expect(session.useStatus.getState().status.phase).toBe("ready"));
-    storage.save.mockRejectedValueOnce("回执中断");
-    useStudyStore.getState().saveNote(null, "本地笔记");
-    await session.enterMaintenance();
-    expect(session.useStatus.getState().closing).toBe("idle");
-    expect(session.useStatus.getState().status.phase).toBe("save-error");
-    expect(useStudyStore.getState().materials[0]?.notes[0]?.content).toBe("本地笔记");
-    expect(storage.enterMaintenance).not.toHaveBeenCalled();
-    await session.close(true);
-    expect(storage.close).not.toHaveBeenCalled();
-    session.retry();
-    await vi.waitFor(() => expect(session.useStatus.getState().status.phase).toBe("saved"));
-    expect(storage.save.mock.calls[1]?.[0]).toEqual(storage.save.mock.calls[0]?.[0]);
   });
 
   it("桌面刷新必须等最后一笔成功，失败后留在原页面并用同一请求重试", async () => {

@@ -1,4 +1,4 @@
-//! 原件格式约束。保存新引用和读取备份必须对同一批字节做出相同判断。
+//! 保存新引用时核对原件格式。
 use serde::{
     Deserialize, Deserializer,
     de::{IgnoredAny, MapAccess, Visitor, value::MapAccessDeserializer},
@@ -14,7 +14,7 @@ const MAX_JSON_ITEMS: usize = 131_072;
 pub(super) enum SourceError {
     #[error("题库 JSON 字段或结构无效，请检查重复键、未知字段及选项后重新导入。")]
     InvalidQuiz,
-    #[error("题库文件大小或 JSON 结构超过备份上限，请拆分后重新导入。")]
+    #[error("题库文件大小或 JSON 结构超过上限，请拆分后重新导入。")]
     Limit,
 }
 
@@ -23,7 +23,7 @@ pub(super) fn valid_name(name: &str) -> bool {
 }
 
 // 在分配结构体和映射前限制容器深度与成员量。字符串中的逗号和括号不计入。
-pub(super) fn check_budget(bytes: &[u8]) -> Result<(), SourceError> {
+fn check_budget(bytes: &[u8]) -> Result<(), SourceError> {
     let mut depth = 0_usize;
     let mut items = 0;
     let mut string = false;
@@ -72,7 +72,7 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Object<T> {
     }
 }
 
-// 新题库引用和整库备份共用同一份原文校验。题型、答案和小节关系由前端正式解析器核对。
+// 题型、答案和小节关系由前端正式解析器核对。
 pub(super) fn check_quiz(bytes: &[u8]) -> Result<(), SourceError> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]

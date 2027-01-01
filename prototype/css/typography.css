@@ -337,14 +337,12 @@
   .device-title-bar,
   .popover-label,
   .toc-header,
-  .recovery-header,
   .components-nav__title,
   .components-nav__cat {
     font-size: var(--text-xs);
     font-weight: var(--weight-semibold);
   }
 
-  .backup-progress,
   .catalog-quiz,
   .practice-footer,
   .practice-footer__label,
@@ -354,12 +352,10 @@
     font-size: var(--text-xs);
   }
 
-  .backup-progress__msg,
   .toc-item[aria-current="location"] {
     font-weight: var(--weight-medium);
   }
 
-  .snapshot-details,
   .hero-card__stats,
   .catalog-row__mastery,
   .catalog-row__position {
@@ -453,8 +449,7 @@
   }
 
   .question-jump-select,
-  .toc-item__num,
-  .recovery-point-meta {
+  .toc-item__num {
     font-variant-numeric: var(--font-numeric);
   }
 
@@ -1242,52 +1237,9 @@
     font: var(--weight-regular) var(--text-sm) / var(--leading-loose) var(--font-sans);
   }
 
-  /* 弹窗与恢复 */
+  /* 弹窗 */
   .note-header .btn--sm.btn--link {
     font: var(--weight-semibold) var(--text-xs) / var(--leading-snug) var(--font-sans);
-  }
-
-  .recovery-review h3 {
-    font: var(--weight-semibold) var(--text-sm) / var(--leading-normal) var(--font-sans);
-  }
-
-  .view-recovery .recovery-point-meta p,
-  .view-recovery .t-num {
-    font-variant-numeric: var(--font-numeric);
-  }
-
-  .recovery-review .recovery-source,
-  .view-recovery .surface-modal .recovery-point-meta .t-caption,
-  .backup-progress,
-  .backup-progress__body .backup-progress__msg,
-  .backup-progress .snapshot-details,
-  pl-restore-dialog .surface-modal .banner {
-    font: var(--weight-medium) var(--text-xs) / var(--leading-snug) var(--font-sans);
-  }
-
-  .surface-modal .snapshot-details {
-    font: var(--weight-regular) var(--text-sm) / var(--leading-normal) var(--font-sans);
-  }
-
-  .surface-modal .snapshot-details,
-  .backup-progress .snapshot-details {
-    font-variant-numeric: var(--font-numeric);
-  }
-
-  .recovery-main h1 {
-    font: var(--weight-semibold) var(--text-xl) / var(--leading-snug) var(--font-sans);
-  }
-
-  .recovery-section h2 {
-    font: var(--weight-semibold) var(--text-sm) / var(--leading-normal) var(--font-sans);
-  }
-
-  .view-recovery .recovery-header {
-    line-height: var(--leading-snug);
-  }
-
-  .confirm-dialog-desc.maintenance-message p:last-child {
-    font: var(--weight-regular) var(--text-sm) / var(--leading-normal) var(--font-sans);
   }
 
   .rename-field,
@@ -1308,7 +1260,7 @@
   .surface-modal
     :is(
       .dialog-description,
-      .t-caption:not(.recovery-point-meta .t-caption),
+      .t-caption,
       .note-section-title,
       .confirm-dialog-desc,
       .dialog-summary-box

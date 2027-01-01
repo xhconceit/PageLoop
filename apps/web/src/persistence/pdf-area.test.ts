@@ -15,7 +15,6 @@ const area = { left: 500, top: 100, right: 9000, bottom: 4000 };
 const image = { sectionIndex: 0, range: null, area, content: "" };
 const whole = { sectionIndex: 0, range: null, content: "整页笔记" };
 const progress = {
-  version: 2,
   selectedSectionIndex: 0,
   practice: { answers: {}, pages: {} },
   marks: {},
@@ -42,12 +41,12 @@ describe("PDF 图片摘录", () => {
     expect(() => readProgress({ ...progress, notes }, book, [])).toThrow(/学习记录/);
   });
 
-  it("旧版本或非 PDF 不接收矩形", () => {
-    expect(() => readProgress({ ...progress, version: 1 }, book, [])).toThrow(/学习记录/);
+  it("拒绝旧版图片记录和非 PDF 的矩形", () => {
+    expect(() => readProgress({ ...progress, version: 2 }, book, [])).toThrow(/学习记录/);
     expect(() => readProgress(progress, { ...book, format: "TXT" }, [])).toThrow(/学习记录/);
   });
 
-  it("同一区域只更新一次，只有保存了图片摘录的书写入 v2", async () => {
+  it("同一区域只更新一次，整页笔记和图片摘录使用相同的记录格式", async () => {
     const store = useStudyStore.getState();
     store.replaceBook(book, { fileName: "图册.pdf" });
     const active = () => {
@@ -59,7 +58,7 @@ describe("PDF 图片摘录", () => {
     };
     const encode = () => encodeMaterial(active(), async () => "a".repeat(64));
     store.saveNote(null, whole.content);
-    expect((await encode()).progress).toMatchObject({ version: 1, notes: [whole] });
+    expect((await encode()).progress).toEqual({ ...progress, notes: [whole] });
     store.saveNote(area, "");
     expect((await encode()).progress).toEqual(progress);
     store.saveNote({ ...area }, "图表");

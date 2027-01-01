@@ -2,15 +2,12 @@
   /* Custom Element 零盒模型宿主 */
   pl-library-view,
   pl-reader-view,
-  pl-recovery-view,
   pl-components-view,
   pl-import-dialog,
   pl-note-dialog,
   pl-confirm-dialog,
   pl-quiz-preview-dialog,
-  pl-ai-prompt-dialog,
-  pl-backup-dialog,
-  pl-restore-dialog {
+  pl-ai-prompt-dialog {
     display: contents;
   }
 

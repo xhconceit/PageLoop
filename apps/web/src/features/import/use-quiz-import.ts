@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { readQuiz } from "../../materials/read-quiz";
-import { persistence, useStorageState } from "../../persistence/persistence";
-import { type ImportedQuiz, type LibraryMaterial, quizChange } from "../../state/material";
+import { useStorageState } from "../../persistence/persistence";
+import { type ImportedQuiz, type LibraryMaterial, sameQuiz } from "../../state/material";
 import { useStudyStore } from "../../state/study-store";
 import { importErrorMessage } from "./prepare-import";
 import { useImportTask } from "./use-import-task";
@@ -47,7 +47,7 @@ export function useQuizImport(material: QuizTarget, hasRecords: boolean) {
     }
     if (
       (hasRecords || target.practice.answers !== material.practice.answers) &&
-      quizChange(target.quiz, quiz) === "replace"
+      !sameQuiz(target.quiz, quiz)
     ) {
       setState({ status: "confirm", quiz, target });
       return;
@@ -58,8 +58,7 @@ export function useQuizImport(material: QuizTarget, hasRecords: boolean) {
 
   async function importQuiz(file: File) {
     const signal = start();
-    const finish = persistence.beginQuizImport(signal);
-    if (!finish) {
+    if (signal.aborted || useStorageState.getState().closing !== "idle") {
       cancel();
       return;
     }
@@ -77,8 +76,6 @@ export function useQuizImport(material: QuizTarget, hasRecords: boolean) {
             : { status: "idle" },
         );
       }
-    } finally {
-      finish();
     }
   }
 

@@ -166,7 +166,7 @@ export function artwork(document, width, height, matrix) {
     try {
       // PDF 以图片左下角为原点，像素本身仍按从上到下的顺序存放。
       context.transform(1, 0, 0, -1, 0, 1);
-      // 纯扫描件直接保存原 JPEG，避免重复压缩、降低清晰度或放大备份体积。
+      // 纯扫描件直接保存原 JPEG，避免重复压缩、降低清晰度。
       original = !painted && jpeg && wholePage(transform(), width, height) ? jpeg : null;
       context.drawImage(bitmap, 0, 0, 1, 1);
       painted = true;

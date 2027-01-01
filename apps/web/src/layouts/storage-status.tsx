@@ -8,7 +8,6 @@ import {
   DialogTitle,
 } from "@pageloop/ui/components/dialog";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
-import { MaintenanceEntry } from "../features/backup/maintenance-entry";
 import { persistence, useStorageState } from "../persistence/persistence";
 import { useStudyStore } from "../state/study-store";
 import { ErrorBoundary } from "./error-boundary";
@@ -22,7 +21,7 @@ export function StorageGate({ children }: { children: ReactNode }) {
   // 启动页和路由共用应用级边界。关窗保护独立挂载，重试应用时仍使用原保存队列。
   return (
     <>
-      <ErrorBoundary title="暂时无法显示应用" retryLabel="重试应用" actions={<SaveRecovery />}>
+      <ErrorBoundary title="暂时无法显示应用" retryLabel="重试应用" actions={<SaveRetry />}>
         {content}
       </ErrorBoundary>
       {!browser && <CloseConfirmation />}
@@ -31,7 +30,7 @@ export function StorageGate({ children }: { children: ReactNode }) {
 }
 
 // StorageNotice 自身也可能渲染失败，兜底界面只依赖保存状态和原队列的重试入口。
-function SaveRecovery() {
+function SaveRetry() {
   const phase = useStorageState(({ status }) => status.phase);
   if (phase !== "save-error" && phase !== "conflict") {
     return null;
@@ -52,7 +51,6 @@ function SaveRecovery() {
 
 function LibraryStartup() {
   const status = useStorageState((state) => state.status);
-  const maintenanceError = useStorageState((state) => state.maintenanceError);
   return (
     <main className="bg-background text-foreground grid min-h-dvh place-content-center gap-4 p-6 text-sm">
       {status.phase === "load-error" ? (
@@ -60,12 +58,10 @@ function LibraryStartup() {
           <h1 className="text-lg font-semibold">暂时无法打开本地资料库</h1>
           <Banner variant="error">{status.message}</Banner>
           <p>已暂停自动保存，原有资料不会被空白记录覆盖。</p>
-          {maintenanceError ? <Banner variant="error">{maintenanceError}</Banner> : null}
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={persistence.retry}>
               重新读取
             </Button>
-            <MaintenanceEntry />
           </div>
         </>
       ) : (
@@ -78,14 +74,6 @@ function LibraryStartup() {
 export function StorageNotice() {
   const status = useStorageState((state) => state.status);
   const reloadError = useStorageState((state) => state.reloadError);
-  const maintenanceError = useStorageState((state) => state.maintenanceError);
-  if (maintenanceError) {
-    return (
-      <Banner variant="error" className="mx-4 mt-2 shrink-0">
-        无法进入恢复维护。{maintenanceError}
-      </Banner>
-    );
-  }
   if (reloadError) {
     return (
       <Banner variant="error" className="mx-4 mt-2 shrink-0">
@@ -93,14 +81,6 @@ export function StorageNotice() {
         <Button type="button" variant="link" size="sm" onClick={persistence.requestReload}>
           重试刷新
         </Button>
-      </Banner>
-    );
-  }
-  if (status.phase === "ready" && status.recovered) {
-    return (
-      <Banner variant="success" className="mx-4 mt-2 shrink-0">
-        {status.recovered === "rollback" ? "旧库回退成功" : "资料库恢复成功"}
-        。已重新打开全部学习记录，可以继续学习。
       </Banner>
     );
   }

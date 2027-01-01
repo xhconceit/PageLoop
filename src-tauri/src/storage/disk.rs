@@ -9,11 +9,11 @@ use super::assets::{hash, valid_digest};
 #[cfg(unix)]
 pub(super) use super::unix_files::Directory;
 #[cfg(unix)]
-use super::unix_files::{identity, same_file};
+use super::unix_files::same_file;
 #[cfg(windows)]
 pub(super) use crate::windows_files::Directory;
 #[cfg(windows)]
-use crate::windows_files::{identity, same_file};
+use crate::windows_files::same_file;
 
 #[cfg(test)]
 #[path = "disk_tests.rs"]
@@ -27,19 +27,11 @@ pub(super) struct Disk {
     path: PathBuf,
     root: Directory,
     objects: Directory,
-    recovery: Directory,
 }
 
 pub(super) struct Asset {
     pub(super) digest: String,
     file: File,
-}
-
-#[derive(PartialEq, Eq)]
-pub(super) struct AssetStamp {
-    id: String,
-    modified: std::time::SystemTime,
-    pub(super) bytes: u64,
 }
 
 impl Asset {
@@ -56,15 +48,6 @@ impl Asset {
         }
         Ok(data)
     }
-
-    pub(super) fn stamp(&self) -> io::Result<AssetStamp> {
-        let meta = self.file.metadata()?;
-        Ok(AssetStamp {
-            id: identity(&self.file)?,
-            modified: meta.modified()?,
-            bytes: meta.len(),
-        })
-    }
 }
 
 pub(super) enum Added {
@@ -75,23 +58,6 @@ pub(super) enum Added {
 struct Pending {
     name: String,
     file: File,
-}
-
-fn unique_name(prefix: &str) -> Result<String, String> {
-    let mut bytes = [0_u8; 16];
-    getrandom::fill(&mut bytes).map_err(|_| "无法生成安全的文件名，请稍后重试。")?;
-    Ok(format!("{prefix}-{:032x}", u128::from_ne_bytes(bytes)))
-}
-
-fn ensure_child(root: &Directory, name: &str) -> io::Result<Directory> {
-    if let Err(error) = root.create_child(name) {
-        if error.kind() != ErrorKind::AlreadyExists {
-            return Err(error);
-        }
-    } else {
-        root.sync()?;
-    }
-    root.child(name)
 }
 
 fn read_bytes(mut file: impl Read) -> Result<Vec<u8>, String> {
@@ -123,27 +89,29 @@ impl Disk {
     pub(super) fn open(base: &Path) -> Result<Self, String> {
         let root = Directory::open_root(base).map_err(|_| DIRECTORY_CHANGED)?;
         let path = base.canonicalize().map_err(|_| DIRECTORY_CHANGED)?;
-        let objects = ensure_child(&root, "objects")
-            .map_err(|_| "无法打开原件目录，请检查目录及写入权限。")?;
-        let recovery = ensure_child(&root, "recovery")
-            .map_err(|_| "无法打开恢复目录，请检查目录及写入权限。")?;
+        if root.has_entries().map_err(|_| DIRECTORY_CHANGED)? {
+            return Err("资料目录已有文件，已停止初始化。请检查本地资料库。".into());
+        }
+        let objects = root
+            .create_child("objects")
+            .and_then(|()| root.sync())
+            .and_then(|()| root.child("objects"))
+            .map_err(|_| "无法创建原件目录，请检查目录及写入权限。")?;
         let disk = Self {
             path,
             root,
             objects,
-            recovery,
         };
         disk.validate()?;
         Ok(disk)
     }
 
-    // 恢复和已登记的活动库不能补建缺失的目录。
+    // 重开时不能补建缺失的目录。
     pub(super) fn existing(base: &Path) -> Result<Self, String> {
         let root = Directory::open_root(base).map_err(|_| DIRECTORY_CHANGED)?;
         let disk = Self {
             path: base.canonicalize().map_err(|_| DIRECTORY_CHANGED)?,
             objects: root.child("objects").map_err(|_| DIRECTORY_CHANGED)?,
-            recovery: root.child("recovery").map_err(|_| DIRECTORY_CHANGED)?,
             root,
         };
         disk.validate()?;
@@ -154,30 +122,31 @@ impl Disk {
         self.path.join("pageloop.db")
     }
 
-    pub(super) fn database_size(&self) -> Result<Option<u64>, String> {
+    pub(super) fn check_database_file(&self) -> Result<(), String> {
         self.validate()?;
-        let meta = match self.database().symlink_metadata() {
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-            Ok(meta) if meta.is_file() => meta,
-            _ => return Err("无法检查本地资料库，请检查数据库路径及目录权限。".into()),
-        };
         // Unix 下绝不自行打开再关闭 SQLite 文件，以免释放进程持有的数据库锁。
         #[cfg(unix)]
-        if std::os::unix::fs::MetadataExt::nlink(&meta) != 1 {
-            return Err("数据库存在额外硬链接，请恢复独立的数据库文件。".into());
+        {
+            use std::os::unix::fs::MetadataExt;
+            let meta = self
+                .database()
+                .symlink_metadata()
+                .map_err(|_| "无法检查本地资料库，请检查数据库路径及目录权限。")?;
+            if !meta.is_file() || meta.nlink() != 1 {
+                return Err("数据库必须是没有额外硬链接的普通文件，请检查资料目录。".into());
+            }
         }
         #[cfg(windows)]
         self.root
             .open_file("pageloop.db")
             .map_err(|_| "请检查数据库文件的链接及权限。")?;
-        Ok(Some(meta.len()))
+        Ok(())
     }
 
     pub(super) fn validate(&self) -> Result<(), String> {
         let current = || -> io::Result<bool> {
             Ok(self.root.same(&Directory::open_root(&self.path)?)?
-                && self.objects.same(&self.root.child("objects")?)?
-                && self.recovery.same(&self.root.child("recovery")?)?)
+                && self.objects.same(&self.root.child("objects")?)?)
         };
         if !current().map_err(|_| DIRECTORY_CHANGED)? {
             return Err(DIRECTORY_CHANGED.into());
@@ -185,35 +154,13 @@ impl Disk {
         Ok(())
     }
 
-    // SQLite 默认会新建缺失的数据库。资料仍在时先停止，让用户恢复配套数据库。
-    pub(super) fn check_empty(&self) -> Result<(), String> {
+    pub(super) fn create_database(&self) -> Result<(), String> {
         self.validate()?;
-        for name in ["objects", "files", "recovery"] {
-            let dir = match self.root.child(name) {
-                Err(error) if error.kind() == ErrorKind::NotFound => continue,
-                result => result.map_err(|_| DIRECTORY_CHANGED)?,
-            };
-            if dir
-                .has_entries()
-                .map_err(|_| "无法核对资料目录，请检查读取权限。")?
-            {
-                return Err("检测到已有原件，但资料库缺失或为空。请恢复配套数据库后重试。".into());
-            }
-        }
-        Ok(())
-    }
-
-    pub(super) fn legacy(&self, relative: &str) -> Result<Vec<u8>, String> {
-        self.validate()?;
-        let Some(name) = relative.strip_prefix("files/") else {
-            return Err(INVALID_FILE.into());
-        };
-        if matches!(name, "" | "." | "..") || name.contains(['/', '\\', ':', '\0']) {
-            return Err(INVALID_FILE.into());
-        }
-        let dir = self.root.child("files").map_err(|_| DIRECTORY_CHANGED)?;
-        let file = dir.open_file(name).map_err(|_| INVALID_FILE)?;
-        read_bytes(file)
+        self.root
+            .create_file("pageloop.db")
+            .and_then(|file| file.sync_all())
+            .and_then(|()| self.root.sync())
+            .map_err(|_| "无法新建资料库，请检查文件是否已存在及目录权限。".to_owned())
     }
 
     pub(super) fn asset(&self, digest: &str) -> Result<Asset, String> {
@@ -232,49 +179,6 @@ impl Disk {
         self.asset(digest)?.read_limited(u64::MAX)
     }
 
-    // 从预估到复制之间也要核对身份。实际复制和复查共用同一只读句柄，
-    // 两次都限制读取长度，遇到替换或改写时只停止，不处理原文件。
-    pub(super) fn copy_asset(
-        &self,
-        digest: &str,
-        expected: &AssetStamp,
-        output: &mut impl Write,
-    ) -> io::Result<()> {
-        let invalid = ErrorKind::InvalidData;
-        let mut asset = self.asset(digest).map_err(|_| invalid)?;
-        if asset.stamp()? != *expected {
-            return Err(invalid.into());
-        }
-        let mut hash = Sha256::new();
-        let mut input = (&mut asset.file).take(expected.bytes);
-        let mut buffer = [0; 64 * 1024];
-        while input.limit() != 0 {
-            let count = input.read(&mut buffer)?;
-            if count == 0 {
-                return Err(invalid.into());
-            }
-            let chunk = &buffer[..count];
-            hash.update(chunk);
-            output.write_all(chunk)?;
-        }
-        if format!("{:x}", hash.finalize()) != digest {
-            return Err(invalid.into());
-        }
-        // 文件的长度和修改时间都可能被保留，仍需检查已经复制过去的部分。
-        asset.file.rewind()?;
-        let mut check = Sha256::new();
-        let mut input = (&mut asset.file).take(expected.bytes);
-        if io::copy(&mut input, &mut check)? != expected.bytes
-            || format!("{:x}", check.finalize()) != digest
-            || asset.stamp()? != *expected
-        {
-            return Err(invalid.into());
-        }
-        self.validate().map_err(|_| invalid)?;
-        matching(&self.objects, digest, &asset.file).map_err(|_| invalid)?;
-        Ok(())
-    }
-
     pub(super) fn verify(&self, asset: &Asset) -> Result<(), String> {
         self.validate()?;
         verify(
@@ -287,9 +191,9 @@ impl Disk {
 
     // 保留失败的临时项供检查。按名字自动清理可能删掉刚被换进来的文件。
     fn stage(&self, data: &[u8]) -> Result<Pending, String> {
-        let name = unique_name("pending")?;
+        let name = format!(".pending-{}", super::new_uuid_v4()?);
         let mut file = self
-            .recovery
+            .objects
             .create_file(&name)
             .map_err(|_| "无法创建临时文件，请检查目录权限。")?;
         file.write_all(data)
@@ -301,26 +205,25 @@ impl Disk {
     fn publish(&self, pending: Pending, digest: &str) -> Result<Asset, String> {
         self.validate()?;
         verify(
-            matching(&self.recovery, &pending.name, &pending.file)?,
+            matching(&self.objects, &pending.name, &pending.file)?,
             digest,
         )?;
-        self.recovery
-            .move_exclusive(&pending.name, &self.objects, digest)
+        self.objects
+            .rename_exclusive(&pending.name, digest)
             .map_err(|_| "无法发布原件，请检查文件是否已存在及目录权限。")?;
         // 排他移动保证不覆盖目标，但不能保证移走的是预期的源文件。
         let result = matching(&self.objects, digest, &pending.file).and_then(|_| {
             self.objects
                 .sync()
-                .and_then(|()| self.recovery.sync())
                 .map_err(|_| "无法同步原件目录，请检查磁盘状态。".into())
         });
         if let Err(error) = result {
             if self
                 .objects
-                .move_exclusive(digest, &self.recovery, &pending.name)
+                .rename_exclusive(digest, &pending.name)
                 .is_err()
             {
-                log::warn!("发布失败后无法安全退回，请检查原件目录与恢复目录");
+                log::warn!("发布失败后无法安全退回，请检查原件目录");
             }
             return Err(error);
         }
@@ -328,24 +231,6 @@ impl Disk {
             digest: digest.into(),
             file: pending.file,
         })
-    }
-
-    // 只在用户重新提交相同字节时复用已移出的副本。未知项和受损项留在原处。
-    fn pending(&self, digest: &str, data: &[u8]) -> Result<Pending, String> {
-        match self.recovery.open_file(digest) {
-            Ok(file) => {
-                if verify(file.try_clone().map_err(|_| INVALID_FILE)?, digest).is_ok() {
-                    return Ok(Pending {
-                        name: digest.into(),
-                        file,
-                    });
-                }
-                log::warn!("恢复副本的内容无法确认，已保留并改用新上传的文件");
-            }
-            Err(error) if error.kind() == ErrorKind::NotFound => {}
-            Err(_) => log::warn!("恢复副本无法打开，已保留并改用新上传的文件"),
-        }
-        self.stage(data)
     }
 
     pub(super) fn add(&self, digest: &str, data: &[u8]) -> Result<Added, String> {
@@ -359,44 +244,38 @@ impl Disk {
                 file,
             })),
             Err(error) if error.kind() == ErrorKind::NotFound => self
-                .publish(self.pending(digest, data)?, digest)
+                .publish(self.stage(data)?, digest)
                 .map(Added::Published),
             Err(_) => Err(INVALID_FILE.into()),
         }
     }
 
-    // 先排他移出，再以实际移出的文件复核身份与内容。绝不按可被替换的名字永久删除。
-    pub(super) fn retire(&self, asset: &Asset) -> Result<(), String> {
-        self.validate()?;
-        let digest = &asset.digest;
-        match self.objects.move_exclusive(digest, &self.recovery, digest) {
-            Ok(()) => self.finish_retirement(asset, digest),
-            Err(error) if error.kind() == ErrorKind::AlreadyExists => {
-                let name = unique_name(digest)?;
-                self.objects
-                    .move_exclusive(digest, &self.recovery, &name)
-                    .map_err(|_| "无法移出无引用副本")?;
-                self.finish_retirement(asset, &name)
-            }
-            Err(_) => Err("无法移出无引用副本".into()),
-        }
+    pub(super) fn delete(&self, asset: &Asset) -> Result<(), String> {
+        self.verify(asset)?;
+        // 原摘要名可能马上被复用。排他改为一次性文件名后，只删除核对过的这一份。
+        let name = format!(".delete-{}", super::new_uuid_v4()?);
+        self.objects
+            .rename_exclusive(&asset.digest, &name)
+            .map_err(|_| "无法分离待删除副本")?;
+        self.finish_delete(asset, &name)
     }
 
-    fn finish_retirement(&self, asset: &Asset, name: &str) -> Result<(), String> {
-        let result = matching(&self.recovery, name, &asset.file)
-            .and_then(|file| verify(file, &asset.digest));
-        if result.is_err()
-            && self
-                .recovery
-                .move_exclusive(name, &self.objects, &asset.digest)
-                .is_err()
-        {
-            log::warn!("原位置已占用或无法还原，请检查恢复目录");
+    fn finish_delete(&self, asset: &Asset, name: &str) -> Result<(), String> {
+        let result = self
+            .validate()
+            .and_then(|()| matching(&self.objects, name, &asset.file))
+            .and_then(|file| verify(file, &asset.digest))
+            .and_then(|()| {
+                self.objects
+                    .delete_file(name, &asset.file)
+                    .map_err(|_| INVALID_FILE.to_owned())
+            });
+        if result.is_err() && self.objects.rename_exclusive(name, &asset.digest).is_err() {
+            log::warn!("清理中断且无法还原文件名，已保留副本，请检查原件目录");
         }
-        self.recovery
+        self.objects
             .sync()
-            .and_then(|()| self.objects.sync())
-            .map_err(|_| "无法同步清理后的目录")?;
+            .map_err(|_| "无法同步清理后的原件目录")?;
         result
     }
 }

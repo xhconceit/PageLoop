@@ -6,48 +6,27 @@ import {
   type Library,
   type LibrarySource,
   type SaveRequest,
-  type StoredMaterial,
 } from "@pageloop/storage";
 import type { LibraryMaterial, StudyData } from "../state/material";
-import { type BackupRead, encodeMaterial, restoreMaterial } from "./material-record";
+import { encodeMaterial, restoreMaterial } from "./material-record";
 
 export type Snapshot = { library: Library; state: StudyData };
 
-// 启动时收集完整的教材，备份预检只逐本试读。两条路径都不能并发启动多个 PDF 解析器。
-export async function readMaterials(
-  records: readonly StoredMaterial[],
-  readAsset: (digest: string, remainingUses: number) => ReturnType<LibrarySource["readAsset"]>,
-  visit: (material: LibraryMaterial) => void,
-  options?: BackupRead,
-) {
+export async function readSnapshot(storage: LibrarySource): Promise<Snapshot> {
+  const library = await storage.load();
+  // 同一次启动只读一次共享原件，最后一次使用后释放缓存。
   const remaining = new Map<string, number>();
-  for (const { book, quiz } of records) {
+  for (const { book, quiz } of library.materials) {
     for (const file of [book, quiz]) {
       if (file) {
         remaining.set(file.digest, (remaining.get(file.digest) ?? 0) + 1);
       }
     }
   }
+  const files = new Map<string, ReturnType<LibrarySource["readAsset"]>>();
   function read(digest: string) {
     const count = (remaining.get(digest) ?? 1) - 1;
     remaining.set(digest, count);
-    return readAsset(digest, count);
-  }
-  const context = options ?? { purpose: "startup" as const, parseBook: createBookParser() };
-  let loading = Promise.resolve();
-  for (const record of records) {
-    loading = loading.then(async () => {
-      visit(await restoreMaterial(record, read, context));
-    });
-  }
-  await loading;
-}
-
-export async function readSnapshot(storage: LibrarySource): Promise<Snapshot> {
-  const library = await storage.load();
-  // 复用的原件只读一次，最后一次使用时释放缓存。
-  const files = new Map<string, ReturnType<LibrarySource["readAsset"]>>();
-  function read(digest: string, count: number) {
     const bytes = files.get(digest) ?? storage.readAsset(digest);
     if (count) {
       files.set(digest, bytes);
@@ -57,23 +36,25 @@ export async function readSnapshot(storage: LibrarySource): Promise<Snapshot> {
     return bytes;
   }
   const materials: LibraryMaterial[] = [];
-  await readMaterials(library.materials, read, (material) => materials.push(material));
+  const parseBook = createBookParser();
+  // 逐本处理，避免同时启动多个 PDF 解析器。
+  let loading = Promise.resolve();
+  for (const record of library.materials) {
+    loading = loading.then(async () => {
+      materials.push(await restoreMaterial(record, read, parseBook));
+    });
+  }
+  await loading;
   return {
     library,
     state: { materials, nextMaterialId: library.nextMaterialId, lastRemovedId: null },
   };
 }
 
-function collectAssets(records: StoredMaterial[]) {
+function collectAssets(previous: Snapshot) {
   const known = new Set<string>();
-  for (const record of records) {
-    known.add(record.book.digest);
-    if (record.quiz) {
-      known.add(record.quiz.digest);
-    }
-  }
   const assets: Asset[] = [];
-  const pending = new WeakMap<Blob, Promise<string>>();
+  let digests: WeakMap<Blob, string | Promise<string>> | undefined;
   async function add(blob: Blob) {
     const bytes = new Uint8Array(await blob.arrayBuffer());
     const digest = await contentDigest(bytes);
@@ -83,10 +64,24 @@ function collectAssets(records: StoredMaterial[]) {
     }
     return digest;
   }
-  function asset(blob: Blob) {
-    const operation = pending.get(blob) ?? add(blob);
-    pending.set(blob, operation);
-    return operation;
+  async function asset(blob: Blob) {
+    // 仅在处理原件时索引已确认的快照。新资料可以沿用同一不可变 Blob 的摘要。
+    if (!digests) {
+      digests = new WeakMap();
+      for (const [index, record] of previous.library.materials.entries()) {
+        known.add(record.book.digest);
+        if (record.quiz) {
+          known.add(record.quiz.digest);
+        }
+        const saved = previous.state.materials[index];
+        if (saved?.id === record.id && saved.book.originalFile) {
+          digests.set(saved.book.originalFile, record.book.digest);
+        }
+      }
+    }
+    const digest = digests.get(blob) ?? add(blob);
+    digests.set(blob, digest);
+    return digest;
   }
   return { asset, assets };
 }
@@ -119,24 +114,35 @@ export async function prepareSave(
   removals: ReadonlySet<number>,
 ) {
   const saved = previous.library;
-  const prior = new Map(previous.state.materials.map((material) => [material.id, material]));
-  const records = new Map(saved.materials.map((record) => [record.id, record]));
-  const order = state.materials.map((item) => item.id);
-  const ids = new Set(order);
-  if (
-    ids.size !== order.length ||
-    saved.materials.some(({ id }) => !ids.has(id) && !removals.has(id)) ||
-    order.some((id) => removals.has(id))
-  ) {
-    throw new Error("资料清单缺项或编号异常，已停止保存，请核对本地资料库。");
+  const reordered =
+    saved.materials.length !== state.materials.length ||
+    saved.materials.some(({ id }, index) => id !== state.materials[index]?.id);
+  const order = reordered ? state.materials.map(({ id }) => id) : undefined;
+  if (order) {
+    const ids = new Set(order);
+    if (
+      ids.size !== order.length ||
+      saved.materials.some(({ id }) => !ids.has(id) && !removals.has(id))
+    ) {
+      throw new Error("资料清单缺项或编号异常，已停止保存，请核对本地资料库。");
+    }
+  }
+  if (removals.size && state.materials.some(({ id }) => removals.has(id))) {
+    throw new Error("资料清单仍包含已移除的教材，已停止保存，请核对本地资料库。");
+  }
+  // 顺序未变时，资料与已确认的记录按下标一一对应。只有重排后才需要按 ID 查找。
+  const indices = reordered ? new Map(saved.materials.map(({ id }, index) => [id, index])) : null;
+  function previousIndex(id: number, index: number) {
+    return indices ? (indices.get(id) ?? -1) : index;
   }
   // 在首次入库前就被移除的资料只消耗编号。编码期间的新移除留到下一笔处理。
-  const removedIds = Array.from(removals).filter((id) => records.has(id));
-  const { asset, assets } = collectAssets(saved.materials);
+  const removedIds = Array.from(removals).filter((id) => indices?.has(id));
+  const { asset, assets } = collectAssets(previous);
   const materials = await Promise.all(
-    state.materials.map(async (material) => {
-      const old = prior.get(material.id);
-      const record = records.get(material.id);
+    state.materials.map((material, index) => {
+      const prior = previousIndex(material.id, index);
+      const old = previous.state.materials[prior];
+      const record = saved.materials[prior];
       if (record && old === material) {
         return record;
       }
@@ -144,8 +150,9 @@ export async function prepareSave(
     }),
   );
 
-  const upserts = materials.filter((record) => !sameValue(record, records.get(record.id)));
-  const reordered = saved.materials.some((entry, index) => entry.id !== order[index]);
+  const upserts = materials.filter(
+    (record, index) => !sameValue(record, saved.materials[previousIndex(record.id, index)]),
+  );
   const nextMaterialId = state.nextMaterialId;
   if (!upserts.length && !reordered && nextMaterialId === saved.nextMaterialId) {
     return null;
@@ -157,7 +164,7 @@ export async function prepareSave(
     requestId: `${saved.revision}:${crypto.randomUUID()}`,
     expectedRevision: saved.revision,
     nextMaterialId,
-    order,
+    ...(order && { order }),
     upserts,
     removedIds,
     assets,

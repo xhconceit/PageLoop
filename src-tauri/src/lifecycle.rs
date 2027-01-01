@@ -18,7 +18,6 @@ enum Phase {
     Loaded,
     Editing,
     Reloading,
-    Maintaining,
 }
 
 // 只有主窗口能更新会话。读取清单成功后，还要等前端核对原件并接管保存。
@@ -62,8 +61,7 @@ impl CloseGuard {
     }
 
     pub(super) fn allows_navigation(&self) -> bool {
-        self.phase()
-            .is_ok_and(|phase| !matches!(*phase, Phase::Editing | Phase::Maintaining))
+        self.phase().is_ok_and(|phase| *phase != Phase::Editing)
     }
 
     // 刷新请求获准后仍需拦截关窗，等主文档实际开始加载才重置。
@@ -88,31 +86,8 @@ impl CloseGuard {
         Ok(())
     }
 
-    pub(super) fn maintain(&self) -> Result<Operation<'_>, String> {
-        let mut phase = self.phase()?;
-        if *phase != Phase::Loading {
-            return Err("请等待当前维护任务结束。".into());
-        }
-        *phase = Phase::Maintaining;
-        Ok(Operation(self))
-    }
-
     pub(super) fn reset(&self) -> Result<(), String> {
-        let mut phase = self.phase()?;
-        if *phase != Phase::Maintaining {
-            *phase = Phase::Loading;
-        }
+        *self.phase()? = Phase::Loading;
         Ok(())
-    }
-}
-
-pub(super) struct Operation<'a>(&'a CloseGuard);
-
-impl Drop for Operation<'_> {
-    fn drop(&mut self) {
-        match self.0.phase() {
-            Ok(mut phase) => *phase = Phase::Loading,
-            Err(_) => log::error!("维护任务结束，退出保护未能复位"),
-        }
     }
 }

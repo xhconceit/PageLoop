@@ -133,7 +133,7 @@ it.each([
   ["persistence", "/src/../src/features/reader/reader-page"],
   ["state", "../features/library/material-label"],
   ["persistence", "../features/import/prepare-import"],
-  ["persistence/backup", "../../features/backup/backup-controls"],
+  ["persistence/session", "../../features/library/material-files"],
   ["materials", "../features/import/prepare-import"],
   ["documents/ocr", "../../features/reader/text/illustration"],
   ["study", "../features/notes/notes-panel"],

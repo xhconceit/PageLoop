@@ -1,23 +1,21 @@
-import type { Asset, SaveRequest, StoredMaterial } from "@pageloop/storage";
+import type { SaveRequest, StoredMaterial } from "@pageloop/storage";
 import type { Page } from "@playwright/test";
 
 type DesktopArgs = {
   request?: SaveRequest;
-  sha256?: string;
-  backupId?: string;
-  operationId?: string;
-  generation?: string;
-  revision?: number;
   digest?: string;
 };
 
-type SavedLibrary = { materials: StoredMaterial[]; nextMaterialId: number; assets: Asset[] };
+type SavedLibrary = {
+  materials: StoredMaterial[];
+  nextMaterialId: number;
+  assets: Map<string, Uint8Array>;
+};
 
 export async function openDesktop(page: Page, loadError?: string, initial?: SavedLibrary) {
   const generation = "491b45c6-3d01-44b0-8cd8-6cae24b1ea6f";
   const commands: string[] = [];
   const saves: SaveRequest[] = [];
-  const backup: { invoke?: (command: string, args?: DesktopArgs) => unknown } = {};
   const desktop = {
     commands,
     saves,
@@ -25,7 +23,6 @@ export async function openDesktop(page: Page, loadError?: string, initial?: Save
     saveError: "",
     reloadError: "",
     generation,
-    backup,
   };
   function save(request?: SaveRequest) {
     if (!request) {
@@ -54,29 +51,35 @@ export async function openDesktop(page: Page, loadError?: string, initial?: Save
           nextMaterialId: initial?.nextMaterialId ?? 1,
           materials: initial?.materials ?? [],
         };
-      case "read_asset":
-        return initial?.assets.find((file) => file.digest === args?.digest)?.base64;
+      case "read_asset": {
+        const bytes = args?.digest && initial?.assets.get(args.digest);
+        return bytes ? Array.from(bytes) : undefined;
+      }
       case "save_library":
         return save(args?.request);
       case "finish_reload":
         return desktop.reloadError ? Promise.reject(desktop.reloadError) : undefined;
       case "storage_ready":
         return null;
-      case "enter_maintenance":
       case "finish_close":
         return;
       default:
-        if (backup.invoke && (command.includes("backup") || command.includes("restore"))) {
-          return backup.invoke(command, args);
-        }
         throw new Error(`意外的桌面命令 ${command}`);
     }
   });
   await page.addInitScript(() => {
-    if ("invokeDesktop" in window) {
+    if ("invokeDesktop" in window && typeof window.invokeDesktop === "function") {
+      const send = window.invokeDesktop;
+      async function invoke(command: string, args?: DesktopArgs) {
+        const result: unknown = await send(command, args);
+        // Playwright 绑定只传可序列化的数据，在页面内构造 Tauri 返回的缓冲区。
+        return command === "read_asset" && Array.isArray(result)
+          ? Uint8Array.from(result).buffer
+          : result;
+      }
       Object.defineProperty(window, "isTauri", { value: true });
       Object.defineProperty(window, "__TAURI__", {
-        value: { core: { invoke: window.invokeDesktop } },
+        value: { core: { invoke } },
       });
     }
   });

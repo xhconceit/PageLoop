@@ -1,5 +1,5 @@
 import { openModalDialog, requestCloseDialog } from "./dialog.js";
-import { backupBlocksLeave, getState, retryPersist, STORAGE_CONFLICT } from "./store.js";
+import { getState, retryPersist, STORAGE_CONFLICT } from "./store.js";
 
 function action(label, variant) {
   const button = document.createElement("button");
@@ -103,8 +103,7 @@ export function registerLeaveDialog() {
     if (
       document.documentElement.dataset.platform !== "desktop" ||
       saving ||
-      dialog.open ||
-      backupBlocksLeave()
+      dialog.open
     ) {
       return;
     }

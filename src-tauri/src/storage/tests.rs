@@ -1,12 +1,11 @@
 use super::*;
-use legacy::LegacyStorage;
 use serde_json::{Value, json};
 use std::sync::{Arc, Barrier};
 use std::thread;
 use tempfile::{TempDir, tempdir};
 
-pub(super) const BOOK: &[u8] = include_bytes!("../../../examples/路由选择入门.txt");
-pub(super) const QUIZ: &[u8] = include_bytes!("../../../examples/路由选择入门.json");
+const BOOK: &[u8] = include_bytes!("../../../examples/路由选择入门.txt");
+const QUIZ: &[u8] = include_bytes!("../../../examples/路由选择入门.json");
 const OTHER: &[u8] = include_bytes!("../../../examples/路由选择入门-混合题库.json");
 
 fn open(dir: &TempDir) -> Storage {
@@ -23,7 +22,7 @@ fn current_generation(storage: &Storage) -> String {
     generation(&storage.conn.lock().unwrap()).unwrap()
 }
 
-fn read(storage: &Storage, digest: &str) -> Result<String, String> {
+fn read(storage: &Storage, digest: &str) -> Result<Vec<u8>, String> {
     storage.read_asset(digest, &current_generation(storage))
 }
 
@@ -40,7 +39,7 @@ fn material(id: i64) -> Value {
         "id":id, "materialName":"路由",
         "book":source("路由.txt", BOOK), "quiz":source("路由.json", QUIZ),
         "progress":{
-            "version":1, "selectedSectionIndex":0, "marks":{}, "notes":[],
+            "selectedSectionIndex":0, "marks":{}, "notes":[],
             "practice": {"pages":{}, "answers":{}}
         }
     })
@@ -67,7 +66,7 @@ fn edit() -> Value {
     })
 }
 
-fn remove() -> Value {
+pub(super) fn remove() -> Value {
     json!({
         "version":1,"requestId":"1:8c1ff764-ab85-46b4-8405-79c6fa61be33","expectedRevision":1,"nextMaterialId":3,
         "order":[1],"upserts":[],"removedIds":[2],"assets":[]
@@ -79,18 +78,18 @@ fn file_count(dir: &TempDir) -> usize {
 }
 
 #[derive(Deserialize)]
-pub(super) struct QuizExample {
-    pub(super) name: String,
-    pub(super) source: String,
+struct QuizExample {
+    name: String,
+    source: String,
 }
 
 #[derive(Deserialize)]
-pub(super) struct QuizContract {
-    pub(super) valid: Vec<QuizExample>,
-    pub(super) invalid: Vec<QuizExample>,
+struct QuizContract {
+    valid: Vec<QuizExample>,
+    invalid: Vec<QuizExample>,
 }
 
-pub(super) fn quiz_contract() -> QuizContract {
+fn quiz_contract() -> QuizContract {
     serde_json::from_str(include_str!("../../../tests/fixtures/quiz-contract.json")).unwrap()
 }
 
@@ -128,57 +127,6 @@ fn quiz_contract_rejects_invalid_utf8_inside_a_string() {
 }
 
 #[test]
-fn quiz_contract_allows_progress_on_old_sources_then_repairs_without_losing_answers() {
-    let dir = tempdir().unwrap();
-    let db = open(&dir);
-    assert_eq!(save(&db, &initial()), Ok(1));
-    let old = include_str!("../../../examples/路由选择入门.json").replacen(
-        '{',
-        r#"{"title":"旧题库","#,
-        1,
-    );
-    let digest = assets::hash(old.as_bytes());
-    // 模拟升级前已提交的题库。另一份资料仍引用原来的合法题库。
-    write_transaction(&mut db.conn.lock().unwrap(), &db.disk, |tx, files| {
-        files.add(tx, &digest, old.as_bytes())?;
-        tx.execute(
-            "UPDATE library_entries SET quiz_digest=?1 WHERE id=1",
-            [&digest],
-        )
-        .map_err(database_error)?;
-        Ok(())
-    })
-    .unwrap();
-    let mut progress = edit();
-    progress["upserts"][0]["quiz"]["digest"] = json!(digest);
-    assert_eq!(save(&db, &progress), Ok(2));
-    assert_eq!(save(&db, &progress), Ok(2));
-    let generation = current_generation(&db);
-    let export = db.capture(&generation, 2, &new_uuid_v4().unwrap()).unwrap();
-    assert!(export.into_reader().is_err());
-
-    let mut repair = edit();
-    repair["expectedRevision"] = json!(2);
-    repair["requestId"] = json!("2:8c1ff764-ab85-46b4-8405-79c6fa61be34");
-    assert_eq!(save(&db, &repair), Ok(3));
-    drop(db);
-
-    let db = open(&dir);
-    let library = db.load_library().unwrap();
-    assert_eq!(library.generation, generation);
-    assert_eq!(library.revision, 3);
-    assert_eq!(
-        serde_json::to_value(library.materials).unwrap(),
-        json!([edit()["upserts"][0], material(2)])
-    );
-    assert_eq!(file_count(&dir), 2);
-    db.capture(&generation, 3, &new_uuid_v4().unwrap())
-        .unwrap()
-        .into_reader()
-        .unwrap();
-}
-
-#[test]
 fn quiz_contract_checks_new_references_even_when_an_asset_is_already_registered() {
     let dir = tempdir().unwrap();
     let db = open(&dir);
@@ -193,14 +141,11 @@ fn quiz_contract_checks_new_references_even_when_an_asset_is_already_registered(
     let db = open(&dir);
     assert_eq!(db.load_library().unwrap().revision, 1);
     assert_eq!(save(&db, &edit()), Ok(2));
-    assert_eq!(
-        read(&db, &assets::hash(QUIZ)).unwrap(),
-        BASE64_STANDARD.encode(QUIZ)
-    );
+    assert_eq!(read(&db, &assets::hash(QUIZ)).unwrap(), QUIZ);
 }
 
 #[test]
-fn quiz_contract_accepts_the_same_bytes_through_restart_export_and_rollback() {
+fn quiz_contract_preserves_original_bytes_across_restart() {
     for case in quiz_contract().valid {
         let dir = tempdir().unwrap();
         let db = open(&dir);
@@ -211,11 +156,26 @@ fn quiz_contract_accepts_the_same_bytes_through_restart_export_and_rollback() {
         let db = open(&dir);
         assert_eq!(save(&db, &request), Ok(1));
         assert_eq!(db.load_library().unwrap().materials.len(), 2);
-        let export = db.capture(&generation, 1, &new_uuid_v4().unwrap()).unwrap();
-        export.into_reader().unwrap();
-        drop(db);
-        restore::retained(dir.path(), &generation, 1).unwrap();
+        assert_eq!(current_generation(&db), generation);
+        assert_eq!(
+            read(&db, &assets::hash(case.source.as_bytes())).unwrap(),
+            case.source.as_bytes()
+        );
     }
+}
+
+#[test]
+fn binary_book_returns_the_original_bytes_after_restart() {
+    let dir = tempdir().unwrap();
+    let bytes = b"%PDF-1.7\n%\xFF\xD8\0\x80\n";
+    let mut request = initial();
+    request["assets"][0] = upload(bytes);
+    request["upserts"][0]["book"] = source("教材.pdf", bytes);
+    request["upserts"][1]["book"] = source("副本.pdf", bytes);
+    assert_eq!(save(&open(&dir), &request), Ok(1));
+    let reopened = open(&dir);
+    let received = read(&reopened, &assets::hash(bytes)).unwrap();
+    assert_eq!(received, bytes);
 }
 
 #[test]
@@ -238,14 +198,8 @@ fn restart_keeps_order_and_separate_progress_for_shared_sources() {
         json!({"version":1,"generation":id,"revision":2,"nextMaterialId":3,"materials":[edit()["upserts"][0], material(2)]})
     );
     assert_eq!(file_count(&dir), 2);
-    assert_eq!(
-        reopened.read_asset(&assets::hash(BOOK), &id).unwrap(),
-        BASE64_STANDARD.encode(BOOK)
-    );
-    assert_eq!(
-        reopened.read_asset(&assets::hash(QUIZ), &id).unwrap(),
-        BASE64_STANDARD.encode(QUIZ)
-    );
+    assert_eq!(reopened.read_asset(&assets::hash(BOOK), &id).unwrap(), BOOK);
+    assert_eq!(reopened.read_asset(&assets::hash(QUIZ), &id).unwrap(), QUIZ);
 }
 
 #[test]
@@ -253,7 +207,6 @@ fn reading_position_survives_reopen_and_participates_in_request_replay() {
     let dir = tempdir().unwrap();
     let mut request = initial();
     let progress = &mut request["upserts"][0]["progress"];
-    progress["version"] = json!(4);
     progress["readingPosition"] = json!({"left":0,"top":621300});
     assert_eq!(save(&open(&dir), &request), Ok(1));
     let reopened = open(&dir);
@@ -282,7 +235,6 @@ fn independent_positions_survive_reopen_and_participate_in_request_replay() {
         .push(upload(&bytes));
     let item = &mut request["upserts"][1];
     item["quiz"] = source("混合章节.json", &bytes);
-    item["progress"]["version"] = json!(3);
     item["progress"]["practice"] = json!({
         "answers":{"4":{"draft":"草稿","submitted":null,"result":null,"retrying":false}},
         "pages":{"3":1},
@@ -330,7 +282,230 @@ fn retry_after_lost_reply_is_idempotent_and_old_requests_cannot_resurrect_remove
 }
 
 #[test]
-fn v1_receipts_still_recognize_the_same_request_after_restart() {
+fn deleting_the_last_reference_unlinks_both_copies_and_replay_is_harmless() {
+    let dir = tempdir().unwrap();
+    let storage = open(&dir);
+    let objects = dir.path().join("objects");
+    let book = objects.join(assets::hash(BOOK));
+    let quiz = objects.join(assets::hash(QUIZ));
+    assert_eq!(save(&storage, &initial()), Ok(1));
+    assert_eq!(save(&storage, &remove()), Ok(2));
+    assert_eq!(fs::read(&book).unwrap(), BOOK);
+    assert_eq!(fs::read(&quiz).unwrap(), QUIZ);
+    #[cfg(unix)]
+    let handles = [
+        fs::File::open(&book).unwrap(),
+        fs::File::open(&quiz).unwrap(),
+    ];
+
+    let mut last = remove();
+    last["requestId"] = json!("2:8c1ff764-ab85-46b4-8405-79c6fa61be35");
+    last["expectedRevision"] = json!(2);
+    last["order"] = json!([]);
+    last["removedIds"] = json!([1]);
+    assert_eq!(save(&storage, &last), Ok(3));
+    drop(storage);
+    #[cfg(unix)]
+    for file in handles {
+        use std::os::unix::fs::MetadataExt;
+        assert_eq!(file.metadata().unwrap().nlink(), 0);
+    }
+    assert_eq!(file_count(&dir), 0);
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+    let reopened = open(&dir);
+    assert!(reopened.load_library().unwrap().materials.is_empty());
+    for digest in [assets::hash(BOOK), assets::hash(QUIZ)] {
+        assert!(!assets::registered(&reopened.connection().unwrap(), &digest).unwrap());
+    }
+    fs::write(&book, b"unrelated").unwrap();
+    assert_eq!(save(&reopened, &last), Ok(3));
+    assert_eq!(fs::read(book).unwrap(), b"unrelated");
+}
+
+#[test]
+fn failed_removal_keeps_both_copies_and_the_last_committed_revision() {
+    let dir = tempdir().unwrap();
+    let storage = open(&dir);
+    assert_eq!(save(&storage, &initial()), Ok(1));
+    let mut last = remove();
+    last["removedIds"] = json!([1, 2]);
+    last["order"] = json!([]);
+    storage
+        .connection()
+        .unwrap()
+        .execute_batch(
+            "CREATE TEMP TRIGGER reject BEFORE UPDATE ON library_meta
+         BEGIN SELECT RAISE(ABORT,'模拟移除提交失败'); END;",
+        )
+        .unwrap();
+    assert!(save(&storage, &last).is_err());
+    drop(storage);
+    let reopened = open(&dir);
+    let snapshot = reopened.load_library().unwrap();
+    assert_eq!(snapshot.revision, 1);
+    assert_eq!(snapshot.materials.len(), 2);
+    for bytes in [BOOK, QUIZ] {
+        assert_eq!(read(&reopened, &assets::hash(bytes)).unwrap(), bytes);
+    }
+    assert_eq!(save(&reopened, &last), Ok(2));
+    assert_eq!(file_count(&dir), 0);
+}
+
+#[test]
+fn progress_without_order_keeps_the_list_and_replays_after_restart() {
+    let dir = tempdir().unwrap();
+    let storage = open(&dir);
+    assert_eq!(save(&storage, &initial()), Ok(1));
+    let mut request = edit();
+    request.as_object_mut().unwrap().remove("order");
+    request["generation"] = json!(current_generation(&storage));
+    let update = SaveRequest::deserialize(&request).expect("普通进度不需要提交顺序");
+    assert!(json!(update).get("order").is_none());
+    assert_eq!(storage.save_library(&update), Ok(2));
+    drop(storage);
+    let reopened = open(&dir);
+    assert_eq!(reopened.save_library(&update), Ok(2));
+    assert_eq!(save(&reopened, &edit()), Err(REVISION_CONFLICT.into()));
+    let library = reopened.load_library().unwrap();
+    assert_eq!(
+        json!(library.materials),
+        json!([material(2), edit()["upserts"][0]])
+    );
+    assert_eq!(library.revision, 2);
+}
+
+#[test]
+fn reorder_only_leaves_unrelated_assets_alone_and_replays_after_restart() {
+    let dir = tempdir().unwrap();
+    let storage = open(&dir);
+    assert_eq!(save(&storage, &initial()), Ok(1));
+    let digest = assets::hash(OTHER);
+    let file = dir.path().join("objects").join(&digest);
+    fs::write(&file, OTHER).unwrap();
+    storage
+        .connection()
+        .unwrap()
+        .execute("INSERT INTO library_assets VALUES(?1)", [&digest])
+        .unwrap();
+    // 孤立登记仍须阻止增删和混合请求，但与单独调序无关。
+    assert!(save(&storage, &remove()).is_err());
+    assert!(save(&storage, &edit()).is_err());
+    let mut reorder = edit();
+    reorder["upserts"] = json!([]);
+    assert_eq!(save(&storage, &reorder), Ok(2));
+    drop(storage);
+
+    let reopened = open(&dir);
+    assert_eq!(save(&reopened, &reorder), Ok(2));
+    assert!(reopened.load_library().is_err());
+    assert_eq!(fs::read(file).unwrap(), OTHER);
+    assert_eq!(
+        reopened
+            .connection()
+            .unwrap()
+            .execute("DELETE FROM library_assets WHERE digest=?1", [&digest])
+            .unwrap(),
+        1
+    );
+    let library = reopened.load_library().unwrap();
+    assert_eq!(library.revision, 2);
+    assert_eq!(json!(library.materials), json!([material(1), material(2)]));
+}
+
+#[test]
+fn reorder_only_refuses_to_overwrite_a_broken_order() {
+    for damage in [
+        "DELETE FROM library_order WHERE position=1",
+        "UPDATE library_order SET position=3 WHERE position=1",
+        "INSERT INTO library_order VALUES(2,99)",
+    ] {
+        let dir = tempdir().unwrap();
+        let storage = open(&dir);
+        assert_eq!(save(&storage, &initial()), Ok(1));
+        let other = Connection::open(dir.path().join("pageloop.db")).unwrap();
+        other.execute_batch("PRAGMA foreign_keys=OFF").unwrap();
+        other.execute(damage, []).unwrap();
+        let mut reorder = edit();
+        reorder["upserts"] = json!([]);
+        assert!(save(&storage, &reorder).is_err(), "{damage}");
+        assert_eq!(metadata(&other).unwrap().revision, 1);
+        assert!(storage.load_library().is_err());
+    }
+}
+
+#[test]
+fn insert_and_remove_require_explicit_order_and_null_is_invalid() {
+    let dir = tempdir().unwrap();
+    let storage = open(&dir);
+    let mut insert = initial();
+    insert.as_object_mut().unwrap().remove("order");
+    assert!(save(&storage, &insert).is_err());
+    assert_eq!(file_count(&dir), 0);
+    assert_eq!(save(&storage, &initial()), Ok(1));
+
+    let mut delete = remove();
+    delete.as_object_mut().unwrap().remove("order");
+    assert!(save(&storage, &delete).is_err());
+    let mut update = edit();
+    update["order"] = Value::Null;
+    update["generation"] = json!(storage.generation);
+    assert!(SaveRequest::deserialize(&update).is_err());
+    update["order"] = json!([]);
+    assert!(save(&storage, &update).is_err());
+    let library = storage.load_library().unwrap();
+    assert_eq!(library.revision, 1);
+    assert_eq!(json!(library.materials), json!([material(2), material(1)]));
+    assert_eq!(file_count(&dir), 2);
+}
+
+#[test]
+fn progress_without_order_requires_an_existing_ordered_material() {
+    let dir = tempdir().unwrap();
+    let storage = open(&dir);
+    assert_eq!(save(&storage, &initial()), Ok(1));
+    let mut request = edit();
+    request.as_object_mut().unwrap().remove("order");
+    storage
+        .connection()
+        .unwrap()
+        .execute("DELETE FROM library_order WHERE material_id=1", [])
+        .unwrap();
+    assert!(save(&storage, &request).is_err());
+    assert_eq!(
+        metadata(&storage.connection().unwrap()).unwrap().revision,
+        1
+    );
+    assert!(storage.load_library().is_err());
+}
+
+#[test]
+fn orderless_replacement_cannot_clean_up_unrelated_orphaned_files() {
+    let dir = tempdir().unwrap();
+    let storage = open(&dir);
+    assert_eq!(save(&storage, &initial()), Ok(1));
+    let digest = assets::hash(OTHER);
+    let file = dir.path().join("objects").join(&digest);
+    fs::write(&file, OTHER).unwrap();
+    storage
+        .connection()
+        .unwrap()
+        .execute("INSERT INTO library_assets(digest) VALUES(?1)", [&digest])
+        .unwrap();
+    let mut request = edit();
+    request.as_object_mut().unwrap().remove("order");
+    request["upserts"][0]["quiz"] = Value::Null;
+    request["upserts"][0]["progress"]["practice"] = json!({"answers":{}, "pages":{}});
+    assert!(save(&storage, &request).is_err());
+    assert_eq!(
+        metadata(&storage.connection().unwrap()).unwrap().revision,
+        1
+    );
+    assert_eq!(fs::read(file).unwrap(), OTHER);
+    assert!(storage.load_library().is_err());
+}
+
+#[test]
+fn persisted_receipts_recognize_the_same_request_after_restart() {
     let dir = tempdir().unwrap();
     let storage = open(&dir);
     assert_eq!(save(&storage, &initial()), Ok(1));
@@ -346,7 +521,7 @@ fn v1_receipts_still_recognize_the_same_request_after_restart() {
         .unwrap();
     assert_eq!(
         receipt,
-        "d1caa936bf33d877d9d282a0ade148f84a022dae85e0917a7c551aee6e3fb671"
+        "f214c828f748a07a01a4e2fdc096d57598ab9e646d0f69ab287a26a889910d51"
     );
     drop(storage);
     assert_eq!(save(&open(&dir), &edit()), Ok(2));
@@ -403,6 +578,7 @@ fn progress_that_cannot_be_restored_must_not_replace_the_last_good_record() {
     assert!(save(&storage, &no_quiz).is_err());
     for (field, value) in [
         ("extra", json!(true)),
+        ("version", json!(1)),
         ("practice", json!({"pages":{}, "answers":{}, "summary":{}})),
         ("practice", json!({"pages":{"0":0}, "answers":{}})),
         ("practice", json!({"pages":{}, "answers":{"02":{}}})),
@@ -435,11 +611,35 @@ fn progress_that_cannot_be_restored_must_not_replace_the_last_good_record() {
 }
 
 #[test]
+fn versioned_progress_in_a_current_database_stops_loading_and_writing() {
+    let dir = tempdir().unwrap();
+    let storage = open(&dir);
+    save(&storage, &initial()).unwrap();
+    let mut progress = material(1)["progress"].clone();
+    progress["version"] = json!(1);
+    let raw = progress.to_string();
+    storage
+        .connection()
+        .unwrap()
+        .execute("UPDATE library_entries SET progress=?1 WHERE id=1", [&raw])
+        .unwrap();
+    drop(storage);
+    let reopened = open(&dir);
+    assert!(reopened.load_library().is_err());
+    assert!(save(&reopened, &edit()).is_err());
+    let (revision, unchanged): (i64, String) = reopened.connection().unwrap().query_row(
+        "SELECT revision, progress FROM library_meta JOIN library_entries USING (id) WHERE id=1",
+        [], |row| Ok((row.get(0)?, row.get(1)?))
+    ).unwrap();
+    assert_eq!((revision, unchanged), (1, raw));
+}
+
+#[test]
 fn duplicate_question_keys_in_stored_json_must_not_silently_discard_answers() {
     let dir = tempdir().unwrap();
     let storage = open(&dir);
     save(&storage, &initial()).unwrap();
-    let raw = r#"{"version":1,"selectedSectionIndex":0,"marks":{},"notes":[],
+    let raw = r#"{"selectedSectionIndex":0,"marks":{},"notes":[],
         "practice":{"pages":{},"answers":{
             "1":{"draft":"原答案","submitted":null,"result":null,"retrying":false},
             "1":{"draft":"另一份答案","submitted":null,"result":null,"retrying":false}
@@ -581,6 +781,8 @@ fn failed_quiz_replacement_preserves_prior_sources_and_answers_and_allows_retry(
     assert_eq!(save(&retry, &replacement), Ok(3));
     assert_eq!(file_count(&dir), 2);
     assert!(read(&retry, &assets::hash(QUIZ)).is_err());
+    assert!(!dir.path().join("objects").join(assets::hash(QUIZ)).exists());
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
     assert!(read(&retry, &assets::hash(OTHER)).is_ok());
     assert_eq!(
         serde_json::to_value(&retry.load_library().unwrap().materials[0].progress).unwrap(),
@@ -642,16 +844,12 @@ fn retrying_failed_imports_does_not_accumulate_identical_copies() {
     let storage = open(&dir);
     assert!(save(&storage, &invalid).is_err());
     assert_eq!(file_count(&dir), 0);
-    let recovery = dir.path().join("recovery");
-    assert_eq!(fs::read_dir(&recovery).unwrap().count(), 1);
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
     assert_eq!(save(&storage, &initial()), Ok(1));
-    assert_eq!(fs::read_dir(&recovery).unwrap().count(), 0);
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
     assert_eq!(file_count(&dir), 2);
     drop(storage);
-    assert_eq!(
-        read(&open(&dir), &assets::hash(BOOK)).unwrap(),
-        BASE64_STANDARD.encode(BOOK)
-    );
+    assert_eq!(read(&open(&dir), &assets::hash(BOOK)).unwrap(), BOOK);
 }
 
 #[test]
@@ -796,33 +994,19 @@ fn missing_database_must_not_initialize_over_managed_files() {
 }
 
 #[test]
-fn empty_database_must_not_initialize_over_legacy_files() {
+fn refuses_an_unrecognized_database_without_creating_tables_or_directories() {
     let dir = tempdir().unwrap();
-    let legacy = LegacyStorage::open(dir.path().to_owned()).unwrap();
-    legacy.save_book("教材.txt", "正文").unwrap();
-    drop(legacy);
-    let db = dir.path().join("pageloop.db");
-    fs::write(&db, []).unwrap();
-    assert!(Storage::open(dir.path()).is_err());
-    assert_eq!(db.metadata().unwrap().len(), 0);
-    assert_eq!(fs::read_dir(dir.path().join("files")).unwrap().count(), 1);
-}
-
-#[test]
-fn interrupted_legacy_session_is_not_migrated_as_an_empty_library() {
-    let dir = tempdir().unwrap();
-    let legacy = LegacyStorage::open(dir.path().to_owned()).unwrap();
-    legacy.save_book("教材.txt", "正文").unwrap();
-    drop(legacy);
-    let db = Connection::open(dir.path().join("pageloop.db")).unwrap();
-    db.execute("DELETE FROM reader_session", []).unwrap();
-    assert!(Storage::open(dir.path()).is_err());
-    db.execute(
-        "INSERT INTO reader_session(id,book_material_id) VALUES(1,1)",
-        [],
+    let path = dir.path().join("pageloop.db");
+    let db = Connection::open(&path).unwrap();
+    db.execute_batch(
+        "CREATE TABLE sqliteBooks(id INTEGER PRIMARY KEY); INSERT INTO sqliteBooks VALUES(1);",
     )
     .unwrap();
-    assert_eq!(open(&dir).load_library().unwrap().materials.len(), 1);
+    drop(db);
+    let before = fs::read(&path).unwrap();
+    assert!(Storage::open(dir.path()).is_err());
+    assert_eq!(fs::read(&path).unwrap(), before);
+    assert!(!dir.path().join("objects").exists());
 }
 
 #[test]
@@ -833,7 +1017,7 @@ fn rejects_newer_schema_without_resetting_database() {
     storage
         .connection()
         .unwrap()
-        .pragma_update(None, "user_version", 3)
+        .pragma_update(None, "user_version", SCHEMA_VERSION + 1)
         .unwrap();
     assert!(storage.load_library().is_err());
     assert!(save(&storage, &edit()).is_err());
@@ -844,47 +1028,7 @@ fn rejects_newer_schema_without_resetting_database() {
         .unwrap()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 3);
-}
-
-#[test]
-fn interrupted_migration_keeps_originals_and_retries_once_files_are_restored() {
-    let dir = tempdir().unwrap();
-    let legacy = LegacyStorage::open(dir.path().to_owned()).unwrap();
-    legacy
-        .save_book("原书.txt", std::str::from_utf8(BOOK).unwrap())
-        .unwrap();
-    drop(legacy);
-    let raw = Connection::open(dir.path().join("pageloop.db")).unwrap();
-    raw.execute_batch(
-        "INSERT INTO materials(kind,file_name,rel_path,created_at) VALUES ('quiz','旧题库.json','files/quiz.json',0);
-         UPDATE reader_session SET quiz_material_id=last_insert_rowid(), selected_section_index=1 WHERE id=1;"
-    ).unwrap();
-    assert!(Storage::open(dir.path()).is_err());
-    let version: i64 = raw
-        .query_row("PRAGMA user_version", [], |r| r.get(0))
-        .unwrap();
-    assert_eq!(version, 0);
-    assert_eq!(file_count(&dir), 0);
-    let recovery = dir.path().join("recovery");
-    assert!(Storage::open(dir.path()).is_err());
-    assert_eq!(fs::read_dir(&recovery).unwrap().count(), 1);
-    let quiz = dir.path().join("files/quiz.json");
-    fs::write(&quiz, QUIZ).unwrap();
-    let storage = open(&dir);
-    assert_eq!(fs::read_dir(&recovery).unwrap().count(), 0);
-    let migrated = storage.load_library().unwrap();
-    assert_eq!(migrated.materials.len(), 1);
-    assert_eq!(migrated.materials[0].progress.selected_section_index, 1);
-    assert_eq!(
-        storage
-            .read_asset(&assets::hash(QUIZ), &migrated.generation)
-            .unwrap(),
-        BASE64_STANDARD.encode(QUIZ)
-    );
-    assert_eq!(fs::read(&quiz).unwrap(), QUIZ);
-    assert_eq!(open(&dir).load_library().unwrap().materials.len(), 1);
-    assert_eq!(file_count(&dir), 2);
+    assert_eq!(version, SCHEMA_VERSION + 1);
 }
 
 #[test]
@@ -911,7 +1055,7 @@ fn a_busy_writer_can_retry_the_same_request_without_orphan_files() {
 
 #[cfg(unix)]
 #[test]
-fn refuses_symlinked_files_directories_and_legacy_paths() {
+fn refuses_symlinked_files_and_directories() {
     use std::os::unix::fs::symlink;
     let dir = tempdir().unwrap();
     let original = dir.path().join("outside.txt");
@@ -929,21 +1073,6 @@ fn refuses_symlinked_files_directories_and_legacy_paths() {
     assert!(Storage::open(&base).is_err());
     assert!(!dir.path().join(assets::hash(BOOK)).exists());
 
-    let legacy_base = dir.path().join("legacy");
-    let legacy = LegacyStorage::open(legacy_base.clone()).unwrap();
-    legacy.save_book("旧书.txt", "内容").unwrap();
-    drop(legacy);
-    let db = Connection::open(legacy_base.join("pageloop.db")).unwrap();
-    db.execute(
-        "UPDATE materials SET rel_path='files/../../outside.txt'",
-        [],
-    )
-    .unwrap();
-    assert!(Storage::open(&legacy_base).is_err());
-    symlink(&original, legacy_base.join("files/link")).unwrap();
-    db.execute("UPDATE materials SET rel_path='files/link'", [])
-        .unwrap();
-    assert!(Storage::open(&legacy_base).is_err());
     assert_eq!(fs::read(original).unwrap(), BOOK);
 }
 
@@ -966,7 +1095,7 @@ fn load_read_write_and_replay_are_scoped_to_one_generation() {
     let next = new_uuid_v4().unwrap();
     let other = Connection::open(dir.path().join("pageloop.db")).unwrap();
     other
-        .execute("UPDATE library_identity SET generation=?1", [&next])
+        .execute("UPDATE library_meta SET generation=?1", [&next])
         .unwrap();
     assert_eq!(storage.save_library(&import), Err(REVISION_CONFLICT.into()));
     assert_eq!(storage.save_library(&edit), Err(REVISION_CONFLICT.into()));
@@ -982,48 +1111,48 @@ fn load_read_write_and_replay_are_scoped_to_one_generation() {
     assert_eq!(library.materials[0].id, 2);
     assert_eq!(
         reopened.read_asset(&assets::hash(BOOK), &next).unwrap(),
-        BASE64_STANDARD.encode(BOOK)
+        BOOK
     );
 }
 
 #[test]
-fn generation_migration_preserves_order_sources_counter_and_last_receipt() {
+fn unsupported_schema_is_rejected_without_migrating_over_the_original() {
+    for version in [0, 1, 2, 3] {
+        let dir = tempdir().unwrap();
+        let storage = open(&dir);
+        save(&storage, &initial()).unwrap();
+        save(&storage, &edit()).unwrap();
+        let db = dir.path().join("pageloop.db");
+        storage
+            .connection()
+            .unwrap()
+            .pragma_update(None, "user_version", version)
+            .unwrap();
+        assert!(storage.load_library().is_err());
+        assert!(save(&storage, &edit()).is_err());
+        drop(storage);
+        let before = fs::read(&db).unwrap();
+        assert!(Storage::open(dir.path()).is_err());
+        assert_eq!(fs::read(db).unwrap(), before);
+        assert_eq!(file_count(&dir), 2);
+    }
+}
+
+#[test]
+fn corrupt_identity_must_not_be_reissued_on_open() {
     let dir = tempdir().unwrap();
-    let storage = open(&dir);
-    save(&storage, &initial()).unwrap();
-    save(&storage, &edit()).unwrap();
-    let old = serde_json::to_value(storage.load_library().unwrap()).unwrap();
-    // v1 与 v2 的资料表完全相同，去除 v2 新增的两张表模拟升级前已有保存回执的库。
-    storage
-        .connection()
-        .unwrap()
-        .execute_batch(
-            "DROP TABLE backup_exports; DROP TABLE library_identity; PRAGMA user_version=1;",
-        )
+    let storage = Storage::open(dir.path()).unwrap();
+    let raw = Connection::open(dir.path().join("pageloop.db")).unwrap();
+    raw.execute("UPDATE library_meta SET generation=?1", ["0".repeat(36)])
         .unwrap();
-    drop(storage);
-    let storage = open(&dir);
-    let new_id = current_generation(&storage);
-    assert!(valid_uuid_v4(&new_id));
-    let mut expected = old;
-    expected["generation"] = json!(new_id);
+    assert!(storage.load_library().is_err());
+    assert!(Storage::open(dir.path()).is_err());
+    raw.execute("DELETE FROM library_meta", []).unwrap();
+    assert!(Storage::open(dir.path()).is_err());
     assert_eq!(
-        serde_json::to_value(storage.load_library().unwrap()).unwrap(),
-        expected
+        raw.pragma_query_one::<i64>(None, "user_version").unwrap(),
+        SCHEMA_VERSION
     );
-    assert_eq!(save(&storage, &edit()), Ok(2));
-    drop(storage);
-    let reopened = open(&dir);
-    assert_eq!(
-        migration::version(&reopened.connection().unwrap()).unwrap(),
-        2
-    );
-    assert_eq!(current_generation(&reopened), new_id);
-    assert_eq!(
-        read(&reopened, &assets::hash(QUIZ)).unwrap(),
-        BASE64_STANDARD.encode(QUIZ)
-    );
-    assert_eq!(file_count(&dir), 2);
 }
 
 #[test]
@@ -1037,7 +1166,7 @@ fn generation_changed_during_write_cannot_receive_a_save_receipt() {
         .unwrap()
         .execute_batch(
             "CREATE TEMP TRIGGER replace_identity AFTER UPDATE ON library_meta
-         BEGIN UPDATE library_identity SET generation='18e06d1a-8f33-4b22-a760-d08bf12d6619'; END;",
+         BEGIN UPDATE library_meta SET generation='18e06d1a-8f33-4b22-a760-d08bf12d6619'; END;",
         )
         .unwrap();
     assert_eq!(save(&storage, &edit()), Err(REVISION_CONFLICT.into()));

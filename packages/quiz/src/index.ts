@@ -55,15 +55,14 @@ function isTextList(value: unknown): value is string[] {
   return Array.isArray(value) && value.length > 0 && value.every(isText);
 }
 
-function readQuestions(text: string, origin: "new" | "stored") {
+function readQuestions(text: string) {
   if (!text.trim()) {
     throw new Error("题库文件为空，请选择包含题目的 JSON 文件。");
   }
   let data: unknown;
-  let sourceIssue: string | undefined;
   try {
-    sourceIssue = quizSourceIssue(text);
-    if (sourceIssue && origin === "new") {
+    const sourceIssue = quizSourceIssue(text);
+    if (sourceIssue) {
       throw new Error(sourceIssue);
     }
     data = JSON.parse(text.replace(/^\uFEFF/, ""));
@@ -84,12 +83,9 @@ function readQuestions(text: string, origin: "new" | "stored") {
     (item) => isRecord(item) && item.options !== undefined && !isRecord(item.options),
   );
   if (invalid !== -1) {
-    sourceIssue ??= `第 ${invalid + 1} 题的 options 必须是选项对象。`;
-    if (origin === "new") {
-      throw new Error(sourceIssue);
-    }
+    throw new Error(`第 ${invalid + 1} 题的 options 必须是选项对象。`);
   }
-  return { items, sourceIssue };
+  return items;
 }
 
 function readTextField(item: Record<string, unknown>, field: string, issues: string[]): string {
@@ -240,7 +236,6 @@ function matchQuestions(items: unknown[], sections: Sections, mode: SectionMode)
   }
   const questions: QuizQuestion[] = [];
   const errors: string[] = [];
-  // 旧版学习记录只包含已关联教材的题目，恢复时仍需严格核对原件。
   const groups = mode === "auto" ? new Map<string, number>() : null;
   for (const [index, item] of items.entries()) {
     const number = index + 1;
@@ -258,12 +253,5 @@ function matchQuestions(items: unknown[], sections: Sections, mode: SectionMode)
 }
 
 export function parseQuiz(text: string, sections: Sections, mode: SectionMode = "strict") {
-  return matchQuestions(readQuestions(text, "new").items, sections, mode);
-}
-
-// 仅日常重开允许继续使用旧版已接收的原文。题型、答案和小节仍须通过原有业务校验。
-export function parseStoredQuiz(text: string, sections: Sections, mode: SectionMode) {
-  const { items, sourceIssue } = readQuestions(text, "stored");
-  const questions = matchQuestions(items, sections, mode);
-  return sourceIssue ? { questions, sourceIssue } : { questions };
+  return matchQuestions(readQuestions(text), sections, mode);
 }

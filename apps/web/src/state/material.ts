@@ -8,8 +8,6 @@ export type ImportedQuiz = {
   fileName: string;
   questions: QuizQuestion[];
   source?: string;
-  // 只标记旧库中仍能正常做题、但原文不符合备份契约的题库。不随进度写入。
-  sourceIssue?: string;
 };
 
 export type ReadingNote = {
@@ -49,12 +47,6 @@ export function sameQuestions(current: QuizQuestion[], next: QuizQuestion[]) {
   return JSON.stringify(current) === JSON.stringify(next);
 }
 
-export function quizChange(current: ImportedQuiz | null, next: ImportedQuiz) {
-  if (!current || !sameQuestions(current.questions, next.questions)) {
-    return "replace";
-  }
-  if (current.sourceIssue && !next.sourceIssue && next.source) {
-    return "repair";
-  }
-  return current.fileName === next.fileName ? "unchanged" : "replace";
+export function sameQuiz(current: ImportedQuiz | null, next: ImportedQuiz) {
+  return current?.fileName === next.fileName && sameQuestions(current.questions, next.questions);
 }

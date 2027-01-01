@@ -2,9 +2,9 @@ use std::collections::{BTreeMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use super::{MAX_SAFE_INTEGER, VERSION, is_blank};
+use super::{MAX_SAFE_INTEGER, is_blank};
 
-// v1 的请求指纹按 JSON 字段名字典序编码进度。结构体字段和编号映射都要保持这个顺序。
+// 请求指纹按 JSON 字段名字典序编码进度。结构体字段和编号映射都要保持这个顺序。
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Progress {
@@ -19,10 +19,9 @@ pub(super) struct Progress {
     )]
     reading_position: Option<ReadingPosition>,
     pub(super) selected_section_index: i64,
-    version: i64,
 }
 
-// 与前端共用滚动范围的百万分比，节首省略整个字段，保留旧请求的编码。
+// 与前端共用滚动范围的百万分比，节首省略整个字段。
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 struct ReadingPosition {
@@ -220,44 +219,30 @@ impl Answer {
 }
 
 impl Progress {
-    pub(super) fn initial(index: i64) -> Self {
+    #[cfg(test)]
+    fn initial(index: i64) -> Self {
         Self {
             marks: BTreeMap::new(),
             notes: Vec::new(),
             practice: Practice::default(),
             reading_position: None,
             selected_section_index: index,
-            version: VERSION,
         }
-    }
-
-    // 教材长度、独立章节的首题与题数、题型及各轮判分由前端按原件核对。
-    pub(super) fn supported(&self) -> bool {
-        let required = if self.reading_position.is_some() {
-            4
-        } else if self.practice.independent.is_some() {
-            3
-        } else if self.has_areas() {
-            2
-        } else {
-            VERSION
-        };
-        self.version == required
     }
 
     pub(super) fn has_areas(&self) -> bool {
         self.notes.iter().any(|note| note.area.is_some())
     }
 
+    // 教材长度、独立章节的首题与题数、题型及各轮判分由前端按原件核对。
     pub(super) fn validate(&self, has_quiz: bool) -> Result<(), String> {
-        if !self.supported()
-            || !(0..=MAX_SAFE_INTEGER).contains(&self.selected_section_index)
+        if !(0..=MAX_SAFE_INTEGER).contains(&self.selected_section_index)
             || !self
                 .reading_position
                 .as_ref()
                 .is_none_or(ReadingPosition::valid)
         {
-            return Err("学习记录版本或阅读位置无效，请检查资料库。".into());
+            return Err("阅读位置无效，请检查资料库。".into());
         }
         let Practice {
             answers,
@@ -306,12 +291,19 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn reading_position_requires_nonzero_bounded_coordinates_and_version_four() {
+    fn versioned_progress_is_rejected() {
+        let mut raw = json!(Progress::initial(0));
+        for version in 1..=4 {
+            raw["version"] = json!(version);
+            assert!(serde_json::from_value::<Progress>(raw.clone()).is_err());
+        }
+    }
+
+    #[test]
+    fn reading_position_requires_nonzero_bounded_coordinates() {
         let mut raw = json!(Progress::initial(0));
         raw["readingPosition"] = json!({"left":1000000,"top":0});
         let parse = |value: &serde_json::Value| serde_json::from_value::<Progress>(value.clone());
-        assert!(parse(&raw).unwrap().validate(false).is_err());
-        raw["version"] = json!(4);
         let progress = parse(&raw).unwrap();
         assert_eq!(progress.validate(false), Ok(()));
         assert_eq!(
@@ -334,9 +326,9 @@ mod tests {
     }
 
     #[test]
-    fn mixed_answers_keep_the_v1_fingerprint_bytes() {
+    fn mixed_answers_have_deterministic_fingerprint_bytes() {
         let raw = json!({
-            "version":1, "selectedSectionIndex":1,
+            "selectedSectionIndex":1,
             "marks":{"0":{"highlight":[{"start":0,"end":2}],"underline":[]}},
             "notes":[
                 {"sectionIndex":0,"range":null,"content":"整节"},
@@ -359,14 +351,12 @@ mod tests {
     }
 
     #[test]
-    fn area_notes_have_separate_positions_and_require_version_two() {
+    fn area_notes_have_separate_positions() {
         let area = json!({"left":0,"top":20,"right":9000,"bottom":10000});
         let clip = json!({"sectionIndex":0,"range":null,"area":area,"content":""});
         let mut progress = Progress::initial(0);
         let notes = json!([clip, {"sectionIndex":0,"range":null,"content":"整页"}]);
         progress.notes = serde_json::from_value(notes.clone()).unwrap();
-        assert!(progress.validate(false).is_err());
-        progress.version = 2;
         assert_eq!(progress.validate(false), Ok(()));
         assert_eq!(
             serde_json::to_vec(&progress.notes).unwrap(),
@@ -390,9 +380,9 @@ mod tests {
     }
 
     #[test]
-    fn independent_progress_requires_its_own_version_and_quiz() {
+    fn independent_progress_requires_a_quiz_and_can_include_notes_and_position() {
         let mut raw = json!({
-            "version":3, "selectedSectionIndex":0, "marks":{}, "notes":[],
+            "selectedSectionIndex":0, "marks":{}, "notes":[],
             "practice":{"answers":{},"pages":{"1":1},
                 "independent":{"activeGroup":1,"pages":{"1":2}}}
         });
@@ -413,20 +403,21 @@ mod tests {
         }]))
         .unwrap();
         assert_eq!(progress.validate(true), Ok(()));
-        for version in [1, 2, 4] {
-            progress.version = version;
-            assert!(progress.validate(true).is_err());
-        }
-        let mut missing = Progress::initial(0);
-        missing.version = 3;
-        assert!(missing.validate(true).is_err());
+        progress.reading_position = Some(ReadingPosition { left: 50, top: 0 });
+        assert_eq!(progress.validate(true), Ok(()));
+        let encoded = json!(progress);
+        assert!(encoded.get("version").is_none());
+        assert_eq!(
+            serde_json::from_value::<Progress>(encoded).unwrap(),
+            progress
+        );
     }
 
     #[test]
     fn independent_groups_reject_incomplete_or_ambiguous_positions() {
         let read = |value| {
             serde_json::from_value::<Progress>(json!({
-                "version":3, "selectedSectionIndex":0, "marks":{}, "notes":[],
+                "selectedSectionIndex":0, "marks":{}, "notes":[],
                 "practice":{"pages":{},"answers":{},"independent":value}
             }))
         };

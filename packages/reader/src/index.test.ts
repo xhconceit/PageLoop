@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import routingTextbook from "../../../examples/路由选择入门.txt?raw";
-import { parseBookFile, parseTextbook } from "./index";
+import { createBookParser, parseBookFile, parseTextbook } from "./index";
 
 vi.mock("./pdf", () => ({
   // 模拟 PDF.js 将缓冲区转移给 worker。原件不能等解析结束后再读取。
@@ -30,6 +30,24 @@ describe("parseBookFile", () => {
       expect(await book.originalFile?.arrayBuffer()).toEqual(bytes.buffer);
     },
   );
+});
+
+describe("createBookParser", () => {
+  it("PDF 解析器接管缓冲区后，共享字节和原页副本仍可读取", async () => {
+    const bytes = new TextEncoder().encode("%PDF-1.7");
+    const parseBook = createBookParser();
+    const book = await parseBook("教材.pdf", "shared", bytes);
+    expect(new TextDecoder().decode(bytes)).toBe("%PDF-1.7");
+    expect(await book.originalFile?.text()).toBe("%PDF-1.7");
+    expect(book.originalFile?.type).toBe("application/pdf");
+  });
+
+  it("只解析并保留字节视图覆盖的内容", async () => {
+    const bytes = new TextEncoder().encode("!1.1 路由\n正文!");
+    const book = await createBookParser()("教材.txt", "part", bytes.subarray(1, -1));
+    expect(book.sections[0]?.body).toBe("正文");
+    expect(await book.originalFile?.text()).toBe("1.1 路由\n正文");
+  });
 });
 
 describe("parseTextbook", () => {

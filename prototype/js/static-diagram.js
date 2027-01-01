@@ -46,7 +46,7 @@ export async function diagramBlob(source) {
     const image = new Image();
     image.src = url;
     await image.decode();
-    // 在本机生成有尺寸上限的静态副本，缩放、文字识别和备份共用同一张图。
+    // 在本机生成有尺寸上限的静态副本，缩放和文字识别共用同一张图。
     const { naturalWidth: width, naturalHeight: height } = image;
     const scale = Math.min(4, 3072 / Math.max(width, height));
     const canvas = new OffscreenCanvas(Math.ceil(width * scale), Math.ceil(height * scale));

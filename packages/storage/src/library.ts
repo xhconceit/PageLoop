@@ -22,13 +22,13 @@ export type SaveRequest = {
   requestId: string;
   expectedRevision: number;
   nextMaterialId: number;
-  order: number[];
+  // 省略时保留已提交的资料顺序。增删资料时必须传入完整清单。
+  order?: number[];
   upserts: StoredMaterial[];
   removedIds: number[];
   assets: Asset[];
 };
 
-// 启动和备份试读共用读取接口，候选库不提供保存或签收命令。
 export type LibrarySource = {
   load: () => Promise<Library>;
   readAsset: (digest: string) => Promise<Uint8Array<ArrayBuffer>>;

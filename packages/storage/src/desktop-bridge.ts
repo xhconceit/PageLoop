@@ -1,4 +1,3 @@
-import { BackupFailure, fields, uuid } from "./backup";
 import type { Library, StoredFile } from "./library";
 
 export type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -11,8 +10,11 @@ export const sendDesktop: Invoke = async (command, args) => {
   return api.core.invoke(command, args);
 };
 
-export function isMaintenanceWindow() {
-  return "__PAGELOOP_MAINTENANCE__" in window && window.__PAGELOOP_MAINTENANCE__ === true;
+function uuid(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+  );
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -70,27 +72,4 @@ export function decodeLibrary(value: unknown): Library {
     };
   });
   return { version: 1, generation, revision, nextMaterialId, materials };
-}
-
-// 普通窗口重开资料库时也需要核对和签收切换回执。
-export type RecoveryReceipt = {
-  operationId: string;
-  generation: string;
-  kind: "restore" | "rollback";
-};
-
-export function recoveryReceipt(
-  value: unknown,
-  failure: "UNCERTAIN" | "RECOVERY_REQUIRED" = "UNCERTAIN",
-): RecoveryReceipt {
-  const { operationId, generation, kind, ...extra } = fields(value, failure);
-  if (
-    Object.keys(extra).length ||
-    !uuid(operationId) ||
-    !uuid(generation) ||
-    (kind !== "restore" && kind !== "rollback")
-  ) {
-    throw new BackupFailure(failure);
-  }
-  return { operationId, generation, kind };
 }

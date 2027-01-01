@@ -14,7 +14,6 @@ const record = {
   book: { fileName: "课程.txt", digest: bookDigest },
   quiz: { fileName: "混合题库.json", digest: quizDigest },
   progress: {
-    version: 1,
     selectedSectionIndex: 1,
     marks: { 0: { highlight: [{ start: 2, end: 5 }], underline: [] } },
     notes: [
@@ -45,26 +44,20 @@ async function readAsset(digest: string) {
 }
 
 describe("按教材保存和恢复", () => {
-  it("导入、写入新引用和备份试读都拒绝不兼容的原文，旧库可原样读取并保存进度", async () => {
+  it("导入、重开和写入都拒绝含未支持字段的题库原文", async () => {
     const source = quizSource.replace("{", '{"title":"旧版",');
     const file = new File([source], record.quiz.fileName);
     const original = await restoreMaterial(record, readAsset);
     const readOld = async (digest: string) =>
       digest === bookDigest ? readAsset(digest) : new TextEncoder().encode(source);
     await expect(readQuiz(file, original.book)).rejects.toThrow("title");
-    await expect(
-      restoreMaterial(record, readOld, { purpose: "backup", signal: new AbortController().signal }),
-    ).rejects.toThrow("title");
-
-    const legacy = await restoreMaterial(record, readOld);
-    expect(legacy.quiz).toMatchObject({ source, sourceIssue: expect.stringContaining("title") });
-    expect(legacy.practice).toEqual(record.progress.practice);
+    await expect(restoreMaterial(record, readOld)).rejects.toThrow("title");
+    if (!original.quiz) {
+      throw new Error("样例缺少题库");
+    }
     const asset = vi.fn(async () => quizDigest);
-    const progress = { ...legacy, selectedSectionIndex: 0 };
-    const saved = await encodeMaterial(progress, asset, { material: legacy, record });
-    expect(saved.quiz).toEqual(record.quiz);
-    expect(asset).not.toHaveBeenCalled();
-    await expect(encodeMaterial(legacy, asset)).rejects.toThrow("title");
+    const changed = { ...original, quiz: { ...original.quiz, source } };
+    await expect(encodeMaterial(changed, asset)).rejects.toThrow("title");
     expect(asset).not.toHaveBeenCalled();
   });
 
@@ -81,7 +74,7 @@ describe("按教材保存和恢复", () => {
   });
 
   it("节内位置往返不覆盖作答或重传教材", async () => {
-    const progress = { ...record.progress, version: 4, readingPosition: { left: 0, top: 621300 } };
+    const progress = { ...record.progress, readingPosition: { left: 0, top: 621300 } };
     const saved = { ...record, progress };
     const material = await restoreMaterial(saved, readAsset);
     expect(material).toMatchObject({ readingPosition: progress.readingPosition });
@@ -226,7 +219,7 @@ describe("独立章节学习记录", () => {
     new TextEncoder().encode(digest === bookDigest ? bookSource : source);
   const independent = { activeGroup: 2, pages: { 2: 3 } };
   const practice = { ...record.progress.practice, pages: { 3: 1 }, independent };
-  const progress = { ...record.progress, version: 3, practice };
+  const progress = { ...record.progress, practice };
 
   it("重建自定义章节、教材内题序与原题号作答，再次保存保持一致", async () => {
     const saved = { ...record, progress };
@@ -239,6 +232,18 @@ describe("独立章节学习记录", () => {
         (await blob.text()) === bookSource ? bookDigest : quizDigest,
       ),
     ).toEqual(saved);
+  });
+
+  it("独立练习可以和节内位置一起保存，缺少独立进度时仍严格匹配教材", async () => {
+    const saved = { ...record, progress: { ...progress, readingPosition: { left: 0, top: 8 } } };
+    const material = await restoreMaterial(saved, read);
+    expect(
+      await encodeMaterial(material, async () => bookDigest, { material, record: saved }),
+    ).toEqual(saved);
+    await expect(restoreMaterial(record, read)).rejects.toThrow(/小节|章节|匹配/);
+    await expect(
+      restoreMaterial({ ...record, progress: { ...progress, version: 3 } }, read),
+    ).rejects.toThrow(/学习记录/);
   });
 
   it.each([
@@ -270,13 +275,14 @@ describe("拒绝不完整或错位的学习记录", () => {
   const { answers } = progress.practice;
 
   it.each([
-    ["未识别的版本", { version: 2 }],
-    ["节内位置缺失", { version: 4 }],
-    ["旧版出现节内位置", { readingPosition: { left: 0, top: 8 } }],
-    ["滚动位置越界", { version: 4, readingPosition: { left: 0, top: 1000001 } }],
-    ["横向位置为负", { version: 4, readingPosition: { left: -1, top: 8 } }],
-    ["滚动位置字段不完整", { version: 4, readingPosition: { top: 8 } }],
-    ["滚动位置含未知字段", { version: 4, readingPosition: { left: 0, top: 8, x: 1 } }],
+    ["带旧版标记的普通记录", { version: 1 }],
+    ["带旧版标记的节内位置", { version: 4, readingPosition: { left: 0, top: 8 } }],
+    ["节内位置为零", { readingPosition: { left: 0, top: 0 } }],
+    ["节内位置为空", { readingPosition: null }],
+    ["滚动位置越界", { readingPosition: { left: 0, top: 1000001 } }],
+    ["横向位置为负", { readingPosition: { left: -1, top: 8 } }],
+    ["滚动位置字段不完整", { readingPosition: { top: 8 } }],
+    ["滚动位置含未知字段", { readingPosition: { left: 0, top: 8, x: 1 } }],
     ["小节越界", { selectedSectionIndex: 2 }],
     ["无此小节", { practice: { pages: { 2: 1 }, answers } }],
     ["节内页码越界", { practice: { pages: { 3: 2 }, answers } }],

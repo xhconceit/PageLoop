@@ -450,7 +450,7 @@ class PlLibraryView extends HTMLElement {
     this.#bindEvents(signal);
 
     this.#unsubscribe = subscribe((_s, meta = {}) => {
-      if (meta.reason === "note-draft" || meta.reason === "backup" || meta.reason === "storage") {
+      if (meta.reason === "note-draft" || meta.reason === "storage") {
         return;
       }
       if (!this.#root.hidden) {
@@ -751,41 +751,11 @@ class PlLibraryView extends HTMLElement {
         switchDemoPreview(getState().resumeDemo);
       }
     });
-    const maintain = createButton({ variant: "secondary" }, "进入恢复维护");
-    maintain.setAttribute("aria-haspopup", "dialog");
-    maintain.addEventListener("click", () => {
-      const contentNode = document.createDocumentFragment();
-      contentNode.append(
-        element(
-          "p",
-          "",
-          "请先保存并退出其他 PageLoop 窗口。本窗口会等待学习记录保存完毕，再退出并打开维护窗口。",
-        ),
-        element(
-          "p",
-          "",
-          "进入后可选择 ZIP 备份或保留的旧库。只有重新预检并确认后，才会切换整份资料库。",
-        ),
-      );
-      window.dispatchEvent(
-        new CustomEvent("pl:open-confirm", {
-          detail: {
-            title: "重启并进入恢复维护？",
-            maintenance: true,
-            contentNode,
-            confirmLabel: "重启并进入维护",
-            danger: false,
-            trigger: maintain,
-            onConfirm: () => navigateTo("/recovery"),
-          },
-        }),
-      );
-    });
     this.#startupErrorSlot.replaceChildren(
       title,
       banner,
       message,
-      element("div", "startup-error__actions", retry, maintain),
+      element("div", "startup-error__actions", retry),
     );
   }
 

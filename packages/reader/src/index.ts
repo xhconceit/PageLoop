@@ -23,7 +23,6 @@ export function illustrationLoader(file: Blob) {
 }
 
 type BookExtension = (typeof bookExtensions)[number];
-const parserVersion = 1;
 
 function bookExtension(name: string) {
   const extension = bookExtensions.find((suffix) => name.toLowerCase().endsWith(suffix));
@@ -40,25 +39,29 @@ function withTitle(book: Textbook, name: string, extension: BookExtension): Text
     : { ...book, title: name.slice(0, -extension.length).trim() || "未命名教材" };
 }
 
-export async function parseBookFile(
-  file: File,
-  signal?: AbortSignal,
-  options?: { purpose: "backup" },
-): Promise<Textbook> {
+export async function parseBookFile(file: File, signal?: AbortSignal): Promise<Textbook> {
   const extension = bookExtension(file.name);
-  const book = await parseContent(file, extension, signal, options);
+  const bytes = await file.arrayBuffer().catch(() => {
+    throw new Error("无法读取教材，请重新选择文件。");
+  });
+  const book = await parseContent(bytes, extension, file.type, signal);
   return withTitle(book, file.name, extension);
 }
 
-// 仅在同一次资料库加载中复用已核验的原件。导入和备份试读仍独立解析每份文件。
+// 仅在同一次资料库加载中复用已核验的原件。导入时仍独立解析每份文件。
 export function createBookParser() {
   const parsed = new Map<string, Promise<Textbook>>();
   return async (fileName: string, digest: string, bytes: Uint8Array<ArrayBuffer>) => {
     const extension = bookExtension(fileName);
-    const key = `${parserVersion}:${extension}:${digest}`;
+    const key = `${extension}:${digest}`;
     let content = parsed.get(key);
     if (!content) {
-      content = parseContent(new File([bytes], fileName), extension);
+      // PDF.js 会转移缓冲区。其余格式可直接使用完整的共享缓冲区。
+      const buffer =
+        extension === ".pdf" || bytes.byteLength !== bytes.buffer.byteLength
+          ? new Uint8Array(bytes).buffer
+          : bytes.buffer;
+      content = parseContent(buffer, extension);
       parsed.set(key, content);
     }
     return withTitle(await content, fileName, extension);
@@ -67,21 +70,18 @@ export function createBookParser() {
 
 // 格式解析器按需加载，打开资料库和阅读纯文本都不需要加载 PDF 或压缩包代码。
 async function parseContent(
-  file: File,
+  bytes: ArrayBuffer,
   extension: BookExtension,
+  type = "",
   signal?: AbortSignal,
-  options?: { purpose: "backup" },
 ): Promise<Textbook> {
-  if (!file.size) {
+  if (!bytes.byteLength) {
     throw new Error("教材文件为空，请选择包含正文的文件。");
   }
-  const bytes = await file.arrayBuffer().catch(() => {
-    throw new Error("无法读取教材，请重新选择文件。");
-  });
   signal?.throwIfAborted();
   // 选中的文件可能在导入后被移动，PDF 解析器也会接管字节。先保留副本供保存和原页阅读复用。
   const originalFile = new Blob([bytes], {
-    type: extension === ".pdf" ? "application/pdf" : file.type,
+    type: extension === ".pdf" ? "application/pdf" : type,
   });
   switch (extension) {
     case ".pdf": {
@@ -91,12 +91,12 @@ async function parseContent(
     }
     case ".docx": {
       const { parseDocx } = await import("./docx");
-      const book = await parseDocx(bytes, "", { ...options, signal });
+      const book = await parseDocx(bytes, "", { signal });
       return { ...book, format: "DOCX", originalFile };
     }
     case ".epub": {
       const { parseEpub } = await import("./epub");
-      const book = await parseEpub(bytes, "", { ...options, signal });
+      const book = await parseEpub(bytes, "", { signal });
       return { ...book, format: "EPUB", originalFile };
     }
     case ".txt": {

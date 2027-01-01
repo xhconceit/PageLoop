@@ -29,7 +29,7 @@ export function savedFiles(materials: LibraryMaterial[]) {
     const { id, bookFileName, book, quiz } = material;
     const materialName = labelFor(material);
     savedBooks.push({ id, materialName, name: bookFileName || book.title, source: book });
-    if (quiz?.source && !quiz.sourceIssue) {
+    if (quiz?.source) {
       savedQuizzes.push({ id, materialName, name: quiz.fileName, source: quiz.source });
     }
   }

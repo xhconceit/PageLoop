@@ -2,9 +2,7 @@ import { setFeedbackRole } from "./ui/feedback.js";
 import { downloadQuizTemplate, registerDialogs } from "./components/pl-dialogs.js";
 import { registerLibraryView } from "./components/pl-library-view.js";
 import { registerReaderView } from "./components/pl-reader-view.js";
-import { registerRecoveryView } from "./components/pl-recovery-view.js";
 import { observeDeviceBounds } from "./device-bounds.js";
-import { renderSnapshotDetails } from "./components/snapshot-details.js";
 import { setDialogPage } from "./dialog.js";
 import { createBanner, createButton, createIcon } from "./ui/index.js";
 import { registerLeaveDialog } from "./leave-dialog.js";
@@ -17,14 +15,10 @@ import {
   setRouteLink,
 } from "./router.js";
 import {
-  cancelBackupTask,
-  clearRecoveredBanner,
   discardsDemoChanges,
   getMaterialById,
   getState,
   libraryPlatform,
-  librarySwitchBlocker,
-  publishBackupSnapshot,
   retryPersist,
   STORAGE_CONFLICT,
   saveStatus,
@@ -113,7 +107,6 @@ function syncRouteMenu(view) {
   const targetMap = {
     library: "/library",
     reader: "/library",
-    recovery: "/recovery",
     components: "/components",
   };
   const activeTarget = targetMap[view] || "/library";
@@ -276,84 +269,6 @@ function syncStateMenu(state) {
   }
 }
 
-function renderBackupProgress(slot, state) {
-  const { backupState } = state;
-  if (!slot) {
-    return;
-  }
-  if (!backupState || backupState.phase === "idle" || backupState.phase === "confirm") {
-    slot.hidden = true;
-    slot.replaceChildren();
-    return;
-  }
-  slot.hidden = false;
-  const bar = document.createElement("section");
-  bar.className = "backup-progress";
-  bar.setAttribute("aria-label", "资料库备份");
-
-  const body = document.createElement("div");
-  body.className = "backup-progress__body";
-  const msg = document.createElement("p");
-  msg.className = "backup-progress__msg";
-  setFeedbackRole(msg, backupState.phase === "failed" ? "alert" : "status");
-
-  if (backupState.phase === "validating") {
-    msg.textContent = "正在试读备份中的教材、题库和学习记录。现在可以继续编辑。";
-  } else if (backupState.phase === "publishing") {
-    msg.textContent = "正在写入并核对备份文件…";
-  } else if (backupState.phase === "review") {
-    msg.textContent = "备份校验通过。请核对快照，生成快照后的修改不在本次备份中。";
-  } else if (backupState.phase === "complete") {
-    msg.dataset.tone = "success";
-    msg.textContent = backupState.message || "已发起 ZIP 备份下载，请到浏览器下载列表核对。";
-  } else {
-    msg.dataset.tone = "error";
-    msg.textContent = backupState.message || "备份未能完成。";
-  }
-  body.append(msg);
-  if (backupState.summary) {
-    body.append(renderSnapshotDetails(backupState.summary));
-  }
-  if (["validating", "review", "publishing"].includes(backupState.phase)) {
-    const hint = document.createElement("p");
-    hint.className = "backup-progress__hint";
-    setFeedbackRole(hint);
-    hint.textContent = "请在备份任务结束后关闭或刷新窗口。";
-    body.append(hint);
-  }
-
-  bar.append(body, createBackupActions(backupState));
-  slot.replaceChildren(bar);
-}
-
-function createBackupActions(backupState) {
-  const dismiss = () => {
-    cancelBackupTask();
-    document.getElementById("main-content")?.focus({ preventScroll: true });
-  };
-  const actions = document.createElement("div");
-  actions.className = "backup-progress__actions";
-  if (backupState.phase === "validating" || backupState.phase === "review") {
-    const cancelBtn = createButton({ variant: "secondary", size: "sm" }, "取消备份");
-    cancelBtn.addEventListener("click", dismiss);
-    actions.append(cancelBtn);
-  }
-  if (["review", "publishing"].includes(backupState.phase)) {
-    const exportBtn = createButton({ variant: "primary", size: "sm" }, "确认导出");
-    exportBtn.disabled = backupState.phase === "publishing";
-    exportBtn.title = "备份仅可在当前版本恢复";
-    exportBtn.addEventListener("click", () => publishBackupSnapshot());
-    actions.append(exportBtn);
-  }
-  if (backupState.phase === "complete" || backupState.phase === "failed") {
-    const closeBtn = createButton({ variant: "secondary", size: "sm" }, "关闭提示");
-    closeBtn.addEventListener("click", dismiss);
-    actions.append(closeBtn);
-  }
-
-  return actions;
-}
-
 function renderStorageNotice(slot, state) {
   if (!slot) {
     return;
@@ -382,16 +297,6 @@ function renderStorageNotice(slot, state) {
     slot.replaceChildren(createBanner({ variant: "error" }, msg));
     return;
   }
-  if (state.recoveredBanner) {
-    slot.hidden = false;
-    const msg = document.createElement("span");
-    const result = state.recoveredBanner === "rollback" ? "旧库回退成功" : "资料库恢复成功";
-    msg.textContent = `${result}。已重新打开全部学习记录，可以继续学习。`;
-    const closeBtn = createButton({ variant: "link", size: "xs" }, "关闭");
-    closeBtn.addEventListener("click", () => clearRecoveredBanner());
-    slot.replaceChildren(createBanner({ variant: "success" }, msg, closeBtn));
-    return;
-  }
   slot.hidden = true;
   slot.replaceChildren();
 }
@@ -413,18 +318,15 @@ function savingWarning(state) {
 function bootstrap() {
   registerLibraryView();
   registerReaderView();
-  registerRecoveryView();
   registerDialogs();
   registerLeaveDialog();
   document.querySelector("[data-theme-button]").replaceWith(createThemeButton());
   mountStaticIcons();
 
   const appHeader = document.querySelector("[data-app-header]");
-  const backupSlot = document.querySelector("[data-backup-progress]");
   const storageSlot = document.querySelector("[data-storage-notice]");
   const libraryView = document.querySelector("pl-library-view");
   const readerView = document.querySelector("pl-reader-view");
-  const recoveryView = document.querySelector("pl-recovery-view");
   const navBackLink = document.querySelector("[data-nav-back]");
   const saveIndicator = document.querySelector("[data-save-indicator]");
   const headerTitle = document.querySelector("[data-header-title]");
@@ -482,14 +384,6 @@ function bootstrap() {
   }
 
   function showSwitchError(message) {
-    const hint = backupSlot.querySelector(".backup-progress__hint");
-    if (!backupSlot.hidden && hint) {
-      // 就地提示，避免浮层挡住取消、导出按钮。
-      setFeedbackRole(hint, "alert");
-      hint.dataset.tone = "error";
-      hint.textContent = message + "备份期间请勿关闭或刷新窗口。";
-      return;
-    }
     showFeedback({ message, tone: "error" });
   }
 
@@ -508,7 +402,6 @@ function bootstrap() {
   };
   setPlatform(libraryPlatform);
 
-  let lastBackup;
   let lastNotice;
   const syncSaving = (s) => {
     const warning = savingWarning(s);
@@ -537,19 +430,14 @@ function bootstrap() {
     if (meta?.reason === "cleanup-error") {
       showFeedback({ message: "部分未使用的图片未能清理，请稍后重新打开资料库。", tone: "error" });
     }
-    appHeader.hidden = standalonePage || Boolean(s.simulatedError || s.pendingRecovery);
-    demoFab.disabled = Boolean(s.pendingRecovery);
+    appHeader.hidden = standalonePage || s.simulatedError;
     syncSaving(s);
     if (appHeader.hidden) {
-      backupSlot.hidden = storageSlot.hidden = true;
-      lastBackup = lastNotice = undefined;
+      storageSlot.hidden = true;
+      lastNotice = undefined;
       return;
     }
-    const backup = s.backupState;
-    const notice = s.storageError || s.recoveredBanner || null;
-    if (lastBackup !== backup) {
-      renderBackupProgress(backupSlot, s);
-    }
+    const notice = s.storageError;
     if (lastNotice !== notice) {
       if (s.storageError) {
         clearFeedback();
@@ -557,7 +445,6 @@ function bootstrap() {
       }
       renderStorageNotice(storageSlot, s);
     }
-    lastBackup = backup;
     lastNotice = notice;
   };
 
@@ -719,11 +606,6 @@ function bootstrap() {
     },
     "demo-reset": () => {
       demoPopover.hidePopover();
-      const blocker = librarySwitchBlocker();
-      if (blocker) {
-        showSwitchError(blocker);
-        return;
-      }
       window.dispatchEvent(
         new CustomEvent("pl:open-confirm", {
           detail: {
@@ -803,8 +685,7 @@ function bootstrap() {
       if (
         standalonePage ||
         document.querySelector("dialog[open]") ||
-        getState().simulatedError ||
-        getState().pendingRecovery
+        getState().simulatedError
       ) {
         return;
       }
@@ -832,15 +713,14 @@ function bootstrap() {
     }
   });
 
-  const pages = { library: libraryView, recovery: recoveryView };
+  const pages = { library: libraryView };
   function showPageTitle(route, isInitial) {
     skipLink.href = linkHref("#main-content");
     const message = nextFeedback?.hash === location.hash && nextFeedback.message;
     nextFeedback = null;
     clearFeedback();
     if (standalonePage) {
-      document.title =
-        route.view === "recovery" ? "恢复维护 · 循页 PageLoop" : "基础组件 · 循页 PageLoop";
+      document.title = "基础组件 · 循页 PageLoop";
       return;
     }
     const reading = route.view === "reader";
@@ -873,10 +753,6 @@ function bootstrap() {
     }
   }
   createRouter(async (route, { isInitial, prevKey, nextKey }) => {
-    if (getState().pendingRecovery && route.view !== "recovery") {
-      navigateTo("/recovery");
-      return;
-    }
     setDialogPage(nextKey);
     if (pages[prevKey]) {
       saveScrollPosition(prevKey, pages[prevKey].getScrollContainer());
@@ -897,7 +773,7 @@ function bootstrap() {
       pages.components = document.querySelector("pl-components-view");
     }
     syncRouteMenu(route.view);
-    standalonePage = route.view === "recovery" || route.view === "components";
+    standalonePage = route.view === "components";
     syncFromStore(getState());
 
     // 先关闭阅读抽屉，再让新页面接收焦点。

@@ -15,7 +15,7 @@ test("空资料库按需加载导入表单，首次导入后返回首页才加�
   const trigger = page.getByRole("button", { name: "导入学习资料" });
   await expect(trigger).toBeVisible();
   expect(scripts).not.toContainEqual(
-    expect.stringMatching(/\/(import-form|ai-prompt-dialog|recovery-entry|material-catalog)-/),
+    expect.stringMatching(/\/(import-form|ai-prompt-dialog|material-catalog)-/),
   );
   await page.keyboard.press("Control+o");
   const dialog = page.getByRole("dialog", { name: "导入学习资料" });
@@ -28,7 +28,6 @@ test("空资料库按需加载导入表单，首次导入后返回首页才加�
   await page.getByRole("link", { name: "返回资料库首页" }).press("Enter");
   await expect(page.getByRole("region", { name: "最近学习" })).toContainText("路由选择入门");
   expect(scripts).toContainEqual(expect.stringContaining("/material-catalog-"));
-  expect(scripts).not.toContainEqual(expect.stringContaining("/recovery-entry-"));
 });
 
 test("用 Esc 关闭加载中的弹窗，迟到的导入表单不抢焦点", async ({ page }) => {

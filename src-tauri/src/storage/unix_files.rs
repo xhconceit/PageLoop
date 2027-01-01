@@ -18,21 +18,7 @@ pub(super) fn same_file(a: &File, b: &File) -> io::Result<bool> {
     Ok((a.dev(), a.ino()) == (b.dev(), b.ino()))
 }
 
-pub(super) fn identity(file: &File) -> io::Result<String> {
-    let meta = file.metadata()?;
-    Ok(format!("{}:{}", meta.dev(), meta.ino()))
-}
-
-pub(super) fn available_space(path: &Path) -> io::Result<u64> {
-    let stats = fs::statvfs(path)?;
-    Ok(stats.f_bavail.saturating_mul(stats.f_frsize))
-}
-
 impl Directory {
-    pub(super) fn identity(&self) -> io::Result<String> {
-        identity(&self.0)
-    }
-
     pub(super) fn open_root(path: &Path) -> io::Result<Self> {
         Ok(Self(
             fs::open(path, directory_flags(), Mode::empty())?.into(),
@@ -62,27 +48,6 @@ impl Directory {
         Ok(false)
     }
 
-    pub(super) fn private(&self) -> io::Result<bool> {
-        let meta = self.0.metadata()?;
-        Ok(meta.mode() & 0o077 == 0 && meta.uid() == rustix::process::geteuid().as_raw())
-    }
-
-    pub(super) fn matches_entries(
-        &self,
-        mut expected: std::collections::HashSet<&str>,
-    ) -> io::Result<bool> {
-        for entry in Dir::read_from(&self.0)? {
-            let name = entry?;
-            let bytes = name.file_name().to_bytes();
-            if !matches!(bytes, b"." | b"..")
-                && !std::str::from_utf8(bytes).is_ok_and(|name| expected.remove(name))
-            {
-                return Ok(false);
-            }
-        }
-        Ok(expected.is_empty())
-    }
-
     pub(super) fn open_file(&self, name: &str) -> io::Result<File> {
         // 校验前打开 FIFO 也不能阻塞整个资料库。
         let flags =
@@ -102,16 +67,11 @@ impl Directory {
     }
 
     #[cfg(any(target_vendor = "apple", target_os = "linux", target_os = "android"))]
-    pub(super) fn move_exclusive(
-        &self,
-        name: &str,
-        to: &Self,
-        destination: &str,
-    ) -> io::Result<()> {
+    pub(super) fn rename_exclusive(&self, name: &str, destination: &str) -> io::Result<()> {
         fs::renameat_with(
             &self.0,
             name,
-            &to.0,
+            &self.0,
             destination,
             fs::RenameFlags::NOREPLACE,
         )?;
@@ -119,9 +79,19 @@ impl Directory {
     }
 
     #[cfg(not(any(target_vendor = "apple", target_os = "linux", target_os = "android")))]
-    pub(super) fn move_exclusive(&self, _: &str, _: &Self, _: &str) -> io::Result<()> {
+    pub(super) fn rename_exclusive(&self, _: &str, _: &str) -> io::Result<()> {
         // 没有排他移动时不能退回到先检查再覆盖。
         Err(io::ErrorKind::Unsupported.into())
+    }
+
+    // 只处理本次排他改名得到的随机名称。用目录句柄定位，不跟随符号链接。
+    pub(super) fn delete_file(&self, name: &str, expected: &File) -> io::Result<()> {
+        let held = fs::fstat(expected)?;
+        let entry = fs::statat(&self.0, name, fs::AtFlags::SYMLINK_NOFOLLOW)?;
+        if entry.st_nlink != 1 || (entry.st_dev, entry.st_ino) != (held.st_dev, held.st_ino) {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        Ok(fs::unlinkat(&self.0, name, fs::AtFlags::empty())?)
     }
 
     pub(super) fn sync(&self) -> io::Result<()> {

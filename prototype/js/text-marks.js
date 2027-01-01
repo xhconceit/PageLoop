@@ -1,6 +1,5 @@
 // DOCX 段内换行也是原文中的一个 UTF-16 单元。只有段落数组的边界才改变段号。
-// 桌面备份还保留段间空行，行号差里已经包含的段内换行不能再算一次。
-export function rangeFromOffsets(paragraphs, start, end, lines) {
+export function rangeFromOffsets(paragraphs, start, end) {
   let offset = 0;
   let startParagraph;
   let startOffset;
@@ -14,9 +13,6 @@ export function rangeFromOffsets(paragraphs, start, end, lines) {
       return { startParagraph, startOffset, endParagraph: i, endOffset: Math.max(0, end - offset) };
     }
     offset = after + 1;
-    if (lines && i + 1 < lines.length) {
-      offset += Math.max(0, lines[i + 1] - lines[i] - paragraph.split("\n").length);
-    }
   }
   return null;
 }

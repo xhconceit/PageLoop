@@ -194,18 +194,6 @@ function showPicture(trigger, image, blob) {
   openModalDialog(dialog, { trigger, initialFocus: close });
 }
 
-async function pictureSource(section, image) {
-  if (image.key) {
-    return mediaBlob(section, image.key);
-  }
-  const asset = section.title.includes("1.2 ") ? "routing-2.png" : "routing-1.png";
-  const response = await fetch(new URL(`../assets/${asset}`, import.meta.url));
-  if (!response.ok) {
-    throw new Error("插图加载失败。");
-  }
-  return response.blob();
-}
-
 function createIllustration(section, entry, index) {
   const label = entry.alt || `插图 ${index + 1}`;
   const image = document.createElement("img");
@@ -222,7 +210,7 @@ function createIllustration(section, entry, index) {
     image.alt = `无法显示插图 · ${label}`;
     return wrapper;
   }
-  pictureSource(section, entry)
+  mediaBlob(section, entry.key)
     .then(async (blob) => {
       const url = URL.createObjectURL(blob);
       try {
@@ -249,15 +237,8 @@ function createIllustration(section, entry, index) {
   return wrapper;
 }
 
-const illustratedBook = "707897aac2a04127957fe5afc4ecdb2f69c1d46498780b947105dc1ae8715ca2";
-export function appendIllustrations(frag, section, marks, digest) {
-  const { paragraphs } = section;
-  // 旧版资料仅有已保存的示例图标识，新导入按文档中的图片引用与段落顺序显示。
-  const entries =
-    section.images ??
-    (digest === illustratedBook && section.illustration === "routing"
-      ? [{ after: paragraphs.length, alt: `${section.title}示意图` }]
-      : []);
+export function appendIllustrations(frag, section, marks) {
+  const { paragraphs, images: entries = [] } = section;
   const groups = Map.groupBy(
     entries.map((entry, index) => ({
       after: entry.after,

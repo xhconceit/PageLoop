@@ -47,34 +47,13 @@ async function startReplacement(source = routingQuiz) {
   };
 }
 
-async function legacyQuizWithDraft() {
-  const material = await importMaterial();
-  assert.isNotNull(material.quiz);
-  const quiz = {
-    ...material.quiz,
-    source: routingQuiz.replace("{", '{"title":"旧版",'),
-    sourceIssue: "不支持字段 title",
-  };
-  useStudyStore.setState({ materials: [{ ...material, quiz }] });
-  useStudyStore.getState().updateDraft(1, "已填的答案");
-  const [current] = useStudyStore.getState().materials;
-  assert.isDefined(current);
-  const { result } = renderHook(() => useQuizImport(current, true));
-  return { current, result, original: material.quiz };
-}
-
 describe("资料卡更换题库", () => {
-  it.each(["原题库.json", "已修正.json"])("修正旧题库为 %s 后更新原文并保留作答", async (name) => {
-    const { current, result, original } = await legacyQuizWithDraft();
-    await act(() => result.current.importQuiz(new File([routingQuiz], name)));
-    expect(result.current.pending).toBeNull();
-    expect(result.current.error).toBe("");
-    expect(useStudyStore.getState().materials[0]?.quiz).toEqual({ ...original, fileName: name });
-    expect(useStudyStore.getState().materials[0]?.practice).toBe(current.practice);
-  });
-
-  it("修正原文时改了参考答案，仍须确认清空作答，取消后保留待修正的原件", async () => {
-    const { current, result } = await legacyQuizWithDraft();
+  it("参考答案变化时确认清空作答，取消后保留原题库和草稿", async () => {
+    await importMaterial();
+    useStudyStore.getState().updateDraft(1, "已填的答案");
+    const [current] = useStudyStore.getState().materials;
+    assert.isDefined(current);
+    const { result } = renderHook(() => useQuizImport(current, true));
     const changed = routingQuiz.replace("选择 /24，因为它的匹配前缀更长。", "选 /16。");
     await act(() => result.current.importQuiz(new File([changed], "原题库.json")));
     expect(result.current.pending?.source).toBe(changed);

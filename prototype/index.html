@@ -100,13 +100,11 @@
               </div>
             </header>
 
-            <div class="backup-progress-slot" data-backup-progress hidden></div>
             <div class="storage-notice-slot" data-storage-notice hidden></div>
 
             <main id="main-content" class="app-main" tabindex="-1">
               <pl-library-view></pl-library-view>
               <pl-reader-view></pl-reader-view>
-              <pl-recovery-view></pl-recovery-view>
               <pl-components-view></pl-components-view>
             </main>
           </div>
@@ -147,15 +145,6 @@
                 data-route-target="/library"
               >
                 资料库
-              </button>
-              <button
-                type="button"
-                class="demo-segment__btn"
-                aria-pressed="false"
-                data-action="set-route"
-                data-route-target="/recovery"
-              >
-                恢复维护
               </button>
               <button
                 type="button"
@@ -303,8 +292,6 @@
     <pl-confirm-dialog></pl-confirm-dialog>
     <pl-quiz-preview-dialog></pl-quiz-preview-dialog>
     <pl-ai-prompt-dialog></pl-ai-prompt-dialog>
-    <pl-backup-dialog></pl-backup-dialog>
-    <pl-restore-dialog></pl-restore-dialog>
 
     <div class="toast-region" data-toast-region></div>
 

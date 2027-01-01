@@ -12,7 +12,6 @@ const first = {
   book,
   quiz: null,
   progress: {
-    version: 1,
     selectedSectionIndex: 0,
     practice: { answers: {}, pages: {} },
     marks: {},
@@ -59,7 +58,7 @@ describe("启动恢复共享原件", () => {
     const reads = vi.spyOn(File.prototype, "arrayBuffer");
     const { state } = await readSnapshot(source);
     expect(source.readAsset).toHaveBeenCalledTimes(1);
-    expect(reads).toHaveBeenCalledTimes(1);
+    expect(reads).not.toHaveBeenCalled();
     const [a, b] = state.materials;
     expect(a).toMatchObject({
       id: 4,
@@ -79,8 +78,28 @@ describe("启动恢复共享原件", () => {
     expect(a?.book.sections).toBe(b?.book.sections);
     expect(a?.practice).not.toBe(b?.practice);
     expect(a?.marks).not.toBe(b?.marks);
-    await readSnapshot(source);
-    expect(reads).toHaveBeenCalledTimes(2);
+    const reopened = await readSnapshot(source);
+    expect(source.readAsset).toHaveBeenCalledTimes(2);
+    expect(reopened.state.materials[0]?.book.sections).not.toBe(a?.book.sections);
+    expect(reads).not.toHaveBeenCalled();
+  });
+
+  it("直接解码题库字节，保留原文的 BOM 并按教材匹配小节", async () => {
+    const quiz = `\uFEFF${JSON.stringify({
+      questions: [{ section: "1.2 交换", prompt: "问题", referenceAnswer: "答案" }],
+    })}`;
+    const source = library(
+      [{ ...first, quiz: { fileName: "甲.json", digest: digest(quiz) } }],
+      [text, quiz],
+    );
+    const reads = vi.spyOn(File.prototype, "arrayBuffer");
+    const { state } = await readSnapshot(source);
+    expect(state.materials[0]?.quiz).toMatchObject({
+      fileName: "甲.json",
+      source: quiz,
+      questions: [{ sectionStartLine: 3 }],
+    });
+    expect(reads).not.toHaveBeenCalled();
   });
 
   it("教材原文的标题和第一份文件同名时，复用原文标题，同名不同摘要仍分别解析", async () => {

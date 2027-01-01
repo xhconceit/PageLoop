@@ -2,9 +2,9 @@ use rusqlite::{Connection, TransactionBehavior};
 use sha2::{Digest, Sha256};
 
 use super::{
-    Disk, SCHEMA_VERSION, database_error,
+    Disk, check_version, database_error,
     disk::{Added, Asset},
-    migration, source,
+    source,
 };
 
 #[derive(PartialEq, Eq)]
@@ -39,27 +39,21 @@ pub(super) fn registered(tx: &Connection, digest: &str) -> Result<bool, String> 
 
 pub(super) struct Files<'a> {
     disk: &'a Disk,
-    pub(super) generation: Option<String>,
+    generation: &'a str,
     published: Vec<Asset>,
     reused: Vec<Asset>,
     retired: Vec<Asset>,
 }
 
 impl<'a> Files<'a> {
-    pub(super) fn new(disk: &'a Disk, tx: &Connection) -> Result<Self, String> {
-        // 首次建库和旧库升级尚未分配代号，其余写入必须在取得写锁后固定代号。
-        let generation = match migration::version(tx)? {
-            0 | 1 => None,
-            SCHEMA_VERSION => Some(super::generation(tx)?),
-            _ => return Err("资料库版本不兼容，请使用匹配版本的 PageLoop。".into()),
-        };
-        Ok(Self {
+    pub(super) fn new(disk: &'a Disk, generation: &'a str) -> Self {
+        Self {
             disk,
             generation,
             published: Vec::new(),
             reused: Vec::new(),
             retired: Vec::new(),
-        })
+        }
     }
 
     pub(super) fn require(
@@ -144,38 +138,18 @@ impl<'a> Files<'a> {
             log::warn!("无法锁定资料库，已跳过本次副本清理");
             return;
         };
-        // 第一次迁移失败会连同新建的引用表一起回滚。其他版本变化都不能推断为无引用。
-        let migration_rolled_back = match migration::version(&tx) {
-            Ok(SCHEMA_VERSION) => {
-                if !matches!(super::generation(&tx), Ok(id) if Some(&id) == self.generation.as_ref())
-                {
-                    log::warn!("资料库代号已变化，已跳过本次副本清理");
-                    return;
-                }
-                false
-            }
-            Ok(0) if !committed && self.generation.is_none() => {
-                let Ok(true) = tx.query_row(
-                    "SELECT NOT EXISTS(SELECT 1 FROM sqlite_schema WHERE name IN ('library_assets','library_entries'))",
-                    [], |row| row.get::<_, bool>(0)
-                ) else {
-                    log::warn!("无法确认迁移回滚状态，已跳过副本清理");
-                    return;
-                };
-                true
-            }
-            _ => {
-                log::warn!("无法核对资料库版本，已跳过副本清理");
-                return;
-            }
-        };
+        if check_version(&tx).is_err()
+            || !matches!(super::generation(&tx), Ok(id) if id == self.generation)
+        {
+            log::warn!("资料库版本或代号已变化，已跳过本次副本清理");
+            return;
+        }
         for asset in candidates {
             if super::check_database(&tx, self.disk).is_err() {
                 log::warn!("无法确认当前数据库文件，已跳过副本清理");
                 return;
             }
-            if !migration_rolled_back {
-                match tx.query_row(
+            match tx.query_row(
                     "SELECT EXISTS(SELECT 1 FROM library_assets WHERE digest=?1)
                          OR EXISTS(SELECT 1 FROM library_entries WHERE book_digest=?1 OR quiz_digest=?1)",
                     [&asset.digest], |row| row.get::<_, bool>(0)
@@ -187,14 +161,8 @@ impl<'a> Files<'a> {
                         return;
                     }
                 }
-            }
-            if self
-                .disk
-                .verify(&asset)
-                .and_then(|()| self.disk.retire(&asset))
-                .is_err()
-            {
-                log::warn!("未能安全移出无引用副本，请检查原件目录及恢复目录");
+            if self.disk.delete(&asset).is_err() {
+                log::warn!("未能安全删除无引用副本，请检查原件目录");
             }
         }
     }
@@ -213,7 +181,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let storage = Storage::open(dir.path()).unwrap();
         let mut conn = storage.connection().unwrap();
-        let mut files = Files::new(&storage.disk, &conn).unwrap();
+        let mut files = Files::new(&storage.disk, &storage.generation);
         let digest = hash(b"book");
         let tx = conn.transaction().unwrap();
         files.add(&tx, &digest, b"book").unwrap();
@@ -236,7 +204,7 @@ mod tests {
         let digest = hash(b"book");
         let path = dir.path().join("objects").join(&digest);
         let mut conn = storage.connection().unwrap();
-        let result = crate::storage::write_transaction(&mut conn, &storage.disk, |tx, files| {
+        let result = crate::storage::write_transaction(&mut conn, &storage.disk, |tx, files, _| {
             files.add(tx, &digest, b"book")?;
             fs::write(&path, b"external").unwrap();
             Ok(())
@@ -254,7 +222,7 @@ mod tests {
         let path = dir.path().join("objects").join(&digest);
         let mut conn = storage.connection().unwrap();
         let result: Result<(), String> =
-            crate::storage::write_transaction(&mut conn, &storage.disk, |tx, files| {
+            crate::storage::write_transaction(&mut conn, &storage.disk, |tx, files, _| {
                 files.add(tx, &digest, b"book")?;
                 fs::rename(&path, dir.path().join("original")).unwrap();
                 fs::write(&path, b"book").unwrap();
@@ -274,7 +242,7 @@ mod tests {
         let outside = dir.path().join("outside");
         let storage = Storage::open(&base).unwrap();
         let mut conn = storage.connection().unwrap();
-        let mut files = Files::new(&storage.disk, &conn).unwrap();
+        let mut files = Files::new(&storage.disk, &storage.generation);
         let digest = hash(b"book");
         let tx = conn.transaction().unwrap();
         files.add(&tx, &digest, b"book").unwrap();
@@ -301,7 +269,7 @@ mod tests {
              BEGIN SELECT RAISE(IGNORE); END;",
         )
         .unwrap();
-        let result = crate::storage::write_transaction(&mut conn, &storage.disk, |tx, files| {
+        let result = crate::storage::write_transaction(&mut conn, &storage.disk, |tx, files, _| {
             files.add(tx, &hash(b"book"), b"book")?;
             files.retire_unused(tx)
         });
@@ -318,7 +286,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let storage = Storage::open(dir.path()).unwrap();
         let mut conn = storage.connection().unwrap();
-        let mut files = Files::new(&storage.disk, &conn).unwrap();
+        let mut files = Files::new(&storage.disk, &storage.generation);
         let digest = hash(b"book");
         let tx = conn.transaction().unwrap();
         files.add(&tx, &digest, b"book").unwrap();
@@ -336,7 +304,9 @@ mod tests {
     #[test]
     fn cleanup_must_stop_if_another_writer_upgraded_the_database() {
         cleanup_after_change(|other, _| {
-            other.pragma_update(None, "user_version", 3).unwrap();
+            other
+                .pragma_update(None, "user_version", crate::storage::SCHEMA_VERSION + 1)
+                .unwrap();
         });
     }
 
@@ -345,9 +315,18 @@ mod tests {
         cleanup_after_change(|other, _| {
             other
                 .execute(
-                    "UPDATE library_identity SET generation=?1",
+                    "UPDATE library_meta SET generation=?1",
                     [crate::storage::new_uuid_v4().unwrap()],
                 )
+                .unwrap();
+        });
+    }
+
+    #[test]
+    fn cleanup_does_not_delete_a_copy_registered_again_by_another_writer() {
+        cleanup_after_change(|other, digest| {
+            other
+                .execute("INSERT INTO library_assets(digest) VALUES(?1)", [digest])
                 .unwrap();
         });
     }

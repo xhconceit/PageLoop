@@ -132,9 +132,7 @@ export function CurrentMaterial({
   const context = recent ? "最近学习" : "所选资料";
   const target = practiceTarget(material, summary);
   const hasRecords = summary.completed > 0 || summary.hasDraft;
-  const replacementNotice = quiz?.sourceIssue
-    ? "题目和顺序不变时保留作答、草稿和自评记录。内容变化时会请你确认是否清空。"
-    : "更换题库前会请你确认是否清空作答、草稿和自评记录";
+  const replacementNotice = "更换题库前会请你确认是否清空作答、草稿和自评记录";
   const { importQuiz, loading, error, dismiss, pending, confirmReplacement } = useQuizImport(
     material,
     hasRecords,

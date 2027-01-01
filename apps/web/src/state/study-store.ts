@@ -10,10 +10,10 @@ import { create } from "zustand";
 import {
   type ImportedQuiz,
   type LibraryMaterial,
-  quizChange,
   type ReadingNote,
   type ReadingPosition,
   type StudyData,
+  sameQuiz,
 } from "./material";
 import { isPdfArea, type NoteTarget } from "./pdf-area";
 import { currentMaterial, currentNote, recentMaterialId } from "./selectors";
@@ -289,12 +289,8 @@ export const useStudyStore = create<StudyState>()((set, get) => ({
       if (!selected) {
         return state;
       }
-      const change = quizChange(selected.quiz, quiz);
-      if (change === "unchanged") {
+      if (sameQuiz(selected.quiz, quiz)) {
         return state;
-      }
-      if (change === "repair") {
-        return { materials: state.materials.with(index, { ...selected, quiz }) };
       }
       return {
         materials: state.materials.with(index, {

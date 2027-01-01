@@ -1,5 +1,6 @@
 CREATE TABLE library_meta (
     id INTEGER PRIMARY KEY CHECK (id=1),
+    generation TEXT NOT NULL CHECK (length(generation)=36),
     revision INTEGER NOT NULL CHECK (revision >= 0),
     next_material_id INTEGER NOT NULL CHECK (next_material_id > 0),
     request_id TEXT,
@@ -7,7 +8,6 @@ CREATE TABLE library_meta (
     CHECK ((revision=0 AND request_id IS NULL AND fingerprint IS NULL)
         OR (revision>0 AND request_id IS NOT NULL AND fingerprint IS NOT NULL AND length(fingerprint)=64))
 ) STRICT;
-INSERT INTO library_meta(id,revision,next_material_id) VALUES (1,0,1);
 
 CREATE TABLE library_assets (
     digest TEXT PRIMARY KEY CHECK (length(digest)=64 AND digest NOT GLOB '*[^0-9a-f]*')

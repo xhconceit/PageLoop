@@ -61,7 +61,7 @@ fn concurrent_first_reads_share_one_successful_open() {
         start.wait();
         let storage = open_storage(Some(&slot), || {
             opens.fetch_add(1, Ordering::Relaxed);
-            Ok(dir.path().join("library"))
+            Ok(dir.path().to_owned())
         })
         .unwrap();
         storage.load_library().unwrap()
@@ -86,7 +86,7 @@ fn concurrent_first_reads_share_one_successful_open() {
 fn failed_open_can_retry_in_the_same_session() {
     let dir = tempdir().unwrap();
     let slot = OnceCell::new();
-    let path = dir.path().join("library");
+    let path = dir.path().join("app");
     std::fs::write(&path, "占用目录位置").unwrap();
     assert!(open_storage(Some(&slot), || Ok(path.clone())).is_err());
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "占用目录位置");
@@ -94,20 +94,5 @@ fn failed_open_can_retry_in_the_same_session() {
     std::fs::remove_file(&path).unwrap();
     let storage = open_storage(Some(&slot), || Ok(path.clone())).unwrap();
     assert!(storage.load_library().is_ok());
-    assert!(path.join("pageloop.db").is_file());
-}
-
-#[test]
-fn maintenance_blocks_other_operations_navigation_and_close_during_commit() {
-    let guard = CloseGuard::default();
-    let operation = guard.maintain().unwrap();
-    assert!(guard.maintain().is_err());
-    assert!(guard.ready().is_err());
-    assert!(!guard.allows_close());
-    assert!(!guard.allows_navigation());
-    guard.reset().unwrap();
-    assert!(!guard.allows_close());
-    drop(operation);
-    assert!(guard.allows_close());
-    assert!(guard.allows_navigation());
+    assert!(path.join("library/pageloop.db").is_file());
 }

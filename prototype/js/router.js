@@ -2,7 +2,7 @@ import { getMaterialById, getMaterialQuizzes, getState } from "./store.js";
 
 /**
  * Hash 路由控制器：
- * 支持 #/library、#/reader/:id(/practice|/notes|/mistakes)、#/recovery、#/components(/:example)
+ * 支持 #/library、#/reader/:id(/practice|/notes|/mistakes)、#/components(/:example)
  * 隔离 #main-content，维护双层滚动位置与主标题焦点
  */
 const scrollCache = new Map();
@@ -25,9 +25,6 @@ export function parseRoute(hash) {
   const cleaned = (hash || "").replace(/^#/, "");
   if (!cleaned || cleaned === "/" || cleaned === "/library") {
     return { view: "library", materialId: null, panel: null };
-  }
-  if (cleaned === "/recovery") {
-    return { view: "recovery", materialId: null, panel: null };
   }
   // 以前从目录复制的链接只有标题锚点，例如 #button-title。
   const components = cleaned.match(/^\/components(?:\/([a-z]+))?$/) ?? cleaned.match(/^([a-z]+)-title$/);

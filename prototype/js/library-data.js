@@ -1,4 +1,4 @@
-import { groupQuestions, initialPractice, remapPractice } from "./practice-progress.js";
+import { groupQuestions } from "./practice-progress.js";
 import { isRecord, isText, readQuestion, validQuizFileName, validRecord } from "./quiz.js";
 import { quoteFromRange } from "./text-marks.js";
 
@@ -7,16 +7,6 @@ const positive = (n) => Number.isSafeInteger(n) && n > 0;
 const within = (n, limit) => Number.isSafeInteger(n) && n >= 0 && n < limit;
 const ratio = (n) => Number.isFinite(n) && n >= 0 && n <= 1;
 const validId = (value) => typeof value === "string" && /^[a-zA-Z0-9_-]+$/.test(value);
-
-// 仅原型的历史快照可能按旧规则分组。桌面备份、写入检查始终使用当前规则。
-export const PDF_GROUPING_VERSION = 2;
-
-export function snapshotOptions({ pdfGroupingVersion }) {
-  if (pdfGroupingVersion !== undefined && pdfGroupingVersion !== PDF_GROUPING_VERSION) {
-    throw new Error("无法识别 PDF 练习分组版本。");
-  }
-  return { legacyPdf: pdfGroupingVersion === undefined };
-}
 
 function distinctIds(list) {
   return (
@@ -157,7 +147,7 @@ function validPractice(material, groups) {
   const { practice } = material;
   if (
     !isRecord(practice) ||
-    Object.keys(practice).some((k) => !["pages", "independent", "alternatePages"].includes(k))
+    Object.keys(practice).some((k) => !["pages", "independent"].includes(k))
   ) {
     return false;
   }
@@ -169,16 +159,6 @@ function validPractice(material, groups) {
   }
   if (!validPages(practice.pages, linked)) {
     return false;
-  }
-  if ("alternatePages" in practice) {
-    const alternate = practice.alternatePages;
-    if (
-      material.format !== "PDF" ||
-      !validPages(alternate, linked) ||
-      Object.entries(alternate).some(([key, page]) => page === (practice.pages[key] ?? 1))
-    ) {
-      return false;
-    }
   }
   const { independent } = practice;
   if (!custom.size) {
@@ -195,24 +175,8 @@ function validPractice(material, groups) {
   return active && validPages(pages, custom);
 }
 
-function validatePractice(material, legacyPdf, check) {
-  const groups = groupQuestions(material);
-  if (legacyPdf && material.format === "PDF" && material.questions.length) {
-    check(!material.practice?.alternatePages, "旧版练习位置无效");
-    const previous = groupQuestions(material, false);
-    const moved = material.questions.some(
-      ({ number }) => previous.byNumber.get(number).index !== groups.byNumber.get(number).index,
-    );
-    if (moved && validPractice(material, previous)) {
-      const fitsCurrent = validPractice(material, groups);
-      Object.assign(material, remapPractice(material, previous, groups, fitsCurrent));
-    }
-  }
-  check(validPractice(material, groups), "练习分组或题序无效");
-}
-
 export function syncActiveQuizFields(material) {
-  const quizzes = Array.isArray(material.quizzes) ? material.quizzes : [];
+  const { quizzes } = material;
   if (!quizzes.length) {
     material.activeQuizId = null;
     material.quizFileName = null;
@@ -226,37 +190,11 @@ export function syncActiveQuizFields(material) {
   material.quizFileName = active.fileName;
   material.questions = active.questions;
   material.answers = active.answers;
-  material.practice = active.practice ?? initialPractice({ ...material, questions: active.questions });
+  material.practice = active.practice;
   return material;
 }
 
-export function normalizeMaterialQuizzes(material) {
-  if (!material) {
-    return material;
-  }
-  if (Array.isArray(material.quizzes)) {
-    return syncActiveQuizFields(material);
-  }
-  const questions = Array.isArray(material.questions) ? material.questions : [];
-  const quizzes = questions.length
-    ? [
-        {
-          id: "quiz-1",
-          fileName: material.quizFileName || "配套题库.json",
-          questions,
-          answers: isRecord(material.answers) ? material.answers : {},
-          practice: isRecord(material.practice)
-            ? material.practice
-            : initialPractice({ ...material, questions }),
-        },
-      ]
-    : [];
-  material.quizzes = quizzes;
-  material.activeQuizId = quizzes[0]?.id ?? null;
-  return syncActiveQuizFields(material);
-}
-
-function validateQuizEntry(material, quiz, quizIndex, legacyPdf, check) {
+function validateQuizEntry(material, quiz, quizIndex, check) {
   check(
     validQuizFileName(quiz.fileName) && Array.isArray(quiz.questions) && quiz.questions.length > 0,
     `第 ${quizIndex + 1} 套题库文件或题目无效`,
@@ -270,14 +208,11 @@ function validateQuizEntry(material, quiz, quizIndex, legacyPdf, check) {
       `第 ${quizIndex + 1} 套题库第 ${number} 题作答记录无效`,
     );
   }
-  if ("practice" in quiz && quiz.practice !== undefined) {
-    const view = { ...material, questions: quiz.questions, practice: quiz.practice };
-    validatePractice(view, legacyPdf, check);
-    quiz.practice = view.practice;
-  }
+  const view = { ...material, questions: quiz.questions, practice: quiz.practice };
+  check(validPractice(view, groupQuestions(view)), "练习分组或题序无效");
 }
 
-export function validateMaterial(material, index = 0, { legacyPdf = false } = {}) {
+export function validateMaterial(material, index = 0) {
   const {
     title,
     fileName,
@@ -286,9 +221,6 @@ export function validateMaterial(material, index = 0, { legacyPdf = false } = {}
     sections,
     selectedSectionIndex,
     readingPosition,
-    questions,
-    quizFileName,
-    answers,
   } = material;
   function check(ok, message) {
     if (!ok) {
@@ -319,39 +251,22 @@ export function validateMaterial(material, index = 0, { legacyPdf = false } = {}
       "阅读位置无效",
     );
   }
-  if (material.quizzes !== undefined) {
-    check(distinctIds(material.quizzes), "题库列表或编号无效");
-    check(material.nextQuizId === undefined || positive(material.nextQuizId), "下一题库编号无效");
-    material.quizzes.forEach((quiz, quizIndex) =>
-      validateQuizEntry(material, quiz, quizIndex, legacyPdf, check),
-    );
+  check(distinctIds(material.quizzes), "题库列表或编号无效");
+  check(positive(material.nextQuizId), "下一题库编号无效");
+  material.quizzes.forEach((quiz, quizIndex) => {
     check(
-      material.quizzes.length === 0
-        ? material.activeQuizId === null
-        : material.quizzes.some((q) => q.id === material.activeQuizId),
-      "当前选中题库无效",
+      /^quiz-[1-9]\d*$/.test(quiz.id) && Number(quiz.id.slice(5)) < material.nextQuizId,
+      "题库编号无效",
     );
-    syncActiveQuizFields(material);
-  } else {
-    check(
-      Array.isArray(questions) &&
-        (questions.length ? validQuizFileName(quizFileName) : quizFileName === null),
-      "题库文件和题目不一致",
-    );
-    const verified = questions.map((question, i) => readQuestion(question, i, true));
-    check(isRecord(answers), "作答记录格式无效");
-    for (const [number, record] of Object.entries(answers)) {
-      const q = verified[Number(number) - 1];
-      check(
-        q && String(q.number) === number && validRecord(q, record),
-        `第 ${number} 题作答记录无效`,
-      );
-    }
-    if ("practice" in material) {
-      validatePractice(material, legacyPdf, check);
-    }
-    normalizeMaterialQuizzes(material);
-  }
+    validateQuizEntry(material, quiz, quizIndex, check);
+  });
+  check(
+    material.quizzes.length === 0
+      ? material.activeQuizId === null
+      : material.quizzes.some((q) => q.id === material.activeQuizId),
+    "当前选中题库无效",
+  );
+  syncActiveQuizFields(material);
   validateNotes(material, check);
 }
 
@@ -389,10 +304,12 @@ function validateNotes({ notes, highlights, sections, format }, check) {
   }
 }
 
-// 正常启动、预检、导出和回退调用同一套检查。保留旧记录原文，不丢弃任何一册或一道题。
-export function validateLibrary(library, options) {
+// 启动和保存使用同一套检查。不丢弃任何一册或一道题。
+export function validateLibrary(library) {
   if (
     !isRecord(library) ||
+    library.version !== 3 ||
+    !isText(library.generation) ||
     !Number.isSafeInteger(library.revision) ||
     library.revision < 0 ||
     !positive(library.nextMaterialId) ||
@@ -402,33 +319,10 @@ export function validateLibrary(library, options) {
     throw new Error("资料库的版本、下一编号或资料列表无效。");
   }
   for (const [index, material] of library.materials.entries()) {
-    // 旧版原型使用 mat-时间戳，新编号单独使用 book- 前缀。
     if (/^book-\d+$/.test(material.id) && Number(material.id.slice(5)) >= library.nextMaterialId) {
       throw new Error("下一编号与已有资料冲突。");
     }
-    validateMaterial(material, index, options);
-  }
-}
-
-export function validatePreviousGenerations(points, active, options) {
-  const seen = new Set([active]);
-  if (!isText(active) || !Array.isArray(points)) {
-    throw new Error("资料库代号或旧库列表无效。");
-  }
-  for (const point of points) {
-    validateLibrary(point, options);
-    if (
-      !isText(point.generation) ||
-      seen.has(point.generation) ||
-      !within(point.objectCount, 4097) ||
-      !Number.isSafeInteger(point.totalBytes) ||
-      point.totalBytes < 0 ||
-      point.materialCount !== point.materials.length ||
-      !Number.isFinite(Date.parse(point.createdAt))
-    ) {
-      throw new Error("旧库的代号、保留时间或数量无效。");
-    }
-    seen.add(point.generation);
+    validateMaterial(material, index);
   }
 }
 

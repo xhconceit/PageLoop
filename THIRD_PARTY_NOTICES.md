@@ -113,193 +113,190 @@
 
 ## 桌面端依赖
 
-| 组件                             | 版本或来源       | 许可                                                | 声明                                                    |
-| -------------------------------- | ---------------- | --------------------------------------------------- | ------------------------------------------------------- |
-| `adler2`                         | 2.0.1            | 0BSD OR MIT OR Apache-2.0                           | [N085](#n085)                                           |
-| `aho-corasick`                   | 1.1.5            | Unlicense OR MIT                                    | [N086](#n086) [N087](#n087)                             |
-| `alloc-no-stdlib`                | 3.0.0            | BSD-3-Clause                                        | [N088](#n088)                                           |
-| `alloc-stdlib`                   | 0.3.0            | BSD-3-Clause                                        | [N088](#n088)                                           |
-| `anyhow`                         | 1.0.105          | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
-| `atomic-waker`                   | 1.1.2            | Apache-2.0 OR MIT                                   | [N085](#n085) [N089](#n089)                             |
-| `base64`                         | 0.23.1           | MIT OR Apache-2.0                                   | [N090](#n090)                                           |
-| `bitflags`                       | 2.13.2           | MIT OR Apache-2.0                                   | [N091](#n091) [N092](#n092)                             |
-| `block-buffer`                   | 0.10.4           | MIT OR Apache-2.0                                   | [N093](#n093)                                           |
-| `block2`                         | 0.6.2            | MIT                                                 | [N094](#n094) [N095](#n095)                             |
-| `brotli`                         | 9.1.5            | BSD-3-Clause AND MIT                                | [N088](#n088) [N096](#n096) [N097](#n097)               |
-| `brotli-decompressor`            | 6.4.2            | BSD-3-Clause OR MIT                                 | [N088](#n088) [N098](#n098) [N097](#n097)               |
-| `bytes`                          | 1.12.2           | MIT                                                 | [N099](#n099)                                           |
-| `cfb`                            | 0.14.0           | MIT                                                 | [N100](#n100)                                           |
-| `cfg-if`                         | 1.0.5            | MIT OR Apache-2.0                                   | [N101](#n101)                                           |
-| `cookie`                         | 0.18.3           | MIT OR Apache-2.0                                   | [N102](#n102)                                           |
-| `core-foundation`                | 0.10.1           | MIT OR Apache-2.0                                   | [N103](#n103) [N104](#n104)                             |
-| `core-foundation-sys`            | 0.8.7            | MIT OR Apache-2.0                                   | [N103](#n103) [N105](#n105)                             |
-| `core-graphics`                  | 0.25.0           | MIT OR Apache-2.0                                   | [N103](#n103) [N106](#n106) [N107](#n107)               |
-| `core-graphics-types`            | 0.2.0            | MIT OR Apache-2.0                                   | [N103](#n103) [N108](#n108)                             |
-| `cpufeatures`                    | 0.2.17           | MIT OR Apache-2.0                                   | [N109](#n109)                                           |
-| `crc32fast`                      | 1.5.6            | MIT OR Apache-2.0                                   | [N110](#n110)                                           |
-| `crossbeam-channel`              | 0.5.17           | MIT OR Apache-2.0                                   | [N111](#n111) [N112](#n112)                             |
-| `crossbeam-utils`                | 0.8.23           | MIT OR Apache-2.0                                   | [N111](#n111)                                           |
-| `crypto-common`                  | 0.1.7            | MIT OR Apache-2.0                                   | [N113](#n113)                                           |
-| `ctor`                           | 1.0.14           | Apache-2.0 OR MIT                                   | [N085](#n085)                                           |
-| `deranged`                       | 0.5.9            | MIT OR Apache-2.0                                   | [N114](#n114)                                           |
-| `digest`                         | 0.10.7           | MIT OR Apache-2.0                                   | [N115](#n115)                                           |
-| `dirs`                           | 7.0.0            | MIT OR Apache-2.0                                   | [N116](#n116)                                           |
-| `dirs-sys`                       | 0.5.0            | MIT OR Apache-2.0                                   | [N116](#n116)                                           |
-| `dispatch2`                      | 0.3.1            | Zlib OR Apache-2.0 OR MIT                           | [N094](#n094) [N085](#n085)                             |
-| `dpi`                            | 0.1.2            | Apache-2.0 AND MIT                                  | [N028](#n028) [N117](#n117)                             |
-| `dunce`                          | 1.0.5            | CC0-1.0 OR MIT-0 OR Apache-2.0                      | [N118](#n118)                                           |
-| `embed_plist`                    | 1.2.2            | MIT OR Apache-2.0                                   | [N119](#n119)                                           |
-| `equivalent`                     | 1.0.3            | Apache-2.0 OR MIT                                   | [N120](#n120)                                           |
-| `erased-serde`                   | 0.4.11           | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
-| `errno`                          | 0.3.15           | MIT OR Apache-2.0                                   | [N121](#n121) [N122](#n122)                             |
-| `fallible-iterator`              | 0.3.0            | MIT OR Apache-2.0                                   | [N123](#n123)                                           |
-| `fallible-streaming-iterator`    | 0.1.9            | MIT OR Apache-2.0                                   | [N124](#n124)                                           |
-| `fastrand`                       | 2.5.0            | Apache-2.0 OR MIT                                   | [N085](#n085)                                           |
-| `fdeflate`                       | 0.3.7            | MIT OR Apache-2.0                                   | [N078](#n078)                                           |
-| `fern`                           | 0.7.1            | MIT                                                 | [N125](#n125)                                           |
-| `flate2`                         | 1.1.11           | MIT OR Apache-2.0                                   | [N126](#n126) [N127](#n127)                             |
-| `fnv`                            | 1.0.7            | Apache-2.0 OR MIT                                   | [N128](#n128)                                           |
-| `foldhash`                       | 0.2.0            | Zlib                                                | [N129](#n129)                                           |
-| `foreign-types`                  | 0.5.0            | MIT OR Apache-2.0                                   | [N130](#n130)                                           |
-| `foreign-types-shared`           | 0.3.1            | MIT OR Apache-2.0                                   | [N130](#n130)                                           |
-| `form_urlencoded`                | 1.2.3            | MIT OR Apache-2.0                                   | [N131](#n131) [N132](#n132)                             |
-| `futures-channel`                | 0.3.34           | MIT OR Apache-2.0                                   | [N133](#n133) [N134](#n134)                             |
-| `futures-core`                   | 0.3.34           | MIT OR Apache-2.0                                   | [N133](#n133)                                           |
-| `futures-sink`                   | 0.3.34           | MIT OR Apache-2.0                                   | [N133](#n133)                                           |
-| `futures-task`                   | 0.3.34           | MIT OR Apache-2.0                                   | [N133](#n133)                                           |
-| `futures-util`                   | 0.3.34           | MIT OR Apache-2.0                                   | [N133](#n133)                                           |
-| `generic-array`                  | 0.14.7           | MIT                                                 | [N135](#n135)                                           |
-| `getrandom`                      | 0.3.4            | MIT OR Apache-2.0                                   | [N136](#n136)                                           |
-| `getrandom`                      | 0.4.3            | MIT OR Apache-2.0                                   | [N137](#n137)                                           |
-| `glob`                           | 0.3.4            | MIT OR Apache-2.0                                   | [N091](#n091) [N092](#n092)                             |
-| `hashbrown`                      | 0.17.2           | MIT OR Apache-2.0                                   | [N138](#n138)                                           |
-| `hashlink`                       | 0.12.3           | MIT OR Apache-2.0                                   | [N139](#n139)                                           |
-| `heck`                           | 0.5.0            | MIT OR Apache-2.0                                   | [N140](#n140)                                           |
-| `http`                           | 1.6.0            | MIT OR Apache-2.0                                   | [N141](#n141)                                           |
-| `http-body`                      | 1.1.0            | MIT                                                 | [N142](#n142)                                           |
-| `http-body-util`                 | 0.1.5            | MIT                                                 | [N142](#n142)                                           |
-| `httparse`                       | 1.10.1           | MIT OR Apache-2.0                                   | [N143](#n143)                                           |
-| `hyper`                          | 1.13.0           | MIT                                                 | [N144](#n144)                                           |
-| `hyper-util`                     | 0.1.21           | MIT                                                 | [N145](#n145)                                           |
-| `icu_collections`                | 2.4.0            | Unicode-3.0                                         | [N146](#n146)                                           |
-| `icu_locale_core`                | 2.4.0            | Unicode-3.0                                         | [N146](#n146)                                           |
-| `icu_normalizer`                 | 2.4.0            | Unicode-3.0                                         | [N146](#n146)                                           |
-| `icu_normalizer_data`            | 2.4.0            | Unicode-3.0                                         | [N146](#n146)                                           |
-| `icu_properties`                 | 2.4.0            | Unicode-3.0                                         | [N146](#n146)                                           |
-| `icu_properties_data`            | 2.4.0            | Unicode-3.0                                         | [N146](#n146)                                           |
-| `icu_provider`                   | 2.4.0            | Unicode-3.0                                         | [N146](#n146) [N147](#n147) [N091](#n091)               |
-| `idna`                           | 1.1.0            | MIT OR Apache-2.0                                   | [N148](#n148) [N149](#n149)                             |
-| `idna_adapter`                   | 1.2.2            | Apache-2.0 OR MIT                                   | [N150](#n150)                                           |
-| `indexmap`                       | 2.14.2           | Apache-2.0 OR MIT                                   | [N151](#n151)                                           |
-| `infer`                          | 0.22.0           | MIT                                                 | [N152](#n152)                                           |
-| `ipnet`                          | 2.12.3           | MIT OR Apache-2.0                                   | [N153](#n153)                                           |
-| `itoa`                           | 1.0.19           | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
-| `json-patch`                     | 4.2.0            | MIT OR Apache-2.0                                   | [N154](#n154)                                           |
-| `jsonptr`                        | 0.7.1            | MIT OR Apache-2.0                                   | [N155](#n155)                                           |
-| `keyboard-types`                 | 0.8.3            | MIT OR Apache-2.0                                   | [N156](#n156)                                           |
-| `libc`                           | 0.2.191          | MIT OR Apache-2.0                                   | [N157](#n157)                                           |
-| `libsqlite3-sys`                 | 0.41.0           | MIT                                                 | [N158](#n158)                                           |
-| `litemap`                        | 0.8.3            | Unicode-3.0                                         | [N146](#n146)                                           |
-| `log`                            | 0.4.35           | MIT OR Apache-2.0                                   | [N091](#n091) [N159](#n159)                             |
-| `memchr`                         | 2.8.4            | Unlicense OR MIT                                    | [N086](#n086) [N087](#n087)                             |
-| `mime`                           | 0.3.18           | MIT OR Apache-2.0                                   | [N160](#n160)                                           |
-| `miniz_oxide`                    | 0.8.9            | MIT OR Zlib OR Apache-2.0                           | [N161](#n161)                                           |
-| `miniz_oxide`                    | 0.9.1            | MIT OR Zlib OR Apache-2.0                           | [N161](#n161)                                           |
-| `mio`                            | 1.2.5            | MIT                                                 | [N162](#n162)                                           |
-| `muda`                           | 0.20.0           | Apache-2.0 OR MIT                                   | [N163](#n163) [N164](#n164) [N165](#n165)               |
-| `num-conv`                       | 0.2.2            | MIT OR Apache-2.0                                   | [N166](#n166)                                           |
-| `num_threads`                    | 0.1.8            | MIT OR Apache-2.0                                   | [N167](#n167)                                           |
-| `objc2`                          | 0.6.5            | MIT                                                 | [N094](#n094) [N095](#n095)                             |
-| `objc2-app-kit`                  | 0.3.2            | Zlib OR Apache-2.0 OR MIT                           | [N094](#n094) [N085](#n085)                             |
-| `objc2-core-foundation`          | 0.3.2            | Zlib OR Apache-2.0 OR MIT                           | [N094](#n094) [N085](#n085)                             |
-| `objc2-encode`                   | 4.1.0            | MIT                                                 | [N094](#n094) [N095](#n095)                             |
-| `objc2-exception-helper`         | 0.1.1            | Zlib OR Apache-2.0 OR MIT                           | [N094](#n094) [N085](#n085)                             |
-| `objc2-foundation`               | 0.3.2            | MIT                                                 | [N094](#n094) [N095](#n095)                             |
-| `objc2-javascript-core`          | 0.3.2            | Zlib OR Apache-2.0 OR MIT                           | [N094](#n094) [N085](#n085)                             |
-| `objc2-quartz-core`              | 0.3.2            | Zlib OR Apache-2.0 OR MIT                           | [N094](#n094) [N085](#n085)                             |
-| `objc2-security`                 | 0.3.2            | Zlib OR Apache-2.0 OR MIT                           | [N094](#n094) [N085](#n085)                             |
-| `objc2-uniform-type-identifiers` | 0.3.2            | Zlib OR Apache-2.0 OR MIT                           | [N094](#n094) [N085](#n085)                             |
-| `objc2-web-kit`                  | 0.3.2            | Zlib OR Apache-2.0 OR MIT                           | [N094](#n094) [N085](#n085)                             |
-| `once_cell`                      | 1.21.4           | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
-| `option-ext`                     | 0.2.0            | MPL-2.0                                             | [N168](#n168) [N169](#n169)                             |
-| `percent-encoding`               | 2.3.2            | MIT OR Apache-2.0                                   | [N148](#n148) [N132](#n132)                             |
-| `phf`                            | 0.13.1           | MIT                                                 | [N170](#n170)                                           |
-| `phf_shared`                     | 0.13.1           | MIT                                                 | [N170](#n170)                                           |
-| `pin-project-lite`               | 0.2.19           | Apache-2.0 OR MIT                                   | [N085](#n085)                                           |
-| `plist`                          | 1.10.5           | MIT                                                 | [N171](#n171)                                           |
-| `png`                            | 0.18.1           | MIT OR Apache-2.0                                   | [N172](#n172)                                           |
-| `potential_utf`                  | 0.1.6            | Unicode-3.0                                         | [N146](#n146)                                           |
-| `powerfmt`                       | 0.2.1            | MIT OR Apache-2.0                                   | [N173](#n173)                                           |
-| `quick-xml`                      | 0.42.0           | MIT                                                 | [N174](#n174)                                           |
-| `raw-window-handle`              | 0.6.2            | MIT OR Apache-2.0 OR Zlib                           | [N175](#n175)                                           |
-| `regex`                          | 1.13.2           | MIT OR Apache-2.0                                   | [N091](#n091)                                           |
-| `regex-automata`                 | 0.4.19           | MIT OR Apache-2.0                                   | [N091](#n091)                                           |
-| `regex-syntax`                   | 0.8.12           | MIT OR Apache-2.0                                   | [N091](#n091) [N176](#n176)                             |
-| `reqwest`                        | 0.13.5           | MIT OR Apache-2.0                                   | [N177](#n177)                                           |
-| `rfd`                            | 0.18.0           | MIT                                                 | [N178](#n178)                                           |
-| `rusqlite`                       | 0.44.0           | MIT                                                 | [N158](#n158)                                           |
-| `rustix`                         | 1.1.6            | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [N085](#n085) [N179](#n179)                             |
-| `same-file`                      | 1.0.6            | Unlicense OR MIT                                    | [N180](#n180) [N087](#n087)                             |
-| `semver`                         | 1.0.28           | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
-| `serde`                          | 1.0.229          | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
-| `serde-untagged`                 | 0.1.9            | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
-| `serde_core`                     | 1.0.229          | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
-| `serde_json`                     | 1.0.154          | MIT OR Apache-2.0                                   | [N085](#n085) [N181](#n181)                             |
-| `serde_spanned`                  | 1.1.3            | MIT OR Apache-2.0                                   | [N182](#n182)                                           |
-| `serde_with`                     | 3.25.0           | MIT OR Apache-2.0                                   | [N183](#n183)                                           |
-| `serialize-to-javascript`        | 0.1.2            | MIT OR Apache-2.0                                   | [N184](#n184)                                           |
-| `sha2`                           | 0.10.9           | MIT OR Apache-2.0                                   | [N185](#n185)                                           |
-| `simd-adler32`                   | 0.3.10           | MIT                                                 | [N186](#n186)                                           |
-| `siphasher`                      | 1.0.4            | MIT OR Apache-2.0                                   | [N085](#n085) [N187](#n187) [N188](#n188)               |
-| `slab`                           | 0.4.12           | MIT                                                 | [N189](#n189)                                           |
-| `smallvec`                       | 1.16.6           | MIT OR Apache-2.0                                   | [N190](#n190)                                           |
-| `socket2`                        | 0.6.5            | MIT OR Apache-2.0                                   | [N101](#n101) [N191](#n191)                             |
-| `SQLite`                         | 3.55.0           | blessing                                            | [N192](#n192)                                           |
-| `stable_deref_trait`             | 1.2.1            | MIT OR Apache-2.0                                   | [N193](#n193) [N194](#n194)                             |
-| `sync_wrapper`                   | 1.0.3            | Apache-2.0                                          | [N016](#n016) [N195](#n195)                             |
-| `tao`                            | 0.37.3           | Apache-2.0                                          | [N028](#n028) [N196](#n196) [N197](#n197) [N198](#n198) |
-| `tauri`                          | 3.0.0-alpha.6    | Apache-2.0 OR MIT                                   | [N199](#n199) [N200](#n200)                             |
-| `tauri-plugin-log`               | 3.0.0-alpha.3    | Apache-2.0 OR MIT                                   | [N199](#n199) [N201](#n201) [N202](#n202)               |
-| `tauri-runtime`                  | 3.0.0-alpha.5    | Apache-2.0 OR MIT                                   | [N199](#n199) [N203](#n203)                             |
-| `tauri-runtime-wry`              | 3.0.0-alpha.6    | Apache-2.0 OR MIT                                   | [N199](#n199) [N203](#n203)                             |
-| `tauri-utils`                    | 3.0.0-alpha.4    | Apache-2.0 OR MIT                                   | [N199](#n199) [N203](#n203)                             |
-| `tempfile`                       | 3.27.0           | MIT OR Apache-2.0                                   | [N204](#n204) [N191](#n191)                             |
-| `thiserror`                      | 2.0.21           | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
-| `time`                           | 0.3.55           | MIT OR Apache-2.0                                   | [N205](#n205)                                           |
-| `time-core`                      | 0.1.9            | MIT OR Apache-2.0                                   | [N205](#n205)                                           |
-| `tinystr`                        | 0.8.5            | Unicode-3.0                                         | [N146](#n146)                                           |
-| `tokio`                          | 1.54.1           | MIT                                                 | [N206](#n206)                                           |
-| `tokio-util`                     | 0.7.20           | MIT                                                 | [N206](#n206)                                           |
-| `toml`                           | 1.2.3+spec-1.1.0 | MIT OR Apache-2.0                                   | [N182](#n182) [N207](#n207)                             |
-| `toml_datetime`                  | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0                                   | [N182](#n182)                                           |
-| `toml_parser`                    | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0                                   | [N182](#n182)                                           |
-| `toml_writer`                    | 1.2.0+spec-1.1.0 | MIT OR Apache-2.0                                   | [N182](#n182)                                           |
-| `tower`                          | 0.5.3            | MIT                                                 | [N208](#n208)                                           |
-| `tower-http`                     | 0.6.11           | MIT                                                 | [N209](#n209)                                           |
-| `tower-layer`                    | 0.3.3            | MIT                                                 | [N208](#n208)                                           |
-| `tower-service`                  | 0.3.3            | MIT                                                 | [N208](#n208)                                           |
-| `tracing`                        | 0.1.44           | MIT                                                 | [N210](#n210)                                           |
-| `tracing-core`                   | 0.1.36           | MIT                                                 | [N210](#n210) [N211](#n211)                             |
-| `try-lock`                       | 0.2.5            | MIT                                                 | [N212](#n212)                                           |
-| `typeid`                         | 1.0.3            | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
-| `typenum`                        | 1.20.1           | MIT OR Apache-2.0                                   | [N213](#n213)                                           |
-| `url`                            | 2.5.9            | MIT OR Apache-2.0                                   | [N148](#n148) [N214](#n214)                             |
-| `urlpattern`                     | 0.6.0            | MIT                                                 | [N215](#n215) [N216](#n216)                             |
-| `utf8_iter`                      | 1.1.0            | Apache-2.0 OR MIT                                   | [N217](#n217) [N218](#n218)                             |
-| `utf_types`                      | 1.0.0            | Apache-2.0 OR MIT                                   | [N217](#n217) [N219](#n219)                             |
-| `uuid`                           | 1.29.3           | Apache-2.0 OR MIT                                   | [N220](#n220) [N221](#n221)                             |
-| `walkdir`                        | 2.5.1            | Unlicense OR MIT                                    | [N086](#n086) [N087](#n087)                             |
-| `want`                           | 0.3.2            | MIT                                                 | [N222](#n222)                                           |
-| `web-time`                       | 1.1.0            | MIT OR Apache-2.0                                   | [N223](#n223)                                           |
-| `window-vibrancy`                | 0.8.1            | Apache-2.0 OR MIT                                   | [N224](#n224) [N164](#n164) [N225](#n225)               |
-| `winnow`                         | 1.0.5            | MIT                                                 | [N085](#n085)                                           |
-| `writeable`                      | 0.6.4            | Unicode-3.0                                         | [N146](#n146)                                           |
-| `wry`                            | 0.57.4           | Apache-2.0 OR MIT                                   | [N226](#n226) [N227](#n227) [N228](#n228)               |
-| `yoke`                           | 0.8.4            | Unicode-3.0                                         | [N146](#n146)                                           |
-| `zerofrom`                       | 0.1.8            | Unicode-3.0                                         | [N146](#n146)                                           |
-| `zerotrie`                       | 0.2.5            | Unicode-3.0                                         | [N146](#n146)                                           |
-| `zerovec`                        | 0.11.9           | Unicode-3.0                                         | [N146](#n146)                                           |
-| `zmij`                           | 1.0.23           | MIT                                                 | [N085](#n085)                                           |
+| 组件                          | 版本或来源       | 许可                                                | 声明                                                    |
+| ----------------------------- | ---------------- | --------------------------------------------------- | ------------------------------------------------------- |
+| `adler2`                      | 2.0.1            | 0BSD OR MIT OR Apache-2.0                           | [N085](#n085)                                           |
+| `aho-corasick`                | 1.1.5            | Unlicense OR MIT                                    | [N086](#n086) [N087](#n087)                             |
+| `alloc-no-stdlib`             | 3.0.0            | BSD-3-Clause                                        | [N088](#n088)                                           |
+| `alloc-stdlib`                | 0.3.0            | BSD-3-Clause                                        | [N088](#n088)                                           |
+| `anyhow`                      | 1.0.105          | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
+| `atomic-waker`                | 1.1.2            | Apache-2.0 OR MIT                                   | [N085](#n085) [N089](#n089)                             |
+| `base64`                      | 0.23.1           | MIT OR Apache-2.0                                   | [N090](#n090)                                           |
+| `bitflags`                    | 2.13.2           | MIT OR Apache-2.0                                   | [N091](#n091) [N092](#n092)                             |
+| `block-buffer`                | 0.10.4           | MIT OR Apache-2.0                                   | [N093](#n093)                                           |
+| `block2`                      | 0.6.2            | MIT                                                 | [N094](#n094) [N095](#n095)                             |
+| `brotli`                      | 9.1.5            | BSD-3-Clause AND MIT                                | [N088](#n088) [N096](#n096) [N097](#n097)               |
+| `brotli-decompressor`         | 6.4.2            | BSD-3-Clause OR MIT                                 | [N088](#n088) [N098](#n098) [N097](#n097)               |
+| `bytes`                       | 1.12.2           | MIT                                                 | [N099](#n099)                                           |
+| `cfb`                         | 0.14.0           | MIT                                                 | [N100](#n100)                                           |
+| `cfg-if`                      | 1.0.5            | MIT OR Apache-2.0                                   | [N101](#n101)                                           |
+| `cookie`                      | 0.18.3           | MIT OR Apache-2.0                                   | [N102](#n102)                                           |
+| `core-foundation`             | 0.10.1           | MIT OR Apache-2.0                                   | [N103](#n103) [N104](#n104)                             |
+| `core-foundation-sys`         | 0.8.7            | MIT OR Apache-2.0                                   | [N103](#n103) [N105](#n105)                             |
+| `core-graphics`               | 0.25.0           | MIT OR Apache-2.0                                   | [N103](#n103) [N106](#n106) [N107](#n107)               |
+| `core-graphics-types`         | 0.2.0            | MIT OR Apache-2.0                                   | [N103](#n103) [N108](#n108)                             |
+| `cpufeatures`                 | 0.2.17           | MIT OR Apache-2.0                                   | [N109](#n109)                                           |
+| `crc32fast`                   | 1.5.6            | MIT OR Apache-2.0                                   | [N110](#n110)                                           |
+| `crossbeam-channel`           | 0.5.17           | MIT OR Apache-2.0                                   | [N111](#n111) [N112](#n112)                             |
+| `crossbeam-utils`             | 0.8.23           | MIT OR Apache-2.0                                   | [N111](#n111)                                           |
+| `crypto-common`               | 0.1.7            | MIT OR Apache-2.0                                   | [N113](#n113)                                           |
+| `ctor`                        | 1.0.14           | Apache-2.0 OR MIT                                   | [N085](#n085)                                           |
+| `deranged`                    | 0.5.9            | MIT OR Apache-2.0                                   | [N114](#n114)                                           |
+| `digest`                      | 0.10.7           | MIT OR Apache-2.0                                   | [N115](#n115)                                           |
+| `dirs`                        | 7.0.0            | MIT OR Apache-2.0                                   | [N116](#n116)                                           |
+| `dirs-sys`                    | 0.5.0            | MIT OR Apache-2.0                                   | [N116](#n116)                                           |
+| `dispatch2`                   | 0.3.1            | Zlib OR Apache-2.0 OR MIT                           | [N094](#n094) [N085](#n085)                             |
+| `dpi`                         | 0.1.2            | Apache-2.0 AND MIT                                  | [N028](#n028) [N117](#n117)                             |
+| `dunce`                       | 1.0.5            | CC0-1.0 OR MIT-0 OR Apache-2.0                      | [N118](#n118)                                           |
+| `embed_plist`                 | 1.2.2            | MIT OR Apache-2.0                                   | [N119](#n119)                                           |
+| `equivalent`                  | 1.0.3            | Apache-2.0 OR MIT                                   | [N120](#n120)                                           |
+| `erased-serde`                | 0.4.11           | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
+| `errno`                       | 0.3.15           | MIT OR Apache-2.0                                   | [N121](#n121) [N122](#n122)                             |
+| `fallible-iterator`           | 0.3.0            | MIT OR Apache-2.0                                   | [N123](#n123)                                           |
+| `fallible-streaming-iterator` | 0.1.9            | MIT OR Apache-2.0                                   | [N124](#n124)                                           |
+| `fastrand`                    | 2.5.0            | Apache-2.0 OR MIT                                   | [N085](#n085)                                           |
+| `fdeflate`                    | 0.3.7            | MIT OR Apache-2.0                                   | [N078](#n078)                                           |
+| `fern`                        | 0.7.1            | MIT                                                 | [N125](#n125)                                           |
+| `flate2`                      | 1.1.11           | MIT OR Apache-2.0                                   | [N126](#n126) [N127](#n127)                             |
+| `fnv`                         | 1.0.7            | Apache-2.0 OR MIT                                   | [N128](#n128)                                           |
+| `foldhash`                    | 0.2.0            | Zlib                                                | [N129](#n129)                                           |
+| `foreign-types`               | 0.5.0            | MIT OR Apache-2.0                                   | [N130](#n130)                                           |
+| `foreign-types-shared`        | 0.3.1            | MIT OR Apache-2.0                                   | [N130](#n130)                                           |
+| `form_urlencoded`             | 1.2.3            | MIT OR Apache-2.0                                   | [N131](#n131) [N132](#n132)                             |
+| `futures-channel`             | 0.3.34           | MIT OR Apache-2.0                                   | [N133](#n133) [N134](#n134)                             |
+| `futures-core`                | 0.3.34           | MIT OR Apache-2.0                                   | [N133](#n133)                                           |
+| `futures-sink`                | 0.3.34           | MIT OR Apache-2.0                                   | [N133](#n133)                                           |
+| `futures-task`                | 0.3.34           | MIT OR Apache-2.0                                   | [N133](#n133)                                           |
+| `futures-util`                | 0.3.34           | MIT OR Apache-2.0                                   | [N133](#n133)                                           |
+| `generic-array`               | 0.14.7           | MIT                                                 | [N135](#n135)                                           |
+| `getrandom`                   | 0.3.4            | MIT OR Apache-2.0                                   | [N136](#n136)                                           |
+| `getrandom`                   | 0.4.3            | MIT OR Apache-2.0                                   | [N137](#n137)                                           |
+| `glob`                        | 0.3.4            | MIT OR Apache-2.0                                   | [N091](#n091) [N092](#n092)                             |
+| `hashbrown`                   | 0.17.2           | MIT OR Apache-2.0                                   | [N138](#n138)                                           |
+| `hashlink`                    | 0.12.3           | MIT OR Apache-2.0                                   | [N139](#n139)                                           |
+| `heck`                        | 0.5.0            | MIT OR Apache-2.0                                   | [N140](#n140)                                           |
+| `http`                        | 1.6.0            | MIT OR Apache-2.0                                   | [N141](#n141)                                           |
+| `http-body`                   | 1.1.0            | MIT                                                 | [N142](#n142)                                           |
+| `http-body-util`              | 0.1.5            | MIT                                                 | [N142](#n142)                                           |
+| `httparse`                    | 1.10.1           | MIT OR Apache-2.0                                   | [N143](#n143)                                           |
+| `hyper`                       | 1.13.0           | MIT                                                 | [N144](#n144)                                           |
+| `hyper-util`                  | 0.1.21           | MIT                                                 | [N145](#n145)                                           |
+| `icu_collections`             | 2.4.0            | Unicode-3.0                                         | [N146](#n146)                                           |
+| `icu_locale_core`             | 2.4.0            | Unicode-3.0                                         | [N146](#n146)                                           |
+| `icu_normalizer`              | 2.4.0            | Unicode-3.0                                         | [N146](#n146)                                           |
+| `icu_normalizer_data`         | 2.4.0            | Unicode-3.0                                         | [N146](#n146)                                           |
+| `icu_properties`              | 2.4.0            | Unicode-3.0                                         | [N146](#n146)                                           |
+| `icu_properties_data`         | 2.4.0            | Unicode-3.0                                         | [N146](#n146)                                           |
+| `icu_provider`                | 2.4.0            | Unicode-3.0                                         | [N146](#n146) [N147](#n147) [N091](#n091)               |
+| `idna`                        | 1.1.0            | MIT OR Apache-2.0                                   | [N148](#n148) [N149](#n149)                             |
+| `idna_adapter`                | 1.2.2            | Apache-2.0 OR MIT                                   | [N150](#n150)                                           |
+| `indexmap`                    | 2.14.2           | Apache-2.0 OR MIT                                   | [N151](#n151)                                           |
+| `infer`                       | 0.22.0           | MIT                                                 | [N152](#n152)                                           |
+| `ipnet`                       | 2.12.3           | MIT OR Apache-2.0                                   | [N153](#n153)                                           |
+| `itoa`                        | 1.0.19           | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
+| `json-patch`                  | 4.2.0            | MIT OR Apache-2.0                                   | [N154](#n154)                                           |
+| `jsonptr`                     | 0.7.1            | MIT OR Apache-2.0                                   | [N155](#n155)                                           |
+| `keyboard-types`              | 0.8.3            | MIT OR Apache-2.0                                   | [N156](#n156)                                           |
+| `libc`                        | 0.2.191          | MIT OR Apache-2.0                                   | [N157](#n157)                                           |
+| `libsqlite3-sys`              | 0.41.0           | MIT                                                 | [N158](#n158)                                           |
+| `litemap`                     | 0.8.3            | Unicode-3.0                                         | [N146](#n146)                                           |
+| `log`                         | 0.4.35           | MIT OR Apache-2.0                                   | [N091](#n091) [N159](#n159)                             |
+| `memchr`                      | 2.8.4            | Unlicense OR MIT                                    | [N086](#n086) [N087](#n087)                             |
+| `mime`                        | 0.3.18           | MIT OR Apache-2.0                                   | [N160](#n160)                                           |
+| `miniz_oxide`                 | 0.8.9            | MIT OR Zlib OR Apache-2.0                           | [N161](#n161)                                           |
+| `miniz_oxide`                 | 0.9.1            | MIT OR Zlib OR Apache-2.0                           | [N161](#n161)                                           |
+| `mio`                         | 1.2.5            | MIT                                                 | [N162](#n162)                                           |
+| `muda`                        | 0.20.0           | Apache-2.0 OR MIT                                   | [N163](#n163) [N164](#n164) [N165](#n165)               |
+| `num-conv`                    | 0.2.2            | MIT OR Apache-2.0                                   | [N166](#n166)                                           |
+| `num_threads`                 | 0.1.8            | MIT OR Apache-2.0                                   | [N167](#n167)                                           |
+| `objc2`                       | 0.6.5            | MIT                                                 | [N094](#n094) [N095](#n095)                             |
+| `objc2-app-kit`               | 0.3.2            | Zlib OR Apache-2.0 OR MIT                           | [N094](#n094) [N085](#n085)                             |
+| `objc2-core-foundation`       | 0.3.2            | Zlib OR Apache-2.0 OR MIT                           | [N094](#n094) [N085](#n085)                             |
+| `objc2-encode`                | 4.1.0            | MIT                                                 | [N094](#n094) [N095](#n095)                             |
+| `objc2-exception-helper`      | 0.1.1            | Zlib OR Apache-2.0 OR MIT                           | [N094](#n094) [N085](#n085)                             |
+| `objc2-foundation`            | 0.3.2            | MIT                                                 | [N094](#n094) [N095](#n095)                             |
+| `objc2-javascript-core`       | 0.3.2            | Zlib OR Apache-2.0 OR MIT                           | [N094](#n094) [N085](#n085)                             |
+| `objc2-quartz-core`           | 0.3.2            | Zlib OR Apache-2.0 OR MIT                           | [N094](#n094) [N085](#n085)                             |
+| `objc2-security`              | 0.3.2            | Zlib OR Apache-2.0 OR MIT                           | [N094](#n094) [N085](#n085)                             |
+| `objc2-web-kit`               | 0.3.2            | Zlib OR Apache-2.0 OR MIT                           | [N094](#n094) [N085](#n085)                             |
+| `once_cell`                   | 1.21.4           | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
+| `option-ext`                  | 0.2.0            | MPL-2.0                                             | [N168](#n168) [N169](#n169)                             |
+| `percent-encoding`            | 2.3.2            | MIT OR Apache-2.0                                   | [N148](#n148) [N132](#n132)                             |
+| `phf`                         | 0.13.1           | MIT                                                 | [N170](#n170)                                           |
+| `phf_shared`                  | 0.13.1           | MIT                                                 | [N170](#n170)                                           |
+| `pin-project-lite`            | 0.2.19           | Apache-2.0 OR MIT                                   | [N085](#n085)                                           |
+| `plist`                       | 1.10.5           | MIT                                                 | [N171](#n171)                                           |
+| `png`                         | 0.18.1           | MIT OR Apache-2.0                                   | [N172](#n172)                                           |
+| `potential_utf`               | 0.1.6            | Unicode-3.0                                         | [N146](#n146)                                           |
+| `powerfmt`                    | 0.2.1            | MIT OR Apache-2.0                                   | [N173](#n173)                                           |
+| `quick-xml`                   | 0.42.0           | MIT                                                 | [N174](#n174)                                           |
+| `raw-window-handle`           | 0.6.2            | MIT OR Apache-2.0 OR Zlib                           | [N175](#n175)                                           |
+| `regex`                       | 1.13.2           | MIT OR Apache-2.0                                   | [N091](#n091)                                           |
+| `regex-automata`              | 0.4.19           | MIT OR Apache-2.0                                   | [N091](#n091)                                           |
+| `regex-syntax`                | 0.8.12           | MIT OR Apache-2.0                                   | [N091](#n091) [N176](#n176)                             |
+| `reqwest`                     | 0.13.5           | MIT OR Apache-2.0                                   | [N177](#n177)                                           |
+| `rusqlite`                    | 0.44.0           | MIT                                                 | [N158](#n158)                                           |
+| `rustix`                      | 1.1.6            | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [N085](#n085) [N179](#n179)                             |
+| `same-file`                   | 1.0.6            | Unlicense OR MIT                                    | [N180](#n180) [N087](#n087)                             |
+| `semver`                      | 1.0.28           | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
+| `serde`                       | 1.0.229          | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
+| `serde-untagged`              | 0.1.9            | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
+| `serde_core`                  | 1.0.229          | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
+| `serde_json`                  | 1.0.154          | MIT OR Apache-2.0                                   | [N085](#n085) [N181](#n181)                             |
+| `serde_spanned`               | 1.1.3            | MIT OR Apache-2.0                                   | [N182](#n182)                                           |
+| `serde_with`                  | 3.25.0           | MIT OR Apache-2.0                                   | [N183](#n183)                                           |
+| `serialize-to-javascript`     | 0.1.2            | MIT OR Apache-2.0                                   | [N184](#n184)                                           |
+| `sha2`                        | 0.10.9           | MIT OR Apache-2.0                                   | [N185](#n185)                                           |
+| `simd-adler32`                | 0.3.10           | MIT                                                 | [N186](#n186)                                           |
+| `siphasher`                   | 1.0.4            | MIT OR Apache-2.0                                   | [N085](#n085) [N187](#n187) [N188](#n188)               |
+| `slab`                        | 0.4.12           | MIT                                                 | [N189](#n189)                                           |
+| `smallvec`                    | 1.16.6           | MIT OR Apache-2.0                                   | [N190](#n190)                                           |
+| `socket2`                     | 0.6.5            | MIT OR Apache-2.0                                   | [N101](#n101) [N191](#n191)                             |
+| `SQLite`                      | 3.55.0           | blessing                                            | [N192](#n192)                                           |
+| `stable_deref_trait`          | 1.2.1            | MIT OR Apache-2.0                                   | [N193](#n193) [N194](#n194)                             |
+| `sync_wrapper`                | 1.0.3            | Apache-2.0                                          | [N016](#n016) [N195](#n195)                             |
+| `tao`                         | 0.37.3           | Apache-2.0                                          | [N028](#n028) [N196](#n196) [N197](#n197) [N198](#n198) |
+| `tauri`                       | 3.0.0-alpha.6    | Apache-2.0 OR MIT                                   | [N199](#n199) [N200](#n200)                             |
+| `tauri-plugin-log`            | 3.0.0-alpha.3    | Apache-2.0 OR MIT                                   | [N199](#n199) [N201](#n201) [N202](#n202)               |
+| `tauri-runtime`               | 3.0.0-alpha.5    | Apache-2.0 OR MIT                                   | [N199](#n199) [N203](#n203)                             |
+| `tauri-runtime-wry`           | 3.0.0-alpha.6    | Apache-2.0 OR MIT                                   | [N199](#n199) [N203](#n203)                             |
+| `tauri-utils`                 | 3.0.0-alpha.4    | Apache-2.0 OR MIT                                   | [N199](#n199) [N203](#n203)                             |
+| `thiserror`                   | 2.0.21           | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
+| `time`                        | 0.3.55           | MIT OR Apache-2.0                                   | [N205](#n205)                                           |
+| `time-core`                   | 0.1.9            | MIT OR Apache-2.0                                   | [N205](#n205)                                           |
+| `tinystr`                     | 0.8.5            | Unicode-3.0                                         | [N146](#n146)                                           |
+| `tokio`                       | 1.54.1           | MIT                                                 | [N206](#n206)                                           |
+| `tokio-util`                  | 0.7.20           | MIT                                                 | [N206](#n206)                                           |
+| `toml`                        | 1.2.3+spec-1.1.0 | MIT OR Apache-2.0                                   | [N182](#n182) [N207](#n207)                             |
+| `toml_datetime`               | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0                                   | [N182](#n182)                                           |
+| `toml_parser`                 | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0                                   | [N182](#n182)                                           |
+| `toml_writer`                 | 1.2.0+spec-1.1.0 | MIT OR Apache-2.0                                   | [N182](#n182)                                           |
+| `tower`                       | 0.5.3            | MIT                                                 | [N208](#n208)                                           |
+| `tower-http`                  | 0.6.11           | MIT                                                 | [N209](#n209)                                           |
+| `tower-layer`                 | 0.3.3            | MIT                                                 | [N208](#n208)                                           |
+| `tower-service`               | 0.3.3            | MIT                                                 | [N208](#n208)                                           |
+| `tracing`                     | 0.1.44           | MIT                                                 | [N210](#n210)                                           |
+| `tracing-core`                | 0.1.36           | MIT                                                 | [N210](#n210) [N211](#n211)                             |
+| `try-lock`                    | 0.2.5            | MIT                                                 | [N212](#n212)                                           |
+| `typeid`                      | 1.0.3            | MIT OR Apache-2.0                                   | [N085](#n085)                                           |
+| `typenum`                     | 1.20.1           | MIT OR Apache-2.0                                   | [N213](#n213)                                           |
+| `url`                         | 2.5.9            | MIT OR Apache-2.0                                   | [N148](#n148) [N214](#n214)                             |
+| `urlpattern`                  | 0.6.0            | MIT                                                 | [N215](#n215) [N216](#n216)                             |
+| `utf8_iter`                   | 1.1.0            | Apache-2.0 OR MIT                                   | [N217](#n217) [N218](#n218)                             |
+| `utf_types`                   | 1.0.0            | Apache-2.0 OR MIT                                   | [N217](#n217) [N219](#n219)                             |
+| `uuid`                        | 1.29.3           | Apache-2.0 OR MIT                                   | [N220](#n220) [N221](#n221)                             |
+| `walkdir`                     | 2.5.1            | Unlicense OR MIT                                    | [N086](#n086) [N087](#n087)                             |
+| `want`                        | 0.3.2            | MIT                                                 | [N222](#n222)                                           |
+| `web-time`                    | 1.1.0            | MIT OR Apache-2.0                                   | [N223](#n223)                                           |
+| `window-vibrancy`             | 0.8.1            | Apache-2.0 OR MIT                                   | [N224](#n224) [N164](#n164) [N225](#n225)               |
+| `winnow`                      | 1.0.5            | MIT                                                 | [N085](#n085)                                           |
+| `writeable`                   | 0.6.4            | Unicode-3.0                                         | [N146](#n146)                                           |
+| `wry`                         | 0.57.4           | Apache-2.0 OR MIT                                   | [N226](#n226) [N227](#n227) [N228](#n228)               |
+| `yoke`                        | 0.8.4            | Unicode-3.0                                         | [N146](#n146)                                           |
+| `zerofrom`                    | 0.1.8            | Unicode-3.0                                         | [N146](#n146)                                           |
+| `zerotrie`                    | 0.2.5            | Unicode-3.0                                         | [N146](#n146)                                           |
+| `zerovec`                     | 0.11.9           | Unicode-3.0                                         | [N146](#n146)                                           |
+| `zmij`                        | 1.0.23           | MIT                                                 | [N085](#n085)                                           |
 
 ## 许可与版权声明
 
@@ -7991,32 +7988,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### N178
-
-```text
-MIT License
-
-Copyright (c) 2022 Bartłomiej Maryńczak
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
 ### N179
 
 ```text
@@ -8518,36 +8489,6 @@ Copyright 2019-2023 Tauri Programme within The Commons Conservancy
 
 ```text
 Copyright 2019-2024 Tauri Programme within The Commons Conservancy
-```
-
-### N204
-
-```text
-Copyright (c) 2015 Steven Allen
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
 ```
 
 ### N205

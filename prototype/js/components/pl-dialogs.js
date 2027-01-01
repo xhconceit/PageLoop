@@ -13,10 +13,8 @@ import { quizLabels } from "../library-data.js";
 import { MissingMediaError } from "../media.js";
 import { groupQuestions } from "../practice-navigation.js";
 import { readQuizText } from "../quiz.js";
-import { navigateTo } from "../router.js";
 import {
   addAnnotation,
-  checkRecoverySpace,
   commitWithMedia,
   getActiveQuiz,
   getMaterialById,
@@ -26,17 +24,14 @@ import {
   isSessionOnly,
   makeNoteDraftKey,
   parseQuizJson,
-  readBackupFile,
   retryPersist,
   saveNote,
   setNoteDraft,
-  startBackupPrepare,
 } from "../store.js";
 import { markSelection, uniqueRange } from "../text-marks.js";
 import {
   afterOverlayExit,
   buttonClasses,
-  createBanner,
   createButton,
   createDialog,
   createIcon,
@@ -50,7 +45,6 @@ import { createBookDropzone, createFileRow, createQuizPicker } from "./import-pi
 import { nameParts } from "./library-name.js";
 import { chooseQuizAdditions } from "./quiz-duplicates.js";
 import { createQuizHelp } from "./quiz-help.js";
-import { renderSnapshotDetails } from "./snapshot-details.js";
 
 export { AI_QUIZ_PROMPT };
 
@@ -120,7 +114,7 @@ class PlImportDialog extends HTMLElement {
     window.addEventListener(
       "pl:open-import",
       (event) => {
-        if (this.#dialog.open || getState().simulatedError || getState().pendingRecovery) {
+        if (this.#dialog.open || getState().simulatedError) {
           return;
         }
         this.#resetForm();
@@ -1290,7 +1284,6 @@ class PlConfirmDialog extends HTMLElement {
         const detail = event.detail || {};
         this.#titleEl.textContent = detail.title || "确认操作";
         this.#bodyEl.tabIndex = detail.focusableBody ? 0 : -1;
-        this.#bodyEl.classList.toggle("maintenance-message", Boolean(detail.maintenance));
         if (detail.contentNode instanceof Node) {
           this.#bodyEl.replaceChildren(detail.contentNode);
         } else {
@@ -1704,367 +1697,6 @@ export function buildAnswerPrompt(question, record, view = "practice") {
   return `本次任务为「${submitted ? "讲解" : "提示"}」。\n\n${JSON.stringify(data, null, 2)}\n\n${AI_ANSWER_BASE_PROMPT.trim()}`;
 }
 
-/**
- * 备份资料库弹窗，浏览器先试读快照，确认后触发本地下载。
- */
-class PlBackupDialog extends HTMLElement {
-  #initialized = false;
-  #abort = null;
-  #dialog = null;
-  #summaryEl = null;
-
-  connectedCallback() {
-    this.#abort = new AbortController();
-    const { signal } = this.#abort;
-    if (!this.#initialized) {
-      this.#buildDom();
-      this.#initialized = true;
-    }
-
-    window.addEventListener(
-      "pl:open-backup",
-      (event) => {
-        const picker = typeof window.showDirectoryPicker === "function";
-        this.#summaryEl.removeAttribute("role");
-        this.#dialog.querySelector('[data-action="download-backup"]').hidden = true;
-        this.#dialog.querySelector('[data-action="start-backup"]').textContent = picker
-          ? "选择文件夹"
-          : "生成备份快照";
-        this.#summaryEl.textContent = picker
-          ? "选择文件夹后会先保存本窗口的学习记录，再生成快照供你核对。未确认的笔记、其他窗口未保存的输入和快照之后的修改不会写进这份备份。"
-          : "生成快照后可以继续编辑，确认后浏览器将下载 ZIP 备份。未确认的笔记和快照之后的修改不会写进这份备份。";
-        openModalDialog(this.#dialog, {
-          trigger: event.detail?.trigger || document.activeElement,
-        });
-      },
-      { signal },
-    );
-
-    this.#dialog.addEventListener(
-      "click",
-      (event) => {
-        const action = event.target.closest("[data-action]")?.dataset.action;
-        if (action === "close") {
-          requestCloseDialog(this.#dialog);
-        } else if (action === "start-backup") {
-          void this.#chooseFolder();
-        } else if (action === "download-backup") {
-          this.#dialog.close();
-          void startBackupPrepare();
-        }
-      },
-      { signal },
-    );
-  }
-
-  async #chooseFolder() {
-    const dialog = this.#dialog;
-    const choose = dialog.querySelector('[data-action="start-backup"]');
-    if (choose.disabled) {
-      return;
-    }
-    choose.disabled = true;
-    choose.setAttribute("aria-busy", "true");
-    const controller = new AbortController();
-    dialog.addEventListener("close", () => controller.abort(), { signal: controller.signal });
-    try {
-      const directory = await window.showDirectoryPicker?.({ mode: "readwrite" });
-      if (!dialog.open || controller.signal.aborted || !this.isConnected) {
-        return;
-      }
-      dialog.close();
-      void startBackupPrepare(directory);
-    } catch (error) {
-      if (error.name !== "AbortError" && dialog.open && !controller.signal.aborted) {
-        this.#summaryEl.setAttribute("role", "alert");
-        this.#summaryEl.textContent = "无法访问文件夹。请重新选择，或生成快照后用浏览器下载。";
-        dialog.querySelector('[data-action="download-backup"]').hidden = false;
-      }
-    } finally {
-      controller.abort();
-      choose.disabled = false;
-      choose.removeAttribute("aria-busy");
-      if (dialog.open && document.activeElement === document.body) {
-        choose.focus();
-      }
-    }
-  }
-
-  disconnectedCallback() {
-    this.#abort?.abort();
-    this.#abort = null;
-  }
-
-  #buildDom() {
-    const body = document.createElement("div");
-    body.className = "dialog__body";
-    const summary = document.createElement("p");
-    body.append(summary);
-    const cancelBtn = createButton({}, "取消");
-    cancelBtn.dataset.action = "close";
-    const downloadBtn = createButton({}, "改用浏览器下载");
-    downloadBtn.dataset.action = "download-backup";
-    downloadBtn.hidden = true;
-    const exportBtn = createButton({ variant: "primary" }, "生成备份快照");
-    exportBtn.dataset.action = "start-backup";
-    exportBtn.title = "备份仅可在当前版本恢复";
-    const { dialog } = createDialog({
-      title: "备份资料库",
-      titleId: "backup-dialog-title",
-      description:
-        "备份包含当前资料库的教材内容、题库、答案、草稿、笔记和标注，不含导入的原始文件。ZIP 仅可在当前版本恢复，文件未加密，请妥善保管，并在其他存储设备上另存一份。校验时会在本机暂存明文副本，异常中断后可能保留。",
-      descriptionId: "backup-description",
-      size: "sm",
-      closedBy: "closerequest",
-      content: [body],
-      actions: [cancelBtn, downloadBtn, exportBtn],
-    });
-    this.replaceChildren(dialog);
-    this.#dialog = dialog;
-    this.#summaryEl = summary;
-  }
-}
-
-/**
- * 恢复预检弹窗（1:1 还原 restore-dialog.tsx，无嵌套 dialog__body，确认后直达 #/recovery）
- */
-class PlRestoreDialog extends HTMLElement {
-  #initialized = false;
-  #abort = null;
-  #dialog = null;
-  #fileInput = null;
-  #statusBox = null;
-  #confirming = false;
-  #preview = null;
-  #preflightId = 0;
-  #titleEl = null;
-  #descEl = null;
-  #primaryBtn = null;
-  #maintBtn = null;
-  #cancelBtn = null;
-
-  connectedCallback() {
-    this.#abort = new AbortController();
-    const { signal } = this.#abort;
-    if (!this.#initialized) {
-      this.#buildDom();
-      this.#initialized = true;
-    }
-
-    window.addEventListener(
-      "pl:open-restore",
-      (event) => {
-        this.#preview = null;
-        this.#resetView();
-        openModalDialog(this.#dialog, {
-          trigger: event.detail?.trigger || document.activeElement,
-        });
-      },
-      { signal },
-    );
-
-    this.#dialog.addEventListener(
-      "close",
-      () => {
-        if (!this.#dialog.open) {
-          this.#preflightId++;
-        }
-      },
-      { signal },
-    );
-    this.#dialog.addEventListener(
-      "cancel",
-      (event) => {
-        if (this.#confirming) {
-          event.preventDefault();
-          this.#resetView();
-          this.#maintBtn.focus();
-        }
-      },
-      { signal },
-    );
-
-    this.#fileInput.addEventListener(
-      "change",
-      async () => {
-        const file = this.#fileInput.files?.[0];
-        this.#fileInput.value = "";
-        if (!file) {
-          return;
-        }
-        await this.#validateSnapshot(file);
-      },
-      { signal },
-    );
-
-    this.#dialog.addEventListener(
-      "click",
-      async (event) => {
-        const action = event.target.closest("[data-action]")?.dataset.action;
-        if (action === "close") {
-          if (this.#confirming) {
-            this.#resetView();
-            this.#maintBtn.focus();
-          } else {
-            requestCloseDialog(this.#dialog);
-          }
-        } else if (action === "choose-backup") {
-          this.#fileInput.click();
-        } else if (action === "enter-maintenance") {
-          this.#showMaintenanceConfirm();
-        } else if (action === "confirm-maintenance") {
-          const id = this.#preflightId;
-          const saved = !Object.keys(getState().noteDrafts).length && (await retryPersist());
-          if (!this.#dialog.open || !this.#confirming || this.#preflightId !== id) {
-            return;
-          }
-          if (!saved) {
-            this.#statusBox.setAttribute("role", "alert");
-            this.#statusBox.textContent = "请先处理未确认的笔记并完成保存，再进入维护。";
-            return;
-          }
-          this.#dialog.close();
-          navigateTo("/recovery");
-        }
-      },
-      { signal },
-    );
-  }
-
-  disconnectedCallback() {
-    this.#abort?.abort();
-    this.#abort = null;
-  }
-
-  #resetView() {
-    this.#preflightId++;
-    this.#statusBox.removeAttribute("role");
-    this.#statusBox.removeAttribute("aria-busy");
-    this.#primaryBtn.disabled = false;
-    this.#primaryBtn.hidden = false;
-    this.#confirming = false;
-    this.#titleEl.textContent = "恢复预检";
-    this.#descEl.textContent = this.#preview ? "" : "本次只检查备份，不会替换当前资料库。";
-    if (this.#preview) {
-      this.#statusBox.replaceChildren(...this.#preview);
-      this.#primaryBtn.hidden = true;
-    } else {
-      const info = document.createElement("p");
-      info.className = "t-body";
-      info.textContent =
-        "请选择来源可信的 PageLoop ZIP 备份。预检会在本机暂存明文副本，异常中断后可能保留。";
-      this.#statusBox.replaceChildren(info);
-    }
-    this.#cancelBtn.textContent = this.#preview ? "关闭" : "取消";
-    this.#primaryBtn.textContent = "选择备份文件";
-    this.#primaryBtn.dataset.action = "choose-backup";
-    this.#maintBtn.hidden = false;
-  }
-
-  #showMaintenanceConfirm() {
-    this.#confirming = true;
-    this.#primaryBtn.hidden = false;
-    this.#titleEl.textContent = "重启并进入恢复维护？";
-    this.#descEl.textContent =
-      "请先保存并退出其他 PageLoop 窗口。本窗口会等待学习记录保存完毕，再退出并打开维护窗口。";
-    const tip = document.createElement("p");
-    tip.className = "t-body";
-    tip.textContent =
-      "进入后可选择 ZIP 备份或保留的旧库。只有重新预检并确认后，才会切换整份资料库。";
-    this.#statusBox.replaceChildren(tip);
-    this.#cancelBtn.textContent = "取消";
-    this.#primaryBtn.textContent = "重启并进入维护";
-    this.#primaryBtn.dataset.action = "confirm-maintenance";
-    this.#maintBtn.hidden = true;
-    this.#cancelBtn.focus({ preventScroll: true });
-  }
-
-  async #validateSnapshot(file) {
-    const id = ++this.#preflightId;
-    const isCurrent = () => id === this.#preflightId && this.#dialog.open && this.isConnected;
-    const expected = getState();
-    this.#cancelBtn.focus();
-    this.#primaryBtn.disabled = true;
-    this.#maintBtn.hidden = true;
-    this.#statusBox.setAttribute("aria-busy", "true");
-    const progress = document.createElement("p");
-    setFeedbackRole(progress);
-    progress.textContent = "正在逐本试读教材、题库和学习记录…";
-    this.#statusBox.replaceChildren(progress);
-    try {
-      const summary = await readBackupFile(file, isCurrent);
-      if (!isCurrent()) {
-        return;
-      }
-      await checkRecoverySpace({ ...summary, kind: "restore" }, expected);
-      if (!isCurrent()) {
-        return;
-      }
-      const banner = createBanner({ variant: "success" }, "恢复预检通过。当前资料库未更改。");
-      this.#preview = [banner, renderSnapshotDetails({ ...summary, fileName: null })];
-      this.#statusBox.replaceChildren(...this.#preview);
-      this.#primaryBtn.hidden = true;
-      this.#maintBtn.hidden = false;
-    } catch (err) {
-      if (id !== this.#preflightId || !this.#dialog.open || !this.isConnected) {
-        return;
-      }
-      const banner = createBanner(
-        { variant: "error" },
-        `预检未通过。${err.message}当前资料库未更改。`,
-      );
-      this.#statusBox.replaceChildren(banner);
-      this.#primaryBtn.textContent = "重新选择备份文件";
-      this.#primaryBtn.hidden = false;
-    } finally {
-      if (id === this.#preflightId) {
-        this.#descEl.textContent = "";
-        this.#cancelBtn.textContent = "关闭";
-        this.#primaryBtn.disabled = false;
-        this.#statusBox.removeAttribute("aria-busy");
-      }
-    }
-  }
-
-  #buildDom() {
-    const body = document.createElement("div");
-    body.className = "dialog__body";
-    const statusBox = document.createElement("div");
-    statusBox.className = "card-stack";
-    const fileInput = document.createElement("input");
-    fileInput.type = "file";
-    fileInput.accept = ".json,.zip,application/json,application/zip";
-    fileInput.setAttribute("aria-label", "选择预检备份文件");
-    fileInput.hidden = true;
-    body.append(statusBox, fileInput);
-
-    const cancelBtn = createButton({}, "取消");
-    cancelBtn.dataset.action = "close";
-    const primaryBtn = createButton({ variant: "primary" }, "选择备份文件");
-    primaryBtn.dataset.action = "choose-backup";
-    const maintBtn = createButton({}, "进入恢复维护");
-    maintBtn.dataset.action = "enter-maintenance";
-    const { dialog, heading, detail } = createDialog({
-      title: "恢复预检",
-      titleId: "restore-dialog-title",
-      description: "",
-      descriptionId: "restore-description",
-      size: "sm",
-      closedBy: "closerequest",
-      content: [body],
-      actions: [cancelBtn, primaryBtn, maintBtn],
-    });
-    this.replaceChildren(dialog);
-    this.#dialog = dialog;
-    this.#titleEl = heading;
-    this.#descEl = detail;
-    this.#statusBox = statusBox;
-    this.#fileInput = fileInput;
-    this.#cancelBtn = cancelBtn;
-    this.#primaryBtn = primaryBtn;
-    this.#maintBtn = maintBtn;
-  }
-}
 
 export function registerDialogs() {
   if (!customElements.get("pl-import-dialog")) {
@@ -2081,11 +1713,5 @@ export function registerDialogs() {
   }
   if (!customElements.get("pl-ai-prompt-dialog")) {
     customElements.define("pl-ai-prompt-dialog", PlAiPromptDialog);
-  }
-  if (!customElements.get("pl-backup-dialog")) {
-    customElements.define("pl-backup-dialog", PlBackupDialog);
-  }
-  if (!customElements.get("pl-restore-dialog")) {
-    customElements.define("pl-restore-dialog", PlRestoreDialog);
   }
 }

@@ -154,8 +154,7 @@ function syncComparisonLabel(card, comparing) {
 }
 
 function addQuestionHeading(context) {
-  const { card, material, question, candidate, record, isWritten, isSubmitted, independent, jump } =
-    context;
+  const { card, material, question, record, isWritten, isSubmitted, independent } = context;
   const metaBar = element("div", "question-meta-bar");
   const type = element("span", "question-type-badge", displayTypeLabel(question));
   type.dataset.questionType = badgeTypeKey(question);
@@ -176,22 +175,6 @@ function addQuestionHeading(context) {
   prompt.id = "practice-prompt";
   prompt.tabIndex = -1;
   card.append(metaBar);
-  if (candidate) {
-    const notice = element("div", "t-caption");
-    notice.dataset.practicePosition = "";
-    notice.setAttribute("role", "group");
-    notice.setAttribute("aria-label", "确认上次的练习位置");
-    const pending = [question, candidate]
-      .filter((item) => material.answers[item.number]?.result === "pending_eval")
-      .map((item) => item.number);
-    const hint = pending.length ? `第 ${pending.join("、")} 题待自评。` : "";
-    notice.append(
-      element("p", "", `旧版题序有两种可能，请确认上次的位置。${hint}`),
-      button(`留在第 ${question.number} 题`, "btn--link btn--sm", () => jump(question.number)),
-      button(`切到第 ${candidate.number} 题`, "btn--link btn--sm", () => jump(candidate.number)),
-    );
-    card.append(notice);
-  }
   card.append(prompt);
 }
 
@@ -760,7 +743,6 @@ export function buildQuestionCard({
   previous,
   material,
   question,
-  candidate,
   activePool,
   nextQuestion,
   finished,
@@ -771,9 +753,6 @@ export function buildQuestionCard({
   const { record, isSubmitted, isWritten } = answerState(material, question);
   const reuse = questionByCard.get(previous) === question;
   const card = reuse ? previous : element("form", "question-card");
-  if (reuse && !candidate) {
-    card.querySelector("[data-practice-position]")?.remove();
-  }
   const result = record.result ?? "";
   const sameStage = reuse && card.dataset.reviewing === String(isSubmitted);
   if (sameStage && card.dataset.result === result) {
@@ -783,7 +762,6 @@ export function buildQuestionCard({
     card,
     material,
     question,
-    candidate,
     record,
     isSubmitted,
     isWritten,

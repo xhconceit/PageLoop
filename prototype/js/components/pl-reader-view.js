@@ -159,7 +159,6 @@ class PlReaderView extends HTMLElement {
   #returnAnswer = null;
   #collapsed = null; // null | "left" | "right"
   #activeQuestion = null;
-  #candidateQuestion = null;
   #selectedText = "";
   #selectedRange = null;
   #selectedAnchor = null;
@@ -236,7 +235,7 @@ class PlReaderView extends HTMLElement {
         syncDraftStatus(this.#root);
         return;
       }
-      if (["backup", "reading-position"].includes(meta.reason)) {
+      if (meta.reason === "reading-position") {
         return;
       }
 
@@ -1638,10 +1637,9 @@ class PlReaderView extends HTMLElement {
       this.#mistakeDetailNumber = null;
       this.#shownMistake = null;
     }
-    const { independent, question, candidate } = activePractice(mat, this.#groups);
+    const { independent, question } = activePractice(mat, this.#groups);
     this.#independent = independent;
     this.#activeQuestion = question;
-    this.#candidateQuestion = candidate;
   }
 
   #sync() {
@@ -1835,7 +1833,7 @@ class PlReaderView extends HTMLElement {
       const paragraphs = section.paragraphs.map((text, i) => renderParagraph(text, i, marks));
       this.#appendPage(frag, material, index, paragraphs, isPaper, fixed);
     } else {
-      appendIllustrations(frag, section, marks, material.bookDigest);
+      appendIllustrations(frag, section, marks);
     }
     article.replaceChildren(frag);
     if (isPaper) {
@@ -2414,7 +2412,6 @@ class PlReaderView extends HTMLElement {
       previous,
       material,
       question,
-      candidate: this.#candidateQuestion,
       activePool,
       nextQuestion,
       finished: summary.finished,

@@ -14,11 +14,11 @@ const question = {
 };
 
 describe("parseQuiz", () => {
-  it.each(contract.valid)("与桌面存储及备份共同接受 $name", ({ source }) => {
+  it.each(contract.valid)("与桌面存储共同接受 $name", ({ source }) => {
     expect(parseQuiz(source, sections)).toHaveLength(2);
   });
 
-  it.each(contract.invalid)("与桌面存储及备份共同拒绝 $name", ({ source, field }) => {
+  it.each(contract.invalid)("与桌面存储共同拒绝 $name", ({ source, field }) => {
     expect(() => parseQuiz(source, sections)).toThrow(field);
     expect(() => parseQuiz(source, sections, "auto")).toThrow(field);
   });
@@ -32,7 +32,7 @@ describe("parseQuiz", () => {
     expect(() => parseQuiz(`${start + JSON.stringify(extra)}]}`, sections)).toThrow(/第 2 题.*id/);
   });
 
-  it("只统计字符串外的 JSON 结构，超过备份读取限额时拒绝导入", () => {
+  it("只统计字符串外的 JSON 结构，超过题库结构限制时拒绝导入", () => {
     const text = JSON.stringify({ questions: [{ ...question, prompt: "{[,".repeat(50_000) }] });
     expect(parseQuiz(text, sections)).toHaveLength(1);
     const deep = `{"questions":${"[".repeat(32)}0${"]".repeat(32)}}`;

@@ -107,16 +107,15 @@ export function readQuestion(item, index, stored = false) {
   check(isText(item.prompt), "字段 prompt 应填写非空字符串");
   const { type = "short_answer" } = item;
   const q = { number, section: item.section, type, prompt: item.prompt };
-  readFeedback(item, q, check, stored);
-  readAnswer(item, q, check, stored);
-  checkFields(item, q, check, stored);
+  readFeedback(item, q, check);
+  readAnswer(item, q, check);
+  checkFields(item, q, check);
   return q;
 }
 
-function readFeedback(item, q, check, stored) {
+function readFeedback(item, q, check) {
   for (const field of ["quote", "referenceAnswer", "explanation"]) {
-    // 老原型用空字符串和 null 表示可选字段缺省。
-    if (item[field] === undefined || (stored && item[field] === "")) {
+    if (item[field] === undefined) {
       continue;
     }
     check(isText(item[field]), `${field} 须为非空文字`);
@@ -124,7 +123,7 @@ function readFeedback(item, q, check, stored) {
   }
 }
 
-function readAnswer(item, q, check, stored) {
+function readAnswer(item, q, check) {
   const { options, labels, answer } = item;
   const { type } = q;
   if (type === "short_answer" || type === "essay") {
@@ -146,13 +145,13 @@ function readAnswer(item, q, check, stored) {
     q.options = options;
     q.answer = answer;
   } else if (type === "fill_blank") {
-    readBlanks(q, check, answer, labels, stored);
+    readBlanks(q, check, answer, labels);
   } else {
     check(false, "type 不受支持");
   }
 }
 
-function readBlanks(q, check, answer, labels, stored) {
+function readBlanks(q, check, answer, labels) {
   check(Array.isArray(answer) && answer.length > 0, "answer 须为非空数组，每空填写一项");
   q.answer = answer.map((entry, i) => {
     const choices = typeof entry === "string" ? [entry] : entry;
@@ -162,15 +161,15 @@ function readBlanks(q, check, answer, labels, stored) {
     );
     return choices;
   });
-  if (labels !== undefined && !(stored && labels === null)) {
+  if (labels !== undefined) {
     check(textList(labels) && labels.length === answer.length, "labels 须与空位逐一对应");
     q.labels = labels;
   }
 }
 
-function checkFields(item, q, check, stored) {
+function checkFields(item, q, check) {
   for (const key of ["options", "answer", "labels"]) {
-    if (item[key] !== undefined && !(stored && item[key] === null)) {
+    if (item[key] !== undefined) {
       check(key in q, `题型不支持 ${key} 字段`);
     }
   }
@@ -205,7 +204,7 @@ export function parseQuizJson(rawJson, fileName) {
     if (!isText(rawJson)) {
       throw new Error("题库文件为空，请选择包含题目的 JSON 文件。");
     }
-    // 单份题库的结构限制不适用于由多个教材、题库和历史回退点组成的整库。
+    // 只有单份题库需要此结构限制，读取整个资料库时单独校验。
     const parsed = parseCheckedJson(rawJson, "题库", 131072);
     if (!isRecord(parsed) || !Array.isArray(parsed.questions)) {
       throw new Error("题库最外层应是一个对象，且包含 questions 数组。");
@@ -244,7 +243,7 @@ export function sameQuizContent(left, right) {
 
 export function isSameQuiz(material, questions, fileName) {
   return (
-    (material.quizFileName === fileName || Boolean(material.sourceIssue)) &&
+    material.quizFileName === fileName &&
     sameQuizContent(material.questions, questions)
   );
 }

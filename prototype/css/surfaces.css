@@ -66,42 +66,6 @@
     rotate: 180deg;
   }
 
-  .backup-progress {
-    max-height: 50dvh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-border-control) transparent;
-  }
-
-  :root[data-framed] .backup-progress {
-    max-height: calc(var(--_screen-height) / 2);
-  }
-
-  .backup-progress .backup-progress__body {
-    flex: 0 1 auto;
-  }
-
-  .backup-progress .backup-progress__body,
-  .snapshot-details {
-    gap: var(--control-tool-gap);
-  }
-
-  .backup-progress__hint,
-  .recovery-source {
-    color: var(--color-fg-secondary);
-  }
-
-  .backup-progress__hint[data-tone="error"] {
-    color: var(--color-error-fg);
-  }
-
-  .recovery-review {
-    display: grid;
-    gap: var(--space-1);
-  }
-
   pl-confirm-dialog .dialog__body {
     border-radius: var(--radius-xs);
   }
@@ -109,43 +73,6 @@
   pl-quiz-preview-dialog .dialog__body {
     display: block;
     border-radius: var(--radius-xs);
-  }
-
-  .view-recovery .surface-modal .dialog__body,
-  .recovery-receipt {
-    display: flex;
-    align-items: stretch;
-    flex-direction: column;
-    gap: var(--space-5);
-  }
-
-  /* 预检和恢复由整个弹窗统一滚动，正文不再形成第二个滚动区。 */
-  :is(pl-restore-dialog, .view-recovery) .surface-modal .dialog__body {
-    overflow: visible;
-    flex-shrink: 0;
-  }
-
-  .recovery-receipt .btn {
-    align-self: flex-start;
-  }
-
-  .view-recovery .recovery-empty {
-    display: flex;
-    color: var(--color-danger-fg);
-  }
-
-  pl-restore-dialog .surface-modal .banner {
-    display: flex;
-    align-items: center;
-    padding: var(--space-2) var(--space-3);
-    gap: var(--space-2);
-    border: 0;
-    border-radius: var(--radius-md);
-    background-color: var(--color-bg-feedback);
-  }
-
-  pl-restore-dialog .dialog-description:empty {
-    display: none;
   }
 
   .example-section .example-segment:focus-visible {
@@ -173,44 +100,8 @@
     inset-block-start: var(--_screen-top);
   }
 
-  .recovery-scroll {
-    scrollbar-gutter: stable;
-    background-color: var(--color-bg-canvas);
-  }
-
-  .recovery-main {
-    padding-block: var(--space-12);
-  }
-
-  .recovery-section:first-of-type,
-  .recovery-section:first-of-type .card-stack {
-    padding: 0;
-    border: 0;
-    gap: var(--space-2);
-  }
-
   .dialog-kv dd {
     margin: 0;
-  }
-
-  pl-confirm-dialog .dialog:has(.maintenance-message) {
-    gap: var(--control-gap);
-  }
-
-  .maintenance-message p:last-child,
-  pl-confirm-dialog .dialog:has(.maintenance-message) .dialog__footer {
-    margin-block-start: var(--space-5);
-    color: var(--color-fg-primary);
-  }
-
-  pl-confirm-dialog .dialog:has(.maintenance-message) .dialog__footer {
-    margin-block-start: var(--control-padding-md);
-  }
-
-  @media (width < 640px) {
-    .recovery-main {
-      padding-block: var(--space-6);
-    }
   }
 
   .app-header__save[data-tone="accent"] {

@@ -1,30 +1,6 @@
-import {
-  type BackupExport,
-  BackupFailure,
-  createBackupCommands,
-  type RestorePreflight,
-} from "./backup";
-import {
-  counter,
-  decodeLibrary,
-  type Invoke,
-  isMaintenanceWindow,
-  isRecord,
-  type RecoveryReceipt,
-  recoveryReceipt,
-  sendDesktop,
-} from "./desktop-bridge";
+import { counter, decodeLibrary, type Invoke, isRecord, sendDesktop } from "./desktop-bridge";
 import type { LibrarySource, SaveRequest } from "./library";
 
-export {
-  type BackupExport,
-  BackupFailure,
-  type BackupSummary,
-  MAX_BACKUP_ASSET_BYTES,
-  type RestorePreflight,
-  type RestorePreview,
-} from "./backup";
-export { isMaintenanceWindow, type RecoveryReceipt } from "./desktop-bridge";
 export type {
   Asset,
   Library,
@@ -33,22 +9,10 @@ export type {
   StoredFile,
   StoredMaterial,
 } from "./library";
-export {
-  getDesktopRecovery,
-  type RecoveryCommands,
-  type RecoveryPoint,
-  type RecoveryReview,
-  type RecoveryStatus,
-  type RecoveryTarget,
-} from "./recovery";
 
 export type LibraryStorage = LibrarySource & {
-  backup?: BackupExport;
-  preflight?: RestorePreflight;
-  enterMaintenance?: () => Promise<void>;
   save: (request: SaveRequest) => Promise<number>;
-  ready: () => Promise<RecoveryReceipt | null>;
-  acknowledgeRecovery: (receipt: RecoveryReceipt) => Promise<void>;
+  ready: () => Promise<void>;
   reload: () => Promise<void>;
   close: () => Promise<void>;
 };
@@ -74,10 +38,28 @@ export function encodeAsset(bytes: Uint8Array) {
   return chunks.join("");
 }
 
+function decodeAsset(value: unknown) {
+  if (value instanceof ArrayBuffer) {
+    return new Uint8Array(value);
+  }
+  // Tauri 切换到 postMessage 时会返回数字数组。写入前逐项校验，避免截断或隐式转换。
+  if (!Array.isArray(value)) {
+    throw new Error("未收到资料原件。");
+  }
+  const bytes = new Uint8Array(value.length);
+  for (let i = 0; i < value.length; i++) {
+    const byte: unknown = value[i];
+    if (typeof byte !== "number" || !Number.isInteger(byte) || byte < 0 || byte > 255) {
+      throw new Error("未收到资料原件。");
+    }
+    bytes[i] = byte;
+  }
+  return bytes;
+}
+
 export function desktopStorage(send: Invoke): LibraryStorage {
   // 一次桌面会话只绑定一个库，后续加载和迟到的应答均不能为旧请求换代。
   let generation: string | undefined;
-  let pendingReceipt: RecoveryReceipt | null = null;
 
   function activeGeneration() {
     if (!generation) {
@@ -106,7 +88,6 @@ export function desktopStorage(send: Invoke): LibraryStorage {
   }
 
   return {
-    ...createBackupCommands(send, decodeLibrary),
     async load() {
       const library = decodeLibrary(await invoke("load_library"));
       if (generation !== undefined && generation !== library.generation) {
@@ -116,11 +97,8 @@ export function desktopStorage(send: Invoke): LibraryStorage {
       return library;
     },
     async readAsset(digest) {
-      const encoded = await invoke("read_asset", { digest, generation: activeGeneration() });
-      if (typeof encoded !== "string") {
-        throw new Error("未收到资料原件。");
-      }
-      const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+      const response = await invoke("read_asset", { digest, generation: activeGeneration() });
+      const bytes = decodeAsset(response);
       if ((await contentDigest(bytes)) !== digest) {
         throw new Error("资料原件校验失败，请检查本地副本。");
       }
@@ -128,9 +106,6 @@ export function desktopStorage(send: Invoke): LibraryStorage {
     },
     async save(request) {
       const expected = activeGeneration();
-      if (pendingReceipt) {
-        throw new BackupFailure("RECOVERY_REQUIRED");
-      }
       if (request.generation !== expected) {
         throw new RevisionConflict();
       }
@@ -148,52 +123,9 @@ export function desktopStorage(send: Invoke): LibraryStorage {
       return receipt.revision;
     },
     async ready() {
-      const expected = activeGeneration();
-      const result = await invoke("storage_ready");
-      if (result === null) {
-        // 宿主可能已收到签收，但窗口没有收到响应。重读后仍只签收本次操作。
-        return pendingReceipt;
-      }
-      const receipt = recoveryReceipt(result, "RECOVERY_REQUIRED");
-      if (
-        receipt.generation !== expected ||
-        (pendingReceipt &&
-          (pendingReceipt.operationId !== receipt.operationId ||
-            pendingReceipt.kind !== receipt.kind))
-      ) {
-        throw new RevisionConflict();
-      }
-      pendingReceipt = receipt;
-      return receipt;
-    },
-    async acknowledgeRecovery(receipt) {
-      const {
-        operationId,
-        generation: confirmed,
-        kind,
-      } = recoveryReceipt(receipt, "RECOVERY_REQUIRED");
-      if (
-        confirmed !== activeGeneration() ||
-        operationId !== pendingReceipt?.operationId ||
-        kind !== pendingReceipt.kind
-      ) {
-        throw new RevisionConflict();
-      }
-      try {
-        await invoke("acknowledge_recovery", { operationId, generation: confirmed });
-        pendingReceipt = null;
-      } catch {
-        throw new Error("未能确认切换记录。请保留全部资料目录，重新读取后核对。");
-      }
-    },
-    async enterMaintenance() {
-      try {
-        await invoke("enter_maintenance");
-      } catch (cause) {
-        if (cause === "BUSY") {
-          throw new BackupFailure("BUSY");
-        }
-        throw new Error("无法启动维护进程，请检查应用权限后重新打开。");
+      activeGeneration();
+      if ((await invoke("storage_ready")) !== null) {
+        throw new Error("资料库未就绪，请重新读取。");
       }
     },
     async reload() {
@@ -206,9 +138,6 @@ export function desktopStorage(send: Invoke): LibraryStorage {
 }
 
 export function getDesktopStorage(): LibraryStorage | null {
-  if (isMaintenanceWindow()) {
-    return null;
-  }
   if (
     !("__TAURI__" in window) &&
     !("__TAURI_INTERNALS__" in window) &&

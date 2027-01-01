@@ -1,23 +1,16 @@
-import { buildSnapshotSummary, createBackup, readBackupFile } from "./backup-zip.js";
 import {
-  normalizeMaterialQuizzes,
-  PDF_GROUPING_VERSION,
-  snapshotOptions,
   syncActiveQuizFields,
   validateLibrary,
   validateMaterial,
-  validatePreviousGenerations,
   validRange,
 } from "./library-data.js";
 import {
   discardUnusedMedia,
   persistMedia,
   reserveMedia,
-  verifyMedia,
   withMediaLock,
 } from "./media.js";
 import {
-  groupQuestions,
   hasAnswerDraft,
   initialPractice,
   selectPractice,
@@ -35,13 +28,11 @@ import {
 import { parseTextbookText } from "./text-book.js";
 import { markSelection, uniqueRange } from "./text-marks.js";
 
-export { gradeObjectiveAnswer, isSameQuiz, parseQuizJson, parseTextbookText, readBackupFile };
+export { gradeObjectiveAnswer, isSameQuiz, parseQuizJson, parseTextbookText };
 
 export const STORAGE_CONFLICT =
   "其他窗口已修改资料库。已暂停写入，请先保留本窗口中未保存的内容，再重新打开应用。";
-const STORAGE_KEY = "pageloop-state-v2";
-const ACTIVE_KEY = "pageloop-active-v1";
-const FAILED_RECOVERY_KEY = "pageloop-failed-recovery-v1";
+const STORAGE_KEY = "pageloop-state-v3";
 const params = new URLSearchParams(window.location.search);
 // 单独打开的 Web 版与正式版同为会话内学习，桌面演示库保持独立。
 export let libraryPlatform = params.get("platform") === "web" ? "web" : "desktop";
@@ -388,70 +379,23 @@ function createSeedMaterials() {
       notes: [],
     },
   ];
-  const normalized = list.map((material) => normalizeMaterialQuizzes(material));
-  const routing = normalized.find((m) => m.id === "mat-routing");
-  if (routing) {
-    const extraQuestions = [
-      {
-        number: 1,
-        section: "1.1 默认路由",
-        type: "single_choice",
-        quote: "默认路由通常记为 0.0.0.0/0，用于将未知目的网络的流量统一送往上级网关。",
-        prompt: "IPv4 中默认路由通常写作哪个前缀？",
-        options: {
-          A: "127.0.0.1/8",
-          B: "0.0.0.0/0",
-          C: "255.255.255.255/32",
-          D: "192.168.0.0/16",
-        },
-        answer: "B",
-        explanation: "0.0.0.0/0 的前缀长度为 0，用于匹配找不到更具体路由的流量。",
-      },
-      {
-        number: 2,
-        section: "1.2 最长前缀匹配",
-        type: "short_answer",
-        quote: "而不受路由表录入先后顺序的影响。",
-        prompt: "路由表条目录入的先后顺序会影响最长前缀匹配的结果吗？",
-        referenceAnswer: "不会。路由器严格按匹配前缀长度选择最长的一条，与录入顺序无关。",
-      },
-    ];
-    routing.quizzes.push({
-      id: "quiz-2",
-      fileName: "路由选择入门-专项冲刺.json",
-      questions: extraQuestions,
-      answers: {},
-      practice: initialPractice({ ...routing, questions: extraQuestions }),
+  const normalized = list.map((material) => {
+    const quizzes = material.questions.length
+      ? [{
+          id: "quiz-1",
+          fileName: material.quizFileName,
+          questions: material.questions,
+          answers: material.answers,
+          practice: initialPractice(material),
+        }]
+      : [];
+    return syncActiveQuizFields({
+      ...material,
+      quizzes,
+      activeQuizId: quizzes[0]?.id ?? null,
+      nextQuizId: quizzes.length + 1,
     });
-  }
-  return normalized;
-}
-
-function createInitialPreviousGenerations() {
-  const seeds = createSeedMaterials();
-  return [
-    {
-      generation: "gen-20261224-r18",
-      revision: 18,
-      materialCount: 2,
-      nextMaterialId: 3,
-      objectCount: 4,
-      totalBytes: 248320,
-      createdAt: "2026-12-24T20:15:00.000Z",
-      materials: seeds.slice(0, 2),
-    },
-    {
-      generation: "gen-20261220-r09",
-      revision: 9,
-      materialCount: 1,
-      nextMaterialId: 2,
-      objectCount: 2,
-      totalBytes: 96410,
-      createdAt: "2026-12-20T14:30:00.000Z",
-      materials: seeds.slice(0, 1),
-    },
-  ];
-  const normalized = list.map((material) => normalizeMaterialQuizzes(material));
+  });
   const routing = normalized.find((m) => m.id === "mat-routing");
   if (routing) {
     const extraQuestions = [
@@ -479,6 +423,7 @@ function createInitialPreviousGenerations() {
         referenceAnswer: "不会。路由器严格按匹配前缀长度选择最长的一条，与录入顺序无关。",
       },
     ];
+    routing.nextQuizId = 3;
     routing.quizzes.push({
       id: "quiz-2",
       fileName: "路由选择入门-专项冲刺.json",
@@ -492,7 +437,7 @@ function createInitialPreviousGenerations() {
 
 function createDefaultState() {
   return {
-    version: 2,
+    version: 3,
     revision: 0,
     nextMaterialId: 1,
     generation: crypto.randomUUID(),
@@ -510,41 +455,14 @@ function createDefaultState() {
     demoPreview: null,
     loadError: null,
     simulatedError: false,
-    pendingRecovery: null,
-    recoveryFailed: false,
-    checkingRecovery: false,
-    recoveredBanner: null,
     storageError: null,
     // 会话级内存态（不写入 localStorage）
     noteDrafts: {},
-    backupState: { phase: "idle", summary: null, message: "" },
-    previousGenerations: [],
   };
 }
 
-function recoveryReceipt(raw, generation) {
-  const pendingRecovery = raw.pendingRecovery ?? null;
-  if (
-    pendingRecovery !== null &&
-    (pendingRecovery.generation !== generation ||
-      raw.revision !== 0 ||
-      !["restore", "rollback"].includes(pendingRecovery.kind))
-  ) {
-    throw new Error("无法核对资料库切换记录，请保留当前资料。");
-  }
-  return pendingRecovery;
-}
-
 function validateLoadedState(raw) {
-  if (raw?.version !== 2) {
-    throw new Error("无法识别本地资料库版本。");
-  }
-  const options = snapshotOptions(raw);
-  validateLibrary(raw, options);
-  const generation = raw.generation ?? "gen-20261226-r24";
-  const previousGenerations = raw.previousGenerations ?? [];
-  validatePreviousGenerations(previousGenerations, generation, options);
-  const pendingRecovery = recoveryReceipt(raw, generation);
+  validateLibrary(raw);
   const validFilter = ["all", "needs_practice", "mastered", "no_quiz"].includes(raw.libraryFilter)
     ? raw.libraryFilter
     : "all";
@@ -563,9 +481,7 @@ function validateLoadedState(raw) {
   const selectedExists = raw.materials.some((m) => m.id === raw.selectedMaterialId);
   return {
     ...createDefaultState(),
-    generation,
-    pendingRecovery,
-    previousGenerations,
+    generation: raw.generation,
     revision: raw.revision,
     nextMaterialId: raw.nextMaterialId,
     materials: raw.materials,
@@ -582,65 +498,25 @@ function validateLoadedState(raw) {
   };
 }
 
-// 保存前核对最近一次读取的内容，避免旧窗口、旧库或陈旧的 pagehide 覆盖当前资料。
-let activeKey = null;
-let lastSelector;
+// 保存前核对最近一次读取的内容，避免其他窗口的更改被覆盖。
 let lastStored = null;
 
-function selectedKey(key) {
-  if (key === null) {
-    return STORAGE_KEY;
-  }
-  if (!/^pageloop-recovered-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u.test(key)) {
-    throw new Error("无法识别当前资料库位置。");
-  }
-  return key;
-}
-
-function currentPayload(recoverDamaged = false) {
-  const storage = window.localStorage;
-  if (storage.getItem(ACTIVE_KEY) !== lastSelector) {
+function checkStoredLibrary() {
+  if (window.localStorage.getItem(STORAGE_KEY) !== lastStored) {
     throw new Error(STORAGE_CONFLICT);
   }
-  // 位置损坏时只比较读到的原值，绝不把未校验的值当作存储键。只允许另建新库。
-  if (recoverDamaged && !activeKey && typeof lastSelector === "string") {
-    return null;
-  }
-  if (!activeKey || storage.getItem(activeKey) !== lastStored) {
-    throw new Error(STORAGE_CONFLICT);
-  }
-  return lastStored;
 }
 
 function loadInitialState() {
   if (isPreviewMode()) {
     return createDefaultState();
   }
-  activeKey = null;
-  lastSelector = undefined;
   lastStored = null;
   try {
-    lastSelector = window.localStorage.getItem(ACTIVE_KEY);
-    const key = selectedKey(lastSelector);
-    activeKey = key;
-    const raw = window.localStorage.getItem(key);
-    lastStored = raw;
-    if (raw === null && key !== STORAGE_KEY) {
-      throw new Error("未找到已切换的资料库。");
-    }
-    if (raw === null) {
-      return createDefaultState();
-    }
-    const loaded = validateLoadedState(parseCheckedJson(lastStored, "本地资料库"));
-    if (loaded.pendingRecovery) {
-      const marker = window.localStorage.getItem(FAILED_RECOVERY_KEY);
-      loaded.recoveryFailed = marker === loaded.generation;
-      if (!loaded.recoveryFailed && receiptSpace(loaded.generation, marker)) {
-        loaded.checkingRecovery = true;
-        void inspectPendingRecovery(loaded);
-      }
-    }
-    return loaded;
+    lastStored = window.localStorage.getItem(STORAGE_KEY);
+    return lastStored === null
+      ? createDefaultState()
+      : validateLoadedState(parseCheckedJson(lastStored, "本地资料库"));
   } catch (err) {
     const message = `无法读取资料库。${err.message} 原始数据已保留，请检查后重试。`;
     return {
@@ -659,10 +535,9 @@ let cleanupPending = false;
 const pendingImages = new Map();
 let originalState = null;
 let parkedSession = null;
-let backupTask = null;
 
 // 首次保存失败后放弃也可能留下图片，此时还没有清单。跨窗口引用由同一把锁保护。
-if (!state.loadError && !state.pendingRecovery && !isSessionOnly()) {
+if (!state.loadError && !isSessionOnly()) {
   cleanupMedia();
 }
 
@@ -689,11 +564,9 @@ export function saveStatus() {
 function encodeLibrary(candidate) {
   // 写入前先按启动时的规则验证，避免新数据使整个本地资料库无法重读。
   validateLibrary(candidate);
-  validatePreviousGenerations(candidate.previousGenerations, candidate.generation);
   const {
     version,
     generation,
-    previousGenerations,
     revision,
     nextMaterialId,
     materials,
@@ -710,10 +583,7 @@ function encodeLibrary(candidate) {
   } = candidate;
   return JSON.stringify({
     version,
-    pdfGroupingVersion: PDF_GROUPING_VERSION,
     generation,
-    pendingRecovery: candidate.pendingRecovery,
-    previousGenerations,
     revision,
     nextMaterialId,
     materials,
@@ -730,39 +600,13 @@ function encodeLibrary(candidate) {
   });
 }
 
-function writeLibrary(candidate, { recoverDamaged = false } = {}) {
+function writeLibrary(candidate) {
   if (isSessionOnly(candidate)) {
     return;
   }
   const payload = encodeLibrary(candidate);
-  currentPayload(recoverDamaged);
-  if (recoverDamaged) {
-    // 故障库原样保留。先在独立位置写入并重读，最后一次写入才切换活动库。
-    const key = `pageloop-recovered-${candidate.generation}`;
-    const storage = window.localStorage;
-    if (storage.getItem(key) !== null) {
-      throw new Error(STORAGE_CONFLICT);
-    }
-    storage.setItem(key, payload);
-    try {
-      const stored = storage.getItem(key);
-      if (stored !== payload) {
-        throw new Error("新资料库写入不完整。");
-      }
-      validateLoadedState(parseCheckedJson(stored, "新资料库"));
-      currentPayload(recoverDamaged);
-      storage.setItem(ACTIVE_KEY, key);
-      lastSelector = key;
-      activeKey = key;
-    } catch (err) {
-      if (storage.getItem(ACTIVE_KEY) !== key && storage.getItem(key) === payload) {
-        storage.removeItem(key);
-      }
-      throw err;
-    }
-  } else {
-    window.localStorage.setItem(activeKey, payload);
-  }
+  checkStoredLibrary();
+  window.localStorage.setItem(STORAGE_KEY, payload);
   lastStored = payload;
 }
 
@@ -779,37 +623,13 @@ function releaseImages() {
   pendingImages.clear();
 }
 
-// 写入与回收使用同一份来源清单。逐库隔离解析错误，不能把读取存储失败当作空库。
-function mediaInventory() {
-  const storage = window.localStorage;
-  const libraries = [];
-  const damaged = [];
-  for (const key of Object.keys(storage)) {
-    if (key !== STORAGE_KEY && !key.startsWith("pageloop-recovered-")) {
-      continue;
-    }
-    const raw = storage.getItem(key);
-    if (raw === null) {
-      continue;
-    }
-    try {
-      libraries.push(validateLoadedState(parseCheckedJson(raw, "本地资料库")));
-    } catch {
-      damaged.push([key, raw]);
-    }
-  }
-  return { libraries, damaged };
-}
-
+// 清单损坏或已被其他窗口修改时，不推断哪些图片可以清理。
 async function cleanStoredImages(candidates) {
-  if (!candidates) {
-    const storage = window.localStorage;
-    // 新用户本来就没有清单。旧窗口读过的清单突然消失或变更时，不能把它当作空库。
-    if (storage.getItem(ACTIVE_KEY) !== lastSelector || storage.getItem(activeKey) !== lastStored) {
-      return;
-    }
-  }
-  await discardUnusedMedia(mediaInventory(), candidates);
+  checkStoredLibrary();
+  const materials = lastStored === null
+    ? []
+    : validateLoadedState(parseCheckedJson(lastStored, "本地资料库")).materials;
+  await discardUnusedMedia(materials, candidates);
 }
 
 function cleanupMedia() {
@@ -849,18 +669,7 @@ function schedulePersist() {
   saveTimer = window.setTimeout(persistNow, 180);
 }
 
-export function librarySwitchBlocker() {
-  if (state.pendingRecovery) {
-    return "请先重新启动并验证资料库。";
-  }
-  return backupTask ? "请先完成或取消当前备份。" : "";
-}
-
 function prepareLibrarySwitch() {
-  const blocker = librarySwitchBlocker();
-  if (blocker) {
-    return blocker;
-  }
   if (!state.loadError && !isSessionOnly() && !persistNow()) {
     return "当前改动尚未保存，请重试保存后再切换。";
   }
@@ -917,15 +726,6 @@ export function discardsDemoChanges(mode) {
   return state.revision > 0 || hasVolatileEdits(state);
 }
 
-export function backupBlocksLeave() {
-  return Boolean(
-    backupTask ||
-      document.querySelector(
-        "pl-backup-dialog dialog[open], pl-restore-dialog dialog[open], pl-recovery-view dialog[open]",
-      ),
-  );
-}
-
 window.addEventListener("beforeunload", (event) => {
   if (saveTimer !== null) {
     persistNow();
@@ -935,8 +735,7 @@ window.addEventListener("beforeunload", (event) => {
     hasVolatileEdits(originalState) ||
     hasVolatileEdits(parkedSession?.state, parkedSession?.platform) ||
     hasVolatileEdits(parkedSession?.originalState, parkedSession?.platform) ||
-    (state.storageError && !state.loadError) ||
-    backupBlocksLeave()
+    (state.storageError && !state.loadError)
   ) {
     event.preventDefault();
   }
@@ -962,7 +761,7 @@ function formatNowLabel() {
 }
 
 function updateState(updater, options = { persist: true, reason: "state" }) {
-  if (state.pendingRecovery || (state.loadError && options.persist)) {
+  if (state.loadError && options.persist) {
     return;
   }
   const previous = state;
@@ -1007,9 +806,9 @@ export async function retryPersist() {
       if (state.generation !== generation || !pendingImages.size) {
         return state.generation === generation && saveStatus() === "saved";
       }
-      currentPayload();
+      checkStoredLibrary();
       const materials = state.materials.filter((m) => pendingImages.has(m.id));
-      await persistMedia(materials, false, mediaInventory);
+      await persistMedia(materials, false);
       if (state.generation !== generation) {
         return false;
       }
@@ -1029,24 +828,7 @@ export function getMaterialById(id) {
 }
 
 export function getMaterialQuizzes(material) {
-  if (!material) {
-    return [];
-  }
-  if (Array.isArray(material.quizzes)) {
-    return material.quizzes;
-  }
-  if (material.questions?.length) {
-    return [
-      {
-        id: "quiz-1",
-        fileName: material.quizFileName || "配套题库.json",
-        questions: material.questions,
-        answers: material.answers || {},
-        practice: material.practice ?? initialPractice(material),
-      },
-    ];
-  }
-  return [];
+  return material?.quizzes ?? [];
 }
 
 export function getActiveQuiz(material) {
@@ -1168,16 +950,16 @@ export function setSectionIndex(materialId, index) {
   if (material.selectedSectionIndex === clamped) {
     return false;
   }
-  return changeStudyPosition(material, clamped, material.practice ?? initialPractice(material));
+  return changeStudyPosition(material, clamped, material.practice);
 }
 
 export function setPracticePosition(materialId, group, number, { persist = true } = {}) {
   const material = getMaterialById(materialId);
-  // 替换题库或恢复资料库后，旧题卡的同一题号不能修改新题库。
+  // 替换题库或切换演示场景后，旧题卡的同一题号不能修改新题库。
   if (!material || !group || group.questions[0] !== material.questions[group.first - 1]) {
     return false;
   }
-  const previous = material.practice ?? initialPractice(material);
+  const previous = material.practice;
   const practice = selectPractice(previous, group, number);
   const index = group.index ?? material.selectedSectionIndex;
   if (!practice || (practice === previous && index === material.selectedSectionIndex)) {
@@ -1339,7 +1121,7 @@ export function removeReadingEntry(materialId, id, kind) {
   const material = getMaterialById(materialId);
   const collection = kind === "mark" ? "highlights" : "notes";
   const target = material?.[collection].find((item) => item.id === id);
-  if (!target || state.loadError || state.pendingRecovery) {
+  if (!target || state.loadError) {
     return null;
   }
   const { generation } = state;
@@ -1374,7 +1156,7 @@ export function removeReadingEntry(materialId, id, kind) {
     undo() {
       // 换库、同类记录被改写或操作已撤销时，不能用旧快照覆盖新内容。
       if (
-        generation !== state.generation || state.loadError || state.pendingRecovery ||
+        generation !== state.generation || state.loadError ||
         getMaterialById(materialId)?.[collection] !== remaining || (key && state.noteDrafts[key])
       ) {
         return false;
@@ -1421,18 +1203,6 @@ export function updateDraft(materialId, questionNumber, draft) {
   );
 }
 
-function confirmAnswerPosition(material, questionNumber) {
-  const { practice, selectedSectionIndex } = material;
-  if (!practice?.alternatePages || practice.independent?.activeGroup) {
-    return material;
-  }
-  const group = groupQuestions(material).byNumber.get(questionNumber);
-  if (group?.index !== selectedSectionIndex || !practice.alternatePages[group.pageKey]) {
-    return material;
-  }
-  return { ...material, practice: selectPractice(practice, group, questionNumber) };
-}
-
 export function submitQuestion(materialId, questionNumber, value, options = {}) {
   const mat = getMaterialById(materialId);
   const question = mat?.questions.find((q) => q.number === questionNumber);
@@ -1467,8 +1237,7 @@ export function submitQuestion(materialId, questionNumber, value, options = {}) 
         if (m.id !== materialId) {
           return m;
         }
-        const confirmed = confirmAnswerPosition(m, questionNumber);
-        const nextMaterial = updateActiveQuiz(confirmed, (quiz) => {
+        const nextMaterial = updateActiveQuiz(m, (quiz) => {
           const existing = quiz.answers[questionNumber] || {
             submitted: null,
             draft: null,
@@ -1494,7 +1263,6 @@ export function submitQuestion(materialId, questionNumber, value, options = {}) 
                 ];
           return {
             ...quiz,
-            practice: confirmed.practice,
             answers: {
               ...quiz.answers,
               [questionNumber]: {
@@ -1532,14 +1300,12 @@ export function selfEvaluateQuestion(materialId, questionNumber, result) {
         if (m.id !== materialId) {
           return m;
         }
-        const confirmed = confirmAnswerPosition(m, questionNumber);
-        const existing = confirmed.answers[questionNumber];
+        const existing = m.answers[questionNumber];
         if (!existing) {
           return m;
         }
-        const nextMaterial = updateActiveQuiz(confirmed, (quiz) => ({
+        const nextMaterial = updateActiveQuiz(m, (quiz) => ({
           ...quiz,
-          practice: confirmed.practice,
           answers: {
             ...quiz.answers,
             [questionNumber]: {
@@ -1564,29 +1330,27 @@ export function startRetryQuestion(materialId, questionNumber) {
         if (m.id !== materialId) {
           return m;
         }
-        const confirmed = confirmAnswerPosition(m, questionNumber);
-        const existing = confirmed.answers[questionNumber];
+        const existing = m.answers[questionNumber];
         if (!existing) {
           return m;
         }
-        const q = confirmed.questions.find((item) => item.number === questionNumber);
+        const q = m.questions.find((item) => item.number === questionNumber);
         const lockCorrect =
           q?.type === "fill_blank" &&
           existing.result === "wrong" &&
           Array.isArray(existing.blankResults) &&
           existing.blankResults.some(Boolean);
-        return updateActiveQuiz(confirmed, (quiz) => ({
+        return updateActiveQuiz(m, (quiz) => ({
           ...quiz,
-          practice: confirmed.practice,
-            answers: {
-              ...quiz.answers,
-              [questionNumber]: {
-                ...existing,
-                draft: isSkippedAnswer(existing) ? "" : existing.draft,
-                retrying: true,
-                lockedBlanks: lockCorrect ? existing.blankResults.map(Boolean) : null,
-              },
+          answers: {
+            ...quiz.answers,
+            [questionNumber]: {
+              ...existing,
+              draft: isSkippedAnswer(existing) ? "" : existing.draft,
+              retrying: true,
+              lockedBlanks: lockCorrect ? existing.blankResults.map(Boolean) : null,
             },
+          },
         }));
       }),
     }),
@@ -1602,23 +1366,21 @@ export function cancelRetryQuestion(materialId, questionNumber) {
         if (m.id !== materialId) {
           return m;
         }
-        const confirmed = confirmAnswerPosition(m, questionNumber);
-        const existing = confirmed.answers[questionNumber];
+        const existing = m.answers[questionNumber];
         if (!existing) {
           return m;
         }
-        return updateActiveQuiz(confirmed, (quiz) => ({
+        return updateActiveQuiz(m, (quiz) => ({
           ...quiz,
-          practice: confirmed.practice,
-            answers: {
-              ...quiz.answers,
-              [questionNumber]: {
-                ...existing,
-                draft: isSkippedAnswer(existing) ? "" : existing.submitted,
-                lockedBlanks: null,
-                retrying: false,
-              },
+          answers: {
+            ...quiz.answers,
+            [questionNumber]: {
+              ...existing,
+              draft: isSkippedAnswer(existing) ? "" : existing.submitted,
+              lockedBlanks: null,
+              retrying: false,
             },
+          },
         }));
       }),
     }),
@@ -1626,306 +1388,13 @@ export function cancelRetryQuestion(materialId, questionNumber) {
   );
 }
 
-function setBackupState(phase, summary = null, message = "") {
-  updateState((prev) => ({ ...prev, backupState: { phase, summary, message } }), {
-    persist: false,
-    reason: "backup",
-  });
-}
-
-export async function startBackupPrepare(directory) {
-  if (backupTask || state.pendingRecovery) {
-    return;
-  }
-  if (!persistNow()) {
-    setBackupState("failed", null, "请先完成学习记录保存，再备份资料库。");
-    return;
-  }
-  // 即使本窗口没有待保存的编辑，也要核对其他窗口是否已提交或切换了新库。
-  if (!isSessionOnly()) {
-    try {
-      currentPayload();
-    } catch (err) {
-      setBackupState("failed", null, saveError(err));
-      return;
-    }
-  }
-  // 任务对象同时标识当前操作。取消、重置或切换资料库后，旧回调不能再发布。
-  const task = { directory };
-  backupTask = task;
-  setBackupState("validating");
-  try {
-    const { file, summary } = await createBackup(state);
-    if (backupTask !== task) {
-      return;
-    }
-    task.file = file;
-    summary.fileName = `PageLoop-${crypto.randomUUID()}.zip`;
-    setBackupState("review", summary);
-  } catch (err) {
-    if (backupTask !== task) {
-      return;
-    }
-    backupTask = null;
-    setBackupState("failed", null, `无法生成备份。${err.message}`);
-  }
-}
-
-async function reserveBackupFile(directory, name) {
-  try {
-    await directory.getFileHandle(name);
-    throw new Error("备份文件名已被占用。");
-  } catch (err) {
-    if (err.name !== "NotFoundError") {
-      throw err;
-    }
-  }
-  return directory.getFileHandle(name, { create: true });
-}
-
-// 写入流在 close 前使用浏览器的临时副本。提交和失败清理都要先确认目标仍是原来的空文件。
-async function unchangedPlaceholder(directory, target, initial) {
-  const entry = await directory.getFileHandle(initial.name);
-  if (!(await target.isSameEntry(entry))) {
-    return false;
-  }
-  const current = await entry.getFile();
-  return initial.size === 0 && current.size === 0 && current.lastModified === initial.lastModified;
-}
-
-async function writeBackupFile(task, name) {
-  const { file, directory } = task;
-  if (backupTask !== task) {
-    return;
-  }
-  const target = await reserveBackupFile(directory, name);
-  let initial;
-  let stream;
-  let committed = false;
-  try {
-    initial = await target.getFile();
-    if (initial.size || initial.name !== name) {
-      throw new Error("备份目标已更改。");
-    }
-    if (backupTask !== task) {
-      return;
-    }
-    stream = await target.createWritable({ mode: "exclusive" });
-    await stream.write(file);
-    if (!(await unchangedPlaceholder(directory, target, initial))) {
-      throw new Error("备份目标已更改。");
-    }
-    if (backupTask !== task) {
-      return;
-    }
-    await stream.close();
-    committed = true;
-  } finally {
-    if (!committed) {
-      await stream?.abort().catch(() => {});
-      try {
-        if (!initial || initial.name !== name) {
-          task.checkDestination = true;
-        } else if (await unchangedPlaceholder(directory, target, initial)) {
-          await target.remove();
-        }
-      } catch (error) {
-        task.checkDestination = error.name !== "NotFoundError";
-      }
-    }
-  }
-  const written = await target.getFile();
-  if (written.size !== file.size || !(await target.isSameEntry(await directory.getFileHandle(name)))) {
-    throw new Error("备份文件已更改");
-  }
-  const bytes = new Uint8Array(await written.arrayBuffer());
-  const original = new Uint8Array(await file.arrayBuffer());
-  if (!bytes.every((value, index) => value === original[index])) {
-    throw new Error("备份文件内容不一致");
-  }
-  await readBackupFile(written);
-}
-
-export async function publishBackupSnapshot() {
-  if (!backupTask?.file || state.backupState.phase !== "review") {
-    return;
-  }
-  const task = backupTask;
-  const { file, directory } = task;
-  const { summary } = state.backupState;
-  if (directory) {
-    setBackupState("publishing", summary);
-    try {
-      await navigator.locks.request(`pageloop-backup-${summary.fileName}`, () =>
-        writeBackupFile(task, summary.fileName),
-      );
-      if (backupTask === task) {
-        setBackupState("complete", summary, "备份已导出到所选文件夹。");
-      }
-    } catch {
-      if (backupTask === task) {
-        setBackupState(
-          "failed",
-          summary,
-          task.checkDestination
-            ? "备份未完成，未能确认目标文件状态。请核对文件夹中的同名文件后重试。"
-            : "无法写入或核对备份。请检查同名文件、文件夹权限和可用空间后重试。",
-        );
-      }
-    } finally {
-      if (backupTask === task) {
-        backupTask = null;
-      }
-    }
-    return;
-  }
-  backupTask = null;
-  downloadBackup(file, summary);
-}
-
-function downloadBackup(file, summary) {
-  const link = document.createElement("a");
-  let url;
-  try {
-    url = URL.createObjectURL(file);
-    link.href = url;
-    link.download = summary.fileName;
-    document.body.append(link);
-    link.click();
-    setBackupState("complete", summary);
-  } catch {
-    setBackupState("failed", summary, "无法发起下载，请检查浏览器的下载权限后重试。");
-  } finally {
-    link.remove();
-    if (url) {
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
-  }
-}
-
-export function cancelBackupTask() {
-  backupTask = null;
-  setBackupState("idle");
-}
-
-function prepareRecovery(target, expected) {
-  const damaged = state.simulatedError;
-  if (state.pendingRecovery && !state.recoveryFailed) {
-    throw new Error("请先重新启动并验证资料库。");
-  }
-  if (!["rollback", "restore"].includes(target.kind)) {
-    throw new Error("未能确认切换来源，请重新预检。");
-  }
-  if ((!damaged && state.storageError) || backupTask || Object.keys(state.noteDrafts).length) {
-    throw new Error("请先处理保存错误、未确认的笔记或备份任务。");
-  }
-  if (
-    state.pendingRecovery !== expected.pendingRecovery ||
-    state.generation !== expected.generation ||
-    state.revision !== expected.revision ||
-    state.nextMaterialId !== expected.nextMaterialId
-  ) {
-    throw new Error("当前资料库已更改，请重新预检。");
-  }
-  validateLibrary(target);
-  const createdAt = new Date().toISOString();
-  const previous = {
-    ...buildSnapshotSummary(state.materials, state.revision, createdAt),
-    generation: state.generation,
-    revision: state.revision,
-    nextMaterialId: state.nextMaterialId,
-    materials: state.materials,
-  };
-  const generation = crypto.randomUUID();
-  return {
-    ...state,
-    demoPreview: state.demoPreview === "error" ? "recovered" : state.demoPreview,
-    loadError: null,
-    storageError: null,
-    simulatedError: false,
-    previousGenerations: damaged ? [] : [previous, ...state.previousGenerations],
-    generation,
-    pendingRecovery: { generation, kind: target.kind },
-    recoveryFailed: false,
-    revision: 0,
-    nextMaterialId: Math.max(state.nextMaterialId, target.nextMaterialId),
-    materials: target.materials,
-    selectedMaterialId: target.materials[0]?.id ?? null,
-    libraryFilter: "all",
-    libraryQuery: "",
-    backupState: { phase: "idle", summary: null, message: "" },
-    recoveredBanner: null,
-    noteDrafts: {},
-  };
-}
-
-// 失败回执与资料分开，避免验证失败时改写新库。已有旧回执可复用同一份空间。
-function receiptSpace(generation, current) {
-  return current === null
-    ? FAILED_RECOVERY_KEY.length + generation.length
-    : Math.max(0, generation.length - current.length);
-}
-
-export async function checkRecoverySpace(target, expected) {
-  const candidate = prepareRecovery(target, expected);
-  if (target.kind === "rollback") {
-    await verifyMedia(target.materials, isSessionOnly(candidate));
-  } else {
-    await persistMedia(target.materials, isSessionOnly(candidate), mediaInventory, { probe: true });
-  }
-  if (isSessionOnly(candidate)) {
-    return;
-  }
-  // 实测 localStorage 增量所需空间。探针只含空格，不写入候选数据或改动活动库。
-  try {
-    const payload = encodeLibrary(candidate);
-    const old = currentPayload(state.simulatedError);
-    const nextKey = state.simulatedError ? `pageloop-recovered-${candidate.generation}` : activeKey;
-    const previousLength = old && !state.simulatedError ? old.length + activeKey.length : 0;
-    const selectorLength = state.simulatedError
-      ? nextKey.length + (lastSelector === null ? ACTIVE_KEY.length : -lastSelector.length)
-      : 0;
-    const reserve = receiptSpace(
-      candidate.generation,
-      window.localStorage.getItem(FAILED_RECOVERY_KEY),
-    );
-    // 先预留回执，再写资料库，最后切换位置。后一步缩短的值不能抵扣前一步的空间。
-    const delta =
-      reserve +
-      Math.max(0, nextKey.length + payload.length - previousLength) +
-      Math.max(0, selectorLength);
-    if (delta > 0) {
-      const probe = `pageloop-probe-${crypto.randomUUID()}-v1`;
-      window.localStorage.setItem(probe, " ".repeat(Math.max(0, delta - probe.length)));
-      window.localStorage.removeItem(probe);
-    }
-  } catch (err) {
-    if (err instanceof DOMException || err instanceof RangeError) {
-      throw new Error("本地空间不足或存储受限，无法同时保留新旧资料库。请释放空间后重新预检。");
-    }
-    throw err;
-  }
-}
-
-// 导入和恢复共用同一个提交区间。图片写完时操作可能已取消，或清单因配额不足而写入失败。
-// 在释放锁前只回收本次新增且无人引用的图片，不能删除既有教材或回退点的原件。
-export function commitWithMedia({
-  materials,
-  isCurrent,
-  commit,
-  sessionOnly = isSessionOnly(),
-  verifyOnly = false,
-}) {
+// 图片写完时操作可能已取消。只回收这次新增且无人引用的图片。
+export function commitWithMedia({ materials, isCurrent, commit }) {
   return withMediaLock(async () => {
     if (!isCurrent()) {
       return;
     }
-    let added;
-    if (verifyOnly) {
-      await verifyMedia(materials, sessionOnly);
-    } else {
-      added = await persistMedia(materials, sessionOnly, mediaInventory, { isCurrent });
-    }
+    const added = await persistMedia(materials, isSessionOnly(), { isCurrent });
     let committed = false;
     try {
       committed = isCurrent() && commit();
@@ -1934,151 +1403,6 @@ export function commitWithMedia({
         await cleanStoredImages(added).catch(() => notify({ reason: "cleanup-error" }));
       }
     }
-  });
-}
-
-export function commitRecoverySwitch(target, expected, confirmEmpty, isCurrent) {
-  return commitWithMedia({
-    materials: target.materials,
-    isCurrent,
-    sessionOnly: isSessionOnly(expected),
-    verifyOnly: target.kind === "rollback",
-    commit: () => {
-      switchToSnapshot(target, expected, confirmEmpty);
-      return true;
-    },
-  });
-}
-
-function switchToSnapshot(target, expected, confirmEmpty) {
-  const damaged = state.simulatedError;
-  if (target.materials.length === 0 && !confirmEmpty) {
-    throw new Error("请先确认切换到空库。");
-  }
-  if (!damaged && !persistNow()) {
-    throw new Error("学习记录未保存，请先重试保存。");
-  }
-  const candidate = prepareRecovery(target, expected);
-  let reserved;
-  let previous;
-  // 写入成功后才替换内存中的资料库，正常库的回退点随同当前库一次写入。
-  try {
-    if (!isSessionOnly(candidate)) {
-      currentPayload(damaged);
-      previous = window.localStorage.getItem(FAILED_RECOVERY_KEY);
-      if (receiptSpace(candidate.generation, previous)) {
-        // 与库代号等长但不相等。即使随后配额耗尽，失败时也能原位写入代号。
-        const placeholder = " ".repeat(candidate.generation.length);
-        window.localStorage.setItem(FAILED_RECOVERY_KEY, placeholder);
-        reserved = placeholder;
-      }
-    }
-    writeLibrary(candidate, { recoverDamaged: damaged });
-  } catch (err) {
-    if (reserved && window.localStorage.getItem(FAILED_RECOVERY_KEY) === reserved) {
-      if (previous === null) {
-        window.localStorage.removeItem(FAILED_RECOVERY_KEY);
-      } else {
-        window.localStorage.setItem(FAILED_RECOVERY_KEY, previous);
-      }
-    }
-    throw new Error(
-      err instanceof DOMException
-        ? "浏览器空间不足或存储受限，请释放空间后重新预检。"
-        : err.message,
-    );
-  }
-  state = candidate;
-  notify({ reason: "recovery" });
-}
-
-// 旧版切换可能没有预留回执空间。缺少失败标记不能证明库可读，重开时只读核对原件。
-// 通过检查仍需用户正式验证，不能提前签收，也不能让迟到的结果覆盖其他切换。
-async function inspectPendingRecovery(loaded) {
-  let failed = false;
-  try {
-    await verifyMedia(loaded.materials, false);
-    currentPayload();
-  } catch {
-    failed = true;
-  }
-  if (state.pendingRecovery === loaded.pendingRecovery && state.checkingRecovery) {
-    state = { ...state, checkingRecovery: false, recoveryFailed: failed };
-    notify({ reason: "recovery" });
-  }
-}
-
-// 仅记录失败回执的代号，不重写未能验证的资料库。旧窗口不能修改新一代的验证状态。
-function syncVerificationFailure() {
-  if (isSessionOnly()) {
-    return;
-  }
-  try {
-    currentPayload();
-    if (state.recoveryFailed) {
-      window.localStorage.setItem(FAILED_RECOVERY_KEY, state.generation);
-    } else {
-      // 可能是换包或回退后验证成功，之前的失败标记也不再需要。
-      window.localStorage.removeItem(FAILED_RECOVERY_KEY);
-    }
-  } catch {
-    // 存储受限时仍保留本窗口的重试、重选和回退入口。
-  }
-}
-
-export async function verifyRecovery() {
-  const receipt = state.pendingRecovery;
-  if (state.checkingRecovery) {
-    throw new Error("正在检查资料库，请稍候。");
-  }
-  if (!receipt) {
-    throw new Error("未找到待验证的切换记录。");
-  }
-  try {
-    await reopenRecovery(receipt);
-  } catch (error) {
-    // 保留未签收的回执和新旧两库。仅开放再次预检，普通编辑仍由回执拦截。
-    if (state.pendingRecovery === receipt) {
-      state = { ...state, recoveryFailed: true };
-      syncVerificationFailure();
-      notify({ reason: "recovery" });
-    }
-    throw error;
-  }
-}
-
-async function reopenRecovery(receipt) {
-  const reopened = isSessionOnly()
-    ? state
-    : validateLoadedState(parseCheckedJson(currentPayload(), "本地资料库"));
-  validateLibrary(reopened);
-  if (
-    reopened.generation !== receipt.generation ||
-    reopened.pendingRecovery?.kind !== receipt.kind
-  ) {
-    throw new Error("资料库切换记录不匹配。");
-  }
-  // 从刚重开的记录重新取图并校验摘要。验证阶段始终只读，不补写缺失原件。
-  await verifyMedia(reopened.materials, isSessionOnly(reopened));
-  if (state.pendingRecovery !== receipt) {
-    throw new Error("资料库切换记录已更改。");
-  }
-  const verified = {
-    ...reopened,
-    pendingRecovery: null,
-    recoveryFailed: false,
-    recoveredBanner: receipt.kind,
-  };
-  writeLibrary(verified);
-  state = verified;
-  syncVerificationFailure();
-  notify({ reason: "storage" });
-}
-
-export function clearRecoveredBanner() {
-  updateState((prev) => ({ ...prev, recoveredBanner: null }), {
-    persist: false,
-    reason: "storage",
   });
 }
 
@@ -2129,17 +1453,6 @@ function readQuiz({ reuseQuiz, quizFileName, rawQuizJson }) {
   return { questions, quizFileName: finalQuizFileName };
 }
 
-function nextQuizOrdinal(quizzes, next = 1) {
-  // 旧资料没有预留的下一编号，仍从现存题库推导。
-  for (const quiz of quizzes) {
-    const match = /^quiz-(\d+)$/.exec(quiz.id);
-    if (match) {
-      next = Math.max(next, Number(match[1]) + 1);
-    }
-  }
-  return next;
-}
-
 function readQuizzesInput(input, materialBase) {
   const entries = [];
   if (Array.isArray(input.quizzes)) {
@@ -2184,7 +1497,7 @@ function readQuizzesInput(input, materialBase) {
 }
 
 export function importMaterial(input) {
-  if (state.loadError || state.simulatedError || state.pendingRecovery) {
+  if (state.loadError || state.simulatedError) {
     return { error: "请先重新打开资料库。" };
   }
   if (state.materials.length >= 2048 || !Number.isSafeInteger(state.nextMaterialId + 1)) {
@@ -2210,6 +1523,7 @@ export function importMaterial(input) {
       ...base,
       quizzes,
       activeQuizId: quizzes[0]?.id ?? null,
+      nextQuizId: quizzes.length + 1,
     });
     validateMaterial(material);
   } catch (err) {
@@ -2311,7 +1625,7 @@ export function addQuizzes(materialId, items, { activate = true } = {}) {
     return { added: [], count: 0, error: "请选择至少一份有效的 JSON 题库。" };
   }
   const existing = getMaterialQuizzes(current);
-  let ordinal = nextQuizOrdinal(existing, current.nextQuizId);
+  let ordinal = current.nextQuizId;
   if (!Number.isSafeInteger(ordinal + items.length)) {
     return { added: [], count: 0, error: "这本教材的题库编号已用完。" };
   }
@@ -2347,7 +1661,6 @@ export function addQuizzes(materialId, items, { activate = true } = {}) {
     activeQuizId: activate || !current.activeQuizId ? added[0].id : current.activeQuizId,
     updatedAt: Date.now(),
   });
-  delete next.sourceIssue;
   updateState(
     (prev) => ({
       ...prev,
@@ -2380,9 +1693,8 @@ export function removeQuiz(materialId, quizId) {
       : current.activeQuizId;
   const next = syncActiveQuizFields({
     ...current,
+    // 保留 nextQuizId，即使移除最大编号也不复用。
     quizzes: remaining,
-    // 删除最高编号后也不复用，避免旧的续答链接落到另一套题库。
-    nextQuizId: nextQuizOrdinal(quizzes, current.nextQuizId),
     activeQuizId: nextActiveId,
     updatedAt: Date.now(),
   });
@@ -2410,8 +1722,7 @@ export function replaceQuiz(materialId, { quizFileName, rawQuizJson }) {
   if (!quizzes.length) {
     return addQuiz(materialId, { quizFileName, questions: parsed.questions });
   }
-  const same = isSameQuiz(current, parsed.questions, quizFileName);
-  if (same && !current.sourceIssue) {
+  if (isSameQuiz(current, parsed.questions, quizFileName)) {
     return { count: parsed.questions.length, error: null };
   }
   const active = getActiveQuiz(current);
@@ -2422,20 +1733,15 @@ export function replaceQuiz(materialId, { quizFileName, rawQuizJson }) {
         ? {
             ...q,
             fileName: quizFileName || "配套题库.json",
-            ...(same
-              ? {}
-              : {
-                  questions: parsed.questions,
-                  answers: {},
-                  practice: initialPractice({ ...current, questions: parsed.questions }),
-                }),
+            questions: parsed.questions,
+            answers: {},
+            practice: initialPractice({ ...current, questions: parsed.questions }),
           }
         : q,
     ),
     activeQuizId: active.id,
     updatedAt: Date.now(),
   });
-  delete next.sourceIssue;
   updateState((prev) => ({
     ...prev,
     revision: prev.revision + 1,
@@ -2464,9 +1770,6 @@ export function switchDemoPreview(mode, { reset = false } = {}) {
   }
   if (!originalState) {
     originalState = state;
-    if (state.backupState.phase !== "idle") {
-      originalState = { ...state, backupState: { phase: "idle", summary: null, message: "" } };
-    }
   }
   if (mode === "error") {
     // 异常只暂时遮住当前演示。从个人库直接进入时，使用独立的空白演示。
@@ -2484,7 +1787,6 @@ export function switchDemoPreview(mode, { reset = false } = {}) {
     state = {
       ...createDefaultState(),
       demoPreview: mode,
-      previousGenerations: mode === "seeded" ? createInitialPreviousGenerations() : [],
       materials,
       selectedMaterialId: materials[0]?.id ?? null,
     };

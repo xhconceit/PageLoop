@@ -4,7 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { openDesktop } from "./desktop-storage";
 
 test("直达阅读地址和刷新按编号选书，兼容旧地址，失效编号不打开其他书", async ({ page }) => {
-  const bytes = Buffer.from("教材\n1.1 第一节\n正文甲\n1.2 第二节\n正文乙");
+  const bytes = new TextEncoder().encode("教材\n1.1 第一节\n正文甲\n1.2 第二节\n正文乙");
   const digest = createHash("sha256").update(bytes).digest("hex");
   const desktop = await openDesktop(page, undefined, {
     nextMaterialId: 9,
@@ -14,14 +14,13 @@ test("直达阅读地址和刷新按编号选书，兼容旧地址，失效编�
       book: { fileName: "教材.txt", digest },
       quiz: null,
       progress: {
-        version: 1,
         selectedSectionIndex: index,
         practice: { pages: {}, answers: {} },
         notes: [],
         marks: {},
       },
     })),
-    assets: [{ digest, base64: bytes.toString("base64") }],
+    assets: new Map([[digest, bytes]]),
   });
   const banner = page.getByRole("banner");
   const article = page.getByRole("article");
@@ -34,8 +33,9 @@ test("直达阅读地址和刷新按编号选书，兼容旧地址，失效编�
   await expect(article).toContainText("正文甲");
   await expect(banner).toContainText("已自动保存");
   expect(desktop.saves).toMatchObject([
-    { order: [8, 5], upserts: [{ id: 5, progress: { selectedSectionIndex: 0 } }] },
+    { upserts: [{ id: 5, progress: { selectedSectionIndex: 0 } }] },
   ]);
+  expect(desktop.saves[0]).not.toHaveProperty("order");
   await page.goto("/reader");
   await expect(page).toHaveURL("/reader/8");
   await expect(banner).toContainText("教材 8");
@@ -72,6 +72,8 @@ test("读取失败时阻止导入，重新读取成功后开放编辑且不写�
   const start = page.getByRole("button", { name: "导入学习资料" });
   await expect(page.getByRole("alert")).toContainText("无法读取教材原件");
   await expect(start).toHaveCount(0);
+  await expect(page.getByRole("button")).toHaveCount(1);
+  expect(desktop.saves).toHaveLength(0);
   expect(desktop.commands).toEqual(["load_library"]);
 
   desktop.loadError = undefined;
@@ -103,17 +105,6 @@ test("草稿保存失败后保留输入，重试原请求并保存后续修改",
     assets: [],
     upserts: [{ progress: { practice: { answers: { 1: { draft: "补充后的草稿" } } } } }],
   });
-});
-
-test("无法读库时从故障页进入独立维护，不创建保存会话", async ({ page }) => {
-  const desktop = await openDesktop(page, "无法读取教材原件");
-  await page.getByRole("button", { name: "进入恢复维护" }).press("Enter");
-  const confirm = page.getByRole("dialog", { name: "重启并进入恢复维护？" });
-  await expect(confirm.getByRole("button", { name: "取消" })).toBeFocused();
-  await confirm.getByRole("button", { name: "重启并进入维护" }).click();
-  await expect.poll(() => desktop.commands.at(-1)).toBe("enter_maintenance");
-  expect(desktop.commands).not.toContain("storage_ready");
-  expect(desktop.saves).toHaveLength(0);
 });
 
 test("刷新命令失败时保留已写入的草稿和焦点，键盘重试不重复保存", async ({ page }) => {

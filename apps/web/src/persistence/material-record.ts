@@ -1,14 +1,11 @@
-import { type createBookParser, parseBookFile } from "@pageloop/reader";
+import { createBookParser } from "@pageloop/reader";
 import type { StoredFile, StoredMaterial } from "@pageloop/storage";
-import { readQuiz, readStoredQuiz } from "../materials/read-quiz";
+import { readQuiz } from "../materials/read-quiz";
 import { type ImportedQuiz, type LibraryMaterial, sameQuestions } from "../state/material";
-import { progressVersion, quizModeForRestore, readProgress } from "./material-progress";
+import { quizModeForRestore, readProgress } from "./material-progress";
 
 type Previous = { material: LibraryMaterial; record: StoredMaterial };
 type Asset = (bytes: Blob) => Promise<string>;
-
-// 多笔保存可能共用同一份题库。只在首次写入时编码源文本，题库被替换后即可回收。
-const quizFiles = new WeakMap<ImportedQuiz, Blob>();
 
 async function saveQuiz(
   quiz: ImportedQuiz,
@@ -28,12 +25,7 @@ async function saveQuiz(
   if (!sameQuestions(questions, quiz.questions)) {
     throw new Error("题库原文与当前题目不一致，请重新选择题库后保存。");
   }
-  let file = quizFiles.get(quiz);
-  if (!file) {
-    file = new Blob([quiz.source], { type: "application/json" });
-    quizFiles.set(quiz, file);
-  }
-  return asset(file);
+  return asset(new Blob([quiz.source], { type: "application/json" }));
 }
 
 export async function encodeMaterial(
@@ -58,7 +50,6 @@ export async function encodeMaterial(
   }
   // 与恢复使用同一套校验，避免用下次启动无法读取的记录替换有效版本。
   const progress = {
-    version: progressVersion(notes, practice, readingPosition),
     selectedSectionIndex,
     ...(readingPosition && { readingPosition }),
     practice,
@@ -87,34 +78,18 @@ export async function encodeMaterial(
   };
 }
 
-export type BackupRead = { purpose: "backup"; signal: AbortSignal };
-type StartupRead = { purpose: "startup"; parseBook: ReturnType<typeof createBookParser> };
-
 export async function restoreMaterial(
   record: StoredMaterial,
   readAsset: (digest: string) => Promise<Uint8Array<ArrayBuffer>>,
-  options?: BackupRead | StartupRead,
+  parseBook = createBookParser(),
 ): Promise<LibraryMaterial> {
-  async function readFile(file: StoredFile) {
-    return new File([await readAsset(file.digest)], file.fileName);
-  }
-
-  const signal = options?.purpose === "backup" ? options.signal : undefined;
   const { fileName, digest } = record.book;
-  const book =
-    options?.purpose === "startup"
-      ? await options.parseBook(fileName, digest, await readAsset(digest))
-      : await parseBookFile(await readFile(record.book), signal, options);
+  const book = await parseBook(fileName, digest, await readAsset(digest));
   let quiz: ImportedQuiz | null = null;
   if (record.quiz) {
-    const file = await readFile(record.quiz);
-    const mode = quizModeForRestore(record.progress);
-    quiz =
-      options?.purpose === "backup"
-        ? await readQuiz(file, book, signal, mode)
-        : await readStoredQuiz(file, book, mode);
+    const file = { name: record.quiz.fileName, bytes: await readAsset(record.quiz.digest) };
+    quiz = await readQuiz(file, book, undefined, quizModeForRestore(record.progress));
   }
-  signal?.throwIfAborted();
   const progress = readProgress(record.progress, book, quiz?.questions ?? []);
   return {
     id: record.id,

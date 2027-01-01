@@ -127,10 +127,6 @@ export function createSaveQueue(
     enqueue,
     flush,
     hasChanges: () => latest !== confirmed.state || pending !== null,
-    confirmedPoint() {
-      const { generation, revision, nextMaterialId, materials } = confirmed.library;
-      return { generation, revision, nextMaterialId, materialCount: materials.length };
-    },
     dispose() {
       disposed = true;
       clearTimeout(timer);
