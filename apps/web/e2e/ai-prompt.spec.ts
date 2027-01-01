@@ -4,6 +4,29 @@ import { expect, test } from "@playwright/test";
 const book = fileURLToPath(new URL("../../../examples/路由选择入门.txt", import.meta.url));
 const quiz = fileURLToPath(new URL("../../../examples/路由选择入门.json", import.meta.url));
 
+test("打开和重开出题提示词无需请求脚本，关闭后焦点回到入口", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "导入学习资料" }).press("Enter");
+  const trigger = page.getByRole("button", { name: "AI 出题提示词" });
+  await expect(trigger).toBeVisible();
+  const scripts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "script") {
+      scripts.push(request.url());
+    }
+  });
+  await trigger.press("Enter");
+  const preview = page.getByRole("dialog", { name: "AI 出题提示词" });
+  const field = preview.getByRole("textbox", { name: "提示词内容" });
+  await expect(field).toHaveValue(/"questions"/);
+  await expect(preview.getByRole("button", { name: "复制提示词" })).toBeEnabled();
+  await preview.getByRole("button", { name: "关闭" }).press("Enter");
+  await expect(trigger).toBeFocused();
+  await trigger.press("Enter");
+  await expect(field).toHaveValue(/"questions"/);
+  expect(scripts).toEqual([]);
+});
+
 test("导入时可用键盘预览、复制出题提示词，返回后保留选中的教材", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   const copies: string[] = [];
@@ -21,8 +44,9 @@ test("导入时可用键盘预览、复制出题提示词，返回后保留选�
   const trigger = picker.getByRole("button", { name: "AI 出题提示词" });
   await trigger.press("Enter");
   const preview = page.getByRole("dialog", { name: "AI 出题提示词" });
-  const content = await preview.getByRole("textbox", { name: "提示词内容" }).inputValue();
-  expect(content).toContain('"questions"');
+  const field = preview.getByRole("textbox", { name: "提示词内容" });
+  await expect(field).toHaveValue(/"questions"/);
+  const content = await field.inputValue();
   expect(content).toContain("第 2 页");
   expect(copies).toHaveLength(0);
   const copy = preview.getByRole("button", { name: "复制提示词" });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ChoiceQuestion, FillBlankQuestion } from "./index";
 import {
   canSubmit,
@@ -82,6 +82,25 @@ describe("填空题判分", () => {
 describe("作答历史和完成状态", () => {
   const summary = (answer?: PracticeAnswer) =>
     practiceSummary({ pages: {}, answers: answer ? { 2: answer } : {} }, 1);
+
+  it("一次读取作答记录就能统计待自评、错题、重答和草稿", () => {
+    const records: Record<number, PracticeAnswer> = {
+      1: { submitted: "答", result: null, draft: "", retrying: false },
+      2: { submitted: "答", result: "incorrect", draft: "", retrying: false },
+      3: { submitted: "答", result: "correct", draft: "答", retrying: true },
+      4: { submitted: null, result: null, draft: "草稿", retrying: false },
+    };
+    const ownKeys = vi.fn(Reflect.ownKeys);
+    const answers = new Proxy<typeof records>(records, { ownKeys });
+    expect(practiceSummary({ pages: {}, answers }, 4)).toEqual({
+      completed: 3,
+      mastered: 1,
+      mistakes: 1,
+      hasDraft: true,
+      finished: false,
+    });
+    expect(ownKeys).toHaveBeenCalledTimes(1);
+  });
 
   it("已提交的错题保留到重新提交，取消不会覆盖上轮答案或新增历史", () => {
     const draft = updateAnswer(multiple, undefined, { type: "edit", draft: ["B"] });

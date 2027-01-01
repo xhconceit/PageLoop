@@ -1,5 +1,6 @@
 import { compareChoices } from "./answer-feedback";
 import type { FillBlankQuestion, ObjectiveQuestion, QuestionSection, QuizQuestion } from "./index";
+import { questionIndex } from "./question-index";
 
 // 简答和论述保留原文，选择题保存选项键，填空题按题目顺序保存每一空的原文。
 type AnswerValue = string | string[];
@@ -26,10 +27,14 @@ export function createPracticeSession(
   startLine?: number,
 ): PracticeSession {
   const session: PracticeSession = { pages: {}, answers: {} };
-  const first = questions.find((question) => question.sectionStartLine === null);
-  if (first) {
-    const linked = questions.some((question) => question.sectionStartLine === startLine);
-    session.independent = { activeGroup: linked ? null : first.groupNumber, pages: {} };
+  if (!questions.length) {
+    return session;
+  }
+  const { byLine, independent } = questionIndex(questions);
+  const first = independent.keys().next().value;
+  if (first !== undefined) {
+    const linked = startLine !== undefined && byLine.has(startLine);
+    session.independent = { activeGroup: linked ? null : first, pages: {} };
   }
   return session;
 }
@@ -44,19 +49,11 @@ export function currentGroup(
     : { sectionStartLine: null, groupNumber };
 }
 
-export function inGroup(question: QuizQuestion, group: QuestionSection) {
+function inGroup(question: QuizQuestion, group: QuestionSection) {
   if (group.sectionStartLine !== null) {
     return question.sectionStartLine === group.sectionStartLine;
   }
   return question.sectionStartLine === null && question.groupNumber === group.groupNumber;
-}
-
-export function practiceProgress(session: PracticeSession) {
-  const answers = Object.values(session.answers);
-  return {
-    completed: answers.filter((answer) => answer.submitted !== null).length,
-    mastered: answers.filter((answer) => answer.result === "correct").length,
-  };
 }
 
 export function isFinished(answer: PracticeAnswer | undefined) {
@@ -90,12 +87,24 @@ export function hasDraft(answer: PracticeAnswer | undefined) {
 
 export function practiceSummary(session: PracticeSession, total: number) {
   const answers = Object.values(session.answers);
-  return {
-    ...practiceProgress(session),
-    mistakes: answers.filter(isMistake).length,
-    hasDraft: answers.some(hasDraft),
-    finished: total > 0 && answers.length === total && answers.every(isFinished),
-  };
+  let completed = 0;
+  let mastered = 0;
+  let mistakes = 0;
+  let draft = false;
+  let finished = total > 0 && answers.length === total;
+  for (const answer of answers) {
+    if (answer.submitted !== null) {
+      completed++;
+    }
+    if (answer.result === "correct") {
+      mastered++;
+    } else if (isMistake(answer)) {
+      mistakes++;
+    }
+    draft ||= hasDraft(answer);
+    finished &&= isFinished(answer);
+  }
+  return { completed, mastered, mistakes, hasDraft: draft, finished };
 }
 
 export type AnswerAction =

@@ -1,7 +1,7 @@
-import { practiceSummary } from "@pageloop/quiz/practice";
+import { type PracticeSession, practiceSummary } from "@pageloop/quiz/practice";
 import type { CatalogQuery, CatalogSort } from "../../materials/catalog-view";
-import { materialLabels } from "../../materials/material-label";
-import type { LibraryMaterial } from "../../state/material";
+import { catalogInfo, materialLabels } from "../../materials/material-label";
+import type { CatalogInfo, LibraryItem, StudyData } from "../../state/material";
 
 export const recentSort: CatalogSort = { key: "recent", direction: 1 };
 
@@ -11,15 +11,42 @@ function normalize(text: string) {
   return text.normalize("NFKC").toLocaleLowerCase();
 }
 
-export function catalogEntries(materials: LibraryMaterial[]) {
+// 装入或释放正文会替换清单，只有作答或题量变化才需要重新统计。
+const summaries = new WeakMap<
+  PracticeSession["answers"],
+  { total: number; progress: ReturnType<typeof practiceSummary> }
+>();
+
+function catalogProgress(practice: PracticeSession, total: number) {
+  const cached = summaries.get(practice.answers);
+  if (cached?.total === total) {
+    return cached.progress;
+  }
+  const progress = practiceSummary(practice, total);
+  summaries.set(practice.answers, { total, progress });
+  return progress;
+}
+
+function catalogEntries(materials: LibraryItem[]) {
   const labelFor = materialLabels(materials);
   return materials.map((material) => {
-    const { book, bookFileName, quiz } = material;
+    const { id, materialName, bookFileName, selectedSectionIndex, notes, practice, quiz } =
+      material;
+    const book = catalogInfo(material);
     const label = labelFor(material);
-    const total = quiz?.questions.length ?? 0;
-    const progress = practiceSummary(material.practice, total);
+    const total = book.questionCount;
+    const progress = catalogProgress(practice, total);
     return {
-      material,
+      material: {
+        id,
+        materialName,
+        bookFileName,
+        selectedSectionIndex,
+        noteCount: notes.length,
+        practice,
+        quiz: quiz && { fileName: quiz.fileName },
+      },
+      book,
       label,
       progress,
       ratio: total ? progress.mastered / total : 0,
@@ -29,6 +56,20 @@ export function catalogEntries(materials: LibraryMaterial[]) {
 }
 
 export type CatalogEntry = ReturnType<typeof catalogEntries>[number];
+
+export type CatalogMaterial = CatalogEntry["material"];
+
+// 列表只订阅摘要，避免上一次渲染的行、事件和订阅继续持有教材及题库。
+const catalogs = new WeakMap<LibraryItem[], CatalogEntry[]>();
+
+export function selectCatalog({ materials }: StudyData) {
+  let entries = catalogs.get(materials);
+  if (!entries) {
+    entries = catalogEntries(materials);
+    catalogs.set(materials, entries);
+  }
+  return entries;
+}
 
 export function visibleEntries(entries: CatalogEntry[], { search, filter, sort }: CatalogQuery) {
   // 只剩一本教材时筛选栏会收起，不能再用隐藏的筛选条件挡住它。
@@ -52,6 +93,6 @@ export function visibleEntries(entries: CatalogEntry[], { search, filter, sort }
   });
 }
 
-export function readingPosition({ book, selectedSectionIndex }: LibraryMaterial) {
-  return `第 ${selectedSectionIndex + 1} / ${book.sections.length} ${book.format === "PDF" ? "页" : "节"}`;
+export function readingPosition({ selectedSectionIndex }: CatalogMaterial, book: CatalogInfo) {
+  return `第 ${selectedSectionIndex + 1} / ${book.sectionCount} ${book.format === "PDF" ? "页" : "节"}`;
 }

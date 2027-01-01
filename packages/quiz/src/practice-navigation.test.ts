@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { QuizQuestion } from "./index";
 import {
   adjacentSections,
@@ -163,6 +163,35 @@ describe("练习导航", () => {
     expect(session.answers).toEqual({});
   });
 
+  it("只读一次已有作答，跳过已掌握的当前题，找到原题序中第一个空缺", () => {
+    const read = vi.fn(() => correct);
+    const answers = {
+      get 1() {
+        return read();
+      },
+      2: correct,
+      4: correct,
+    };
+    const summary = { completed: 3, finished: false };
+    expect(resumePracticeTarget(5, answers, 4, summary)).toEqual({ number: 3, intent: "continue" });
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(resumePracticeTarget(5, answers, 5, summary)?.number).toBe(5);
+  });
+
+  it("同类错题或待自评题优先当前题，忽略范围外的记录", () => {
+    const mistake = { ...correct, result: "incorrect" } as const;
+    const waiting = { ...correct, result: null };
+    const summary = { completed: 2, finished: false };
+    expect(resumePracticeTarget(3, { 1: mistake, 3: mistake }, 3, summary)).toEqual({
+      number: 3,
+      intent: "mistake",
+    });
+    expect(resumePracticeTarget(3, { 1: waiting, 3: waiting, 4: mistake }, 3, summary)).toEqual({
+      number: 3,
+      intent: "continue",
+    });
+  });
+
   it("继续练习优先当前题的草稿，其次其他草稿、错题和待自评题", () => {
     const draft = { draft: "待完成", submitted: null, result: null, retrying: false };
     const mistake = { ...correct, result: "incorrect" } as const;
@@ -170,17 +199,31 @@ describe("练习导航", () => {
     const summary = { completed: 1, finished: false };
     const current = questions[2];
     const answers = { 1: draft, 2: mistake, 3: draft };
-    expect(resumePracticeTarget(questions, answers, current, summary)).toEqual({
+    expect(resumePracticeTarget(questions.length, answers, current?.number ?? 0, summary)).toEqual({
       number: 3,
       intent: "continue",
     });
     expect(
-      resumePracticeTarget(questions, { ...answers, 3: waiting }, current, summary)?.number,
+      resumePracticeTarget(
+        questions.length,
+        { ...answers, 3: waiting },
+        current?.number ?? 0,
+        summary,
+      )?.number,
     ).toBe(1);
-    expect(resumePracticeTarget(questions, { 2: mistake, 3: waiting }, current, summary)).toEqual({
+    expect(
+      resumePracticeTarget(
+        questions.length,
+        { 2: mistake, 3: waiting },
+        current?.number ?? 0,
+        summary,
+      ),
+    ).toEqual({
       number: 2,
       intent: "mistake",
     });
-    expect(resumePracticeTarget(questions, { 3: waiting }, current, summary)?.number).toBe(3);
+    expect(
+      resumePracticeTarget(questions.length, { 3: waiting }, current?.number ?? 0, summary)?.number,
+    ).toBe(3);
   });
 });

@@ -20,6 +20,7 @@ CREATE TABLE library_entries (
     book_digest TEXT NOT NULL REFERENCES library_assets(digest),
     quiz_name TEXT,
     quiz_digest TEXT REFERENCES library_assets(digest),
+    info TEXT NOT NULL CHECK (json_valid(info)),
     progress TEXT NOT NULL CHECK (json_valid(progress)),
     CHECK ((quiz_name IS NULL) = (quiz_digest IS NULL))
 ) STRICT;

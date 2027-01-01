@@ -2,15 +2,19 @@ import type { QuestionSection, QuizQuestion } from "./index";
 import {
   currentGroup,
   hasDraft,
-  inGroup,
   isFinished,
   isMistake,
+  type PracticeAnswer,
   type PracticeSession,
   type practiceSummary,
 } from "./practice-session";
+import { questionIndex } from "./question-index";
 
 function questionsInSection(questions: readonly QuizQuestion[], group: QuestionSection) {
-  return questions.filter((question) => inGroup(question, group));
+  const { byLine, independent } = questionIndex(questions);
+  return group.sectionStartLine === null
+    ? (independent.get(group.groupNumber) ?? [])
+    : (byLine.get(group.sectionStartLine) ?? []);
 }
 
 export function practiceGroup(
@@ -118,28 +122,18 @@ export function practiceSections(
   sections: readonly { title: string; startLine: number }[],
   questions: readonly QuizQuestion[],
 ): SectionLink[] {
-  const first = new Map<number, number>();
-  const independent: SectionLink[] = [];
-  for (const question of questions) {
-    const { sectionStartLine, number } = question;
-    if (sectionStartLine === null) {
-      if (question.groupNumber === number) {
-        independent.push({
-          title: question.section,
-          startLine: null,
-          index: null,
-          firstNumber: number,
-        });
-      }
-    } else if (!first.has(sectionStartLine)) {
-      first.set(sectionStartLine, number);
-    }
-  }
-  const linked = sections.flatMap(({ title, startLine }, index) => {
-    const firstNumber = first.get(startLine);
+  const { byLine, independent } = questionIndex(questions);
+  const links: SectionLink[] = sections.flatMap(({ title, startLine }, index) => {
+    const firstNumber = byLine.get(startLine)?.[0]?.number;
     return firstNumber === undefined ? [] : [{ title, startLine, index, firstNumber }];
   });
-  return [...linked, ...independent];
+  for (const [firstNumber, group] of independent) {
+    const first = group[0];
+    if (first) {
+      links.push({ title: first.section, startLine: null, index: null, firstNumber });
+    }
+  }
+  return links;
 }
 
 // 教材章节后依次列出题库自定义章节。无题的教材页也能前往相邻的练习。
@@ -172,37 +166,66 @@ export function nextPracticeStep(
   }
 }
 
+function pendingKind(answer: PracticeAnswer | undefined) {
+  if (hasDraft(answer)) {
+    return "draft";
+  }
+  if (isMistake(answer)) {
+    return "mistake";
+  }
+  if (answer?.submitted != null && answer.result === null) {
+    return "waiting";
+  }
+}
+
+function pendingQuestions(total: number, answers: PracticeSession["answers"], current: number) {
+  const pending = { draft: 0, mistake: 0, waiting: 0, current, first: 1 };
+  // 题号从 1 开始。数字键按题号升序枚举，顺带找出连续掌握后的第一题。
+  for (const key of Object.keys(answers)) {
+    const n = Number(key);
+    if (!Number.isInteger(n) || n < 1 || n > total) {
+      continue;
+    }
+    const answer = answers[n];
+    const finished = isFinished(answer);
+    if (finished && n === pending.first && n < total) {
+      pending.first++;
+    }
+    if (finished && n === current) {
+      pending.current = 0;
+    }
+    // 同类记录优先当前题，其余保留最小题号。
+    const kind = pendingKind(answer);
+    if (kind && (!pending[kind] || n === current)) {
+      pending[kind] = n;
+    }
+  }
+  return pending;
+}
+
 export function resumePracticeTarget(
-  questions: readonly QuizQuestion[],
+  total: number,
   answers: PracticeSession["answers"],
-  current: QuizQuestion | undefined,
+  current: number,
   summary: Pick<ReturnType<typeof practiceSummary>, "completed" | "finished">,
 ): { number: number; intent: "review" | "continue" | "mistake" | "start" } | undefined {
-  const first = questions[0];
-  if (!first) {
+  if (!total) {
     return;
   }
   if (summary.finished) {
-    return { number: first.number, intent: "review" };
+    return { number: 1, intent: "review" };
   }
 
-  // 同类题目优先接着当前题，其余按题库原顺序查找。
-  const candidates = current ? [current, ...questions] : questions;
-  const draft = candidates.find(({ number }) => hasDraft(answers[number]));
-  if (draft) {
-    return { number: draft.number, intent: "continue" };
+  const pending = pendingQuestions(total, answers, current);
+  if (pending.draft) {
+    return { number: pending.draft, intent: "continue" };
   }
-  const mistake = candidates.find(({ number }) => isMistake(answers[number]));
-  if (mistake) {
-    return { number: mistake.number, intent: "mistake" };
+  if (pending.mistake) {
+    return { number: pending.mistake, intent: "mistake" };
   }
-  const waiting = candidates.find(({ number }) => {
-    const answer = answers[number];
-    return answer?.submitted != null && answer.result === null;
-  });
-  const target = waiting ?? candidates.find(({ number }) => !isFinished(answers[number])) ?? first;
+  const number = pending.waiting || pending.current || pending.first;
   return {
-    number: target.number,
-    intent: !summary.completed && target === first ? "start" : "continue",
+    number,
+    intent: !summary.completed && number === 1 ? "start" : "continue",
   };
 }

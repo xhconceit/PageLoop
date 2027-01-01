@@ -1,7 +1,7 @@
 import { getDesktopStorage, type LibraryStorage } from "@pageloop/storage";
 import { create } from "zustand";
 import { useStudyStore } from "../state/study-store";
-import { readSnapshot } from "./library-snapshot";
+import { browserEntry, readSnapshot } from "./library-snapshot";
 import { createSaveQueue, type SaveStatus, storageError } from "./save-queue";
 
 type Status =
@@ -20,7 +20,7 @@ type PersistenceState = {
 
 export function createPersistence(
   storage: LibraryStorage | null,
-  study: Pick<typeof useStudyStore, "getState" | "subscribe">,
+  study: Pick<typeof useStudyStore, "getState" | "setState" | "subscribe">,
 ) {
   const useStatus = create<PersistenceState>(() => ({
     status: { phase: storage ? "loading" : "browser" },
@@ -33,6 +33,40 @@ export function createPersistence(
   let disposed = false;
   let loading = false;
   let finishing = false;
+
+  let activeId: number | null = null;
+
+  function release(id?: number) {
+    const { materials } = study.getState();
+    if (queue) {
+      const released = queue.release(materials, id);
+      if (released) {
+        study.setState({ materials: released });
+      }
+    } else if (id !== undefined) {
+      const index = materials.findIndex((entry) => entry.id === id);
+      const item = materials[index];
+      if (item?.book) {
+        study.setState({ materials: materials.with(index, browserEntry(item)) });
+      } else {
+        item?.release();
+      }
+    }
+  }
+
+  function keepMaterial(id: number | null) {
+    if (disposed || (storage && !queue) || id === activeId) {
+      return;
+    }
+    const previous = activeId;
+    activeId = id;
+    if (id !== null) {
+      queue?.retain(id);
+    }
+    if (previous !== null) {
+      release(previous);
+    }
+  }
 
   function report(status: Status) {
     useStatus.setState({ status, reloadError: null });
@@ -55,7 +89,7 @@ export function createPersistence(
       return;
     }
     study.getState().restoreLibrary(snapshot.state);
-    const writer = createSaveQueue(target, snapshot, report);
+    const writer = createSaveQueue(target, snapshot, report, release);
     queue = writer;
     unsubscribe = study.subscribe(writer.enqueue);
     report({ phase: "ready" });
@@ -202,6 +236,7 @@ export function createPersistence(
 
   return {
     start,
+    keepMaterial,
     useStatus,
     retry,
     close: (discard: boolean) => leave(discard ? "discard" : "close"),

@@ -11,7 +11,13 @@ import {
 } from "./prepare-import";
 import { useImportTask } from "./use-import-task";
 
-type BookTask = { file: File; signal: AbortSignal; result: Promise<Textbook> };
+async function readSelectedQuiz(file: FileChoice<string>, book: Textbook, signal: AbortSignal) {
+  const input = "load" in file ? { name: file.name, source: await file.load() } : file;
+  signal.throwIfAborted();
+  return readQuiz(input, book, signal);
+}
+
+type BookTask = { file: FileChoice<Textbook>; signal: AbortSignal; result: Promise<Textbook> };
 type ImportIssue = { field: ImportKind | "selection"; message: string };
 
 type Validation =
@@ -39,7 +45,7 @@ function useBookReader(open: boolean) {
       return reading.current.result;
     }
     const signal = task.start();
-    const result = parseBookFile(file, signal);
+    const result = "load" in file ? file.load() : parseBookFile(file, signal);
     reading.current = { file, signal, result };
     return result;
   }
@@ -92,7 +98,7 @@ export function useImportDraft(open = true) {
       let quiz: ImportedQuiz | null = null;
       if (quizFile) {
         setValidation({ status: "pending", book, quiz: null });
-        quiz = await readQuiz(quizFile, book, signal);
+        quiz = await readSelectedQuiz(quizFile, book, signal);
         signal.throwIfAborted();
       }
       setValidation({ status: "ready", book, quiz });

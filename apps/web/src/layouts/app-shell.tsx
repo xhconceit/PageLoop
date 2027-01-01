@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Outlet, useMatch } from "react-router";
 import type { CatalogSnapshot } from "../materials/catalog-view";
 import { readerRoute } from "../materials/reading-route";
-import { currentMaterial } from "../state/selectors";
 import { useStudyStore } from "../state/study-store";
 import { StorageNotice } from "./storage-status";
 import { TitleBar } from "./title-bar";
@@ -19,9 +18,9 @@ export function AppShell() {
   const [catalog, saveCatalog] = useState<CatalogSnapshot | null>(null);
   const requested = useMatch(readerRoute)?.params.materialId;
   const materialName = useStudyStore((state) =>
-    String(state.currentMaterialId) === requested
-      ? currentMaterial(state)?.materialName
-      : undefined,
+    requested === undefined
+      ? undefined
+      : state.materials.find((item) => String(item.id) === requested)?.materialName,
   );
   const isReader = materialName !== undefined;
   const libraryTitle = importDialogOpen ? "循页 · 导入学习资料" : "循页 · 资料库";

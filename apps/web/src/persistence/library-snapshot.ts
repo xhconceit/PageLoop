@@ -1,4 +1,4 @@
-import { createBookParser } from "@pageloop/reader";
+import { createBookParser, parseBookFile } from "@pageloop/reader";
 import {
   type Asset,
   contentDigest,
@@ -6,81 +6,226 @@ import {
   type Library,
   type LibrarySource,
   type SaveRequest,
+  type StoredMaterial,
 } from "@pageloop/storage";
-import type { LibraryMaterial, StudyData } from "../state/material";
+import { catalogInfo } from "../materials/material-label";
+import { decodeQuiz, readQuiz } from "../materials/read-quiz";
+import type { LibraryItem, LibraryMaterial, StudyData, UnopenedMaterial } from "../state/material";
+import { quizModeForRestore, readCatalogInfo, validateProgress } from "./material-progress";
 import { encodeMaterial, restoreMaterial } from "./material-record";
 
-export type Snapshot = { library: Library; state: StudyData };
+export type Snapshot = {
+  library: Library;
+  state: StudyData;
+  // 仅记录当前资料库已核验或已计算的摘要，不持有文件本身。
+  digests: WeakMap<Blob, string>;
+};
+
+function bookReader(
+  read: LibrarySource["readAsset"],
+  digest: string,
+  digests: Snapshot["digests"],
+) {
+  const parse = createBookParser(() => read(digest));
+  return async (fileName: string) => {
+    const book = await parse(fileName);
+    if (book.originalFile) {
+      digests.set(book.originalFile, digest);
+    }
+    return book;
+  };
+}
+
+function lazyMaterial(
+  entry: Omit<UnopenedMaterial, "load" | "loaded" | "release" | "preview">,
+  open: (signal: AbortSignal) => Promise<LibraryMaterial>,
+): UnopenedMaterial {
+  let task:
+    | { controller: AbortController; result: Promise<LibraryMaterial>; material?: LibraryMaterial }
+    | undefined;
+  return {
+    ...entry,
+    // 只读预览由弹窗自己管理，不占用阅读页的加载结果。
+    preview: open,
+    load() {
+      if (!task) {
+        const controller = new AbortController();
+        const result = open(controller.signal);
+        task = { controller, result };
+        void result.then(
+          (material) => {
+            if (task?.result === result) {
+              task.material = material;
+            }
+          },
+          () => {
+            if (task?.result === result) {
+              task = undefined;
+            }
+          },
+        );
+      }
+      return task.result;
+    },
+    loaded: () => task?.material,
+    release() {
+      task?.controller.abort();
+      task = undefined;
+    },
+  };
+}
+
+function unopened(
+  record: StoredMaterial,
+  read: LibrarySource["readAsset"],
+  readBook: ReturnType<typeof bookReader>,
+): UnopenedMaterial {
+  const { id, materialName, book, quiz, progress } = record;
+  const info = readCatalogInfo(record.info, quiz !== null);
+  validateProgress(progress, info);
+  async function open(signal: AbortSignal) {
+    const material = await restoreMaterial(record, read, readBook, signal);
+    // 标题、作者、章节名和题型文案仅供列表展示，打开后以原件为准。
+    const actual = catalogInfo(material);
+    if (
+      actual.format !== info.format ||
+      actual.sectionCount !== info.sectionCount ||
+      actual.questionCount !== info.questionCount ||
+      actual.independentCount !== info.independentCount ||
+      actual.currentQuestion !== info.currentQuestion
+    ) {
+      throw new Error("教材或题库与资料清单不符，请检查本地副本。");
+    }
+    return material;
+  }
+  return lazyMaterial(
+    {
+      id,
+      materialName,
+      bookFileName: book.fileName,
+      book: null,
+      loadBook: () => readBook(book.fileName),
+      quiz: quiz
+        ? {
+            fileName: quiz.fileName,
+            load: async () => decodeQuiz({ name: quiz.fileName, bytes: await read(quiz.digest) }),
+          }
+        : null,
+      info,
+      ...progress,
+    },
+    open,
+  );
+}
+
+// 浏览器预览没有磁盘资料库，只保留重新解析需要的教材原件和题库原文。
+export function browserEntry(material: LibraryMaterial): LibraryItem {
+  const { book, quiz, ...progress } = material;
+  const original = book.originalFile;
+  const source = quiz?.source;
+  if (!original || (quiz && !source)) {
+    return material;
+  }
+  const loadBook = (signal?: AbortSignal) =>
+    parseBookFile(new File([original], progress.bookFileName, { type: original.type }), signal);
+  const savedQuiz = quiz && source ? { fileName: quiz.fileName, load: async () => source } : null;
+  return lazyMaterial(
+    { ...progress, info: catalogInfo(material), book: null, loadBook, quiz: savedQuiz },
+    async (signal) => {
+      const parsed = await loadBook(signal);
+      const questions =
+        savedQuiz && source
+          ? await readQuiz(
+              { name: savedQuiz.fileName, source },
+              parsed,
+              signal,
+              quizModeForRestore(progress),
+            )
+          : null;
+      return { ...progress, book: parsed, quiz: questions };
+    },
+  );
+}
+
+export function storedEntry(
+  snapshot: Snapshot,
+  read: LibrarySource["readAsset"],
+  item: LibraryMaterial,
+  index: number,
+) {
+  const previous = snapshot.state.materials[index];
+  const record = snapshot.library.materials[index];
+  if (record?.id !== item.id || !previous || !sameMaterial(previous, item)) {
+    return;
+  }
+  if (!previous.book) {
+    previous.release();
+    return previous;
+  }
+  return unopened(record, read, bookReader(read, record.book.digest, snapshot.digests));
+}
 
 export async function readSnapshot(storage: LibrarySource): Promise<Snapshot> {
   const library = await storage.load();
-  // 同一次启动只读一次共享原件，最后一次使用后释放缓存。
-  const remaining = new Map<string, number>();
-  for (const { book, quiz } of library.materials) {
-    for (const file of [book, quiz]) {
-      if (file) {
-        remaining.set(file.digest, (remaining.get(file.digest) ?? 0) + 1);
-      }
-    }
-  }
-  const files = new Map<string, ReturnType<LibrarySource["readAsset"]>>();
-  function read(digest: string) {
-    const count = (remaining.get(digest) ?? 1) - 1;
-    remaining.set(digest, count);
-    const bytes = files.get(digest) ?? storage.readAsset(digest);
-    if (count) {
-      files.set(digest, bytes);
-    } else {
-      files.delete(digest);
-    }
-    return bytes;
-  }
-  const materials: LibraryMaterial[] = [];
-  const parseBook = createBookParser();
-  // 逐本处理，避免同时启动多个 PDF 解析器。
-  let loading = Promise.resolve();
-  for (const record of library.materials) {
-    loading = loading.then(async () => {
-      materials.push(await restoreMaterial(record, read, parseBook));
-    });
-  }
-  await loading;
+  const read = storage.readAsset.bind(storage);
+  const digests = new WeakMap<Blob, string>();
+  // 只在组装清单时按摘要分组。条目只持有自己的解析器，不引用这张表。
+  const readers = new Map<string, ReturnType<typeof bookReader>>();
+  const materials = library.materials.map((record) => {
+    const { digest } = record.book;
+    const readBook = readers.get(digest) ?? bookReader(read, digest, digests);
+    readers.set(digest, readBook);
+    return unopened(record, read, readBook);
+  });
   return {
     library,
+    digests,
     state: { materials, nextMaterialId: library.nextMaterialId, lastRemovedId: null },
   };
 }
 
-function collectAssets(previous: Snapshot) {
-  const known = new Set<string>();
+function originalMaterial(item: LibraryItem | undefined) {
+  return item?.book === null ? item.loaded() : item;
+}
+
+// 解析成功只补齐内存中的内容，和已确认的记录对应，不属于编辑。
+export function sameMaterial(previous: LibraryItem | undefined, next: LibraryItem) {
+  return previous === next || originalMaterial(previous) === next;
+}
+
+function collectAssets({ library, digests }: Snapshot) {
   const assets: Asset[] = [];
-  let digests: WeakMap<Blob, string | Promise<string>> | undefined;
+  const pending = new WeakMap<Blob, Promise<string>>();
+  let known: Set<string> | undefined;
+
   async function add(blob: Blob) {
+    // 旧引用可能已被移除。仅当当前快照仍登记该摘要时，才可省去上传。
+    if (!known) {
+      known = new Set();
+      for (const { book, quiz } of library.materials) {
+        known.add(book.digest);
+        if (quiz) {
+          known.add(quiz.digest);
+        }
+      }
+    }
+    const saved = digests.get(blob);
+    if (saved && known.has(saved)) {
+      return saved;
+    }
     const bytes = new Uint8Array(await blob.arrayBuffer());
-    const digest = await contentDigest(bytes);
+    const digest = saved ?? (await contentDigest(bytes));
+    digests.set(blob, digest);
     if (!known.has(digest)) {
       known.add(digest);
       assets.push({ digest, base64: encodeAsset(bytes) });
     }
     return digest;
   }
-  async function asset(blob: Blob) {
-    // 仅在处理原件时索引已确认的快照。新资料可以沿用同一不可变 Blob 的摘要。
-    if (!digests) {
-      digests = new WeakMap();
-      for (const [index, record] of previous.library.materials.entries()) {
-        known.add(record.book.digest);
-        if (record.quiz) {
-          known.add(record.quiz.digest);
-        }
-        const saved = previous.state.materials[index];
-        if (saved?.id === record.id && saved.book.originalFile) {
-          digests.set(saved.book.originalFile, record.book.digest);
-        }
-      }
-    }
-    const digest = digests.get(blob) ?? add(blob);
-    digests.set(blob, digest);
+
+  function asset(blob: Blob) {
+    const digest = pending.get(blob) ?? add(blob);
+    pending.set(blob, digest);
     return digest;
   }
   return { asset, assets };
@@ -143,10 +288,18 @@ export async function prepareSave(
       const prior = previousIndex(material.id, index);
       const old = previous.state.materials[prior];
       const record = saved.materials[prior];
-      if (record && old === material) {
+      if (record && sameMaterial(old, material)) {
         return record;
       }
-      return encodeMaterial(material, asset, old && record ? { material: old, record } : undefined);
+      if (!material.book) {
+        throw new Error("未打开的资料与原清单不符，已停止保存。");
+      }
+      const original = originalMaterial(old);
+      return encodeMaterial(
+        material,
+        asset,
+        original && record ? { material: original, record } : undefined,
+      );
     }),
   );
 

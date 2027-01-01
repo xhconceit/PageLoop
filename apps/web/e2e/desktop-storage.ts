@@ -18,6 +18,7 @@ export async function openDesktop(page: Page, loadError?: string, initial?: Save
   const saves: SaveRequest[] = [];
   const desktop = {
     commands,
+    reads: [] as string[],
     saves,
     loadError,
     saveError: "",
@@ -37,6 +38,15 @@ export async function openDesktop(page: Page, loadError?: string, initial?: Save
       : { generation, revision: request.expectedRevision + 1 };
   }
 
+  function readAsset(digest?: string) {
+    if (!digest) {
+      throw new Error("缺少原件摘要");
+    }
+    desktop.reads.push(digest);
+    const bytes = initial?.assets.get(digest);
+    return bytes ? Array.from(bytes) : undefined;
+  }
+
   await page.exposeFunction("invokeDesktop", (command: string, args?: DesktopArgs) => {
     commands.push(command);
     switch (command) {
@@ -51,10 +61,8 @@ export async function openDesktop(page: Page, loadError?: string, initial?: Save
           nextMaterialId: initial?.nextMaterialId ?? 1,
           materials: initial?.materials ?? [],
         };
-      case "read_asset": {
-        const bytes = args?.digest && initial?.assets.get(args.digest);
-        return bytes ? Array.from(bytes) : undefined;
-      }
+      case "read_asset":
+        return readAsset(args?.digest);
       case "save_library":
         return save(args?.request);
       case "finish_reload":

@@ -68,6 +68,7 @@ export function decodeLibrary(value: unknown): Library {
       materialName: record.materialName,
       book: storedFile(record.book),
       quiz: record.quiz === null ? null : storedFile(record.quiz),
+      info: record.info,
       progress: record.progress,
     };
   });

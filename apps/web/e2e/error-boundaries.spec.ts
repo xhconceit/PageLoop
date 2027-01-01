@@ -4,20 +4,24 @@ import { openDesktop } from "./desktop-storage";
 
 test.use({ reducedMotion: "reduce" });
 
-// 模拟错误提示组件本身渲染失败。此时应用的兜底界面也不能再次挂载同一个提示组件。
-async function failBanner(page: Page) {
-  await page.addInitScript(() => {
-    const original = Element.prototype.setAttribute;
-    Element.prototype.setAttribute = function (name, value) {
-      if (name === "data-slot" && value === "banner") {
-        throw new Error("提示组件内部异常");
-      }
-      original.call(this, name, value);
-    };
-    window.addEventListener("restore-banner", () => {
-      Element.prototype.setAttribute = original;
-    });
-  });
+// 指定区域渲染失败时，外层界面仍须可用。重试前解除故障。
+async function failRender(page: Page, attribute: "data-slot" | "aria-label", target: string) {
+  await page.addInitScript(
+    (failure) => {
+      const original = Element.prototype.setAttribute;
+      Element.prototype.setAttribute = function (name, value) {
+        if (name === failure.attribute && value === failure.target) {
+          throw new Error("测试内部异常");
+        }
+        original.call(this, name, value);
+      };
+      window.addEventListener("restore-render", () => {
+        Element.prototype.setAttribute = original;
+      });
+    },
+    { attribute, target },
+  );
+  return () => page.evaluate(() => window.dispatchEvent(new Event("restore-render")));
 }
 
 async function importBook(page: Page) {
@@ -33,11 +37,11 @@ async function importBook(page: Page) {
 }
 
 test("启动失败提示渲染出错时，先重试界面再由用户选择重新读库", async ({ page }) => {
-  await failBanner(page);
+  const restore = await failRender(page, "data-slot", "banner");
   const desktop = await openDesktop(page, "资料库正忙");
   const retry = page.getByRole("button", { name: "重试应用" });
   await expect(retry).toBeFocused();
-  await page.evaluate(() => window.dispatchEvent(new Event("restore-banner")));
+  await restore();
   await retry.press("Enter");
   await expect(page.getByRole("heading")).toHaveText("暂时无法打开本地资料库");
   expect(desktop.commands.filter((command) => command === "load_library")).toHaveLength(1);
@@ -49,7 +53,7 @@ test("启动失败提示渲染出错时，先重试界面再由用户选择重�
 
 test("保存失败提示本身出错时，应用兜底仍能重试保存和响应关窗", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
-  await failBanner(page);
+  await failRender(page, "data-slot", "banner");
   const desktop = await openDesktop(page);
   desktop.saveError = "资料库正忙";
   await importBook(page);
@@ -78,7 +82,7 @@ test("保存失败提示本身出错时，应用兜底仍能重试保存和响�
 });
 
 test("刷新被取消且原作答框已因渲染错误卸载，键盘焦点落到应用重试入口", async ({ page }) => {
-  await failBanner(page);
+  await failRender(page, "data-slot", "banner");
   const desktop = await openDesktop(page);
   await importBook(page);
   await expect(page.getByRole("banner")).toContainText("已自动保存");
@@ -95,8 +99,8 @@ test("刷新被取消且原作答框已因渲染错误卸载，键盘焦点落�
   await expect(page.getByRole("banner")).toContainText("已自动保存");
 });
 
-test("阅读页加载失败仍可处理关窗保存，键盘重试只重载失败的页面", async ({ page }) => {
-  await page.route("**/assets/reader-page-*.js", (route) => route.abort(), { times: 1 });
+test("阅读页渲染失败仍可处理关窗保存，键盘重试只恢复失败的页面", async ({ page }) => {
+  const restore = await failRender(page, "aria-label", "教材正文");
   const desktop = await openDesktop(page);
   desktop.saveError = "资料库正忙";
   await importBook(page);
@@ -110,6 +114,7 @@ test("阅读页加载失败仍可处理关窗保存，键盘重试只重载失�
   await page.keyboard.press("Escape");
   await expect(retry).toBeFocused();
   desktop.saveError = "";
+  await restore();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("region", { name: "教材正文" })).toContainText("默认路由");
   await page.getByRole("button", { name: "重试保存" }).click();
@@ -120,27 +125,37 @@ test("阅读页加载失败仍可处理关窗保存，键盘重试只重载失�
   expect(desktop.saves.at(-1)).toEqual(desktop.saves[0]);
 });
 
-test("浏览器资料列表加载失败可原地重试，学习草稿仍在", async ({ page }) => {
-  await page.route("**/assets/material-catalog-*.js", (route) => route.abort(), { times: 1 });
+test("浏览器资料列表渲染失败可原地重试，学习草稿仍在", async ({ page }) => {
+  const restore = await failRender(page, "aria-label", "最近学习");
   await page.goto("/");
   await importBook(page);
   const answer = page.getByRole("textbox", { name: "我的作答" });
   await answer.fill("只在当前窗口的草稿");
   await page.getByRole("link", { name: "返回资料库首页" }).click();
   await expect(page.getByRole("alert")).toContainText("资料库");
+  await restore();
   await page.getByRole("button", { name: "重试页面" }).click();
   await page.getByRole("link", { name: "继续阅读与做题" }).click();
   await expect(answer).toHaveValue("只在当前窗口的草稿");
 });
 
-test("阅读页异常可以返回资料库，重进不再复用失败的加载结果", async ({ page }) => {
-  await page.route("**/assets/reader-page-*.js", (route) => route.abort(), { times: 1 });
+test("阅读页渲染异常可以返回资料库，重进后正常显示正文", async ({ page }) => {
+  const restore = await failRender(page, "aria-label", "教材正文");
   await page.goto("/");
   await importBook(page);
   await expect(page.getByRole("alert")).toContainText("阅读");
   await page.getByRole("link", { name: "返回资料库首页" }).press("Enter");
+  await restore();
   await page.getByRole("link", { name: "继续阅读与做题" }).press("Enter");
   await expect(page.getByRole("region", { name: "教材正文" })).toBeVisible();
+});
+
+test("组件示例首次加载失败后，按回车可重新加载并显示示例", async ({ page }) => {
+  await page.route("**/assets/component-examples-*.js", (route) => route.abort(), { times: 1 });
+  await page.goto("/components");
+  await expect(page.getByRole("button", { name: "重试页面" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "基础组件" })).toBeVisible();
 });
 
 test("组件示例加载失败时仍有键盘入口回到资料库", async ({ page }) => {

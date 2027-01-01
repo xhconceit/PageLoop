@@ -35,8 +35,8 @@ describe("parseBookFile", () => {
 describe("createBookParser", () => {
   it("PDF 解析器接管缓冲区后，共享字节和原页副本仍可读取", async () => {
     const bytes = new TextEncoder().encode("%PDF-1.7");
-    const parseBook = createBookParser();
-    const book = await parseBook("教材.pdf", "shared", bytes);
+    const parseBook = createBookParser(async () => bytes);
+    const book = await parseBook("教材.pdf");
     expect(new TextDecoder().decode(bytes)).toBe("%PDF-1.7");
     expect(await book.originalFile?.text()).toBe("%PDF-1.7");
     expect(book.originalFile?.type).toBe("application/pdf");
@@ -44,7 +44,8 @@ describe("createBookParser", () => {
 
   it("只解析并保留字节视图覆盖的内容", async () => {
     const bytes = new TextEncoder().encode("!1.1 路由\n正文!");
-    const book = await createBookParser()("教材.txt", "part", bytes.subarray(1, -1));
+    const parseBook = createBookParser(async () => bytes.subarray(1, -1));
+    const book = await parseBook("教材.txt");
     expect(book.sections[0]?.body).toBe("正文");
     expect(await book.originalFile?.text()).toBe("1.1 路由\n正文");
   });

@@ -1,20 +1,12 @@
-import { type practiceSummary, resumePracticeTarget } from "@pageloop/quiz/practice";
-import type { LibraryMaterial } from "../../state/material";
-import { activeQuestion } from "../../state/selectors";
+import { resumePracticeTarget } from "@pageloop/quiz/practice";
+import type { CatalogEntry } from "./catalog-entries";
 
-export function practiceTarget(
-  material: LibraryMaterial,
-  summary: ReturnType<typeof practiceSummary>,
-) {
-  const questions = material.quiz?.questions;
-  if (!questions) {
-    return;
-  }
+export function practiceTarget({ material, book, progress }: CatalogEntry) {
   const target = resumePracticeTarget(
-    questions,
+    book.questionCount,
     material.practice.answers,
-    activeQuestion(material),
-    summary,
+    book.currentQuestion,
+    progress,
   );
   if (!target) {
     return;

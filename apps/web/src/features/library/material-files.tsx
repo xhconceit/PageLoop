@@ -10,14 +10,18 @@ import {
   DialogTrigger,
 } from "@pageloop/ui/components/dialog";
 import { Icon } from "@pageloop/ui/components/icon";
-import { bookDescription, independentSummary, quizTypeNames } from "../../materials/material-label";
-import type { ImportedQuiz, LibraryMaterial } from "../../state/material";
-import { readingPosition } from "./catalog-entries";
+import { useState } from "react";
+import { bookDescription, independentDescription } from "../../materials/material-label";
+import type { CatalogInfo } from "../../state/material";
+import { useStudyStore } from "../../state/study-store";
+import { MaterialLoader } from "../../study/material-loader";
+import { type CatalogMaterial, readingPosition } from "./catalog-entries";
 import { MaterialLink } from "./material-link";
 import { QuizQuestionTable } from "./quiz-question-table";
 
 type MaterialFilesProps = {
-  material: LibraryMaterial;
+  material: CatalogMaterial;
+  info: CatalogInfo;
   error: string;
   errorId: string;
   loading: boolean;
@@ -27,14 +31,14 @@ type MaterialFilesProps = {
 
 export function MaterialFiles({
   material,
+  info: book,
   error,
   errorId,
   loading,
   onChoose,
   onDismiss,
 }: MaterialFilesProps) {
-  const { id, book, bookFileName, quiz } = material;
-  const isPdf = book.format === "PDF";
+  const { id, bookFileName, quiz } = material;
   return (
     <section aria-labelledby="files-title">
       <FilesHeading error={error} errorId={errorId} onDismiss={onDismiss} />
@@ -42,10 +46,10 @@ export function MaterialFiles({
         <MaterialLink materialId={id} className={fileCard}>
           <Icon name="file" size="xl" className="text-brand-accent mx-1" />
           <FileInfo name={bookFileName || book.title} description={bookDescription(book)} />
-          <span>{readingPosition(material)}</span>
+          <span>{readingPosition(material, book)}</span>
         </MaterialLink>
         {quiz ? (
-          <QuizPreview quiz={quiz} isPdf={isPdf} />
+          <QuizPreview material={material} info={book} />
         ) : (
           <button
             type="button"
@@ -121,20 +125,26 @@ function FileInfo({ name, description }: { name: string; description: string }) 
   );
 }
 
-function QuizPreview({ quiz, isPdf }: { quiz: ImportedQuiz; isPdf: boolean }) {
-  const description = quizTypeNames(quiz.questions);
-  const independent = independentSummary(quiz.questions);
+function QuizPreview({ material, info }: Pick<MaterialFilesProps, "material" | "info">) {
+  const [open, setOpen] = useState(false);
+  const quiz = material.quiz;
+  if (!quiz) {
+    return null;
+  }
+  const isPdf = info.format === "PDF";
+  const description = info.questionTypes;
+  const independent = independentDescription(info.independentCount, info.questionCount);
   const location = independent ? "练习分组" : `教材${isPdf ? "页码" : "小节"}`;
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className={fileCard}>
         <Icon name="square-menu" size="xl" className="text-foreground mx-1" />
         <FileInfo name={quiz.fileName} description={`JSON 题库 · ${description}`} />
         <span className="flex flex-col items-end gap-0.5">
-          <span>{quiz.questions.length} 题</span>
+          <span>{info.questionCount} 题</span>
           {independent ? (
             <span>
-              {independent.count === quiz.questions.length
+              {independent.count === info.questionCount
                 ? "独立练习"
                 : `独立 ${independent.count} 题`}
             </span>
@@ -164,12 +174,34 @@ function QuizPreview({ quiz, isPdf }: { quiz: ImportedQuiz; isPdf: boolean }) {
           className="focus-visible:outline-brand-accent min-h-0 overflow-y-auto overscroll-contain rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <DialogDescription>
-            {quiz.fileName} · 共 {quiz.questions.length} 题
+            {quiz.fileName} · 共 {info.questionCount} 题
             {independent ? <span className="block">{independent.description}</span> : null}
           </DialogDescription>
-          <QuizQuestionTable quiz={quiz} isPdf={isPdf} location={location} />
+          {open ? <PreviewQuestions id={material.id} isPdf={isPdf} location={location} /> : null}
         </section>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function PreviewQuestions({
+  id,
+  isPdf,
+  location,
+}: {
+  id: number;
+  isPdf: boolean;
+  location: string;
+}) {
+  const material = useStudyStore((state) => state.materials.find((item) => item.id === id));
+  if (!material?.quiz) {
+    return null;
+  }
+  return material.book ? (
+    <QuizQuestionTable quiz={material.quiz} isPdf={isPdf} location={location} />
+  ) : (
+    <MaterialLoader entry={material}>
+      {(quiz) => <QuizQuestionTable quiz={quiz} isPdf={isPdf} location={location} />}
+    </MaterialLoader>
   );
 }

@@ -8,13 +8,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@pageloop/ui/components/dialog";
-import { independentSummary } from "../../materials/material-label";
-import type { ImportedQuiz, LibraryMaterial } from "../../state/material";
-import { replacementCounts } from "./quiz-replacement";
+import type { QuizReplacement } from "../import/quiz-replacement";
 
 type Props = {
-  material: LibraryMaterial;
-  nextQuiz: ImportedQuiz;
+  replacement: QuizReplacement;
   completed: number;
   onCancel: () => void;
   onConfirm: () => void;
@@ -22,15 +19,13 @@ type Props = {
 };
 
 export function QuizReplacementDialog({
-  material,
-  nextQuiz,
+  replacement,
   completed,
   onCancel,
   onConfirm,
   restoreFocus,
 }: Props) {
-  const { drafts, assessed } = replacementCounts(material);
-  const independent = independentSummary(nextQuiz.questions);
+  const { previousFileName, fileName, independent, drafts, assessed } = replacement;
 
   return (
     <Dialog
@@ -57,13 +52,13 @@ export function QuizReplacementDialog({
         <dl className="bg-practice-surface grid gap-2 rounded-md p-3 text-xs">
           <div className="flex gap-3">
             <dt className="text-muted-foreground shrink-0">原题库</dt>
-            <dd>{material.quiz?.fileName}</dd>
+            <dd>{previousFileName}</dd>
           </div>
           <div className="flex gap-3">
             <dt className="text-muted-foreground shrink-0">新题库</dt>
             <dd>
-              {nextQuiz.fileName}
-              {independent ? <span className="block">{independent.description}</span> : null}
+              {fileName}
+              {independent ? <span className="block">{independent}</span> : null}
             </dd>
           </div>
         </dl>

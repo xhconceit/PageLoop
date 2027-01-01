@@ -11,6 +11,17 @@ const quizDigest = "b".repeat(64);
 const record = {
   id: 12,
   materialName: "网络课程",
+  info: {
+    title: "路由选择入门",
+    author: "",
+    format: "TXT",
+    sectionCount: 2,
+    sectionTitle: "1.2 最长前缀匹配",
+    questionCount: 5,
+    questionTypes: "单选 / 多选 / 填空 / 简答 / 论述",
+    independentCount: 0,
+    currentQuestion: 3,
+  },
   book: { fileName: "课程.txt", digest: bookDigest },
   quiz: { fileName: "混合题库.json", digest: quizDigest },
   progress: {
@@ -220,9 +231,10 @@ describe("独立章节学习记录", () => {
   const independent = { activeGroup: 2, pages: { 2: 3 } };
   const practice = { ...record.progress.practice, pages: { 3: 1 }, independent };
   const progress = { ...record.progress, practice };
+  const info = { ...record.info, currentQuestion: 4, independentCount: 4 };
 
   it("重建自定义章节、教材内题序与原题号作答，再次保存保持一致", async () => {
-    const saved = { ...record, progress };
+    const saved = { ...record, info, progress };
     const material = await restoreMaterial(saved, read);
     expect(material.quiz?.questions[3]).toMatchObject({ sectionStartLine: null, groupNumber: 2 });
     expect(material.practice).toEqual(practice);
@@ -235,7 +247,11 @@ describe("独立章节学习记录", () => {
   });
 
   it("独立练习可以和节内位置一起保存，缺少独立进度时仍严格匹配教材", async () => {
-    const saved = { ...record, progress: { ...progress, readingPosition: { left: 0, top: 8 } } };
+    const saved = {
+      ...record,
+      info,
+      progress: { ...progress, readingPosition: { left: 0, top: 8 } },
+    };
     const material = await restoreMaterial(saved, read);
     expect(
       await encodeMaterial(material, async () => bookDigest, { material, record: saved }),

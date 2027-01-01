@@ -4,6 +4,7 @@ export type StoredMaterial = {
   materialName: string;
   book: StoredFile;
   quiz: StoredFile | null;
+  info: unknown;
   progress: unknown;
 };
 

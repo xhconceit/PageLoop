@@ -38,6 +38,9 @@ fn material(id: i64) -> Value {
     json!({
         "id":id, "materialName":"路由",
         "book":source("路由.txt", BOOK), "quiz":source("路由.json", QUIZ),
+        "info":{"title":"路由选择入门","author":"","format":"TXT","sectionCount":2,
+                "sectionTitle":"1.1 默认路由","questionCount":2,"questionTypes":"简答",
+                "independentCount":0,"currentQuestion":1},
         "progress":{
             "selectedSectionIndex":0, "marks":{}, "notes":[],
             "practice": {"pages":{}, "answers":{}}
@@ -56,6 +59,8 @@ pub(super) fn initial() -> Value {
 fn edit() -> Value {
     let mut book = material(1);
     book["progress"]["selectedSectionIndex"] = json!(1);
+    book["info"]["sectionTitle"] = json!("1.2 最长前缀匹配");
+    book["info"]["currentQuestion"] = json!(2);
     book["progress"]["practice"]["answers"]["2"] = json!({
         "draft":"", "submitted":"选 /16", "result":"incorrect", "retrying":false
     });
@@ -494,6 +499,9 @@ fn orderless_replacement_cannot_clean_up_unrelated_orphaned_files() {
     let mut request = edit();
     request.as_object_mut().unwrap().remove("order");
     request["upserts"][0]["quiz"] = Value::Null;
+    request["upserts"][0]["info"]["questionCount"] = json!(0);
+    request["upserts"][0]["info"]["questionTypes"] = json!("");
+    request["upserts"][0]["info"]["currentQuestion"] = json!(0);
     request["upserts"][0]["progress"]["practice"] = json!({"answers":{}, "pages":{}});
     assert!(save(&storage, &request).is_err());
     assert_eq!(
@@ -521,7 +529,7 @@ fn persisted_receipts_recognize_the_same_request_after_restart() {
         .unwrap();
     assert_eq!(
         receipt,
-        "f214c828f748a07a01a4e2fdc096d57598ab9e646d0f69ab287a26a889910d51"
+        "9e6a0f859c5811bc75c60f59a8508928128fdda86a43be370002b25324886d05"
     );
     drop(storage);
     assert_eq!(save(&open(&dir), &edit()), Ok(2));
@@ -853,6 +861,36 @@ fn retrying_failed_imports_does_not_accumulate_identical_copies() {
 }
 
 #[test]
+fn catalog_and_progress_reopen_without_reading_the_originals() {
+    let dir = tempdir().unwrap();
+    let storage = open(&dir);
+    save(&storage, &initial()).unwrap();
+    let mut invalid = edit();
+    invalid["upserts"][0]["info"]["currentQuestion"] = json!(3);
+    assert!(save(&storage, &invalid).is_err());
+    assert_eq!(storage.load_library().unwrap().revision, 1);
+    assert_eq!(save(&storage, &edit()), Ok(2));
+    drop(storage);
+
+    let digest = assets::hash(QUIZ);
+    fs::remove_file(dir.path().join("objects").join(&digest)).unwrap();
+    let reopened = open(&dir);
+    let library = reopened.load_library().unwrap();
+    assert_eq!(library.revision, 2);
+    assert_eq!(library.materials.len(), 2);
+    assert_eq!(
+        serde_json::to_value(&library.materials[0]).unwrap(),
+        edit()["upserts"][0]
+    );
+    assert_eq!(
+        serde_json::to_value(&library.materials[1]).unwrap(),
+        material(2)
+    );
+    assert!(read(&reopened, &digest).is_err());
+    assert_eq!(read(&reopened, &assets::hash(BOOK)).unwrap(), BOOK);
+}
+
+#[test]
 fn missing_or_corrupt_asset_cannot_be_returned_or_overwritten() {
     let dir = tempdir().unwrap();
     let storage = open(&dir);
@@ -1117,7 +1155,7 @@ fn load_read_write_and_replay_are_scoped_to_one_generation() {
 
 #[test]
 fn unsupported_schema_is_rejected_without_migrating_over_the_original() {
-    for version in [0, 1, 2, 3] {
+    for version in [0, 1, 2, 3, 4] {
         let dir = tempdir().unwrap();
         let storage = open(&dir);
         save(&storage, &initial()).unwrap();

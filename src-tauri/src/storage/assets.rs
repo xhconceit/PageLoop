@@ -337,8 +337,8 @@ mod tests {
             other.pragma_update(None, "foreign_keys", false).unwrap();
             other
                 .execute(
-                    "INSERT INTO library_entries(id,material_name,book_name,book_digest,progress)
-                 VALUES(1,'教材','book.txt',?1,'{}')",
+                    "INSERT INTO library_entries(id,material_name,book_name,book_digest,progress,info)
+                 VALUES(1,'教材','book.txt',?1,'{}','{}')",
                     [digest],
                 )
                 .unwrap();

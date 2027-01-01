@@ -289,10 +289,10 @@ type RowProps = {
 };
 
 function MaterialRow({ entry, register, selected, onSelect, onOpen, onKeyDown }: RowProps) {
-  const { material, label, progress } = entry;
-  const { id, book, quiz, selectedSectionIndex } = material;
+  const { material, book, label, progress } = entry;
+  const { id, quiz, selectedSectionIndex } = material;
   const info = quiz
-    ? `${book.format ?? "TXT"} + ${quiz.questions.length} 题配套题库`
+    ? `${book.format ?? "TXT"} + ${book.questionCount} 题配套题库`
     : bookDescription(book);
   const description = book.author ? `${book.author} · ${info}` : info;
 
@@ -325,7 +325,7 @@ function MaterialRow({ entry, register, selected, onSelect, onOpen, onKeyDown }:
         {quiz ? (
           <>
             <span className="sr-only sm:not-sr-only">已掌握 </span>
-            {progress.mastered} / {quiz.questions.length} 题
+            {progress.mastered} / {book.questionCount} 题
             <span className="text-xxs block font-normal">已作答 {progress.completed} 题</span>
           </>
         ) : (
@@ -336,13 +336,13 @@ function MaterialRow({ entry, register, selected, onSelect, onOpen, onKeyDown }:
         <Progress
           size="sm"
           aria-label={`${label}阅读位置`}
-          aria-valuetext={readingPosition(material)}
+          aria-valuetext={readingPosition(material, book)}
           value={selectedSectionIndex + 1}
-          max={book.sections.length}
+          max={book.sectionCount}
           showPercentage={false}
           className="max-sm:hidden"
         />
-        {readingPosition(material)}
+        {readingPosition(material, book)}
       </span>
     </button>
   );

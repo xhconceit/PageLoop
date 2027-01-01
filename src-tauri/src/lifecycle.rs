@@ -20,7 +20,7 @@ enum Phase {
     Reloading,
 }
 
-// 只有主窗口能更新会话。读取清单成功后，还要等前端核对原件并接管保存。
+// 只有主窗口能更新会话。前端校验资料清单和学习记录的结构并通知就绪后，才允许保存。
 #[derive(Default)]
 pub(super) struct CloseGuard(Mutex<Phase>);
 

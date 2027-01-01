@@ -1,6 +1,6 @@
 import { type LibraryStorage, RevisionConflict } from "@pageloop/storage";
-import type { StudyData } from "../state/material";
-import { prepareSave, type Snapshot } from "./library-snapshot";
+import type { LibraryItem, StudyData } from "../state/material";
+import { prepareSave, type Snapshot, sameMaterial, storedEntry } from "./library-snapshot";
 
 export type SaveStatus =
   | { phase: "saving" | "saved" }
@@ -13,14 +13,24 @@ export function storageError(cause: unknown) {
   return typeof cause === "string" ? cause : "本地存储不可用，请检查磁盘空间和读写权限。";
 }
 
+// 最近打开顺序可能还未写入。位置不一致时再按资料编号查找。
+function materialIndex({ materials }: StudyData, id: number, index: number) {
+  return materials[index]?.id === id ? index : materials.findIndex((entry) => entry.id === id);
+}
+
 export function createSaveQueue(
   storage: LibraryStorage,
   initial: Snapshot,
   report: (status: SaveStatus) => void,
+  onConfirmed?: () => void,
 ) {
-  let confirmed = initial;
-  let latest = initial.state;
+  const read = storage.readAsset.bind(storage);
+  // 队列独立持有各版本的清单引用，释放时只替换数组，不改 store 快照和已编码的请求。
+  let confirmed = { ...initial, state: { ...initial.state } };
+  let latest = confirmed.state;
+  let writing: StudyData | undefined;
   const removals = new Set<number>();
+  const deferred = new Set<number>();
   let pending: Awaited<ReturnType<typeof prepareSave>> = null;
   let running: Promise<void> | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -32,7 +42,8 @@ export function createSaveQueue(
     if (disposed) {
       return;
     }
-    const target = latest;
+    const target = pending?.state ?? latest;
+    writing = target;
     // 回执可能丢失。只有确认了上一笔，才能用下一版本处理等待期间的新编辑。
     const batch = pending ?? (await prepareSave(confirmed, target, removals));
     if (disposed) {
@@ -42,6 +53,7 @@ export function createSaveQueue(
       pending = batch;
       const revision = await storage.save(batch.request);
       confirmed = {
+        digests: confirmed.digests,
         library: {
           version: 1,
           generation: batch.request.generation,
@@ -54,6 +66,10 @@ export function createSaveQueue(
       pending = null;
     } else {
       confirmed = { ...confirmed, state: target };
+    }
+    writing = undefined;
+    if (!disposed) {
+      onConfirmed?.();
     }
     if (latest !== confirmed.state) {
       return drain();
@@ -88,6 +104,7 @@ export function createSaveQueue(
         },
         (cause: unknown) => {
           running = undefined;
+          writing = pending?.state;
           blocked = true;
           conflict = cause instanceof RevisionConflict ? cause : undefined;
           if (!disposed) {
@@ -102,12 +119,26 @@ export function createSaveQueue(
     return running;
   }
 
-  function enqueue({ materials, nextMaterialId, lastRemovedId }: StudyData) {
-    if (disposed || (materials === latest.materials && nextMaterialId === latest.nextMaterialId)) {
+  function enqueue(state: StudyData, previous: StudyData) {
+    const { materials, nextMaterialId, lastRemovedId } = state;
+    // 按需打开后 latest 仍可能持有旧清单。先比较相邻状态，避免每次输入笔记草稿都扫描清单。
+    if (
+      disposed ||
+      (materials === previous.materials && nextMaterialId === previous.nextMaterialId) ||
+      (materials === latest.materials && nextMaterialId === latest.nextMaterialId)
+    ) {
+      return;
+    }
+    if (
+      nextMaterialId === latest.nextMaterialId &&
+      materials.length === latest.materials.length &&
+      materials.every((item, index) => sameMaterial(latest.materials[index], item))
+    ) {
       return;
     }
     if (lastRemovedId !== null && lastRemovedId !== latest.lastRemovedId) {
       removals.add(lastRemovedId);
+      deferred.delete(lastRemovedId);
     }
     // 只保留保存所需的字段，避免待确认的请求一直持有笔记草稿和其他窗口状态。
     latest = { materials, nextMaterialId, lastRemovedId };
@@ -123,10 +154,77 @@ export function createSaveQueue(
     report({ phase: "saving" });
   }
 
+  function hasChanges() {
+    return latest !== confirmed.state || pending !== null;
+  }
+
+  function collectRelease(
+    item: LibraryItem,
+    index: number,
+    replacements: Map<LibraryItem, LibraryItem>,
+  ) {
+    if (!item.book) {
+      item.release();
+      return;
+    }
+    const prior = materialIndex(confirmed.state, item.id, index);
+    const entry = storedEntry(confirmed, read, item, prior);
+    if (!entry) {
+      deferred.add(item.id);
+      return;
+    }
+    deferred.delete(item.id);
+    replacements.set(item, entry);
+  }
+
+  function applyReplacements(
+    materials: LibraryItem[],
+    replacements: Map<LibraryItem, LibraryItem>,
+  ) {
+    // 仅重排的版本也可能引用正文。按对象替换，保留各自的顺序及后续编辑。
+    const replace = (item: LibraryItem) => replacements.get(item) ?? item;
+    if (confirmed.state !== latest) {
+      confirmed.state.materials = confirmed.state.materials.map(replace);
+    }
+    if (writing && writing !== latest) {
+      writing.materials = writing.materials.map(replace);
+    }
+    latest.materials = materials.map(replace);
+    return latest.materials;
+  }
+
+  // 离开时只处理该本，收到回执时一次换回所有已保存且没有重新打开的条目。
+  function release(materials: LibraryItem[], leaving?: number) {
+    if (leaving === undefined && !deferred.size) {
+      return;
+    }
+    const replacements = new Map<LibraryItem, LibraryItem>();
+    if (leaving === undefined) {
+      materials.forEach((item, index) => {
+        if (deferred.has(item.id)) {
+          collectRelease(item, index, replacements);
+        }
+      });
+    } else {
+      const index = materials.findIndex((entry) => entry.id === leaving);
+      const item = materials[index];
+      if (item) {
+        collectRelease(item, index, replacements);
+      }
+    }
+    if (replacements.size) {
+      return applyReplacements(materials, replacements);
+    }
+  }
+
   return {
     enqueue,
     flush,
-    hasChanges: () => latest !== confirmed.state || pending !== null,
+    release,
+    retain(id: number) {
+      deferred.delete(id);
+    },
+    hasChanges,
     dispose() {
       disposed = true;
       clearTimeout(timer);

@@ -80,9 +80,7 @@ export default function ReaderPage() {
         current.independent,
       )
     : undefined;
-  return (
-    <StudyWorkspace key={current.id} material={current} section={section} question={question} />
-  );
+  return <StudyWorkspace material={current} section={section} question={question} />;
 }
 
 type StudyProps = {

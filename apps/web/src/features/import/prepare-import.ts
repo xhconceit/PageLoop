@@ -1,8 +1,11 @@
 import { bookExtensions, type Textbook } from "@pageloop/reader";
 import { materialLabels } from "../../materials/material-label";
-import type { LibraryMaterial } from "../../state/material";
+import type { LibraryItem } from "../../state/material";
 
-export type SavedFile<T> = { id: number; materialName: string; name: string; source: T };
+export type SavedFile<T> = { id: number; materialName: string; name: string } & (
+  | { source: T }
+  | { load: () => Promise<T> }
+);
 export type FileChoice<T> = File | SavedFile<T>;
 
 export const fileAccept = {
@@ -21,16 +24,38 @@ export type ImportKind = keyof typeof fileAccept;
 export type ImportSource = { book: Textbook; quiz: string };
 export type ImportFiles = { [K in ImportKind]: FileChoice<ImportSource[K]> | null };
 
-export function savedFiles(materials: LibraryMaterial[]) {
+export function savedFiles(materials: LibraryItem[]) {
   const labelFor = materialLabels(materials);
   const savedBooks: SavedFile<Textbook>[] = [];
   const savedQuizzes: SavedFile<string>[] = [];
   for (const material of materials) {
-    const { id, bookFileName, book, quiz } = material;
+    const { id, bookFileName } = material;
     const materialName = labelFor(material);
-    savedBooks.push({ id, materialName, name: bookFileName || book.title, source: book });
-    if (quiz?.source) {
-      savedQuizzes.push({ id, materialName, name: quiz.fileName, source: quiz.source });
+    if (!material.book) {
+      savedBooks.push({ id, materialName, name: bookFileName, load: material.loadBook });
+      if (material.quiz) {
+        savedQuizzes.push({
+          id,
+          materialName,
+          name: material.quiz.fileName,
+          load: material.quiz.load,
+        });
+      }
+      continue;
+    }
+    savedBooks.push({
+      id,
+      materialName,
+      name: bookFileName || material.book.title,
+      source: material.book,
+    });
+    if (material.quiz?.source) {
+      savedQuizzes.push({
+        id,
+        materialName,
+        name: material.quiz.fileName,
+        source: material.quiz.source,
+      });
     }
   }
   return { savedBooks, savedQuizzes };

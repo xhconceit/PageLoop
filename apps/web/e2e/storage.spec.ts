@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import { openDesktop } from "./desktop-storage";
 
-test("直达阅读地址和刷新按编号选书，兼容旧地址，失效编号不打开其他书", async ({ page }) => {
+test("直达阅读地址和刷新按编号选书，缺少编号或编号失效时回到资料库", async ({ page }) => {
   const bytes = new TextEncoder().encode("教材\n1.1 第一节\n正文甲\n1.2 第二节\n正文乙");
   const digest = createHash("sha256").update(bytes).digest("hex");
   const desktop = await openDesktop(page, undefined, {
@@ -12,6 +13,17 @@ test("直达阅读地址和刷新按编号选书，兼容旧地址，失效编�
       id,
       materialName: `教材 ${id}`,
       book: { fileName: "教材.txt", digest },
+      info: {
+        title: "教材",
+        author: "",
+        format: "TXT",
+        sectionCount: 2,
+        sectionTitle: index === 0 ? "1.1 第一节" : "1.2 第二节",
+        questionCount: 0,
+        questionTypes: "",
+        independentCount: 0,
+        currentQuestion: 0,
+      },
       quiz: null,
       progress: {
         selectedSectionIndex: index,
@@ -24,6 +36,8 @@ test("直达阅读地址和刷新按编号选书，兼容旧地址，失效编�
   });
   const banner = page.getByRole("banner");
   const article = page.getByRole("article");
+  await expect(page.getByRole("option")).toHaveCount(2);
+  expect(desktop.commands).not.toContain("read_asset");
   await page.goto("/reader/5");
   await expect(banner).toContainText("教材 5");
   await expect(article).toContainText("正文乙");
@@ -37,14 +51,210 @@ test("直达阅读地址和刷新按编号选书，兼容旧地址，失效编�
   ]);
   expect(desktop.saves[0]).not.toHaveProperty("order");
   await page.goto("/reader");
-  await expect(page).toHaveURL("/reader/8");
-  await expect(banner).toContainText("教材 8");
+  await expect(page).toHaveURL("/");
+  await expect(banner).toContainText("循页 · 资料库");
+  await expect(page.getByRole("option").first()).toContainText("教材 8");
   for (const id of ["6", "05", "8e0", "5.0", "0", "-1", "9007199254740992"]) {
     await page.goto(`/reader/${id}`);
     await expect(page).toHaveURL("/");
     await expect(page.getByRole("option").first()).toContainText("教材 8");
   }
   expect(desktop.saves).toHaveLength(1);
+});
+
+function savedBooks() {
+  const assets = new Map<string, Uint8Array>();
+  function original(fileName: string, bytes: Buffer) {
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    assets.set(digest, bytes);
+    return { fileName, digest };
+  }
+  const book = original(
+    "路由.txt",
+    readFileSync(new URL("../../../examples/路由选择入门.txt", import.meta.url)),
+  );
+  const quiz = original(
+    "路由.json",
+    readFileSync(new URL("../../../examples/路由选择入门.json", import.meta.url)),
+  );
+  const otherBytes = Buffer.from("交换\n1.1 交换机\n交换机正文");
+  const other = original("交换.txt", otherBytes);
+  const progress = {
+    selectedSectionIndex: 0,
+    notes: [],
+    marks: {},
+    practice: { pages: {}, answers: {} },
+  };
+  const library = {
+    nextMaterialId: 3,
+    assets,
+    materials: [
+      {
+        id: 1,
+        materialName: "路由课",
+        book,
+        quiz,
+        info: {
+          title: "路由选择入门",
+          author: "",
+          format: "TXT",
+          sectionCount: 2,
+          sectionTitle: "1.1 默认路由",
+          questionCount: 2,
+          questionTypes: "简答",
+          independentCount: 0,
+          currentQuestion: 1,
+        },
+        progress: {
+          ...progress,
+          practice: {
+            pages: {},
+            answers: { 2: { draft: "第二题草稿", submitted: null, result: null, retrying: false } },
+          },
+        },
+      },
+      {
+        id: 2,
+        materialName: "交换课",
+        book: other,
+        quiz: null,
+        info: {
+          title: "交换",
+          author: "",
+          format: "TXT",
+          sectionCount: 1,
+          sectionTitle: "1.1 交换机",
+          questionCount: 0,
+          questionTypes: "",
+          independentCount: 0,
+          currentQuestion: 0,
+        },
+        progress,
+      },
+    ],
+  };
+  return { library, book, quiz, other, otherBytes };
+}
+
+test("仅打开的资料读取原件，单本失败可重试，其他教材保留草稿并能独立保存", async ({ page }) => {
+  const { library, book, quiz, other, otherBytes } = savedBooks();
+  library.assets.delete(other.digest);
+  const desktop = await openDesktop(page, undefined, library);
+  const home = page.getByRole("link", { name: "返回资料库首页" });
+  const row = page.getByRole("option", { name: /交换课/ });
+  await expect(page.getByRole("link", { name: "继续第 2 题" })).toBeVisible();
+  await row.click();
+  expect(desktop.reads).toEqual([]);
+  await row.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("无法打开这份资料。未收到资料原件。");
+  expect(desktop.reads).toEqual([other.digest]);
+  expect(desktop.saves).toHaveLength(0);
+  await home.click();
+  await page.getByRole("option", { name: /路由课/ }).click();
+  await page.getByRole("link", { name: "继续第 2 题" }).click();
+  const answer = page.getByRole("textbox", { name: "我的作答" });
+  await expect(answer).toHaveValue("第二题草稿");
+  await answer.fill("新草稿");
+  await expect(page.getByText("草稿已自动保存")).toBeVisible();
+  expect(desktop.reads).toEqual([other.digest, book.digest, quiz.digest]);
+  expect(desktop.saves.at(-1)).toMatchObject({
+    upserts: [{ id: 1, info: { currentQuestion: 2, sectionTitle: "1.2 最长前缀匹配" } }],
+    removedIds: [],
+    assets: [],
+  });
+  await home.click();
+  await page.getByRole("option", { name: /路由课/ }).dblclick();
+  await expect(answer).toHaveValue("新草稿");
+  expect(desktop.reads).toEqual([other.digest, book.digest, quiz.digest, book.digest, quiz.digest]);
+  await home.click();
+  await row.dblclick();
+  await expect(page.getByRole("alert")).toContainText("无法打开这份资料");
+  library.assets.set(other.digest, otherBytes);
+  await page.getByRole("button", { name: "重新读取" }).click();
+  await expect(page.getByRole("article")).toContainText("交换机正文");
+  expect(desktop.reads).toEqual([
+    other.digest,
+    book.digest,
+    quiz.digest,
+    book.digest,
+    quiz.digest,
+    other.digest,
+    other.digest,
+  ]);
+});
+
+test("题库预览关闭后释放教材和题库，随后阅读重新读取原件", async ({ page }) => {
+  const { library, book, quiz } = savedBooks();
+  const desktop = await openDesktop(page, undefined, library);
+  const preview = page.getByRole("button", { name: /路由.json/ });
+  await expect(preview).toBeVisible();
+  expect(desktop.reads).toEqual([]);
+  await preview.click();
+  await expect(page.getByRole("dialog")).toContainText("什么时候会用到默认路由");
+  expect(desktop.reads).toEqual([book.digest, quiz.digest]);
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "继续阅读与做题" }).click();
+  await expect(page.getByRole("article")).toContainText("1.1 默认路由");
+  expect(desktop.reads).toEqual([book.digest, quiz.digest, book.digest, quiz.digest]);
+  expect(desktop.saves).toHaveLength(0);
+});
+
+test("导入时复用未打开的教材仅取该文件，选中题库后才读题目", async ({ page }) => {
+  const { library, book, quiz } = savedBooks();
+  const desktop = await openDesktop(page, undefined, library);
+  await page.getByRole("button", { name: "导入学习资料" }).click();
+  const dialog = page.getByRole("dialog", { name: "导入学习资料" });
+  const start = dialog.getByRole("button", { name: "开始学习" });
+  await dialog.getByRole("combobox", { name: "选择已有教材" }).press("ArrowDown");
+  expect(desktop.reads).toEqual([]);
+  await page.getByRole("option", { name: /路由课.*路由.txt/ }).click();
+  await expect(start).toBeEnabled();
+  expect(desktop.reads).toEqual([book.digest]);
+  await dialog.getByRole("combobox", { name: "选择已有题库" }).press("ArrowDown");
+  await page.getByRole("option", { name: /路由课.*路由.json/ }).click();
+  await start.click();
+  await expect(page.getByRole("textbox", { name: "我的作答" })).toHaveValue("");
+  await expect(page.getByRole("banner")).toContainText("已自动保存");
+  expect(desktop.reads).toEqual([book.digest, quiz.digest]);
+  expect(desktop.saves).toMatchObject([{ upserts: [{ id: 3, book, quiz }], assets: [] }]);
+});
+
+test("更换尚未打开的题库时核对草稿，确认前不写入，移除另一本不读取正文", async ({ page }) => {
+  const { library, book, quiz } = savedBooks();
+  const desktop = await openDesktop(page, undefined, library);
+  await page.getByLabel("选择 JSON 题库").setInputFiles({
+    name: "新题库.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        questions: [{ section: "1.1 默认路由", prompt: "新题", referenceAnswer: "答案" }],
+      }),
+    ),
+  });
+  const dialog = page.getByRole("dialog", { name: "确认更换题库？" });
+  await expect(dialog).toContainText("草稿 1 题");
+  expect(desktop.reads).toEqual([book.digest, quiz.digest]);
+  expect(desktop.saves).toHaveLength(0);
+  await dialog.getByRole("button", { name: "确认更换" }).click();
+  await expect(page.getByRole("banner")).toContainText("已自动保存");
+  expect(desktop.saves).toMatchObject([
+    {
+      upserts: [
+        {
+          id: 1,
+          quiz: { fileName: "新题库.json" },
+          info: { questionCount: 1, currentQuestion: 1 },
+          progress: { practice: { answers: {} } },
+        },
+      ],
+    },
+  ]);
+  await page.getByRole("option", { name: /交换课/ }).click();
+  await page.getByRole("button", { name: "移除教材" }).click();
+  await page.getByRole("button", { name: "确认移除" }).click();
+  await expect.poll(() => desktop.saves.length).toBe(2);
+  expect(desktop.saves[1]).toMatchObject({ removedIds: [2], order: [1], upserts: [], assets: [] });
+  expect(desktop.reads).toEqual([book.digest, quiz.digest]);
 });
 
 async function openPractice(page: Page) {
@@ -68,9 +278,9 @@ async function requestClose(page: Page) {
 }
 
 test("读取失败时阻止导入，重新读取成功后开放编辑且不写空库", async ({ page }) => {
-  const desktop = await openDesktop(page, "无法读取教材原件");
+  const desktop = await openDesktop(page, "无法读取资料清单");
   const start = page.getByRole("button", { name: "导入学习资料" });
-  await expect(page.getByRole("alert")).toContainText("无法读取教材原件");
+  await expect(page.getByRole("alert")).toContainText("无法读取资料清单");
   await expect(start).toHaveCount(0);
   await expect(page.getByRole("button")).toHaveCount(1);
   expect(desktop.saves).toHaveLength(0);

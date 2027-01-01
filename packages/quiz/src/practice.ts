@@ -27,7 +27,7 @@ export {
   lockCorrectBlanks,
   type PracticeAnswer,
   type PracticeSession,
-  practiceProgress,
   practiceSummary,
   updateAnswer,
 } from "./practice-session";
+export { type QuestionGroups, questionIndex } from "./question-index";

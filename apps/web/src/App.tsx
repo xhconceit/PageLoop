@@ -1,74 +1,113 @@
 import { Button } from "@pageloop/ui/components/button";
-import { type ComponentType, useLayoutEffect } from "react";
-import { Link, Navigate, Route, Routes, useParams } from "react-router";
+import { useEffect, useLayoutEffect, useState } from "react";
+import {
+  Link,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useMatch,
+  useNavigationType,
+  useParams,
+} from "react-router";
 import { LibraryPage } from "./features/library/library-page";
-import { usePageModule } from "./hooks/use-page-module";
+import ReaderPage from "./features/reader/reader-page";
 import { AppShell } from "./layouts/app-shell";
 import { ErrorBoundary } from "./layouts/error-boundary";
-import { readerPath, readerRoute } from "./materials/reading-route";
-import { recentMaterialId } from "./state/selectors";
+import { readerRoute } from "./materials/reading-route";
+import { persistence } from "./persistence/persistence";
 import { useStudyStore } from "./state/study-store";
+import { MaterialLoader } from "./study/material-loader";
 
-const loadReader = () => import("./features/reader/reader-page");
-const loadExamples = () => import("@pageloop/ui/pages/component-examples");
+function ExamplesRoute() {
+  const [page, setPage] = useState<typeof import("@pageloop/ui/pages/component-examples") | null>();
+  // 每次挂载都发起导入，让错误边界重试时能重新请求失败的脚本。
+  useEffect(() => {
+    let active = true;
+    void import("@pageloop/ui/pages/component-examples")
+      .catch(() => null)
+      .then((module) => {
+        if (active) {
+          setPage(module);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-function DeferredPage({
-  load,
-  name,
-}: {
-  load: () => Promise<{ default: ComponentType }>;
-  name: string;
-}) {
-  const Page = usePageModule(load)?.default;
-  return Page ? (
-    <Page />
+  if (page === null) {
+    throw new Error("组件示例加载失败");
+  }
+  const Examples = page?.default;
+  return Examples ? (
+    <Examples />
   ) : (
     <p role="status" className="p-6 text-sm">
-      正在加载{name}…
+      正在加载组件示例…
     </p>
   );
 }
 
 function ReaderRoute() {
   const { materialId } = useParams();
-  const id = useStudyStore((state) =>
-    materialId === undefined
-      ? recentMaterialId(state)
-      : (state.materials.find((item) => String(item.id) === materialId)?.id ?? null),
-  );
+  const target = useStudyStore((state) => {
+    const item = state.materials.find((entry) => String(entry.id) === materialId);
+    return item?.book === null ? item : item?.id;
+  });
+  const id = typeof target === "number" ? target : undefined;
   const currentId = useStudyStore((state) => state.currentMaterialId);
-  const openMaterial = useStudyStore((state) => state.openMaterial);
-  // 直接访问和浏览器前进、后退不经过资料卡。挂载正文和练习前先对齐读写目标。
+  const action = useNavigationType();
+  const intent: unknown = useLocation().state;
+  // 加载成功后再更新最近打开顺序。前进和后退只对齐阅读目标，不重复执行跳题。
   useLayoutEffect(() => {
-    if (materialId !== undefined && id !== null && id !== currentId) {
-      openMaterial(id, "history");
+    if (id === undefined) {
+      return;
     }
-  }, [materialId, id, currentId, openMaterial]);
+    const { openMaterial, jumpToQuestion } = useStudyStore.getState();
+    openMaterial(id, action === "PUSH" ? "library" : "history");
+    if (
+      action === "PUSH" &&
+      intent &&
+      typeof intent === "object" &&
+      "practiceFor" in intent &&
+      intent.practiceFor === id &&
+      "question" in intent &&
+      typeof intent.question === "number"
+    ) {
+      jumpToQuestion(intent.question);
+    }
+  }, [id, action, intent]);
 
-  if (id === null) {
+  if (target === undefined) {
     return <Navigate to="/" replace />;
   }
-  if (materialId === undefined) {
-    return <Navigate to={readerPath(id)} replace />;
+  if (typeof target !== "number") {
+    return <MaterialLoader key={target.id} entry={target} />;
   }
   if (currentId !== id) {
     return null;
   }
   return (
     <ErrorBoundary key={id} inShell title="暂时无法显示阅读页" retryLabel="重试页面">
-      <DeferredPage load={loadReader} name="阅读页" />
+      <ReaderPage />
     </ErrorBoundary>
   );
 }
 
 export default function App() {
+  const readerId = useMatch(readerRoute)?.params.materialId;
+  useLayoutEffect(() => {
+    persistence.keepMaterial(readerId === undefined ? null : Number(readerId));
+  }, [readerId]);
+
   return (
     <Routes>
       <Route element={<AppShell />}>
         <Route
           index
           element={
-            <ErrorBoundary key="library" inShell title="暂时无法显示资料库" retryLabel="重试页面">
+            <ErrorBoundary inShell title="暂时无法显示资料库" retryLabel="重试页面">
               <LibraryPage />
             </ErrorBoundary>
           }
@@ -87,7 +126,7 @@ export default function App() {
               </Button>
             }
           >
-            <DeferredPage load={loadExamples} name="组件示例" />
+            <ExamplesRoute />
           </ErrorBoundary>
         }
       />

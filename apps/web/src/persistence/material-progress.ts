@@ -3,17 +3,18 @@ import {
   isDraftValue,
   isValidSubmission,
   type PracticeAnswer,
-  type PracticeSession,
+  type QuestionGroups,
+  questionIndex,
 } from "@pageloop/quiz/practice";
 import type { Textbook } from "@pageloop/reader";
 import {
+  type CatalogInfo,
   type LibraryMaterial,
   type ReadingNote,
-  type ReadingPosition,
   scrollUnits,
 } from "../state/material";
 import { isPdfArea, targetKey } from "../state/pdf-area";
-import type { TextMarks, TextRange } from "../state/text-marks";
+import type { TextRange } from "../state/text-marks";
 
 type Progress = Pick<
   LibraryMaterial,
@@ -39,22 +40,43 @@ function isIndex(value: unknown): value is number {
 }
 
 // JSON 对象的数字键必须能按原样往返。拒绝 01、1.0 等会与正常编号冲突的别名。
-function indexed<T>(value: unknown, read: (index: number, entry: unknown) => T): Record<number, T> {
+function validateIndexed(value: unknown, check: (index: number, entry: unknown) => void) {
   if (!isRecord(value)) {
     invalid("记录结构");
   }
-  const result: Record<number, T> = {};
-  for (const [key, entry] of Object.entries(value)) {
+  for (const key of Object.keys(value)) {
     const index = Number(key);
     if (!isIndex(index) || String(index) !== key) {
       invalid("编号");
     }
-    result[index] = read(index, entry);
+    check(index, value[key]);
   }
-  return result;
 }
 
-function validHistory(question: QuizQuestion, history: unknown, submitted: Value) {
+// 清单只需结构合法。打开后用对应题型核对草稿、判分和每一轮作答。
+function answerValue(value: unknown): value is Value {
+  return (
+    typeof value === "string" ||
+    (Array.isArray(value) && value.every((part) => typeof part === "string"))
+  );
+}
+
+function validDraft(question: QuizQuestion | undefined, value: unknown): value is Value {
+  return question ? isDraftValue(question, value) : answerValue(value);
+}
+
+function validSubmission(
+  question: QuizQuestion | undefined,
+  value: unknown,
+  result: unknown,
+  next?: Value,
+): value is Value {
+  return question
+    ? isValidSubmission(question, value, result, next)
+    : answerValue(value) && (result === null || result === "correct" || result === "incorrect");
+}
+
+function validHistory(question: QuizQuestion | undefined, history: unknown, submitted: Value) {
   if (history === undefined) {
     return true;
   }
@@ -67,7 +89,7 @@ function validHistory(question: QuizQuestion, history: unknown, submitted: Value
     if (
       !isRecord(entry, ["round", "submitted", "result"]) ||
       entry.round !== index + 1 ||
-      !isValidSubmission(question, entry.submitted, entry.result, next)
+      !validSubmission(question, entry.submitted, entry.result, next)
     ) {
       return false;
     }
@@ -76,12 +98,12 @@ function validHistory(question: QuizQuestion, history: unknown, submitted: Value
   return true;
 }
 
-function isAnswer(question: QuizQuestion, value: unknown): value is PracticeAnswer {
+function isAnswer(question: QuizQuestion | undefined, value: unknown): value is PracticeAnswer {
   if (!isRecord(value, ["draft", "submitted", "result", "retrying", "history"])) {
     return false;
   }
   const { draft, submitted, result, retrying, history } = value;
-  if (typeof retrying !== "boolean" || !isDraftValue(question, draft)) {
+  if (typeof retrying !== "boolean" || !validDraft(question, draft)) {
     return false;
   }
   if (submitted === null) {
@@ -89,78 +111,67 @@ function isAnswer(question: QuizQuestion, value: unknown): value is PracticeAnsw
   }
   return (
     (retrying || draft.length === 0) &&
-    isValidSubmission(question, submitted, result, retrying ? draft : undefined) &&
+    validSubmission(question, submitted, result, retrying ? draft : undefined) &&
     validHistory(question, history, submitted)
   );
 }
 
-function readPages(raw: unknown, counts: Map<number, number>) {
-  return indexed(raw, (line, page) => {
-    if (!isIndex(page) || page < 1 || page > (counts.get(line) ?? 0)) {
+function validatePages(raw: unknown, groups?: QuestionGroups) {
+  validateIndexed(raw, (line, page) => {
+    if (!line || !isIndex(page) || page < 1 || (groups && page > (groups.get(line)?.length ?? 0))) {
       invalid("节内题序");
     }
-    return page;
   });
 }
 
-function readIndependent(raw: unknown, groups: Map<number, number>, linked: boolean) {
+function validateIndependent(raw: unknown, groups: QuestionGroups | undefined, linked: boolean) {
   if (!isRecord(raw, ["activeGroup", "pages"])) {
     invalid("独立练习");
   }
   const { activeGroup } = raw;
   if (
     (activeGroup === null && !linked) ||
-    (activeGroup !== null && (!isIndex(activeGroup) || !groups.has(activeGroup)))
+    (activeGroup !== null &&
+      (!isIndex(activeGroup) || !activeGroup || (groups && !groups.has(activeGroup))))
   ) {
     invalid("题库章节");
   }
-  return { activeGroup, pages: readPages(raw.pages, groups) };
+  validatePages(raw.pages, groups);
 }
 
-function readPractice(raw: unknown, questions: QuizQuestion[]): PracticeSession {
+function validatePractice(raw: unknown, questions: readonly QuizQuestion[] | undefined) {
   if (!isRecord(raw, ["pages", "answers", "independent"])) {
     invalid("练习");
   }
-  const lines = new Map<number, number>();
-  const groups = new Map<number, number>();
-  for (const question of questions) {
-    const counts = question.sectionStartLine === null ? groups : lines;
-    const key = question.sectionStartLine ?? question.groupNumber;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  const hasGroups = groups.size > 0;
-  if (hasGroups !== "independent" in raw) {
-    invalid("题库章节");
-  }
-  const pages = readPages(raw.pages, lines);
-  const answers = indexed(raw.answers, (number, answer) => {
-    const question = questions[number - 1];
-    if (!question || question.number !== number || !isAnswer(question, answer)) {
+  validateIndexed(raw.answers, (number, answer) => {
+    const question = questions?.[number - 1];
+    if (!number || (questions && question?.number !== number) || !isAnswer(question, answer)) {
       invalid("题号或作答");
     }
-    return answer;
   });
-  if (hasGroups) {
-    return {
-      pages,
-      answers,
-      independent: readIndependent(raw.independent, groups, lines.size > 0),
-    };
+
+  const index = questions && questionIndex(questions);
+  const hasIndependent = "independent" in raw;
+  if (index && Boolean(index.independent.size) !== hasIndependent) {
+    invalid("题库章节");
   }
-  return { pages, answers };
+  validatePages(raw.pages, index?.byLine);
+  if (hasIndependent) {
+    validateIndependent(raw.independent, index?.independent, !index || index.byLine.size > 0);
+  }
 }
 
-function isRange(range: unknown, body: string): range is TextRange {
+function isRange(range: unknown, body: string | undefined): range is TextRange {
   return (
     isRecord(range, ["start", "end"]) &&
     isIndex(range.start) &&
     isIndex(range.end) &&
     range.start < range.end &&
-    range.end <= body.length
+    (body === undefined || range.end <= body.length)
   );
 }
 
-function isRanges(value: unknown, body: string): value is TextRange[] {
+function isRanges(value: unknown, body: string | undefined): value is TextRange[] {
   if (!Array.isArray(value)) {
     return false;
   }
@@ -174,22 +185,23 @@ function isRanges(value: unknown, body: string): value is TextRange[] {
   return true;
 }
 
-function readMarks(value: unknown, book: Textbook) {
-  return indexed<TextMarks>(value, (index, marks) => {
-    const section = book.sections[index];
+type Book = Textbook | CatalogInfo;
+
+function validateMarks(value: unknown, book: Book) {
+  validateIndexed(value, (index, marks) => {
+    const section = "sections" in book ? book.sections[index] : undefined;
     if (
-      !section ||
+      ("sections" in book && !section) ||
       !isRecord(marks, ["highlight", "underline"]) ||
-      !isRanges(marks.highlight, section.body) ||
-      !isRanges(marks.underline, section.body)
+      !isRanges(marks.highlight, section?.body) ||
+      !isRanges(marks.underline, section?.body)
     ) {
       invalid("标注");
     }
-    return { highlight: marks.highlight, underline: marks.underline };
   });
 }
 
-function readNote(note: unknown, book: Textbook): ReadingNote {
+function validateNote(note: unknown, book: Book): asserts note is ReadingNote {
   if (
     !isRecord(note, ["sectionIndex", "range", "content", "area"]) ||
     !isIndex(note.sectionIndex)
@@ -197,42 +209,37 @@ function readNote(note: unknown, book: Textbook): ReadingNote {
     invalid("笔记位置");
   }
   const { sectionIndex, range, content, area } = note;
-  const section = book.sections[sectionIndex];
+  const section = "sections" in book ? book.sections[sectionIndex] : undefined;
   if (
-    !section ||
-    (range !== null && !isRange(range, section.body)) ||
+    ("sections" in book && !section) ||
+    (range !== null && !isRange(range, section?.body)) ||
     typeof content !== "string" ||
     (!("area" in note) && !content.trim())
   ) {
     invalid("笔记内容或摘录位置");
   }
 
-  if ("area" in note) {
-    if (book.format !== "PDF" || range !== null || !isPdfArea(area)) {
-      invalid("图片摘录位置");
-    }
-    return { sectionIndex, range: null, area, content };
+  if ("area" in note && (book.format !== "PDF" || range !== null || !isPdfArea(area))) {
+    invalid("图片摘录位置");
   }
-  return { sectionIndex, range, content };
 }
 
-function readNotes(value: unknown, book: Textbook): ReadingNote[] {
+function validateNotes(value: unknown, book: Book) {
   if (!Array.isArray(value)) {
     invalid("笔记");
   }
   const positions = new Set<string>();
-  return value.map((note: unknown) => {
-    const result = readNote(note, book);
-    const key = `${result.sectionIndex}:${targetKey(result.area ?? result.range)}`;
+  for (const note of value) {
+    validateNote(note, book);
+    const key = `${note.sectionIndex}:${targetKey(note.area ?? note.range)}`;
     if (positions.has(key)) {
       invalid("重复笔记");
     }
     positions.add(key);
-    return result;
-  });
+  }
 }
 
-function readPosition(value: unknown): ReadingPosition {
+function validatePosition(value: unknown) {
   if (!isRecord(value, ["top", "left"])) {
     invalid("节内阅读位置");
   }
@@ -246,7 +253,6 @@ function readPosition(value: unknown): ReadingPosition {
   ) {
     invalid("节内阅读位置");
   }
-  return { top, left };
 }
 
 // 只有带独立章节进度的题库才允许存在与教材小节不匹配的题目。
@@ -256,23 +262,75 @@ export function quizModeForRestore(value: unknown) {
     : "strict";
 }
 
-export function readProgress(value: unknown, book: Textbook, questions: QuizQuestion[]): Progress {
+export function readCatalogInfo(value: unknown, hasQuiz: boolean): CatalogInfo {
+  if (!isRecord(value)) {
+    invalid("资料清单");
+  }
+  const {
+    title,
+    author,
+    format,
+    sectionTitle,
+    sectionCount,
+    questionCount,
+    questionTypes,
+    independentCount,
+    currentQuestion,
+  } = value;
+  if (
+    typeof title !== "string" ||
+    !title.trim() ||
+    typeof author !== "string" ||
+    (format !== "TXT" && format !== "DOCX" && format !== "PDF" && format !== "EPUB") ||
+    typeof sectionTitle !== "string" ||
+    !isIndex(sectionCount) ||
+    !sectionCount
+  ) {
+    invalid("教材清单");
+  }
+  if (
+    !isIndex(questionCount) ||
+    Boolean(questionCount) !== hasQuiz ||
+    typeof questionTypes !== "string" ||
+    Boolean(questionTypes.trim()) !== hasQuiz ||
+    !isIndex(independentCount) ||
+    independentCount > questionCount ||
+    !isIndex(currentQuestion) ||
+    currentQuestion > questionCount
+  ) {
+    invalid("题库清单");
+  }
+  return {
+    title,
+    author,
+    format,
+    sectionTitle,
+    sectionCount,
+    questionCount,
+    questionTypes,
+    independentCount,
+    currentQuestion,
+  };
+}
+
+// 只检查原记录。清单与打开后的资料共用不可变数据，编辑时由学习状态替换变更的部分。
+export function validateProgress(
+  value: unknown,
+  ...source: [Textbook, readonly QuizQuestion[]] | [CatalogInfo]
+): asserts value is Progress {
+  const [book, questions] = source;
   if (!isRecord(value, ["selectedSectionIndex", "readingPosition", "practice", "marks", "notes"])) {
     invalid("记录结构");
   }
-  const notes = readNotes(value.notes, book);
-  const practice = readPractice(value.practice, questions);
-  const readingPosition =
-    "readingPosition" in value ? readPosition(value.readingPosition) : undefined;
+  validateNotes(value.notes, book);
+  validatePractice(value.practice, questions);
+  if ("readingPosition" in value) {
+    validatePosition(value.readingPosition);
+  }
   const { selectedSectionIndex } = value;
-  if (!isIndex(selectedSectionIndex) || !book.sections[selectedSectionIndex]) {
+  const sectionCount = "sections" in book ? book.sections.length : book.sectionCount;
+  if (!isIndex(selectedSectionIndex) || selectedSectionIndex >= sectionCount) {
     invalid("阅读位置");
   }
-  return {
-    selectedSectionIndex,
-    ...(readingPosition && { readingPosition }),
-    practice,
-    marks: readMarks(value.marks, book),
-    notes,
-  };
+  validateMarks(value.marks, book);
 }

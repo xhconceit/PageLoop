@@ -14,6 +14,7 @@ import {
   type ReadingPosition,
   type StudyData,
   sameQuiz,
+  type UnopenedMaterial,
 } from "./material";
 import { isPdfArea, type NoteTarget } from "./pdf-area";
 import { currentMaterial, currentNote, recentMaterialId } from "./selectors";
@@ -71,10 +72,14 @@ type StudyState = StudyData & {
   restoreLibrary: (data: StudyData) => void;
   setNoteDraft: (id: number, section: number, target: NoteTarget, content: string | null) => void;
   rememberPosition: (id: number, section: number, position: ReadingPosition) => void;
+  attachMaterial: (entry: UnopenedMaterial, material: LibraryMaterial) => void;
   replaceBook: (book: Textbook, options?: BookImport) => number;
   openMaterial: (id: number, source?: "history" | "library") => void;
   removeMaterial: (id: number) => void;
-  replaceQuiz: (quiz: ImportedQuiz, materialId?: number) => void;
+  replaceQuiz: (
+    quiz: ImportedQuiz,
+    target?: number | { entry: UnopenedMaterial; material: LibraryMaterial },
+  ) => void;
   selectSection: (index: number) => void;
   selectQuestion: (page: number) => void;
   selectPracticeSection: (firstNumber: number) => void;
@@ -182,7 +187,7 @@ export const useStudyStore = create<StudyState>()((set, get) => ({
   lastRemovedId: null,
   practiceReturn: null,
   noteDrafts: {},
-  // 整库读取并核验成功后一次替换，旧窗口的临时状态不能跟随相同的资料编号。
+  // 清单和学习记录核验成功后一次替换，旧窗口的临时状态不能跟随相同的资料编号。
   restoreLibrary: ({ materials, nextMaterialId }) =>
     set({
       materials,
@@ -226,6 +231,16 @@ export const useStudyStore = create<StudyState>()((set, get) => ({
       return { materials: updateCurrent(state, { readingPosition }) };
     }),
 
+  // 只替换同一次读库中的原条目。迟到的请求不能恢复已移除的资料或覆盖后来的编辑。
+  attachMaterial: (entry, material) =>
+    set((state) => {
+      const { materials } = state;
+      const index = materials.indexOf(entry);
+      if (index < 0 || entry.loaded() !== material) {
+        return state;
+      }
+      return { materials: materials.with(index, material) };
+    }),
   replaceBook: (book, options) => {
     const id = get().nextMaterialId;
     set(({ materials }) => ({
@@ -280,16 +295,19 @@ export const useStudyStore = create<StudyState>()((set, get) => ({
         practiceReturn: id === state.currentMaterialId ? null : state.practiceReturn,
       };
     }),
-  replaceQuiz: (quiz, materialId) =>
+  replaceQuiz: (quiz, target) =>
     set((state) => {
-      // 预览其他资料时只更新所选教材，保留最近学习的顺序和进度。
-      const id = materialId ?? state.currentMaterialId;
-      const index = state.materials.findIndex((item) => item.id === id);
-      const selected = state.materials[index];
-      if (!selected) {
-        return state;
-      }
-      if (sameQuiz(selected.quiz, quiz)) {
+      // 未打开的资料只在提交时使用核对结果，且必须仍是原清单条目。
+      const index =
+        typeof target === "object"
+          ? state.materials.indexOf(target.entry)
+          : state.materials.findIndex((item) => item.id === (target ?? state.currentMaterialId));
+      const selected = typeof target === "object" ? target.material : state.materials[index];
+      if (
+        !selected?.book ||
+        selected.id !== state.materials[index]?.id ||
+        sameQuiz(selected.quiz, quiz)
+      ) {
         return state;
       }
       return {
@@ -301,7 +319,7 @@ export const useStudyStore = create<StudyState>()((set, get) => ({
             selected.book.sections[selected.selectedSectionIndex]?.startLine,
           ),
         }),
-        practiceReturn: id === state.currentMaterialId ? null : state.practiceReturn,
+        practiceReturn: selected.id === state.currentMaterialId ? null : state.practiceReturn,
       };
     }),
   selectSection: (index) => set((state) => changeSection(state, { selectedSectionIndex: index })),

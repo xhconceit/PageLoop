@@ -16,7 +16,7 @@
 | 公共组件       | `packages/ui/src/components/`                        | 只处理通用展示和交互。禁止依赖业务页面、学习 store、题库或教材数据结构。按[公共组件规范](ui-components.md)补齐示例。                                |
 
 - 生产源码使用所属包声明的运行时依赖。禁止借用其他包的依赖或用相对路径跨包读取内部源码。跨包使用 `package.json` 的 `exports` 声明的公开入口，例如 `@pageloop/ui/components/button`。新增入口时只在所属包声明，避免用 TypeScript 或 Vite 别名绕过[包边界检查](../tests/workspace-exports.test.ts)。
-- [学习状态](../apps/web/src/state/study-store.ts)负责更新窗口内的学习记录。[持久化层](../apps/web/src/persistence/persistence.ts)订阅这些变化，校验完整资料库后通过 `restoreLibrary` 一次恢复。`state` 不调用 `persistence` 或 `@pageloop/storage`。练习规则从 [`@pageloop/quiz/practice`](../packages/quiz/src/practice.ts) 引入。
+- [学习状态](../apps/web/src/state/study-store.ts)负责更新窗口内的学习记录。[持久化层](../apps/web/src/persistence/persistence.ts)校验资料清单和学习记录后通过 `restoreLibrary` 一次装入，再订阅变化。阅读页按需加载当前资料，完成前不开放编辑。异步结果只能替换同一次读库的原条目。只读题库预览在弹窗内加载，关闭时释放，保持资料列表不变。`state` 不调用 `persistence` 或 `@pageloop/storage`。练习规则从 [`@pageloop/quiz/practice`](../packages/quiz/src/practice.ts) 引入。
 - `state`、`persistence`、`materials`、`documents` 和 `study` 不依赖 `features` 或 `layouts`。导入与资料库共用的资料描述放在 [materials](../apps/web/src/materials/)，导入模块不引用资料库页面。练习、笔记和阅读页共用的面板行为放在 [study](../apps/web/src/study/)，PDF 资源与 OCR 放在 [documents](../apps/web/src/documents/)，练习和笔记不引用阅读页内部实现。
 - [导入边界规则](../scripts/eslint-import-boundaries.js)检查各工作区包源码里的导入、转发导出、类型引用和动态导入。相对路径、Vite 的 `/src/` 和 `/@fs/` 路径、绝对文件路径和本地文件 URL 都按目标文件所在位置检查。动态导入使用字符串字面量或无插值的模板字符串，保证目标路径可检查。仓库的示例教材和测试数据仍可按相对路径读取。
 - 当子组件需要父组件定义的类型时，把双方共用的类型放在功能目录内，例如[作答组件的属性](../apps/web/src/features/practice/answer-props.ts)。`pnpm test` 会[检查生产模块的循环依赖](../tests/module-cycles.test.ts)，包括类型引用、动态导入和 Worker 入口。
@@ -57,7 +57,7 @@ function toggleOption() {
 
 ### 业务标识和组件生命周期
 
-- 列表必须用稳定的业务标识作 `key`。允许增删、重排、筛选的列表禁止用位置作标识。禁止用随机数或时间戳强制重挂载。需要重置整个子树时，在负责该生命周期的边界使用业务标识。见[切换教材时的工作区](../apps/web/src/features/reader/reader-page.tsx)和 [React 状态重置规则](https://zh-hans.react.dev/learn/preserving-and-resetting-state)。
+- 列表必须用稳定的业务标识作 `key`。允许增删、重排、筛选的列表禁止用位置作标识。禁止用随机数或时间戳强制重挂载。需要重置整个子树时，在负责该生命周期的边界使用业务标识。见[阅读路由的错误边界](../apps/web/src/App.tsx)和 [React 状态重置规则](https://zh-hans.react.dev/learn/preserving-and-resetting-state)。
 - 练习按小节起始行保存节内页码，按题库原题号保存答案。节内第 2 题可能是题库第 8 题。切题、筛选或回看错题后，提交仍必须写入第 8 题。题号、节内页码和 DOM 中的选项下标禁止混用。
 - Zustand 只订阅渲染需要的数据或操作。只需提交操作时使用 `useStudyStore((state) => state.submitAnswer)`。禁止订阅整个 store 后再解构，也禁止用 `getState()` 代替需要随数据更新的订阅。事件中读取即时值或明确的一次性快照可以使用 `getState()`。
 - 相同输入下 selector 必须返回稳定的结果。选择多个字段时分开订阅，需要组合对象时可使用 [Zustand 的 useShallow](https://zustand.docs.pmnd.rs/learn/guides/prevent-rerenders-with-use-shallow)。禁止在未处理相等性的 selector 中每次创建新对象或数组。

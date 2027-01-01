@@ -14,6 +14,17 @@ const material = {
   materialName: "网络",
   book: { fileName: "网络.txt", digest: "a".repeat(64) },
   quiz: null,
+  info: {
+    title: "网络",
+    author: "",
+    format: "TXT",
+    sectionCount: 1,
+    sectionTitle: "第一节",
+    questionCount: 0,
+    questionTypes: "",
+    independentCount: 0,
+    currentQuestion: 0,
+  },
   progress: { selectedSectionIndex: 0, marks: {}, notes: [], practice: { pages: {}, answers: {} } },
 };
 const generation = "491b45c6-3d01-44b0-8cd8-6cae24b1ea6f";

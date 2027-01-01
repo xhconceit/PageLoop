@@ -1,4 +1,4 @@
-import { practiceProgress } from "@pageloop/quiz/practice";
+import { practiceSummary } from "@pageloop/quiz/practice";
 import type { Textbook } from "@pageloop/reader";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ImportedQuiz } from "./material";
@@ -80,13 +80,13 @@ describe("useStudyStore", () => {
     });
     store.selectSection(0);
     const current = useStudyStore.getState().materials[0];
-    expect(current && activeQuestion(current)?.number).toBe(4);
+    expect(current?.book && activeQuestion(current)?.number).toBe(4);
     store.submitAnswer(4);
     store.assessAnswer(4, "incorrect");
     store.jumpToQuestion(2);
     store.updateDraft(4, "过期操作");
     const linked = useStudyStore.getState().materials[0];
-    expect(linked && activeQuestion(linked)?.number).toBe(2);
+    expect(linked?.book && activeQuestion(linked)?.number).toBe(2);
     expect(linked?.selectedSectionIndex).toBe(1);
     expect(linked?.practice.answers[4]).toMatchObject({
       submitted: "草稿",
@@ -103,7 +103,7 @@ describe("useStudyStore", () => {
     jumpToQuestion(3);
     const material = useStudyStore.getState().materials[0];
     expect(material?.selectedSectionIndex).toBe(0);
-    expect(material && activeQuestion(material)).toEqual(routingQuiz.questions[2]);
+    expect(material?.book && activeQuestion(material)).toEqual(routingQuiz.questions[2]);
     expect(material?.practice.pages).toEqual({ 3: 2, 7: 1 });
     expect(material?.practice.answers[2]?.draft).toBe("选 /16");
     jumpToQuestion(9);
@@ -503,6 +503,10 @@ describe("简答题练习", () => {
     return current.practice;
   }
 
+  function currentSummary() {
+    return practiceSummary(currentPractice(), routingQuiz.questions.length);
+  }
+
   it("只接受本节有效页码和题号，空白草稿不能提交或自评", () => {
     const { selectQuestion, updateDraft, submitAnswer, assessAnswer } = useStudyStore.getState();
     selectQuestion(0);
@@ -517,7 +521,13 @@ describe("简答题练习", () => {
       pages: {},
       answers: { 1: { draft: " \n ", submitted: null, result: null, retrying: false } },
     });
-    expect(practiceProgress(currentPractice())).toEqual({ completed: 0, mastered: 0 });
+    expect(currentSummary()).toEqual({
+      completed: 0,
+      mastered: 0,
+      mistakes: 0,
+      hasDraft: false,
+      finished: false,
+    });
   });
 
   it("切换小节和教材后，按小节找回页码，按原题号找回作答、自评和草稿", () => {
@@ -543,19 +553,37 @@ describe("简答题练习", () => {
       2: { submitted: "选 /16", result: "incorrect" },
       3: { draft: "0.0.0.0", submitted: null },
     });
-    expect(practiceProgress(currentPractice())).toEqual({ completed: 2, mastered: 1 });
+    expect(currentSummary()).toEqual({
+      completed: 2,
+      mastered: 1,
+      mistakes: 1,
+      hasDraft: true,
+      finished: false,
+    });
   });
 
   it("重答以原文为草稿，取消时保留原作答、自评和进度，再次提交才清空自评", () => {
     const store = useStudyStore.getState();
     store.updateDraft(1, "首次作答");
     store.submitAnswer(1);
-    expect(practiceProgress(currentPractice())).toEqual({ completed: 1, mastered: 0 });
+    expect(currentSummary()).toEqual({
+      completed: 1,
+      mastered: 0,
+      mistakes: 0,
+      hasDraft: false,
+      finished: false,
+    });
     store.assessAnswer(1, "correct");
     store.retryAnswer(1);
     expect(currentPractice().answers[1]).toMatchObject({ draft: "首次作答", retrying: true });
     store.updateDraft(1, "这次不提交");
-    expect(practiceProgress(currentPractice())).toEqual({ completed: 1, mastered: 1 });
+    expect(currentSummary()).toEqual({
+      completed: 1,
+      mastered: 1,
+      mistakes: 0,
+      hasDraft: true,
+      finished: false,
+    });
     store.cancelRetry(1);
     expect(currentPractice().answers[1]).toEqual({
       draft: "",
@@ -571,7 +599,13 @@ describe("简答题练习", () => {
       result: null,
       retrying: false,
     });
-    expect(practiceProgress(currentPractice())).toEqual({ completed: 1, mastered: 0 });
+    expect(currentSummary()).toEqual({
+      completed: 1,
+      mastered: 0,
+      mistakes: 0,
+      hasDraft: false,
+      finished: false,
+    });
   });
 
   it("更换题库时只清空当前资料的练习记录", () => {
@@ -641,7 +675,13 @@ describe("客观题练习", () => {
     store.submitAnswer(1);
     const current = useStudyStore.getState().materials[0];
     expect(current?.practice.answers[1]).toMatchObject({ submitted: ["A"], result: "correct" });
-    expect(current && practiceProgress(current.practice)).toEqual({ completed: 1, mastered: 1 });
+    expect(current && practiceSummary(current.practice, quiz.questions.length)).toEqual({
+      completed: 1,
+      mastered: 1,
+      mistakes: 0,
+      hasDraft: false,
+      finished: true,
+    });
   });
 
   it("重新导入同名题库时保留相同题目的练习，修改正确选项后清空旧记录", () => {

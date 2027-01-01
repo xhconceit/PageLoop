@@ -48,27 +48,32 @@ export async function parseBookFile(file: File, signal?: AbortSignal): Promise<T
   return withTitle(book, file.name, extension);
 }
 
-// 仅在同一次资料库加载中复用已核验的原件。导入时仍独立解析每份文件。
-export function createBookParser() {
-  const parsed = new Map<string, Promise<Textbook>>();
-  return async (fileName: string, digest: string, bytes: Uint8Array<ArrayBuffer>) => {
+// 相同格式的并发读取共享解析任务。任务结束后由使用方持有正文。
+export function createBookParser(read: () => Promise<Uint8Array<ArrayBuffer>>) {
+  const parsed = new Map<BookExtension, Promise<Textbook>>();
+  return async (fileName: string) => {
     const extension = bookExtension(fileName);
-    const key = `${extension}:${digest}`;
-    let content = parsed.get(key);
+    let content = parsed.get(extension);
     if (!content) {
-      // PDF.js 会转移缓冲区。其余格式可直接使用完整的共享缓冲区。
-      const buffer =
-        extension === ".pdf" || bytes.byteLength !== bytes.buffer.byteLength
-          ? new Uint8Array(bytes).buffer
-          : bytes.buffer;
-      content = parseContent(buffer, extension);
-      parsed.set(key, content);
+      content = read()
+        .then((bytes) => {
+          // PDF.js 会转移缓冲区。其余格式可直接使用完整的共享缓冲区。
+          const buffer =
+            extension === ".pdf" || bytes.byteLength !== bytes.buffer.byteLength
+              ? new Uint8Array(bytes).buffer
+              : bytes.buffer;
+          return parseContent(buffer, extension);
+        })
+        .finally(() => {
+          parsed.delete(extension);
+        });
+      parsed.set(extension, content);
     }
     return withTitle(await content, fileName, extension);
   };
 }
 
-// 格式解析器按需加载，打开资料库和阅读纯文本都不需要加载 PDF 或压缩包代码。
+// 打开教材时才加载对应格式的解析器。
 async function parseContent(
   bytes: ArrayBuffer,
   extension: BookExtension,

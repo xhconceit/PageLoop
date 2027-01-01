@@ -191,6 +191,7 @@ fn unsupported_database_versions_block_all_access() {
         "PRAGMA user_version=1",
         "PRAGMA user_version=2",
         "PRAGMA user_version=3",
+        "PRAGMA user_version=4",
     ] {
         let (_dir, home) = setup();
         let current = Storage::managed(&home).unwrap();

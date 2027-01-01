@@ -1,8 +1,11 @@
 import { createBookParser } from "@pageloop/reader";
 import type { StoredFile, StoredMaterial } from "@pageloop/storage";
+import { catalogInfo } from "../materials/material-label";
 import { readQuiz } from "../materials/read-quiz";
 import { type ImportedQuiz, type LibraryMaterial, sameQuestions } from "../state/material";
-import { quizModeForRestore, readProgress } from "./material-progress";
+import { quizModeForRestore, validateProgress } from "./material-progress";
+
+const noQuestions = [] as const;
 
 type Previous = { material: LibraryMaterial; record: StoredMaterial };
 type Asset = (bytes: Blob) => Promise<string>;
@@ -56,7 +59,7 @@ export async function encodeMaterial(
     marks,
     notes,
   };
-  readProgress(progress, book, quiz?.questions ?? []);
+  validateProgress(progress, book, quiz?.questions ?? noQuestions);
   // 阅读、作答和写笔记不会更改原件。恢复后直接复用已校验的摘要，避免重新读取整个文件。
   const saved = previous?.material.id === id && previous.record.id === id ? previous : undefined;
   let savedQuiz: StoredFile | null = null;
@@ -74,6 +77,7 @@ export async function encodeMaterial(
     materialName,
     book: { fileName: bookFileName, digest: bookDigest },
     quiz: savedQuiz,
+    info: catalogInfo(material),
     progress,
   };
 }
@@ -81,16 +85,18 @@ export async function encodeMaterial(
 export async function restoreMaterial(
   record: StoredMaterial,
   readAsset: (digest: string) => Promise<Uint8Array<ArrayBuffer>>,
-  parseBook = createBookParser(),
+  readBook = createBookParser(() => readAsset(record.book.digest)),
+  signal?: AbortSignal,
 ): Promise<LibraryMaterial> {
-  const { fileName, digest } = record.book;
-  const book = await parseBook(fileName, digest, await readAsset(digest));
+  const book = await readBook(record.book.fileName);
   let quiz: ImportedQuiz | null = null;
   if (record.quiz) {
+    signal?.throwIfAborted();
     const file = { name: record.quiz.fileName, bytes: await readAsset(record.quiz.digest) };
-    quiz = await readQuiz(file, book, undefined, quizModeForRestore(record.progress));
+    quiz = await readQuiz(file, book, signal, quizModeForRestore(record.progress));
   }
-  const progress = readProgress(record.progress, book, quiz?.questions ?? []);
+  const { progress } = record;
+  validateProgress(progress, book, quiz?.questions ?? noQuestions);
   return {
     id: record.id,
     materialName: record.materialName,

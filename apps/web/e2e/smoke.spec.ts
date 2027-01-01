@@ -15,7 +15,7 @@ test("空资料库的书本插画能加载并随窗口缩放", async ({ page }) 
 });
 
 test("未导入教材时直达阅读页会回到资料库", async ({ page }) => {
-  await page.goto("/reader");
+  await page.goto("/reader/1");
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("button", { name: "导入学习资料" })).toBeVisible();
 });

@@ -16,7 +16,8 @@ export function currentMaterial({
   if (currentMaterialId === null) {
     return;
   }
-  return materials.find((material) => material.id === currentMaterialId);
+  const item = materials.find((material) => material.id === currentMaterialId);
+  return item?.book ? item : undefined;
 }
 
 export function activeQuestion({ book, quiz, selectedSectionIndex, practice }: LibraryMaterial) {

@@ -22,7 +22,7 @@ export type ReviewControls = {
 };
 
 type ReviewProps = {
-  questions: QuizQuestion[];
+  questions: readonly QuizQuestion[];
   answers: Record<number, PracticeAnswer>;
   review: ReviewControls;
   onRead: () => void;

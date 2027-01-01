@@ -28,7 +28,7 @@ use disk::Disk;
 use progress::Progress;
 
 const PROTOCOL_VERSION: i64 = 1;
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 const REVISION_CONFLICT: &str = "CONFLICT";
 
@@ -80,6 +80,39 @@ struct Source {
 
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct CatalogInfo {
+    title: String,
+    author: String,
+    format: String,
+    section_count: i64,
+    section_title: String,
+    question_count: i64,
+    question_types: String,
+    independent_count: i64,
+    // 当前小节没有对应题目时为 0。
+    current_question: i64,
+}
+
+impl CatalogInfo {
+    fn validate(&self, has_quiz: bool, section: i64) -> Result<(), String> {
+        if is_blank(&self.title)
+            || !matches!(self.format.as_str(), "PDF" | "TXT" | "DOCX" | "EPUB")
+            || !(1..=MAX_SAFE_INTEGER).contains(&self.section_count)
+            || !(0..self.section_count).contains(&section)
+            || !(0..=MAX_SAFE_INTEGER).contains(&self.question_count)
+            || !(0..=self.question_count).contains(&self.independent_count)
+            || !(0..=self.question_count).contains(&self.current_question)
+            || has_quiz != (self.question_count > 0)
+            || has_quiz == is_blank(&self.question_types)
+        {
+            return Err("资料清单信息无效，请检查资料库。".into());
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct StoredMaterial {
     id: i64,
     material_name: String,
@@ -87,6 +120,7 @@ struct StoredMaterial {
     // 省略字段不能解释为明确清空题库。
     #[serde(deserialize_with = "Option::deserialize")]
     quiz: Option<Source>,
+    info: CatalogInfo,
     progress: Progress,
 }
 
@@ -121,6 +155,7 @@ impl StoredMaterial {
             _ => return Err("题库引用不完整，请检查资料库。".into()),
         };
         let progress: String = row.get(6).map_err(database_error)?;
+        let info: String = row.get(7).map_err(database_error)?;
         let item = Self {
             id: row.get(0).map_err(database_error)?,
             material_name: row.get(1).map_err(database_error)?,
@@ -129,6 +164,7 @@ impl StoredMaterial {
                 digest: row.get(3).map_err(database_error)?,
             },
             quiz,
+            info: serde_json::from_str(&info).map_err(|_| "资料清单损坏，请检查资料库。")?,
             progress: serde_json::from_str(&progress)
                 .map_err(|_| "学习记录损坏，请检查资料库。")?,
         };
@@ -139,7 +175,7 @@ impl StoredMaterial {
     fn find(tx: &Connection, id: i64, next_id: i64) -> Result<Self, String> {
         let mut find = tx
             .prepare_cached(
-                "SELECT id,material_name,book_name,book_digest,quiz_name,quiz_digest,progress
+                "SELECT id,material_name,book_name,book_digest,quiz_name,quiz_digest,progress,info
              FROM library_entries e JOIN library_order o ON o.material_id=e.id WHERE e.id=?1",
             )
             .map_err(database_error)?;
@@ -162,22 +198,26 @@ impl StoredMaterial {
         if self.progress.has_areas() {
             self.book.validate(&["pdf"])?;
         }
-        self.progress.validate(self.quiz.is_some())
+        self.progress.validate(self.quiz.is_some())?;
+        self.info
+            .validate(self.quiz.is_some(), self.progress.selected_section_index)
     }
 
     fn save(&self, tx: &Connection) -> Result<(), String> {
         let progress =
             serde_json::to_string(&self.progress).map_err(|_| "无法编码学习记录，请检查输入。")?;
+        let info =
+            serde_json::to_string(&self.info).map_err(|_| "无法编码资料清单，请检查输入。")?;
         let count = tx.execute(
-            "INSERT INTO library_entries(id, material_name, book_name, book_digest, quiz_name, quiz_digest, progress)
-             VALUES (?1,?2,?3,?4,?5,?6,?7)
+            "INSERT INTO library_entries(id, material_name, book_name, book_digest, quiz_name, quiz_digest, progress, info)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8)
              ON CONFLICT(id) DO UPDATE SET
                 material_name=excluded.material_name, quiz_name=excluded.quiz_name,
-                quiz_digest=excluded.quiz_digest, progress=excluded.progress
+                quiz_digest=excluded.quiz_digest, progress=excluded.progress, info=excluded.info
              WHERE book_digest=excluded.book_digest AND book_name=excluded.book_name",
             params![self.id, self.material_name, self.book.file_name, self.book.digest,
                     self.quiz.as_ref().map(|q| &q.file_name), self.quiz.as_ref().map(|q| &q.digest),
-                    progress],
+                    progress, info],
         ).map_err(database_error)?;
         if count != 1 {
             return Err("资料编号已关联另一份教材，请重新导入。".into());
@@ -431,14 +471,14 @@ impl Storage {
         }
         check_references(&tx)?;
         let mut stmt = tx.prepare(
-            "SELECT e.id,e.material_name,e.book_name,e.book_digest,e.quiz_name,e.quiz_digest,e.progress,o.position
+            "SELECT e.id,e.material_name,e.book_name,e.book_digest,e.quiz_name,e.quiz_digest,e.progress,e.info,o.position
              FROM library_entries e LEFT JOIN library_order o ON o.material_id=e.id
              ORDER BY o.position"
         ).map_err(database_error)?;
         let mut rows = stmt.query([]).map_err(database_error)?;
         let mut materials = Vec::new();
         while let Some(row) = rows.next().map_err(database_error)? {
-            let position: usize = row.get(7).map_err(database_error)?;
+            let position: usize = row.get(8).map_err(database_error)?;
             if position != materials.len() {
                 return Err("资料顺序损坏，请检查资料库。".into());
             }

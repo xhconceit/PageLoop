@@ -2,7 +2,7 @@ import type { Textbook } from "@pageloop/reader";
 import { describe, expect, it } from "vitest";
 import { currentNote } from "../state/selectors";
 import { useStudyStore } from "../state/study-store";
-import { readProgress } from "./material-progress";
+import { validateProgress } from "./material-progress";
 import { encodeMaterial } from "./material-record";
 
 const book: Textbook = {
@@ -23,7 +23,10 @@ const progress = {
 
 describe("PDF 图片摘录", () => {
   it("无正文也能恢复图片摘录和同页的独立笔记", () => {
-    expect(readProgress(progress, book, []).notes).toEqual([image, whole]);
+    const stored: unknown = progress;
+    validateProgress(stored, book, []);
+    expect(stored.notes).toEqual([image, whole]);
+    expect(stored.notes).toBe(progress.notes);
   });
 
   it.each([
@@ -38,12 +41,12 @@ describe("PDF 图片摘录", () => {
     ["多余属性", [{ ...image, area: { ...area, extra: true } }]],
     ["显式空值", [image, { ...whole, area: null }]],
   ])("拒绝非法的区域笔记，%s", (_why, notes) => {
-    expect(() => readProgress({ ...progress, notes }, book, [])).toThrow(/学习记录/);
+    expect(() => validateProgress({ ...progress, notes }, book, [])).toThrow(/学习记录/);
   });
 
   it("拒绝旧版图片记录和非 PDF 的矩形", () => {
-    expect(() => readProgress({ ...progress, version: 2 }, book, [])).toThrow(/学习记录/);
-    expect(() => readProgress(progress, { ...book, format: "TXT" }, [])).toThrow(/学习记录/);
+    expect(() => validateProgress({ ...progress, version: 2 }, book, [])).toThrow(/学习记录/);
+    expect(() => validateProgress(progress, { ...book, format: "TXT" }, [])).toThrow(/学习记录/);
   });
 
   it("同一区域只更新一次，整页笔记和图片摘录使用相同的记录格式", async () => {
@@ -51,7 +54,7 @@ describe("PDF 图片摘录", () => {
     store.replaceBook(book, { fileName: "图册.pdf" });
     const active = () => {
       const selected = useStudyStore.getState().materials[0];
-      if (!selected) {
+      if (!selected?.book) {
         throw new Error("没有读到图册");
       }
       return selected;

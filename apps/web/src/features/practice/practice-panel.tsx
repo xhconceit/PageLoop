@@ -150,16 +150,11 @@ function PracticeQuestions({
   );
 
   const sections = useMemo(() => practiceSections(book.sections, quiz.questions), [book, quiz]);
-  // 输入答案不改变题目分组，避免每次击键都重新筛选整份题库。
   const section = book.sections[index];
-  const selection = useMemo(
-    () => section && practiceGroup(section, quiz.questions, practice.independent),
-    [section, quiz.questions, practice.independent],
-  );
-  if (!selection) {
+  if (!section) {
     return null;
   }
-  const { group, questions, title } = selection;
+  const { group, questions, title } = practiceGroup(section, quiz.questions, practice.independent);
   const page = sectionPage(practice, group);
   const question = questions[page - 1];
   const { previous, next } = adjacentSections(sections, index, group);

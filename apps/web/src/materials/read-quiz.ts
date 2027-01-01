@@ -7,7 +7,8 @@ const MAX_QUIZ_BYTES = 128 * 1024 ** 2;
 type QuizFile = File | { name: string; bytes: Uint8Array<ArrayBuffer> };
 type QuizInput = QuizFile | { name: string; source: string };
 
-async function decodeQuiz(file: QuizFile) {
+export async function decodeQuiz(file: QuizFile) {
+  validateFile(file);
   try {
     // 原件字节需要原样往返。只由题库解析器跳过开头的一个 BOM。
     const bytes = "size" in file ? await file.arrayBuffer() : file.bytes;
@@ -47,7 +48,9 @@ export async function readQuiz(
   signal?: AbortSignal,
   mode: "auto" | "strict" = "auto",
 ): Promise<ImportedQuiz> {
-  validateFile(file);
+  if ("source" in file) {
+    validateFile(file);
+  }
   // 文件可能在首次导入后被修改或删除，复用时按快照重新匹配目标教材。
   const source = "source" in file ? file.source : await decodeQuiz(file);
   signal?.throwIfAborted();

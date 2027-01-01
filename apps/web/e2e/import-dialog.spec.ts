@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 const bookFile = fileURLToPath(new URL("../../../examples/路由选择入门.txt", import.meta.url));
 const quizFile = fileURLToPath(new URL("../../../examples/路由选择入门.json", import.meta.url));
 
-test("空资料库按需加载导入表单，首次导入后返回首页才加载资料列表", async ({ page }) => {
+test("打开导入表单、阅读纯文本教材和返回资料列表均无需再请求脚本", async ({ page }) => {
   const scripts: string[] = [];
   page.on("request", (request) => {
     if (request.resourceType() === "script") {
@@ -15,33 +15,41 @@ test("空资料库按需加载导入表单，首次导入后返回首页才加�
   const trigger = page.getByRole("button", { name: "导入学习资料" });
   await expect(trigger).toBeVisible();
   expect(scripts).not.toContainEqual(
-    expect.stringMatching(/\/(import-form|ai-prompt-dialog|material-catalog)-/),
+    expect.stringMatching(/\/(component-examples|illustrations|pdf|docx|epub|ocr)-/),
   );
+  const initialScripts = [...scripts];
   await page.keyboard.press("Control+o");
   const dialog = page.getByRole("dialog", { name: "导入学习资料" });
   await expect(dialog.getByRole("button", { name: /点击选择或拖放教材/ })).toBeFocused();
-  expect(scripts).toContainEqual(expect.stringContaining("/import-form-"));
+  expect(scripts).toEqual(initialScripts);
   await dialog.getByLabel("教材文件", { exact: true }).setInputFiles(bookFile);
-  await dialog.getByRole("button", { name: "开始学习" }).press("Enter");
+  const start = dialog.getByRole("button", { name: "开始学习" });
+  await expect(start).toBeEnabled();
+  await start.press("Enter");
   await expect(page.getByRole("article")).toContainText("默认路由");
-  expect(scripts).not.toContainEqual(expect.stringContaining("/material-catalog-"));
+  expect(scripts).toEqual(initialScripts);
   await page.getByRole("link", { name: "返回资料库首页" }).press("Enter");
   await expect(page.getByRole("region", { name: "最近学习" })).toContainText("路由选择入门");
-  expect(scripts).toContainEqual(expect.stringContaining("/material-catalog-"));
+  expect(scripts).toEqual(initialScripts);
 });
 
-test("用 Esc 关闭加载中的弹窗，迟到的导入表单不抢焦点", async ({ page }) => {
+test("用 Esc 取消正在读取的 PDF，解析器加载完成后不抢焦点", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "导入学习资料" });
-  const pattern = "**/assets/import-form-*.js";
+  const pattern = "**/assets/pdf-*.js";
   await page.route(pattern, async (route) => {
     await dialog.waitFor({ state: "detached" });
     await route.continue();
   });
   await page.goto("/");
   const trigger = page.getByRole("button", { name: "导入学习资料" });
-  const loaded = page.waitForResponse(pattern);
   await trigger.press("Enter");
-  await expect(dialog.getByRole("status")).toContainText("正在加载导入表单");
+  const requested = page.waitForRequest(pattern);
+  const loaded = page.waitForResponse(pattern);
+  await dialog
+    .getByLabel("教材文件", { exact: true })
+    .setInputFiles(fileURLToPath(new URL("../../../examples/路由选择入门.pdf", import.meta.url)));
+  await requested;
+  await expect(dialog.getByRole("status")).toContainText("正在读取教材");
   await page.keyboard.press("Escape");
   await loaded;
   await expect(trigger).toBeFocused();
@@ -49,16 +57,25 @@ test("用 Esc 关闭加载中的弹窗，迟到的导入表单不抢焦点", asy
   await expect(page.getByRole("banner")).toContainText("循页 · 资料库");
 });
 
-test("导入表单加载失败可以关闭并重试，原窗口仍可用快捷键导入", async ({ page }) => {
-  await page.route("**/assets/import-form-*.js", (route) => route.abort(), { times: 1 });
+test("导入失败后取消，快捷键重开时清空错误和草稿并聚焦文件选择按钮", async ({ page }) => {
   await page.goto("/");
   const trigger = page.getByRole("button", { name: "导入学习资料" });
   await trigger.press("Enter");
   const dialog = page.getByRole("dialog", { name: "导入学习资料" });
-  await expect(dialog.getByRole("alert")).toContainText("无法加载导入表单");
-  await dialog.getByRole("button", { name: "关闭" }).press("Enter");
+  const name = dialog.getByRole("textbox", { name: "资料名称" });
+  await name.fill("取消的导入");
+  await dialog.getByLabel("教材文件", { exact: true }).setInputFiles({
+    name: "空教材.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.alloc(0),
+  });
+  await expect(dialog.getByRole("alert")).toContainText("教材文件为空");
+  await dialog.getByRole("button", { name: "取消" }).press("Enter");
   await expect(trigger).toBeFocused();
   await page.keyboard.press("Meta+o");
+  await expect(name).toHaveValue("");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "开始学习" })).toBeDisabled();
   await expect(dialog.getByRole("button", { name: /点击选择或拖放教材/ })).toBeFocused();
 });
 

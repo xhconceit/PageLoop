@@ -2,15 +2,16 @@ import type { practiceSummary } from "@pageloop/quiz/practice";
 import { Badge } from "@pageloop/ui/components/badge";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
-import { type Ref, useId, useRef } from "react";
-import type { ImportedQuiz, LibraryMaterial } from "../../state/material";
+import { type Ref, useId, useLayoutEffect, useRef } from "react";
+import { persistence } from "../../persistence/persistence";
+import type { CatalogInfo } from "../../state/material";
 import { ImportFileInput } from "../import/import-file-input";
 import { useQuizImport } from "../import/use-quiz-import";
 import { BookCover } from "./book-cover";
-import { readingPosition } from "./catalog-entries";
+import { type CatalogMaterial, readingPosition } from "./catalog-entries";
 import { MaterialFiles } from "./material-files";
 import { MaterialLink } from "./material-link";
-import { practiceTarget } from "./practice-target";
+import type { practiceTarget } from "./practice-target";
 import { QuizReplacementDialog } from "./quiz-replacement-dialog";
 import { RemoveMaterialDialog } from "./remove-material-dialog";
 
@@ -18,20 +19,21 @@ type Summary = ReturnType<typeof practiceSummary>;
 
 function RecentProgress({
   material,
+  info,
   summary,
   multiple,
-}: Pick<CurrentProps, "material" | "summary" | "multiple">) {
-  const { id, quiz, notes } = material;
+}: Pick<CurrentProps, "material" | "info" | "summary" | "multiple">) {
+  const { id, quiz, noteCount } = material;
   return (
     <p className="text-muted-foreground col-span-full flex min-h-11.5 flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal tabular-nums sm:mt-2 sm:min-h-6">
       <span className="max-sm:w-full">
-        {readingPosition(material)}
+        {readingPosition(material, info)}
         {quiz ? (
           <>
             <span className="mx-2" aria-hidden="true">
               ·
             </span>
-            已作答 {summary.completed} / {quiz.questions.length} 题
+            已作答 {summary.completed} / {info.questionCount} 题
           </>
         ) : null}
       </span>
@@ -40,14 +42,14 @@ function RecentProgress({
           <span className="mr-2 hidden sm:inline" aria-hidden="true">
             ·
           </span>
-          已掌握 {summary.mastered} / {quiz.questions.length} 题
+          已掌握 {summary.mastered} / {info.questionCount} 题
         </span>
       ) : null}
       <span>
         <span className={!multiple && quiz ? "mr-2" : "mr-2 hidden sm:inline"} aria-hidden="true">
           ·
         </span>
-        笔记 {notes.length} 条
+        笔记 {noteCount} 条
       </span>
       {summary.mistakes > 0 ? (
         <Button asChild variant="link" size="xs" shape="pill" className="bg-accent-soft h-6 px-2">
@@ -62,9 +64,11 @@ function RecentProgress({
 }
 
 type CurrentProps = {
-  material: LibraryMaterial;
+  material: CatalogMaterial;
+  info: CatalogInfo;
   label: string;
   summary: Summary;
+  target: ReturnType<typeof practiceTarget>;
   recent: boolean;
   multiple: boolean;
   ref: Ref<HTMLElement>;
@@ -74,10 +78,9 @@ type CurrentProps = {
 
 export function QuickActions({
   material,
-  summary,
   label,
-}: Pick<CurrentProps, "material" | "summary" | "label">) {
-  const target = practiceTarget(material, summary);
+  target,
+}: Pick<CurrentProps, "material" | "label" | "target">) {
   const { id } = material;
   return (
     <fieldset aria-label="所选资料操作" className="flex min-w-0 flex-1 items-center gap-1 sm:gap-3">
@@ -103,14 +106,14 @@ export function QuickActions({
   );
 }
 
-function readingAction(recent: boolean, quiz: ImportedQuiz | null) {
+function readingAction(recent: boolean, quiz: CatalogMaterial["quiz"]) {
   if (!recent) {
     return "打开学习资料";
   }
   return quiz ? "继续阅读与做题" : "继续阅读";
 }
 
-function quizAction(loading: boolean, quiz: ImportedQuiz | null) {
+function quizAction(loading: boolean, quiz: CatalogMaterial["quiz"]) {
   if (loading) {
     return "正在核对…";
   }
@@ -119,24 +122,34 @@ function quizAction(loading: boolean, quiz: ImportedQuiz | null) {
 
 export function CurrentMaterial({
   material,
+  info,
   label,
   summary,
+  target,
   recent,
   multiple,
   ref,
   openLink,
   onUnavailable,
 }: CurrentProps) {
-  const { id, book, selectedSectionIndex, quiz } = material;
-  const sectionTitle = book.sections[selectedSectionIndex]?.title;
+  const { id, quiz } = material;
+  const sectionTitle = info.sectionTitle;
   const context = recent ? "最近学习" : "所选资料";
-  const target = practiceTarget(material, summary);
   const hasRecords = summary.completed > 0 || summary.hasDraft;
   const replacementNotice = "更换题库前会请你确认是否清空作答、草稿和自评记录";
   const { importQuiz, loading, error, dismiss, pending, confirmReplacement } = useQuizImport(
-    material,
+    id,
     hasRecords,
   );
+  // 核对时保留尚未保存的编辑，避免回执提前释放正在确认的原题库。
+  const replacing = loading || pending !== null;
+  useLayoutEffect(() => {
+    if (replacing) {
+      persistence.keepMaterial(id);
+      return () => persistence.keepMaterial(null);
+    }
+  }, [id, replacing]);
+
   const picker = useRef<HTMLInputElement>(null);
   const changeButton = useRef<HTMLButtonElement>(null);
   const chooseQuiz = () => picker.current?.click();
@@ -182,7 +195,7 @@ export function CurrentMaterial({
           >
             {sectionTitle}
           </h2>
-          <RecentProgress material={material} summary={summary} multiple={multiple} />
+          <RecentProgress info={info} material={material} summary={summary} multiple={multiple} />
         </div>
         <div className="col-span-full min-w-0 sm:col-span-3">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-2 md:gap-x-3">
@@ -237,10 +250,11 @@ export function CurrentMaterial({
           </div>
         </div>
         <div className="-col-start-2 row-start-2 grid place-items-center sm:row-end-4">
-          <BookCover id={id} title={book.title} />
+          <BookCover id={id} title={info.title} />
         </div>
       </section>
       <MaterialFiles
+        info={info}
         material={material}
         error={error}
         errorId={errorId}
@@ -253,8 +267,7 @@ export function CurrentMaterial({
       />
       {pending ? (
         <QuizReplacementDialog
-          material={material}
-          nextQuiz={pending}
+          replacement={pending}
           completed={summary.completed}
           onCancel={dismiss}
           onConfirm={confirmReplacement}

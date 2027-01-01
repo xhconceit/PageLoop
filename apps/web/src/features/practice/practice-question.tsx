@@ -32,7 +32,7 @@ type QuestionProps = {
   location: string | null;
   heading: Ref<HTMLHeadingElement>;
   question: QuizQuestion;
-  questions: QuizQuestion[];
+  questions: readonly QuizQuestion[];
   answers: Record<number, PracticeAnswer>;
   onJump: (questionNumber: number) => void;
   advance: Advance | undefined;
