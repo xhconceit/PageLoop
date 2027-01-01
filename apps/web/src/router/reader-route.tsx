@@ -5,17 +5,20 @@ import { ErrorBoundary } from "../layouts/error-boundary";
 import { useStudyStore } from "../state/study-store";
 import { MaterialLoader } from "../study/material-loader";
 import { libraryPath } from "./paths";
+import { parseReaderEntry } from "./reader-navigation";
 
 export function ReaderRoute() {
   const { materialId } = useParams();
   const target = useStudyStore((state) => {
-    const item = state.materials.find((entry) => String(entry.id) === materialId);
+    const item = state.materials.find((material) => String(material.id) === materialId);
     return item?.book === null ? item : item?.id;
   });
   const id = typeof target === "number" ? target : undefined;
   const currentId = useStudyStore((state) => state.currentMaterialId);
   const action = useNavigationType();
-  const intent: unknown = useLocation().state;
+  const location = useLocation();
+  const entry = id === undefined ? undefined : parseReaderEntry(location.state, id);
+  const question = entry?.panel === "practice" ? entry.question : undefined;
   // 加载成功后再更新最近打开顺序。前进和后退只对齐阅读目标，不重复执行跳题。
   useLayoutEffect(() => {
     if (id === undefined) {
@@ -23,18 +26,10 @@ export function ReaderRoute() {
     }
     const { openMaterial, jumpToQuestion } = useStudyStore.getState();
     openMaterial(id, action === "PUSH" ? "library" : "history");
-    if (
-      action === "PUSH" &&
-      intent &&
-      typeof intent === "object" &&
-      "practiceFor" in intent &&
-      intent.practiceFor === id &&
-      "question" in intent &&
-      typeof intent.question === "number"
-    ) {
-      jumpToQuestion(intent.question);
+    if (action === "PUSH" && question !== undefined) {
+      jumpToQuestion(question);
     }
-  }, [id, action, intent]);
+  }, [id, action, question]);
 
   if (target === undefined) {
     return <Navigate to={libraryPath} replace />;
@@ -47,7 +42,7 @@ export function ReaderRoute() {
   }
   return (
     <ErrorBoundary key={id} inShell title="暂时无法显示阅读页" retryLabel="重试页面">
-      <ReaderPage />
+      <ReaderPage initialPanel={entry?.panel} />
     </ErrorBoundary>
   );
 }

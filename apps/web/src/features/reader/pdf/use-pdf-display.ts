@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { getPreference, setPreference } from "../reading-preferences";
 
 export type PdfMode = "original" | "fit" | "text";
 export type PageEffect = "slide" | "cover" | "none";
@@ -8,22 +9,6 @@ const effectKey = "pageloop-pdf-page-effect";
 
 function isPageEffect(value: string | null): value is PageEffect {
   return value === "slide" || value === "cover" || value === "none";
-}
-
-function getPreference(key: string) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function setPreference(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // 禁止本地存储时，选择仍在当前阅读期间生效。
-  }
 }
 
 function initialMode(): PdfMode {

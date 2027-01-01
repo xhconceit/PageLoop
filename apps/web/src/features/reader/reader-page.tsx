@@ -3,9 +3,10 @@ import { Expander, type ExpanderSide } from "@pageloop/ui/components/expander";
 import { focusOnHide } from "@pageloop/ui/lib/focus-on-hide";
 import { cn } from "@pageloop/ui/lib/utils";
 import { type KeyboardEvent, useRef, useState } from "react";
-import { Navigate, useLocation } from "react-router";
+import { Navigate } from "react-router";
 import { useShallow } from "zustand/react/shallow";
 import { libraryPath } from "../../router/paths";
+import type { ReaderPanel } from "../../router/reader-navigation";
 import type { LibraryMaterial, ReadingNote } from "../../state/material";
 import { currentMaterial } from "../../state/selectors";
 import { useStudyStore } from "../../state/study-store";
@@ -49,7 +50,7 @@ function toggleTool(view: Layout, tool: StudyTool): Layout {
   return { tool, collapsed: width, beforeNotes: tool === "notes" ? collapsed : null };
 }
 
-export default function ReaderPage() {
+export default function ReaderPage({ initialPanel }: { initialPanel: ReaderPanel | undefined }) {
   // 输入草稿只更新练习面板。阅读区仅在换书、换节、换题或题库更新时需要新的上下文。
   const current = useStudyStore(
     useShallow((state) => {
@@ -81,35 +82,27 @@ export default function ReaderPage() {
         current.independent,
       )
     : undefined;
-  return <StudyWorkspace material={current} section={section} question={question} />;
+  return (
+    <StudyWorkspace
+      material={current}
+      section={section}
+      question={question}
+      initialPanel={initialPanel}
+    />
+  );
 }
 
 type StudyProps = {
+  initialPanel: ReaderPanel | undefined;
   material: Pick<LibraryMaterial, "id" | "book" | "selectedSectionIndex" | "quiz">;
   question: ReturnType<typeof questionInProgress>;
   section: LibraryMaterial["book"]["sections"][number];
 };
 
-function studyEntry(entry: unknown, id: number) {
-  if (!entry || typeof entry !== "object") {
-    return;
-  }
-  if ("notesFor" in entry && entry.notesFor === id) {
-    return "notes";
-  }
-  if ("mistakesFor" in entry && entry.mistakesFor === id) {
-    return "mistakes";
-  }
-  if ("practiceFor" in entry && entry.practiceFor === id) {
-    return "practice";
-  }
-}
-
-function StudyWorkspace({ material, section, question }: StudyProps) {
+function StudyWorkspace({ material, section, question, initialPanel }: StudyProps) {
   const pdfDisplay = usePdfDisplay();
-  const entry = studyEntry(useLocation().state, material.id);
   const [view, setView] = useState<Layout>({
-    tool: entry === "notes" ? "notes" : "practice",
+    tool: initialPanel === "notes" ? "notes" : "practice",
     collapsed: null,
     beforeNotes: null,
   });
@@ -118,7 +111,7 @@ function StudyWorkspace({ material, section, question }: StudyProps) {
   const rail = useStudyButtons();
   const buttons = useStudyButtons();
   const { bar, ...drawer } = useStudyDrawer(
-    entry !== undefined,
+    initialPanel !== undefined,
     noteDraft ? undefined : rail[view.tool],
   );
   const resumePractice = useStudyStore((state) => state.resumePractice);
@@ -126,7 +119,7 @@ function StudyWorkspace({ material, section, question }: StudyProps) {
   const { reader, review, target, locateSource, pendingReturn } = useReadingNavigation({
     quiz: material.quiz,
     question,
-    initialReview: entry === "mistakes",
+    initialReview: initialPanel === "mistakes",
     openPractice() {
       setView({
         tool: "practice",

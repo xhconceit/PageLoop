@@ -3,7 +3,7 @@ import { Outlet, useMatch } from "react-router";
 import type { CatalogSnapshot } from "../materials/catalog-view";
 import { readerPattern } from "../router/paths";
 import { useStudyStore } from "../state/study-store";
-import { StorageNotice } from "./storage-status";
+import { StorageNotice } from "./storage/storage-notice";
 import { TitleBar } from "./title-bar";
 
 export type AppShellContext = {

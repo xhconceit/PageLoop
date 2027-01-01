@@ -11,7 +11,6 @@ import { useStudyStore } from "../../state/study-store";
 import { emptyMarks, type TextRange } from "../../state/text-marks";
 import { readingGutter, studyScroll } from "../../study/study-styles";
 import type { NoteRequest } from "../notes/note-dialog";
-import { initialSize, ReadingToolbar } from "./navigation/reading-toolbar";
 import { usePageSwipe } from "./navigation/use-page-swipe";
 import { type ReadingHandle, useReadingSource } from "./navigation/use-reading-source";
 import { PdfCanvasLayer, PdfPageBuffer } from "./pdf/pdf-page-buffer";
@@ -19,6 +18,8 @@ import type { PdfDisplay } from "./pdf/use-pdf-display";
 import { usePdfPage } from "./pdf/use-pdf-page";
 import { PdfAreas } from "./selection/pdf-areas";
 import { ReadingText } from "./text/reading-text";
+import { ReadingToolbar } from "./toolbar/reading-toolbar";
+import { useReadingSize } from "./toolbar/use-reading-size";
 
 type ReadingProps = {
   pdfDisplay: PdfDisplay | undefined;
@@ -43,16 +44,12 @@ function useReadingView(
     display ? book.originalFile : undefined,
     original ? selectedSectionIndex + 1 : undefined,
   );
-  const [font, setFont] = useState(() => initialSize(false));
-  const [zoom, setZoom] = useState(() => initialSize(true));
   return {
     original,
     night: display?.night ?? false,
     effect: display?.effect ?? "none",
     pageView,
     previewFile: original && pageView !== "failed" ? book.originalFile : undefined,
-    size: original ? zoom : font,
-    onSizeChange: original ? setZoom : setFont,
   };
 }
 
@@ -74,10 +71,8 @@ export function ReadingPane({
   const marks = useStudyStore((state) => currentMaterial(state)?.marks[index] ?? emptyMarks);
   const noteSource = { notes: notes ?? [], selectedSectionIndex: index };
   const pdf = Boolean(pdfDisplay);
-  const { original, night, effect, pageView, previewFile, size, onSizeChange } = useReadingView(
-    material,
-    pdfDisplay,
-  );
+  const { original, night, effect, pageView, previewFile } = useReadingView(material, pdfDisplay);
+  const size = useReadingSize(original);
   const fullPage = pdfDisplay?.mode === "fit";
   const unit = pdf ? "页" : "节";
   const selectSection = useStudyStore((state) => state.selectSection);
@@ -103,7 +98,7 @@ export function ReadingPane({
     file: previewFile,
     mode: pdfDisplay?.mode,
     effect,
-    size,
+    size: size.value,
     editingNote,
     index,
     total: book.sections.length,
@@ -139,7 +134,6 @@ export function ReadingPane({
         material={material}
         pdfDisplay={pdfDisplay}
         size={size}
-        onSizeChange={onSizeChange}
         pdfTools={setPdfTools}
         onSectionStart={() => locate()}
       />
@@ -190,7 +184,7 @@ export function ReadingPane({
                   onEditNote={editNote}
                   scrollRef={textRef}
                   passage={passage}
-                  size={size}
+                  size={size.value}
                   enabled={!editingNote}
                   onNote={openNote}
                 />

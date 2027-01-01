@@ -68,6 +68,26 @@ test("最近学习依次找回跨节草稿、错题和待自评作答，回顾�
   await expect(practice).toContainText("本组练习已完成");
 });
 
+test("从资料库跳题后再换节，后退和前进都保留最新练习位置", async ({ page }) => {
+  const { practice, answer, home, recent } = await openExample(page);
+  const next = practice.getByRole("button", { name: "下一节练习" });
+  await answer.fill("第一题草稿");
+  await next.click();
+  await home.click();
+  await recent.getByRole("link", { name: "继续第 1 题" }).press("Enter");
+  await expect(answer).toHaveValue("第一题草稿");
+  await next.click();
+  await answer.fill("第二题草稿");
+  await home.click();
+
+  await page.goBack();
+  await expect(answer).toHaveValue("第二题草稿");
+  await page.goBack();
+  await expect(recent).toBeVisible();
+  await page.goForward();
+  await expect(answer).toHaveValue("第二题草稿");
+});
+
 test("窄屏的练习入口直接打开抽屉，普通续读仍先显示原文", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 840 });
   const { answer, home, recent } = await openExample(page);

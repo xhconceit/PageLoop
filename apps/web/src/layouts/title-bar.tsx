@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { useEnvironment } from "../hooks/use-environment";
 import { useTheme } from "../hooks/use-theme";
 import { libraryPath } from "../router/paths";
-import { SaveIndicator } from "./storage-status";
+import { SaveIndicator } from "./storage/save-indicator";
 
 type TitleBarProps = {
   title: string;
