@@ -10,6 +10,8 @@ export type ImportedQuiz = {
   source?: string;
 };
 
+export type QuizCandidate = ImportedQuiz | { previous: ImportedQuiz | null; next: ImportedQuiz };
+
 export type ReadingNote = {
   sectionIndex: number;
   content: string;

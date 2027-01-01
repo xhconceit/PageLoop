@@ -5,6 +5,7 @@ import {
   type ImportedQuiz,
   type LibraryItem,
   type LibraryMaterial,
+  type QuizCandidate,
   sameQuiz,
 } from "../../state/material";
 import { useStudyStore } from "../../state/study-store";
@@ -53,7 +54,7 @@ export function useQuizImport(id: number, hasRecords: boolean) {
     [cancel],
   );
 
-  function commit(quiz: ImportedQuiz, entry: LibraryItem, material: LibraryMaterial) {
+  function commit(quiz: QuizCandidate, entry: LibraryItem, material: LibraryMaterial) {
     replaceQuiz(quiz, entry.book ? entry.id : { entry, material });
     dismiss();
   }
@@ -132,7 +133,7 @@ export function useQuizImport(id: number, hasRecords: boolean) {
       setState({ status: "error", message: "学习记录已更新，请重新选择题库。" });
       return;
     }
-    commit(pending.quiz, target, pending.target);
+    commit({ previous: pending.target.quiz, next: pending.quiz }, target, pending.target);
   }
 
   return {

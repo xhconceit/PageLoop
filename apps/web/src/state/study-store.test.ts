@@ -621,6 +621,17 @@ describe("简答题练习", () => {
     expect(currentPractice().answers[1]?.draft).toBe("第一份");
   });
 
+  it("原题库已变时拒绝旧确认，保留新题库和当前作答", () => {
+    const store = useStudyStore.getState();
+    const next = { ...routingQuiz, fileName: "待确认.json" };
+    const newer = { ...routingQuiz, fileName: "已更换.json" };
+    store.replaceQuiz(newer);
+    store.updateDraft(1, "新的作答");
+    store.replaceQuiz({ previous: routingQuiz, next });
+    expect(useStudyStore.getState().materials[0]?.quiz).toBe(newer);
+    expect(currentPractice().answers[1]?.draft).toBe("新的作答");
+  });
+
   it("重新选择原题库保留练习记录，同名文件修改参考答案后重新开始", () => {
     const store = useStudyStore.getState();
     store.updateDraft(1, "第一次作答");

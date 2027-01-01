@@ -6,6 +6,7 @@ import routingBook from "../../../../../examples/路由选择入门.txt?raw";
 import { readQuiz } from "../../materials/read-quiz";
 import { browserEntry } from "../../persistence/library-snapshot";
 import { useStorageState } from "../../persistence/persistence";
+import * as materials from "../../state/material";
 import { useStudyStore } from "../../state/study-store";
 import { useQuizImport } from "./use-quiz-import";
 
@@ -60,6 +61,24 @@ async function startReplacement(source = routingQuiz) {
 }
 
 describe("资料卡更换题库", () => {
+  it("未打开的资料更换同名题库，确认时复用核对结果", async ({ onTestFinished }) => {
+    const { result } = await closedMaterial();
+    const compare = vi.spyOn(materials, "sameQuiz");
+    onTestFinished(() => {
+      compare.mockRestore();
+    });
+    const changed = routingQuiz.replace("选择 /24，因为它的匹配前缀更长。", "新参考答案");
+    await act(() => result.current.importQuiz(new File([changed], "原题库.json")));
+    expect(result.current.pending?.fileName).toBe("原题库.json");
+    expect(compare).toHaveBeenCalledTimes(1);
+    act(() => result.current.confirmReplacement());
+    expect(compare).toHaveBeenCalledTimes(1);
+    expect(useStudyStore.getState().materials[0]).toMatchObject({
+      quiz: { source: changed },
+      practice: { answers: {} },
+    });
+  });
+
   it("未打开的资料核对失败、选择相同题库和取消确认都不改动清单", async ({ onTestFinished }) => {
     const { entry, result } = await closedMaterial();
     const changed = vi.fn();
@@ -124,7 +143,7 @@ describe("资料卡更换题库", () => {
     expect(useStudyStore.getState().materials[0]?.quiz?.fileName).toBe("第二次.json");
   });
 
-  it("参考答案变化时确认清空作答，取消后保留原题库和草稿", async () => {
+  it("参考答案变化时确认清空作答，取消后保留原题库和草稿", async ({ onTestFinished }) => {
     await importMaterial();
     useStudyStore.getState().updateDraft(1, "已填的答案");
     const [current] = useStudyStore.getState().materials;
@@ -135,9 +154,16 @@ describe("资料卡更换题库", () => {
     expect(result.current.pending?.fileName).toBe("原题库.json");
     act(() => result.current.dismiss());
     expect(useStudyStore.getState().materials[0]).toBe(current);
+    const compare = vi.spyOn(materials, "sameQuiz");
+    onTestFinished(() => {
+      compare.mockRestore();
+    });
     await act(() => result.current.importQuiz(new File([changed], "原题库.json")));
+    useStudyStore.getState().saveNote(null, "新笔记");
     act(() => result.current.confirmReplacement());
+    expect(compare).toHaveBeenCalledTimes(1);
     expect(useStudyStore.getState().materials[0]?.quiz).toMatchObject({ source: changed });
+    expect(useStudyStore.getState().materials[0]?.notes[0]?.content).toBe("新笔记");
   });
 
   it("重新选择后，先完成的新题库等待确认，旧文件的错误不能取消确认", async () => {

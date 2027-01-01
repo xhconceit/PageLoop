@@ -10,6 +10,7 @@ import { create } from "zustand";
 import {
   type ImportedQuiz,
   type LibraryMaterial,
+  type QuizCandidate,
   type ReadingNote,
   type ReadingPosition,
   type StudyData,
@@ -62,6 +63,7 @@ function updateDraft(
 }
 
 type ReadingLocation = Pick<LibraryMaterial, "selectedSectionIndex" | "readingPosition">;
+type QuizTarget = number | { entry: UnopenedMaterial; material: LibraryMaterial };
 
 type StudyState = StudyData & {
   currentMaterialId: number | null;
@@ -76,10 +78,7 @@ type StudyState = StudyData & {
   replaceBook: (book: Textbook, options?: BookImport) => number;
   openMaterial: (id: number, source?: "history" | "library") => void;
   removeMaterial: (id: number) => void;
-  replaceQuiz: (
-    quiz: ImportedQuiz,
-    target?: number | { entry: UnopenedMaterial; material: LibraryMaterial },
-  ) => void;
+  replaceQuiz: (quiz: QuizCandidate, target?: QuizTarget) => void;
   selectSection: (index: number) => void;
   selectQuestion: (page: number) => void;
   selectPracticeSection: (firstNumber: number) => void;
@@ -177,6 +176,33 @@ function openPractice(number: number, destination: "question" | "section") {
       }),
       practiceReturn: null,
     };
+  };
+}
+
+function changeQuiz(state: StudyState, candidate: QuizCandidate, target?: QuizTarget) {
+  // 未打开的资料只在提交时使用核对结果，且必须仍是原清单条目。
+  const index =
+    typeof target === "object"
+      ? state.materials.indexOf(target.entry)
+      : state.materials.findIndex((item) => item.id === (target ?? state.currentMaterialId));
+  const selected = typeof target === "object" ? target.material : state.materials[index];
+  if (!selected?.book || selected.id !== state.materials[index]?.id) {
+    return state;
+  }
+  // 弹窗已经比较过新旧题目。只有原题库仍是核对时的那一份，确认才有效。
+  const confirmed = "previous" in candidate;
+  if (confirmed ? candidate.previous !== selected.quiz : sameQuiz(selected.quiz, candidate)) {
+    return state;
+  }
+  const quiz = confirmed ? candidate.next : candidate;
+  const section = selected.book.sections[selected.selectedSectionIndex];
+  return {
+    materials: state.materials.with(index, {
+      ...selected,
+      quiz,
+      practice: createPracticeSession(quiz.questions, section?.startLine),
+    }),
+    practiceReturn: selected.id === state.currentMaterialId ? null : state.practiceReturn,
   };
 }
 
@@ -295,33 +321,7 @@ export const useStudyStore = create<StudyState>()((set, get) => ({
         practiceReturn: id === state.currentMaterialId ? null : state.practiceReturn,
       };
     }),
-  replaceQuiz: (quiz, target) =>
-    set((state) => {
-      // 未打开的资料只在提交时使用核对结果，且必须仍是原清单条目。
-      const index =
-        typeof target === "object"
-          ? state.materials.indexOf(target.entry)
-          : state.materials.findIndex((item) => item.id === (target ?? state.currentMaterialId));
-      const selected = typeof target === "object" ? target.material : state.materials[index];
-      if (
-        !selected?.book ||
-        selected.id !== state.materials[index]?.id ||
-        sameQuiz(selected.quiz, quiz)
-      ) {
-        return state;
-      }
-      return {
-        materials: state.materials.with(index, {
-          ...selected,
-          quiz,
-          practice: createPracticeSession(
-            quiz.questions,
-            selected.book.sections[selected.selectedSectionIndex]?.startLine,
-          ),
-        }),
-        practiceReturn: selected.id === state.currentMaterialId ? null : state.practiceReturn,
-      };
-    }),
+  replaceQuiz: (candidate, target) => set((state) => changeQuiz(state, candidate, target)),
   selectSection: (index) => set((state) => changeSection(state, { selectedSectionIndex: index })),
   jumpToQuestion: (number) => set(openPractice(number, "question")),
   selectPracticeSection: (firstNumber) => set(openPractice(firstNumber, "section")),

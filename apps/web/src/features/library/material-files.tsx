@@ -125,18 +125,23 @@ function FileInfo({ name, description }: { name: string; description: string }) 
   );
 }
 
-function QuizPreview({ material, info }: Pick<MaterialFilesProps, "material" | "info">) {
-  const [open, setOpen] = useState(false);
+function QuizPreview({ material, info: current }: Pick<MaterialFilesProps, "material" | "info">) {
+  // 预览时若恰好完成题库更换，文件名、题量和题目应在下次打开时一起更新。
+  const [preview, setPreview] = useState<{ fileName: string; info: CatalogInfo } | null>(null);
   const quiz = material.quiz;
   if (!quiz) {
     return null;
   }
+  const info = preview?.info ?? current;
   const isPdf = info.format === "PDF";
   const description = info.questionTypes;
   const independent = independentDescription(info.independentCount, info.questionCount);
   const location = independent ? "练习分组" : `教材${isPdf ? "页码" : "小节"}`;
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={preview !== null}
+      onOpenChange={(open) => setPreview(open ? { fileName: quiz.fileName, info: current } : null)}
+    >
       <DialogTrigger className={fileCard}>
         <Icon name="square-menu" size="xl" className="text-foreground mx-1" />
         <FileInfo name={quiz.fileName} description={`JSON 题库 · ${description}`} />
@@ -174,10 +179,10 @@ function QuizPreview({ material, info }: Pick<MaterialFilesProps, "material" | "
           className="focus-visible:outline-brand-accent min-h-0 overflow-y-auto overscroll-contain rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <DialogDescription>
-            {quiz.fileName} · 共 {info.questionCount} 题
+            {preview?.fileName ?? quiz.fileName} · 共 {info.questionCount} 题
             {independent ? <span className="block">{independent.description}</span> : null}
           </DialogDescription>
-          {open ? <PreviewQuestions id={material.id} isPdf={isPdf} location={location} /> : null}
+          {preview ? <PreviewQuestions id={material.id} isPdf={isPdf} location={location} /> : null}
         </section>
       </DialogContent>
     </Dialog>
@@ -193,14 +198,21 @@ function PreviewQuestions({
   isPdf: boolean;
   location: string;
 }) {
-  const material = useStudyStore((state) => state.materials.find((item) => item.id === id));
-  if (!material?.quiz) {
+  // 每次打开只取一次预览来源。保存后可以释放教材，不打断已显示的题库。
+  const [source] = useState(() => {
+    const item = useStudyStore.getState().materials.find((entry) => entry.id === id);
+    if (!item?.quiz) {
+      return null;
+    }
+    return item.book ? item.quiz : item;
+  });
+  if (!source) {
     return null;
   }
-  return material.book ? (
-    <QuizQuestionTable quiz={material.quiz} isPdf={isPdf} location={location} />
+  return "questions" in source ? (
+    <QuizQuestionTable quiz={source} isPdf={isPdf} location={location} />
   ) : (
-    <MaterialLoader entry={material}>
+    <MaterialLoader entry={source}>
       {(quiz) => <QuizQuestionTable quiz={quiz} isPdf={isPdf} location={location} />}
     </MaterialLoader>
   );
