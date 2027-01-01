@@ -329,7 +329,7 @@ function renderBackupProgress(slot, state) {
 function createBackupActions(backupState) {
   const dismiss = () => {
     cancelBackupTask();
-    document.querySelector('[data-action="open-backup"]')?.focus({ preventScroll: true });
+    document.getElementById("main-content")?.focus({ preventScroll: true });
   };
   const actions = document.createElement("div");
   actions.className = "backup-progress__actions";
@@ -502,9 +502,6 @@ function bootstrap() {
     stage.dataset.platform = platform;
     demoFab.hidden = web || standaloneDesktop;
     stage.toggleAttribute("data-host-window", standaloneDesktop && !web);
-    for (const control of appHeader.querySelectorAll(".btn--header-pill")) {
-      control.hidden = web;
-    }
     for (const choice of demoPopover.querySelectorAll('[data-action="set-platform"]')) {
       choice.setAttribute("aria-pressed", String(choice.dataset.platform === platform));
     }
@@ -513,19 +510,7 @@ function bootstrap() {
 
   let lastBackup;
   let lastNotice;
-  const leaveDialog = document.getElementById("leave-dialog");
-  const backupButton = document.querySelector('[data-action="open-backup"]');
-  const restoreButton = document.querySelector('[data-action="open-restore"]');
-  const syncPreflight = (s) => {
-    const blocked =
-      s.simulatedError || Boolean(s.pendingRecovery || s.loadError) ||
-      !["idle", "confirm"].includes(s.backupState.phase) || leaveDialog.open;
-    backupButton.disabled = blocked || Boolean(s.storageError);
-    restoreButton.disabled = blocked || Boolean(s.storageError) || saveStatus() === "saving";
-  };
-  leaveDialog.addEventListener("toggle", () => syncPreflight(getState()));
   const syncSaving = (s) => {
-    syncPreflight(s);
     const warning = savingWarning(s);
     const errorInBanner = standaloneDesktop && savingErrorOnly(s);
     const status = saveStatus();
@@ -807,8 +792,8 @@ function bootstrap() {
       } else {
         changeDemo();
       }
-    } else if (["open-import", "open-backup", "open-restore"].includes(action)) {
-      window.dispatchEvent(new CustomEvent(`pl:${action}`, { detail: { trigger } }));
+    } else if (action === "open-import") {
+      window.dispatchEvent(new CustomEvent("pl:open-import", { detail: { trigger } }));
     }
   });
 

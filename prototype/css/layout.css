@@ -1745,10 +1745,6 @@
       gap: var(--space-1);
     }
 
-    .app-header .btn--header-pill {
-      padding-inline: var(--control-gap);
-    }
-
     .reading-pane__footer .btn:where(:not(.btn--circle)) {
       padding-inline: 0;
     }
@@ -1790,8 +1786,7 @@
 
   @container (width < 640px) {
     [data-nav-back] > span:last-child,
-    .app-header__save,
-    .app-header__restore-prefix {
+    .app-header__save {
       display: none;
     }
   }
