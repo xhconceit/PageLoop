@@ -1,8 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router";
 import App from "./App";
-import { StorageGate } from "./layouts/storage-status";
 import { persistence } from "./persistence/persistence";
 import "./index.css";
 
@@ -15,11 +13,7 @@ const root = createRoot(container);
 const stop = persistence.start();
 root.render(
   <StrictMode>
-    <StorageGate>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </StorageGate>
+    <App />
   </StrictMode>,
 );
 

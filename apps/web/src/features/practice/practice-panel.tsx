@@ -14,6 +14,7 @@ import { Select } from "@pageloop/ui/components/select";
 import { cn } from "@pageloop/ui/lib/utils";
 import { memo, useCallback, useMemo, useRef } from "react";
 import { Link } from "react-router";
+import { libraryPath } from "../../router/paths";
 import type { LibraryMaterial } from "../../state/material";
 import { sourceLabel } from "../../state/selectors";
 import { useStudyStore } from "../../state/study-store";
@@ -83,7 +84,7 @@ function PracticeBody({ material, summary, review, onRead }: ContentProps) {
         <p>尚未添加配套题库</p>
         <AiPromptDialog kind="quiz" />
         <Button asChild variant="link" size="sm">
-          <Link to="/">前往资料库添加题库</Link>
+          <Link to={libraryPath}>前往资料库添加题库</Link>
         </Button>
       </div>
     );

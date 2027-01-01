@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Outlet, useMatch } from "react-router";
 import type { CatalogSnapshot } from "../materials/catalog-view";
-import { readerRoute } from "../materials/reading-route";
+import { readerPattern } from "../router/paths";
 import { useStudyStore } from "../state/study-store";
 import { StorageNotice } from "./storage-status";
 import { TitleBar } from "./title-bar";
@@ -16,7 +16,7 @@ export type AppShellContext = {
 export function AppShell() {
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [catalog, saveCatalog] = useState<CatalogSnapshot | null>(null);
-  const requested = useMatch(readerRoute)?.params.materialId;
+  const requested = useMatch(readerPattern)?.params.materialId;
   const materialName = useStudyStore((state) =>
     requested === undefined
       ? undefined

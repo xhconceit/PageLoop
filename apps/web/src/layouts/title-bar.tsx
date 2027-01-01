@@ -4,6 +4,7 @@ import { cn } from "@pageloop/ui/lib/utils";
 import { Link } from "react-router";
 import { useEnvironment } from "../hooks/use-environment";
 import { useTheme } from "../hooks/use-theme";
+import { libraryPath } from "../router/paths";
 import { SaveIndicator } from "./storage-status";
 
 type TitleBarProps = {
@@ -35,7 +36,7 @@ export function TitleBar({ title, showBack }: TitleBarProps) {
             className="hover:text-foreground border-transparent bg-transparent px-1.5 text-xs font-medium"
             asChild
           >
-            <Link to="/" aria-label="返回资料库首页" title="返回资料库">
+            <Link to={libraryPath} aria-label="返回资料库首页" title="返回资料库">
               <Icon name="chevron-left" />
               <span className="hidden sm:inline">资料库</span>
             </Link>

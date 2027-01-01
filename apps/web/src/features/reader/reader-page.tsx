@@ -5,6 +5,7 @@ import { cn } from "@pageloop/ui/lib/utils";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router";
 import { useShallow } from "zustand/react/shallow";
+import { libraryPath } from "../../router/paths";
 import type { LibraryMaterial, ReadingNote } from "../../state/material";
 import { currentMaterial } from "../../state/selectors";
 import { useStudyStore } from "../../state/study-store";
@@ -69,7 +70,7 @@ export default function ReaderPage() {
   );
   const section = current?.book.sections[current.selectedSectionIndex];
   if (!current || !section) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={libraryPath} replace />;
   }
 
   const question = current.quiz

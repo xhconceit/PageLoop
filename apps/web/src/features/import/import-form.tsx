@@ -11,7 +11,7 @@ import { useNavigate } from "react-router";
 import quizExample from "../../../../../examples/路由选择入门.json?raw";
 import quizTemplate from "../../../../../examples/路由选择入门-混合题库.json?url";
 import { bookLength, independentSummary, quizTypeNames } from "../../materials/material-label";
-import { readerPath } from "../../materials/reading-route";
+import { readerPath } from "../../router/paths";
 import { useStudyStore } from "../../state/study-store";
 import { AiPromptDialog } from "../../study/ai-prompt-dialog";
 import { BatchPicker, FilePicker } from "./file-picker";

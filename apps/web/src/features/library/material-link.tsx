@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { Link } from "react-router";
-import { readerPath } from "../../materials/reading-route";
+import { readerPath } from "../../router/paths";
 
 // 资料卡、快捷操作和键盘打开共用同一条路径，只有进入练习才需要原题号。
 type Destination = "notes" | "mistakes" | { question: number };

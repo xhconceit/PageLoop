@@ -57,7 +57,7 @@ function toggleOption() {
 
 ### 业务标识和组件生命周期
 
-- 列表必须用稳定的业务标识作 `key`。允许增删、重排、筛选的列表禁止用位置作标识。禁止用随机数或时间戳强制重挂载。需要重置整个子树时，在负责该生命周期的边界使用业务标识。见[阅读路由的错误边界](../apps/web/src/App.tsx)和 [React 状态重置规则](https://zh-hans.react.dev/learn/preserving-and-resetting-state)。
+- 列表必须用稳定的业务标识作 `key`。允许增删、重排、筛选的列表禁止用位置作标识。禁止用随机数或时间戳强制重挂载。需要重置整个子树时，在负责该生命周期的边界使用业务标识。见[阅读路由的错误边界](../apps/web/src/router/reader-route.tsx)和 [React 状态重置规则](https://zh-hans.react.dev/learn/preserving-and-resetting-state)。
 - 练习按小节起始行保存节内页码，按题库原题号保存答案。节内第 2 题可能是题库第 8 题。切题、筛选或回看错题后，提交仍必须写入第 8 题。题号、节内页码和 DOM 中的选项下标禁止混用。
 - Zustand 只订阅渲染需要的数据或操作。只需提交操作时使用 `useStudyStore((state) => state.submitAnswer)`。禁止订阅整个 store 后再解构，也禁止用 `getState()` 代替需要随数据更新的订阅。事件中读取即时值或明确的一次性快照可以使用 `getState()`。
 - 相同输入下 selector 必须返回稳定的结果。选择多个字段时分开订阅，需要组合对象时可使用 [Zustand 的 useShallow](https://zustand.docs.pmnd.rs/learn/guides/prevent-rerenders-with-use-shallow)。禁止在未处理相等性的 selector 中每次创建新对象或数组。
