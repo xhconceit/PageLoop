@@ -131,7 +131,7 @@ DOCX、EPUB 和 TXT 用「Aa」调整字号。点击 DOCX 或 EPUB 插图可查�
 
 [路径配置](apps/web/src/config/paths.ts)统一定义页面地址。[路由表](apps/web/src/router/app-routes.tsx)用 `paths.reader.path` 匹配阅读页，导入和资料库用 `paths.reader.getHref(id)` 生成阅读地址。
 
-[阅读页](apps/web/src/pages/reader-page.tsx)调用 [useReadingSession](apps/web/src/features/reader/use-reading-session.ts) 管理本次阅读。这个 Hook 通过 [useReaderId](apps/web/src/shared/hooks/use-reader-id.ts) 获取教材编号，从导航状态解析[阅读入口](apps/web/src/shared/study/reader-entry.ts)，再通过 [useOpenMaterial](apps/web/src/features/reader/use-open-material.ts) 打开教材。浏览器前进和后退时保留最新的练习位置。
+[阅读页](apps/web/src/pages/reader-page.tsx)调用 [useReadingSession](apps/web/src/features/reader/use-reading-session.ts) 管理本次阅读。这个 Hook 通过 [useReaderId](apps/web/src/hooks/use-reader-id.ts) 获取教材编号，从导航状态解析[阅读入口](apps/web/src/shared/study/reader-entry.ts)，再通过 [useOpenMaterial](apps/web/src/features/reader/use-open-material.ts) 打开教材。浏览器前进和后退时保留最新的练习位置。
 
 例如，从 `/reader/5` 切到 `/reader/8` 时，阅读会话通知[存储层](apps/web/src/data/persistence/material-retention.ts)保留教材 8。返回资料库时结束阅读，原地址重试时继续保留正文。如果教材 5 的编辑还没保存，[保存队列](apps/web/src/data/persistence/save-queue.ts)会等保存成功后再释放它。期间重新打开教材 5 会取消这次释放。
 
@@ -147,8 +147,8 @@ DOCX、EPUB 和 TXT 用「Aa」调整字号。点击 DOCX 或 EPUB 插图可查�
 
 首页同步挂载导入按钮和快捷键，打开弹窗时才加载[导入表单](apps/web/src/features/import/import-form.tsx)。
 
-- [`apps/web/src/shared/components/`](apps/web/src/shared/components/) 放跨页面或跨功能复用的公共业务组件，包括教材加载、导入文件选择、PDF 摘录预览、AI 提示词弹窗和错误边界。
-- [`apps/web/src/shared/hooks/`](apps/web/src/shared/hooks/) 放跨功能复用的 Hook。例如，资料库、阅读目录和笔记列表都通过 [useListFocus](apps/web/src/shared/hooks/use-list-focus.ts) 控制键盘焦点。
+- [`apps/web/src/components/`](apps/web/src/components/) 放跨页面或跨功能复用的公共业务组件，包括教材加载、导入文件选择、PDF 摘录预览、AI 提示词弹窗和错误边界。
+- [`apps/web/src/hooks/`](apps/web/src/hooks/) 放跨功能复用的 Hook。例如，资料库、阅读目录和笔记列表都通过 [useListFocus](apps/web/src/hooks/use-list-focus.ts) 控制键盘焦点。
 - [`apps/web/src/shared/materials/`](apps/web/src/shared/materials/) 提供资料名称、教材和题库摘要、目录视图类型。导入和打开教材时都通过 `@pageloop/reader` 解析教材。导入、重新打开和写入题库时共用 [readQuiz](apps/web/src/shared/materials/read-quiz.ts)。
 - [`apps/web/src/shared/study/`](apps/web/src/shared/study/) 放学习面板共用的样式、滚动定位、阅读入口和答题提示词生成逻辑。
 - [`apps/web/src/shared/documents/`](apps/web/src/shared/documents/) 管理阅读区和笔记共用的 PDF 文档、摘录绘制和本地 OCR。PDF 文档在最后一个使用者离开时释放，OCR 在发起识别时加载。

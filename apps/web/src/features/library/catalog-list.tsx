@@ -3,7 +3,7 @@ import { Input } from "@pageloop/ui/components/input";
 import { Progress } from "@pageloop/ui/components/progress";
 import { Select } from "@pageloop/ui/components/select";
 import type { KeyboardEvent } from "react";
-import { nextRow } from "../../shared/hooks/use-list-focus";
+import { nextRow } from "../../hooks/use-list-focus";
 import type { CatalogQuery, CatalogSort } from "../../shared/materials/catalog-view";
 import { bookDescription } from "../../shared/materials/material-label";
 import { BookCover } from "./book-cover";

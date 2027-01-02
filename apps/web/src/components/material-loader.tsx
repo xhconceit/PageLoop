@@ -1,8 +1,8 @@
 import { Button } from "@pageloop/ui/components/button";
 import { type ReactNode, useEffect, useState } from "react";
-import { storageError } from "../../data/persistence/save-queue";
-import type { ImportedQuiz, UnopenedMaterial } from "../../data/state/material";
-import { useStudyStore } from "../../data/state/study-store";
+import { storageError } from "../data/persistence/save-queue";
+import type { ImportedQuiz, UnopenedMaterial } from "../data/state/material";
+import { useStudyStore } from "../data/state/study-store";
 
 export function MaterialLoader({
   entry,

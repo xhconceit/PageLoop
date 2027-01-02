@@ -106,4 +106,4 @@
 
 ## 每一步怎样推进
 
-先对照原型说明布局和交互，按[组件开发规范](component-architecture.md)划分职责、确定状态归属和复用方式，再编写代码、补测试，最后运行页面核对效果。页面入口放在 `apps/web/src/pages/`，功能专用组件放在 `apps/web/src/features/`，跨功能或跨页面复用的业务组件放在 `apps/web/src/shared/components/`。优先复用 `packages/ui`，新增或修改基础 UI 组件前先读[公共组件开发规范](ui-components.md)。样例数据仅用于界面开发，接通真实数据后再勾选相应的业务验收项。
+先对照原型说明布局和交互，按[组件开发规范](component-architecture.md)划分职责、确定状态归属和复用方式，再编写代码、补测试，最后运行页面核对效果。页面入口放在 `apps/web/src/pages/`，功能专用组件放在 `apps/web/src/features/`，跨功能或跨页面复用的业务组件放在 `apps/web/src/components/`。优先复用 `packages/ui`，新增或修改基础 UI 组件前先读[公共组件开发规范](ui-components.md)。样例数据仅用于界面开发，接通真实数据后再勾选相应的业务验收项。

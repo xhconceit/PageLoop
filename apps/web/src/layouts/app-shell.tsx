@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Outlet } from "react-router";
 import { useStudyStore } from "../data/state/study-store";
-import { useReaderId } from "../shared/hooks/use-reader-id";
+import { useReaderId } from "../hooks/use-reader-id";
 import type { CatalogSnapshot } from "../shared/materials/catalog-view";
 import { StorageNotice } from "./storage/storage-notice";
 import { TitleBar } from "./title-bar";

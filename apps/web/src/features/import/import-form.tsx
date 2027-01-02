@@ -10,9 +10,9 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import quizExample from "../../../../../examples/路由选择入门.json?raw";
 import quizTemplate from "../../../../../examples/路由选择入门-混合题库.json?url";
+import { AiPromptDialog } from "../../components/ai-prompt-dialog";
 import { paths } from "../../config/paths";
 import { useStudyStore } from "../../data/state/study-store";
-import { AiPromptDialog } from "../../shared/components/ai-prompt-dialog";
 import {
   bookLength,
   independentSummary,

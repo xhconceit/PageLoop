@@ -13,8 +13,8 @@ import {
 } from "@pageloop/ui/components/dialog";
 import { Textarea } from "@pageloop/ui/components/textarea";
 import { useRef, useState } from "react";
-import quizPrompt from "../../../../../examples/PageLoop-AI出题提示词.txt?raw";
-import { answerPrompt } from "../study/answer-prompt";
+import quizPrompt from "../../../../examples/PageLoop-AI出题提示词.txt?raw";
+import { answerPrompt } from "../shared/study/answer-prompt";
 
 type PromptProps =
   | { kind: "quiz" }

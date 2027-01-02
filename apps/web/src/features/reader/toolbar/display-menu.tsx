@@ -5,7 +5,7 @@ import { Segment, Segments } from "@pageloop/ui/components/segments";
 import { useOverlayTouchGuard } from "@pageloop/ui/hooks/use-overlay-touch-guard";
 import { cn } from "@pageloop/ui/lib/utils";
 import { type KeyboardEvent, useRef } from "react";
-import { nextRow, useListFocus } from "../../../shared/hooks/use-list-focus";
+import { nextRow, useListFocus } from "../../../hooks/use-list-focus";
 import type { PdfDisplay, PdfMode } from "../pdf/use-pdf-display";
 import { popoverStyle, toolStyle } from "./toolbar-styles";
 

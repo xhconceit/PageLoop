@@ -8,22 +8,22 @@
 
 页面、业务组件和公共组件都必须遵守[组件开发规范](component-architecture.md)。先从实际操作划分职责，再按下表安排代码。
 
-| 代码         | 放在哪里                                  | 审查要求                                                                                                                                            |
-| ------------ | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 路径配置     | `apps/web/src/config/paths.ts`            | 每个页面都提供 `path` 和 `getHref`。路由匹配使用 `path`，链接和重定向调用 `getHref` 生成地址。                                                      |
-| 页面路由     | `apps/web/src/router/`                    | 配置页面与布局，处理未匹配的地址。                                                                                                                  |
-| 页面入口     | `apps/web/src/pages/`                     | 页面读取并校验路径参数，解析导航状态，组合各项功能并处理页面出错后的重试。                                                                          |
-| 功能组件     | `apps/web/src/features/<功能>/`           | 只在一个功能使用的组件与对应的逻辑放在一起，避免反向依赖页面入口。                                                                                  |
-| 公共业务组件 | `apps/web/src/shared/components/`         | 跨功能或跨页面复用的应用组件，例如教材加载和 PDF 摘录预览。可以使用共享逻辑，不能依赖页面、功能内部实现或布局。                                     |
-| 学习数据     | `apps/web/src/data/`                      | `state` 管理窗口内的学习状态，`persistence` 负责恢复资料库、订阅变化和自动保存。                                                                    |
-| 共享业务逻辑 | `apps/web/src/shared/<业务>/`             | 跨功能复用的函数、类型和常量按业务归类。仅供一个功能使用的逻辑留在该功能目录内。                                                                    |
-| 纯业务逻辑   | 对应功能的 `.ts` 文件或已有领域包         | 判分、校验、状态转换能直接传参并断言结果。禁止在 JSX、Effect 和 store 中各写一份规则。见 [updateAnswer](../packages/quiz/src/practice-session.ts)。 |
-| 自定义 Hook  | 功能目录内或 `apps/web/src/shared/hooks/` | 跨功能复用时移到 `shared/hooks`。用 `use` 加具体用途命名。需要管理状态或同步外部系统时才使用 Hook。纯计算写普通函数。                               |
-| 公共组件     | `packages/ui/src/components/`             | 只处理通用展示和交互。禁止依赖业务页面、学习 store、题库或教材数据结构。按[公共组件规范](ui-components.md)补齐示例。                                |
+| 代码         | 放在哪里                           | 审查要求                                                                                                                                            |
+| ------------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 路径配置     | `apps/web/src/config/paths.ts`     | 每个页面都提供 `path` 和 `getHref`。路由匹配使用 `path`，链接和重定向调用 `getHref` 生成地址。                                                      |
+| 页面路由     | `apps/web/src/router/`             | 配置页面与布局，处理未匹配的地址。                                                                                                                  |
+| 页面入口     | `apps/web/src/pages/`              | 页面读取并校验路径参数，解析导航状态，组合各项功能并处理页面出错后的重试。                                                                          |
+| 功能组件     | `apps/web/src/features/<功能>/`    | 只在一个功能使用的组件与对应的逻辑放在一起，避免反向依赖页面入口。                                                                                  |
+| 公共业务组件 | `apps/web/src/components/`         | 跨功能或跨页面复用的应用组件，例如教材加载和 PDF 摘录预览。可以使用共享逻辑，不能依赖页面、功能内部实现或布局。                                     |
+| 学习数据     | `apps/web/src/data/`               | `state` 管理窗口内的学习状态，`persistence` 负责恢复资料库、订阅变化和自动保存。                                                                    |
+| 共享业务逻辑 | `apps/web/src/shared/<业务>/`      | 跨功能复用的函数、类型和常量按业务归类。仅供一个功能使用的逻辑留在该功能目录内。                                                                    |
+| 纯业务逻辑   | 对应功能的 `.ts` 文件或已有领域包  | 判分、校验、状态转换能直接传参并断言结果。禁止在 JSX、Effect 和 store 中各写一份规则。见 [updateAnswer](../packages/quiz/src/practice-session.ts)。 |
+| 自定义 Hook  | 功能目录内或 `apps/web/src/hooks/` | 跨功能复用时移到 `hooks`。用 `use` 加具体用途命名。需要管理状态或同步外部系统时才使用 Hook。纯计算写普通函数。                                      |
+| 公共组件     | `packages/ui/src/components/`      | 只处理通用展示和交互。禁止依赖业务页面、学习 store、题库或教材数据结构。按[公共组件规范](ui-components.md)补齐示例。                                |
 
 - 生产源码使用所属包声明的运行时依赖。禁止借用其他包的依赖或用相对路径跨包读取内部源码。跨包使用 `package.json` 的 `exports` 声明的公开入口，例如 `@pageloop/ui/components/button`。新增入口时只在所属包声明，避免用 TypeScript 或 Vite 别名绕过[包边界检查](../tests/workspace-exports.test.ts)。
 - [学习状态](../apps/web/src/data/state/study-store.ts)负责更新窗口内的学习记录。[持久化层](../apps/web/src/data/persistence/persistence.ts)校验资料清单和学习记录后通过 `restoreLibrary` 一次装入，再订阅变化。阅读页按需加载当前资料，完成前不开放编辑。异步结果只能替换同一次读库的原条目。只读题库预览在弹窗内加载，关闭时释放，保持资料列表不变。`data/state` 不调用 `data/persistence` 或 `@pageloop/storage`。练习规则从 [`@pageloop/quiz/practice`](../packages/quiz/src/practice.ts) 引入。
-- `data` 和 `shared` 不依赖 `pages`、`features` 或 `layouts`。在这些目录中，只有 `shared/components` 内的组件可以引用其他公共业务组件。
+- `components`、`hooks`、`data` 和 `shared` 不依赖 `pages`、`features` 或 `layouts`。公共业务组件可以使用公共 Hook、数据和共享逻辑，后三者不能反向引用 `components`。
 - 导入与资料库共用的资料描述放在 [shared/materials](../apps/web/src/shared/materials/)，导入模块不引用资料库页面。练习、笔记和阅读页共用的面板行为放在 [shared/study](../apps/web/src/shared/study/)，PDF 资源与 OCR 放在 [shared/documents](../apps/web/src/shared/documents/)，练习和笔记不引用阅读页内部实现。
 - [导入边界规则](../scripts/eslint-import-boundaries.js)检查各工作区包源码里的导入、转发导出、类型引用和动态导入。相对路径、Vite 的 `/src/` 和 `/@fs/` 路径、绝对文件路径和本地文件 URL 都按目标文件所在位置检查。动态导入使用字符串字面量或无插值的模板字符串，保证目标路径可检查。仓库的示例教材和测试数据仍可按相对路径读取。
 - 当子组件需要父组件定义的类型时，把双方共用的类型放在功能目录内，例如[作答组件的属性](../apps/web/src/features/practice/answer-props.ts)。`pnpm test` 会[检查生产模块的循环依赖](../tests/module-cycles.test.ts)，包括类型引用、动态导入和 Worker 入口。

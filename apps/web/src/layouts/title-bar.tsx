@@ -3,8 +3,8 @@ import { Icon } from "@pageloop/ui/components/icon";
 import { cn } from "@pageloop/ui/lib/utils";
 import { Link } from "react-router";
 import { paths } from "../config/paths";
-import { useEnvironment } from "../shared/hooks/use-environment";
-import { useTheme } from "../shared/hooks/use-theme";
+import { useEnvironment } from "../hooks/use-environment";
+import { useTheme } from "../hooks/use-theme";
 import { SaveIndicator } from "./storage/save-indicator";
 
 type TitleBarProps = {

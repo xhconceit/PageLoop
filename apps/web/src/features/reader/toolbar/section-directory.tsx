@@ -3,7 +3,7 @@ import { useOverlayTouchGuard } from "@pageloop/ui/hooks/use-overlay-touch-guard
 import { type KeyboardEvent, useRef } from "react";
 import type { LibraryMaterial } from "../../../data/state/material";
 import { useStudyStore } from "../../../data/state/study-store";
-import { nextRow, useListFocus } from "../../../shared/hooks/use-list-focus";
+import { nextRow, useListFocus } from "../../../hooks/use-list-focus";
 import { studyScroll } from "../../../shared/study/study-styles";
 import { popoverStyle, toolStyle } from "./toolbar-styles";
 

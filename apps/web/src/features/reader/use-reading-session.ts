@@ -2,7 +2,7 @@ import { useLayoutEffect } from "react";
 import { matchRoutes, useLocation, useNavigationType } from "react-router";
 import { paths } from "../../config/paths";
 import { persistence } from "../../data/persistence/persistence";
-import { useReaderId } from "../../shared/hooks/use-reader-id";
+import { useReaderId } from "../../hooks/use-reader-id";
 import { parseReaderEntry } from "../../shared/study/reader-entry";
 import { useOpenMaterial } from "./use-open-material";
 

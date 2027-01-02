@@ -1,10 +1,10 @@
 import { useDeferredValue } from "react";
+import { ErrorBoundary } from "../components/error-boundary";
 import { useStudyStore } from "../data/state/study-store";
 import { selectCatalog } from "../features/library/catalog-entries";
 import { LibraryEmpty } from "../features/library/library-empty";
 import MaterialCatalog from "../features/library/material-catalog";
 import { useLibraryControls } from "../features/library/use-library-controls";
-import { ErrorBoundary } from "../shared/components/error-boundary";
 
 export function LibraryPage() {
   return (

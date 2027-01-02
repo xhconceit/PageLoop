@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { type Clip, renderClip } from "../documents/pdf/pdf-document";
+import { type Clip, renderClip } from "../shared/documents/pdf/pdf-document";
 
 export function PdfClip({ clip }: { clip: Clip }) {
   const host = useRef<HTMLSpanElement>(null);

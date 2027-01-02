@@ -1,11 +1,11 @@
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { type Ref, useImperativeHandle } from "react";
+import { PdfClip } from "../../components/pdf-clip";
 import type { LibraryMaterial, ReadingNote } from "../../data/state/material";
 import { noteKey, sourceLabel } from "../../data/state/selectors";
 import { useStudyStore } from "../../data/state/study-store";
-import { PdfClip } from "../../shared/components/pdf-clip";
-import { useListFocus } from "../../shared/hooks/use-list-focus";
+import { useListFocus } from "../../hooks/use-list-focus";
 import { retainScrollPosition } from "../../shared/study/retain-scroll-position";
 import { studyEmpty, studyPanel, studyScroll } from "../../shared/study/study-styles";
 import type { NoteRequest } from "./note-dialog";

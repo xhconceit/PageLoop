@@ -1,13 +1,13 @@
 import { questionInProgress } from "@pageloop/quiz/practice";
 import { Navigate } from "react-router";
 import { useShallow } from "zustand/react/shallow";
+import { ErrorBoundary } from "../components/error-boundary";
+import { MaterialLoader } from "../components/material-loader";
 import { paths } from "../config/paths";
 import { currentMaterial } from "../data/state/selectors";
 import { useStudyStore } from "../data/state/study-store";
 import { useReadingSession } from "../features/reader/use-reading-session";
 import { StudyWorkspace } from "../features/reader/workspace/study-workspace";
-import { ErrorBoundary } from "../shared/components/error-boundary";
-import { MaterialLoader } from "../shared/components/material-loader";
 import type { ReaderPanel } from "../shared/study/reader-entry";
 
 export function ReaderPage() {

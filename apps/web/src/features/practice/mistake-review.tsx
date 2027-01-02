@@ -8,7 +8,7 @@ import {
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import type { RefObject } from "react";
-import { AiPromptDialog } from "../../shared/components/ai-prompt-dialog";
+import { AiPromptDialog } from "../../components/ai-prompt-dialog";
 import { studyEmpty, studyFocus, studyScroll } from "../../shared/study/study-styles";
 import { QuestionPrompt } from "./practice-question";
 

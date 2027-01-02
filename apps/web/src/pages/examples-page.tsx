@@ -1,8 +1,8 @@
 import { Button } from "@pageloop/ui/components/button";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { ErrorBoundary } from "../components/error-boundary";
 import { paths } from "../config/paths";
-import { ErrorBoundary } from "../shared/components/error-boundary";
 
 export function ExamplesPage() {
   return (

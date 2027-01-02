@@ -16,8 +16,7 @@ function moduleLocation(filename) {
     installed: parts.includes("node_modules"),
     layer,
     dataModule: layer === "data" ? subdirectory : undefined,
-    isDataOrShared: layer === "data" || layer === "shared",
-    isSharedComponent: layer === "shared" && subdirectory === "components",
+    isSharedLogic: layer === "data" || layer === "shared" || layer === "hooks",
     feature: layer === "features" ? subdirectory : undefined,
   };
 }
@@ -71,11 +70,11 @@ function boundaryViolation(from, to) {
   if (from.layer === "features" && to.layer === "pages") {
     return "page";
   }
-  if (from.isDataOrShared && !from.isSharedComponent && to.isSharedComponent) {
+  if (from.isSharedLogic && to.layer === "components") {
     return "component";
   }
   if (
-    from.isDataOrShared &&
+    (from.isSharedLogic || from.layer === "components") &&
     (to.layer === "features" || to.layer === "pages" || to.layer === "layouts")
   ) {
     return "feature";

@@ -9,9 +9,9 @@ import {
 } from "@pageloop/ui/components/dialog";
 import { Icon } from "@pageloop/ui/components/icon";
 import { useRef } from "react";
+import { PdfClip } from "../../../components/pdf-clip";
 import type { ReadingNote } from "../../../data/state/material";
 import { pageUnits, targetKey } from "../../../data/state/pdf-area";
-import { PdfClip } from "../../../shared/components/pdf-clip";
 import type { Clip } from "../../../shared/documents/pdf/pdf-document";
 import type { EditNote } from "./text-annotations";
 

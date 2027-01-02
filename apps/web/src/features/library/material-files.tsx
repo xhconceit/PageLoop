@@ -11,9 +11,9 @@ import {
 } from "@pageloop/ui/components/dialog";
 import { Icon } from "@pageloop/ui/components/icon";
 import { useState } from "react";
+import { MaterialLoader } from "../../components/material-loader";
 import type { CatalogInfo } from "../../data/state/material";
 import { useStudyStore } from "../../data/state/study-store";
-import { MaterialLoader } from "../../shared/components/material-loader";
 import { bookDescription, independentDescription } from "../../shared/materials/material-label";
 import { type CatalogMaterial, readingPosition } from "./catalog-entries";
 import { MaterialLink } from "./material-link";
