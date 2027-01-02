@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { createIntersectionStub } from "../../../test/stub-intersections";
+import { createIntersectionStub } from "../../../../test/stub-intersections";
 import { useCatalogView } from "./use-catalog-view";
 
 vi.mock("react-router", () => ({

@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@pageloop/ui/components/dialog";
-import type { QuizReplacement } from "../import/quiz-replacement";
+import type { QuizReplacement } from "../../import/quiz-replacement";
 
 type Props = {
   replacement: QuizReplacement;

@@ -1,5 +1,5 @@
 import { resumePracticeTarget } from "@pageloop/quiz/practice";
-import type { CatalogEntry } from "./catalog-entries";
+import type { CatalogEntry } from "./catalog/catalog-entries";
 
 export function practiceTarget({ material, book, progress }: CatalogEntry) {
   const target = resumePracticeTarget(

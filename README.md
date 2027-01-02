@@ -131,6 +131,12 @@ DOCX、EPUB 和 TXT 用「Aa」调整字号。点击 DOCX 或 EPUB 插图可查�
 
 [路径配置](apps/web/src/config/paths.ts)统一定义页面地址。[路由表](apps/web/src/router/app-routes.tsx)用 `paths.reader.path` 匹配阅读页，导入和资料库用 `paths.reader.getHref(id)` 生成阅读地址。
 
+[资料库页面](apps/web/src/pages/library-page.tsx)在有教材时显示 [MaterialCatalog](apps/web/src/features/library/material-catalog.tsx)，由它把列表中选中的教材交给详情卡。
+
+- [`library/catalog/`](apps/web/src/features/library/catalog/) 管理资料列表、搜索、筛选、排序和键盘选择。
+- [`library/details/`](apps/web/src/features/library/details/) 展示所选教材的学习进度、快捷操作和配套文件，处理移除确认。
+- [`library/quiz/`](apps/web/src/features/library/quiz/) 显示题库预览、题目表格和更换题库的确认弹窗。
+
 [阅读页](apps/web/src/pages/reader-page.tsx)调用 [useReadingSession](apps/web/src/features/reader/use-reading-session.ts) 管理本次阅读。这个 Hook 通过 [useReaderId](apps/web/src/hooks/use-reader-id.ts) 获取教材编号，从导航状态解析[阅读入口](apps/web/src/shared/study/reader-entry.ts)，再通过 [useOpenMaterial](apps/web/src/features/reader/use-open-material.ts) 打开教材。浏览器前进和后退时保留最新的练习位置。
 
 例如，从 `/reader/5` 切到 `/reader/8` 时，阅读会话通知[存储层](apps/web/src/data/persistence/material-retention.ts)保留教材 8。返回资料库时结束阅读，原地址重试时继续保留正文。如果教材 5 的编辑还没保存，[保存队列](apps/web/src/data/persistence/save-queue.ts)会等保存成功后再释放它。期间重新打开教材 5 会取消这次释放。

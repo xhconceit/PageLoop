@@ -1,74 +1,21 @@
-import type { practiceSummary } from "@pageloop/quiz/practice";
-import { Badge } from "@pageloop/ui/components/badge";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { type Ref, useId, useLayoutEffect, useRef } from "react";
-import { ImportFileInput } from "../../components/import-file-input";
-import { persistence } from "../../data/persistence/persistence";
-import type { CatalogInfo } from "../../data/state/material";
-import { fileAccept } from "../../shared/materials/file-accept";
-import { useQuizImport } from "../import/use-quiz-import";
-import { BookCover } from "./book-cover";
-import { type CatalogMaterial, readingPosition } from "./catalog-entries";
+import { ImportFileInput } from "../../../components/import-file-input";
+import { persistence } from "../../../data/persistence/persistence";
+import { fileAccept } from "../../../shared/materials/file-accept";
+import { useQuizImport } from "../../import/use-quiz-import";
+import { BookCover } from "../book-cover";
+import type { CatalogEntry, CatalogMaterial } from "../catalog/catalog-entries";
+import { MaterialLink } from "../material-link";
+import type { practiceTarget } from "../practice-target";
+import { QuizReplacementDialog } from "../quiz/quiz-replacement-dialog";
 import { MaterialFiles } from "./material-files";
-import { MaterialLink } from "./material-link";
-import type { practiceTarget } from "./practice-target";
-import { QuizReplacementDialog } from "./quiz-replacement-dialog";
+import { RecentProgress } from "./recent-progress";
 import { RemoveMaterialDialog } from "./remove-material-dialog";
 
-type Summary = ReturnType<typeof practiceSummary>;
-
-function RecentProgress({
-  material,
-  info,
-  summary,
-  multiple,
-}: Pick<CurrentProps, "material" | "info" | "summary" | "multiple">) {
-  const { id, quiz, noteCount } = material;
-  return (
-    <p className="text-muted-foreground col-span-full flex min-h-11.5 flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal tabular-nums sm:mt-2 sm:min-h-6">
-      <span className="max-sm:w-full">
-        {readingPosition(material, info)}
-        {quiz ? (
-          <>
-            <span className="mx-2" aria-hidden="true">
-              ·
-            </span>
-            已作答 {summary.completed} / {info.questionCount} 题
-          </>
-        ) : null}
-      </span>
-      {!multiple && quiz ? (
-        <span>
-          <span className="mr-2 hidden sm:inline" aria-hidden="true">
-            ·
-          </span>
-          已掌握 {summary.mastered} / {info.questionCount} 题
-        </span>
-      ) : null}
-      <span>
-        <span className={!multiple && quiz ? "mr-2" : "mr-2 hidden sm:inline"} aria-hidden="true">
-          ·
-        </span>
-        笔记 {noteCount} 条
-      </span>
-      {summary.mistakes > 0 ? (
-        <Button asChild variant="link" size="xs" shape="pill" className="bg-accent-soft h-6 px-2">
-          <MaterialLink materialId={id} entry={{ panel: "mistakes" }}>
-            待订正 {summary.mistakes} 题
-          </MaterialLink>
-        </Button>
-      ) : null}
-      {summary.hasDraft ? <Badge variant="neutral">有作答草稿</Badge> : null}
-    </p>
-  );
-}
-
 type CurrentProps = {
-  material: CatalogMaterial;
-  info: CatalogInfo;
-  label: string;
-  summary: Summary;
+  entry: CatalogEntry;
   target: ReturnType<typeof practiceTarget>;
   recent: boolean;
   multiple: boolean;
@@ -76,36 +23,6 @@ type CurrentProps = {
   openLink: Ref<HTMLAnchorElement>;
   onUnavailable: () => void;
 };
-
-export function QuickActions({
-  material,
-  label,
-  target,
-}: Pick<CurrentProps, "material" | "label" | "target">) {
-  const { id } = material;
-  return (
-    <fieldset aria-label="所选资料操作" className="flex min-w-0 flex-1 items-center gap-1 sm:gap-3">
-      <strong className="mr-auto truncate text-sm" title={label}>
-        {label}
-      </strong>
-      <Button asChild size="sm">
-        <MaterialLink materialId={id}>打开</MaterialLink>
-      </Button>
-      {target ? (
-        <Button asChild size="sm" variant="secondary">
-          <MaterialLink materialId={id} entry={{ panel: "practice", question: target.number }}>
-            练习
-          </MaterialLink>
-        </Button>
-      ) : null}
-      <Button asChild size="sm" variant="link">
-        <MaterialLink materialId={id} entry={{ panel: "notes" }}>
-          笔记
-        </MaterialLink>
-      </Button>
-    </fieldset>
-  );
-}
 
 function readingAction(recent: boolean, quiz: CatalogMaterial["quiz"]) {
   if (!recent) {
@@ -122,10 +39,7 @@ function quizAction(loading: boolean, quiz: CatalogMaterial["quiz"]) {
 }
 
 export function CurrentMaterial({
-  material,
-  info,
-  label,
-  summary,
+  entry,
   target,
   recent,
   multiple,
@@ -133,6 +47,7 @@ export function CurrentMaterial({
   openLink,
   onUnavailable,
 }: CurrentProps) {
+  const { material, book: info, label, progress: summary } = entry;
   const { id, quiz } = material;
   const sectionTitle = info.sectionTitle;
   const context = recent ? "最近学习" : "所选资料";
@@ -196,7 +111,7 @@ export function CurrentMaterial({
           >
             {sectionTitle}
           </h2>
-          <RecentProgress info={info} material={material} summary={summary} multiple={multiple} />
+          <RecentProgress entry={entry} multiple={multiple} />
         </div>
         <div className="col-span-full min-w-0 sm:col-span-3">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-2 md:gap-x-3">

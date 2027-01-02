@@ -1,7 +1,7 @@
 import { type PracticeSession, practiceSummary } from "@pageloop/quiz/practice";
-import type { CatalogInfo, LibraryItem, StudyData } from "../../data/state/material";
-import type { CatalogQuery, CatalogSort } from "../../shared/materials/catalog-view";
-import { catalogInfo, materialLabels } from "../../shared/materials/material-label";
+import type { CatalogInfo, LibraryItem, StudyData } from "../../../data/state/material";
+import type { CatalogQuery, CatalogSort } from "../../../shared/materials/catalog-view";
+import { catalogInfo, materialLabels } from "../../../shared/materials/material-label";
 
 export const recentSort: CatalogSort = { key: "recent", direction: 1 };
 

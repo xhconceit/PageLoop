@@ -2,7 +2,7 @@ import { useDeferredValue } from "react";
 import { ErrorBoundary } from "../components/error-boundary";
 import { ErrorPage } from "../components/error-page";
 import { useStudyStore } from "../data/state/study-store";
-import { selectCatalog } from "../features/library/catalog-entries";
+import { selectCatalog } from "../features/library/catalog/catalog-entries";
 import { LibraryEmpty } from "../features/library/library-empty";
 import MaterialCatalog from "../features/library/material-catalog";
 import { useLibraryControls } from "../features/library/use-library-controls";

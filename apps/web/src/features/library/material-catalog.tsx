@@ -4,11 +4,12 @@ import { useMemo } from "react";
 import { useNavigate } from "react-router";
 import { readingTarget } from "../../shared/study/reader-entry";
 import { ImportDialog } from "../import/import-dialog";
-import type { CatalogEntry } from "./catalog-entries";
-import { CatalogList } from "./catalog-list";
-import { CurrentMaterial, QuickActions } from "./current-material";
+import type { CatalogEntry } from "./catalog/catalog-entries";
+import { CatalogList } from "./catalog/catalog-list";
+import { useCatalogView } from "./catalog/use-catalog-view";
+import { CurrentMaterial } from "./details/current-material";
+import { QuickActions } from "./details/quick-actions";
 import { practiceTarget } from "./practice-target";
-import { useCatalogView } from "./use-catalog-view";
 import type { LibraryControls } from "./use-library-controls";
 
 type HeaderProps = {
@@ -22,7 +23,11 @@ function CatalogHeader({ compact, target, importButton }: HeaderProps) {
     <div className="md-plus:px-10 mx-auto flex w-full max-w-285 shrink-0 items-center justify-between gap-3 border-b border-transparent px-4 pt-5.5 pb-4">
       <h1 className={compact ? "sr-only" : "font-display text-3xl"}>资料库</h1>
       {compact ? (
-        <QuickActions material={compact.material} label={compact.label} target={target} />
+        <QuickActions
+          materialId={compact.material.id}
+          label={compact.label}
+          question={target?.number}
+        />
       ) : null}
       <ImportDialog>
         <Button
@@ -78,11 +83,8 @@ export default function MaterialCatalog({ entries, controls }: CatalogProps) {
               ref={watchCard}
               openLink={view.openLink}
               onUnavailable={view.focusAfterRemoval}
-              label={selected.label}
               key={selected.material.id}
-              material={selected.material}
-              info={selected.book}
-              summary={selected.progress}
+              entry={selected}
               target={target}
               recent={selected === entries[0]}
               multiple={multiple}

@@ -135,9 +135,9 @@ it.each([
   ["data/state", "/src/data/persistence/save-queue"],
   ["data/persistence", "/src/../src/features/reader/reading-pane"],
   ["data/persistence", "/src/../src/pages/reader-page"],
-  ["data/state", "../../features/library/catalog-entries"],
+  ["data/state", "../../features/library/catalog/catalog-entries"],
   ["data/persistence", "../../features/import/prepare-import"],
-  ["data/persistence/session", "../../../features/library/material-files"],
+  ["data/persistence/session", "../../../features/library/details/material-files"],
   ["shared/materials", "../../features/import/prepare-import"],
   ["shared/documents/ocr", "../../../features/reader/text/illustration"],
   ["shared/documents/pdf", "../../../components/pdf-clip"],
@@ -149,7 +149,7 @@ it.each([
   ["components", "../pages/reader-page"],
   ["components", "../layouts/app-shell"],
   ["components", "../features/import/prepare-import"],
-  ["features/import", "../library/catalog-entries"],
+  ["features/import", "../library/catalog/catalog-entries"],
   ["features/import", "../../pages/library-page"],
   ["features/notes", "../../pages/reader-page"],
   ["features/practice", "../../pages/reader-page"],
@@ -192,7 +192,10 @@ it.each([
   ],
   ["apps/web/src/data/persistence/material-record.ts", 'void import("../../pages/reader-page");'],
   ["apps/web/src/features/notes/recognize-clip.tsx", "void import(`../reader/text/ocr`);"],
-  ["apps/web/src/features/import/file-picker.tsx", 'export * from "../library/catalog-entries";'],
+  [
+    "apps/web/src/features/import/file-picker.tsx",
+    'export * from "../library/catalog/catalog-entries";',
+  ],
 ])("阻止 %s 越界导入或转发 %s", async (filePath, code) => {
   const [result] = await eslint.lintText(code, { filePath });
   expect(result?.messages.map((message) => message.ruleId)).toContain("pageloop/import-boundaries");
