@@ -15,7 +15,10 @@
 | 公共业务组件 `apps/web/src/components/`                   | 封装多个页面或功能共用的业务交互，例如阅读区和笔记共用的 PDF 摘录预览      | 依赖页面、功能内部实现或布局                                                   |
 | 公共组件 `packages/ui/src/components/`                    | 实现通用展示、交互、可访问性和表单行为                                     | 引入应用页面、业务 store、教材或题库模型，决定路由、读写学习记录或发起业务请求 |
 
-公共业务组件保留共用的交互，调用方决定场景相关的文案、数据来源和结果处理。例如，[资料加载器](../apps/web/src/components/material-loader.tsx)负责显示加载状态、处理重试和忽略过期结果。[阅读页](../apps/web/src/pages/reader-page.tsx)把成功加载的教材写入学习状态，[题库预览](../apps/web/src/features/library/material-files.tsx)只在弹窗内保留题库。
+公共业务组件保留共用的交互，调用方决定场景相关的文案、数据来源和结果处理。
+
+- [资料加载器](../apps/web/src/components/material-loader.tsx)显示读取状态和重试按钮。[useMaterialLoader](../apps/web/src/hooks/use-material-loader.ts)负责发起读取、清理旧请求和重试。传入资料已有的 `load` 或 `preview` 方法，避免每次渲染都创建新的加载函数。[阅读页](../apps/web/src/pages/reader-page.tsx)把结果写入学习状态，[题库预览](../apps/web/src/features/library/material-files.tsx)只在弹窗内保留题库。
+- [错误边界](../apps/web/src/components/error-boundary.tsx)捕获子组件的渲染错误，通过 `fallback` 提供重试操作和按钮引用。页面使用[错误页](../apps/web/src/components/error-page.tsx)显示提示，局部组件可以只显示自己的重试按钮。重试只重新挂载边界内的内容。
 
 ### 何时必须拆分
 

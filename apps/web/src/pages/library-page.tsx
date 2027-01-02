@@ -1,5 +1,6 @@
 import { useDeferredValue } from "react";
 import { ErrorBoundary } from "../components/error-boundary";
+import { ErrorPage } from "../components/error-page";
 import { useStudyStore } from "../data/state/study-store";
 import { selectCatalog } from "../features/library/catalog-entries";
 import { LibraryEmpty } from "../features/library/library-empty";
@@ -9,9 +10,14 @@ import { useLibraryControls } from "../features/library/use-library-controls";
 export function LibraryPage() {
   return (
     <ErrorBoundary
-      title="暂时无法显示资料库"
-      description="可以在当前窗口重试。重试不会清空学习记录。"
-      className="min-h-full"
+      fallback={({ retry, retryRef }) => (
+        <ErrorPage
+          title="暂时无法显示资料库"
+          onRetry={retry}
+          retryRef={retryRef}
+          className="min-h-full"
+        />
+      )}
     >
       <LibraryContent />
     </ErrorBoundary>

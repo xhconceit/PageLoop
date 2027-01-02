@@ -10,7 +10,7 @@ import {
   DialogTrigger,
 } from "@pageloop/ui/components/dialog";
 import { Textarea } from "@pageloop/ui/components/textarea";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { AiPrompt } from "../shared/study/ai-prompts";
 
 export function AiPromptDialog({ prompt }: { prompt: AiPrompt }) {
@@ -33,9 +33,9 @@ export function AiPromptDialog({ prompt }: { prompt: AiPrompt }) {
   );
 }
 
-// 只在打开弹窗时生成内容，关闭后清除复制反馈。
+// 弹窗打开后再生成正文，复制状态变化时复用当前内容。
 function PromptPreview({ prompt }: { prompt: AiPrompt }) {
-  const content = prompt.getContent();
+  const content = useMemo(() => prompt.getContent(), [prompt]);
   const field = useRef<HTMLTextAreaElement>(null);
   const [status, setStatus] = useState<"idle" | "copying" | "copied" | "manual">("idle");
 

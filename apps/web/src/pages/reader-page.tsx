@@ -2,6 +2,7 @@ import { questionInProgress } from "@pageloop/quiz/practice";
 import { Navigate } from "react-router";
 import { useShallow } from "zustand/react/shallow";
 import { ErrorBoundary } from "../components/error-boundary";
+import { ErrorPage } from "../components/error-page";
 import { MaterialLoader } from "../components/material-loader";
 import { paths } from "../config/paths";
 import { currentMaterial } from "../data/state/selectors";
@@ -34,9 +35,14 @@ export function ReaderPage() {
   return (
     <ErrorBoundary
       key={materialId}
-      title="暂时无法显示阅读页"
-      description="可以在当前窗口重试。重试不会清空学习记录。"
-      className="min-h-full"
+      fallback={({ retry, retryRef }) => (
+        <ErrorPage
+          title="暂时无法显示阅读页"
+          onRetry={retry}
+          retryRef={retryRef}
+          className="min-h-full"
+        />
+      )}
     >
       <ReaderContent initialPanel={initialPanel} />
     </ErrorBoundary>

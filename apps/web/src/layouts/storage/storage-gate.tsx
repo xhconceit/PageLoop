@@ -2,6 +2,7 @@ import { Banner } from "@pageloop/ui/components/banner";
 import { Button } from "@pageloop/ui/components/button";
 import type { ReactNode } from "react";
 import { ErrorBoundary } from "../../components/error-boundary";
+import { ErrorPage } from "../../components/error-page";
 import { persistence, useStorageState } from "../../data/persistence/persistence";
 import { CloseConfirmation } from "./close-confirmation";
 
@@ -15,10 +16,15 @@ export function StorageGate({ children }: { children: ReactNode }) {
   return (
     <>
       <ErrorBoundary
-        title="暂时无法显示应用"
-        description="可以在当前窗口重试。重试不会清空学习记录。"
-        retryLabel="重试应用"
-        actions={<SaveRetry />}
+        fallback={({ retry, retryRef }) => (
+          <ErrorPage
+            title="暂时无法显示应用"
+            retryLabel="重试应用"
+            onRetry={retry}
+            retryRef={retryRef}
+            actions={<SaveRetry />}
+          />
+        )}
       >
         {content}
       </ErrorBoundary>

@@ -2,18 +2,25 @@ import { Button } from "@pageloop/ui/components/button";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ErrorBoundary } from "../components/error-boundary";
+import { ErrorPage } from "../components/error-page";
 import { paths } from "../config/paths";
 
 export function ExamplesPage() {
   return (
     <ErrorBoundary
-      title="暂时无法显示组件示例"
-      description="可以重新加载组件示例，或返回资料库。"
-      actions={
-        <Button asChild variant="secondary">
-          <Link to={paths.library.getHref()}>返回资料库</Link>
-        </Button>
-      }
+      fallback={({ retry, retryRef }) => (
+        <ErrorPage
+          title="暂时无法显示组件示例"
+          description="可以重新加载组件示例，或返回资料库。"
+          onRetry={retry}
+          retryRef={retryRef}
+          actions={
+            <Button asChild variant="secondary">
+              <Link to={paths.library.getHref()}>返回资料库</Link>
+            </Button>
+          }
+        />
+      )}
     >
       <ExamplesContent />
     </ErrorBoundary>
