@@ -9,7 +9,7 @@ const formatter = await eslint.loadFormatter(format);
 async function lint(body: string, file = "use-example.ts") {
   const source = `import {useMemo, useCallback, useEffect, useRef, useEffectEvent} from "react";
 export function useExample(obj, key, deps, title, other, fn) { ${body} }`;
-  const [result] = await eslint.lintText(source, { filePath: `apps/web/src/hooks/${file}` });
+  const [result] = await eslint.lintText(source, { filePath: `apps/web/src/shared/hooks/${file}` });
   if (!result) {
     throw new Error("ESLint 未检查样例");
   }

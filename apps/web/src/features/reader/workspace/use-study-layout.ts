@@ -1,6 +1,6 @@
 import type { ExpanderSide } from "@pageloop/ui/components/expander";
 import { type KeyboardEvent, useState } from "react";
-import { useStudyStore } from "../../../state/study-store";
+import { useStudyStore } from "../../../data/state/study-store";
 import { type StudyTool, useStudyButtons } from "./study-tools";
 
 type Layout = {

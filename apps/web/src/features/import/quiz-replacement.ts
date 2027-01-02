@@ -1,6 +1,6 @@
 import { hasDraft } from "@pageloop/quiz/practice";
-import { independentSummary } from "../../materials/material-label";
-import type { ImportedQuiz, LibraryMaterial } from "../../state/material";
+import type { ImportedQuiz, LibraryMaterial } from "../../data/state/material";
+import { independentSummary } from "../../shared/materials/material-label";
 
 export function describeReplacement(material: LibraryMaterial, next: ImportedQuiz) {
   const { quiz, practice } = material;

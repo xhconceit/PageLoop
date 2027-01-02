@@ -8,8 +8,8 @@ import {
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import type { RefObject } from "react";
-import { AiPromptDialog } from "../../study/ai-prompt-dialog";
-import { studyEmpty, studyFocus, studyScroll } from "../../study/study-styles";
+import { AiPromptDialog } from "../../shared/components/ai-prompt-dialog";
+import { studyEmpty, studyFocus, studyScroll } from "../../shared/study/study-styles";
 import { QuestionPrompt } from "./practice-question";
 
 // 只记录原题号。题干、解析和批改结果始终从当前教材读取。

@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { currentMaterial } from "../../../state/selectors";
-import { useStudyStore } from "../../../state/study-store";
+import { currentMaterial } from "../../../data/state/selectors";
+import { useStudyStore } from "../../../data/state/study-store";
 import type { NoteRequest } from "../../notes/note-dialog";
 import { type NotesHandle, NotesPanel } from "../../notes/notes-panel";
 import type { ReviewControls } from "../../practice/mistake-review";

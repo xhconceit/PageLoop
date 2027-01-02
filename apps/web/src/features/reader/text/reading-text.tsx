@@ -1,8 +1,8 @@
 import { type BookImage, illustrationLoader } from "@pageloop/reader";
 import { cn } from "@pageloop/ui/lib/utils";
 import { type ReactNode, type Ref, type RefObject, useCallback, useMemo, useState } from "react";
-import type { NoteSource } from "../../../state/material";
-import { markedRuns, type TextMarks, type TextRange } from "../../../state/text-marks";
+import type { NoteSource } from "../../../data/state/material";
+import { markedRuns, type TextMarks, type TextRange } from "../../../data/state/text-marks";
 import { pdfParagraphEnds } from "../pdf/pdf-paragraphs";
 import { PdfPassage } from "../pdf/pdf-passage";
 import type { PdfDisplay } from "../pdf/use-pdf-display";

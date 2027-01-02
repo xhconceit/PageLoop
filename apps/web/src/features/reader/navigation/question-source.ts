@@ -1,4 +1,4 @@
-import type { TextRange } from "../../../state/text-marks";
+import type { TextRange } from "../../../data/state/text-marks";
 
 type QuestionSource = { range: TextRange; notice?: never } | { range: null; notice: string };
 

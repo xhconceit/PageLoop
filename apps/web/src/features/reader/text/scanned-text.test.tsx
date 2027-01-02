@@ -1,12 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { recognizeText } from "../../../documents/ocr/ocr";
-import { renderClip } from "../../../documents/pdf/pdf-document";
-import { fullPage } from "../../../state/pdf-area";
+import { fullPage } from "../../../data/state/pdf-area";
+import { recognizeText } from "../../../shared/documents/ocr/ocr";
+import { renderClip } from "../../../shared/documents/pdf/pdf-document";
 import { ScannedText } from "./scanned-text";
 
-vi.mock("../../../documents/ocr/ocr", () => ({ recognizeText: vi.fn() }));
-vi.mock("../../../documents/pdf/pdf-document", () => ({ renderClip: vi.fn() }));
+vi.mock("../../../shared/documents/ocr/ocr", () => ({ recognizeText: vi.fn() }));
+vi.mock("../../../shared/documents/pdf/pdf-document", () => ({ renderClip: vi.fn() }));
 
 const read = vi.mocked(recognizeText);
 const draw = vi.mocked(renderClip);

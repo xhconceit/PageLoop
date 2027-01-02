@@ -1,10 +1,10 @@
 import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router";
-import { observeVisibility } from "../../hooks/observe-visibility";
-import { useListFocus } from "../../hooks/use-list-focus";
+import { useStudyStore } from "../../data/state/study-store";
 import type { AppShellContext } from "../../layouts/app-shell";
-import type { CatalogQuery, CatalogSnapshot } from "../../materials/catalog-view";
-import { useStudyStore } from "../../state/study-store";
+import { observeVisibility } from "../../shared/hooks/observe-visibility";
+import { useListFocus } from "../../shared/hooks/use-list-focus";
+import type { CatalogQuery, CatalogSnapshot } from "../../shared/materials/catalog-view";
 import { type CatalogEntry, recentSort, visibleEntries } from "./catalog-entries";
 import type { LibraryControls } from "./use-library-controls";
 

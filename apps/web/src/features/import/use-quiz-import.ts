@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { readQuiz } from "../../materials/read-quiz";
-import { useStorageState } from "../../persistence/persistence";
+import { useStorageState } from "../../data/persistence/persistence";
 import {
   type ImportedQuiz,
   type LibraryItem,
   type LibraryMaterial,
   type QuizCandidate,
   sameQuiz,
-} from "../../state/material";
-import { useStudyStore } from "../../state/study-store";
+} from "../../data/state/material";
+import { useStudyStore } from "../../data/state/study-store";
+import { readQuiz } from "../../shared/materials/read-quiz";
 import { importErrorMessage } from "./prepare-import";
 import { describeReplacement, type QuizReplacement } from "./quiz-replacement";
 import { useImportTask } from "./use-import-task";

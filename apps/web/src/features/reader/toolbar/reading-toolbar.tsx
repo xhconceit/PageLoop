@@ -1,7 +1,7 @@
 import { Icon } from "@pageloop/ui/components/icon";
 import type { Ref } from "react";
-import { sourceLabel } from "../../../state/selectors";
-import { readingGutter } from "../../../study/study-styles";
+import { sourceLabel } from "../../../data/state/selectors";
+import { readingGutter } from "../../../shared/study/study-styles";
 import type { PdfDisplay } from "../pdf/use-pdf-display";
 import { DisplayMenu } from "./display-menu";
 import { SectionDirectory, type SectionDirectoryProps } from "./section-directory";

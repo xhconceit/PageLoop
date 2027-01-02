@@ -2,7 +2,7 @@ import { ESLint } from "eslint";
 import { expect, it } from "vitest";
 
 const editor = new ESLint();
-const filePath = "apps/web/src/hooks/use-editor.ts";
+const filePath = "apps/web/src/shared/hooks/use-editor.ts";
 
 async function diagnostics(body: string, path = filePath) {
   const source = `import {useMemo, useCallback, useEffect, useRef} from "react";

@@ -1,8 +1,8 @@
 import type { PdfLayout } from "@pageloop/reader/pdf";
 import { cn } from "@pageloop/ui/lib/utils";
 import { type ReactNode, type Ref, useMemo } from "react";
-import type { NoteSource } from "../../../state/material";
-import { markedRuns, type TextMarks } from "../../../state/text-marks";
+import type { NoteSource } from "../../../data/state/material";
+import { markedRuns, type TextMarks } from "../../../data/state/text-marks";
 import { pdfNoteMargin } from "../selection/pdf-note-margin";
 import { type EditNote, markedPart } from "../selection/text-annotations";
 import { PdfPage } from "./pdf-page";

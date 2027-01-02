@@ -1,10 +1,10 @@
 import { Button } from "@pageloop/ui/components/button";
 import { useOverlayTouchGuard } from "@pageloop/ui/hooks/use-overlay-touch-guard";
 import { type KeyboardEvent, useRef } from "react";
-import { nextRow, useListFocus } from "../../../hooks/use-list-focus";
-import type { LibraryMaterial } from "../../../state/material";
-import { useStudyStore } from "../../../state/study-store";
-import { studyScroll } from "../../../study/study-styles";
+import type { LibraryMaterial } from "../../../data/state/material";
+import { useStudyStore } from "../../../data/state/study-store";
+import { nextRow, useListFocus } from "../../../shared/hooks/use-list-focus";
+import { studyScroll } from "../../../shared/study/study-styles";
 import { popoverStyle, toolStyle } from "./toolbar-styles";
 
 const directoryIndent = ["ps-0", "ps-3", "ps-6", "ps-9", "ps-12"];

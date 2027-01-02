@@ -1,8 +1,8 @@
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Fragment, type ReactNode } from "react";
-import type { ReadingNote } from "../../../state/material";
-import type { markedRuns } from "../../../state/text-marks";
+import type { ReadingNote } from "../../../data/state/material";
+import type { markedRuns } from "../../../data/state/text-marks";
 
 export function markedPart(
   text: string,

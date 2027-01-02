@@ -1,8 +1,8 @@
 import { parseBookFile } from "@pageloop/reader";
 import { assert, expect, it } from "vitest";
-import { readQuiz } from "../../materials/read-quiz";
-import { createPersistence } from "../../persistence/persistence";
-import { useStudyStore } from "../../state/study-store";
+import { createPersistence } from "../../data/persistence/persistence";
+import { useStudyStore } from "../../data/state/study-store";
+import { readQuiz } from "../../shared/materials/read-quiz";
 import { selectCatalog } from "./catalog-entries";
 
 async function importMaterial() {

@@ -2,7 +2,7 @@ import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { useMemo } from "react";
 import { useNavigate } from "react-router";
-import { readingTarget } from "../../router/reader-navigation";
+import { readingTarget } from "../../shared/study/reader-entry";
 import { ImportDialog } from "../import/import-dialog";
 import type { CatalogEntry } from "./catalog-entries";
 import { CatalogList } from "./catalog-list";
@@ -57,7 +57,10 @@ export default function MaterialCatalog({ entries, controls }: CatalogProps) {
     if (progress.hasDraft || progress.mistakes) {
       pending = entry === selected ? target : practiceTarget(entry);
     }
-    const { to, state } = readingTarget(material.id, pending && { question: pending.number });
+    const { to, state } = readingTarget(
+      material.id,
+      pending && { panel: "practice", question: pending.number },
+    );
     void navigate(to, { state });
   }
 

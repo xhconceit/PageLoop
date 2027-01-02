@@ -8,9 +8,8 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
-import type { NoteSource } from "../../../state/material";
-
-import { readingGutter } from "../../../study/study-styles";
+import type { NoteSource } from "../../../data/state/material";
+import { readingGutter } from "../../../shared/study/study-styles";
 import type { PageArrival, PageSlide } from "./use-page-slide";
 
 export const PreviousPage = createContext<((canvas: HTMLCanvasElement | null) => void) | null>(

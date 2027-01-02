@@ -4,13 +4,13 @@
 
 ## 先决定样式写在哪里
 
-| 场景                         | 写法                                                        | 项目示例                                                        |
-| ---------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------- |
-| 单个元素的固定样式           | 在 JSX 中直接写 `className`                                 | `className="flex items-center gap-2"`                           |
-| 按条件选样式、合并调用方样式 | 使用项目的 `cn()`，把调用方的 `className` 放在最后          | [Progress](../packages/ui/src/components/progress.tsx)          |
-| 外观、尺寸、形状可以独立变化 | 用 CVA 分离基础样式和变体，特定组合用 `compoundVariants`    | [Button](../packages/ui/src/components/button.tsx)              |
-| 多处共用一组样式，结构各异   | 在功能模块中按用途命名样式常量                              | [阅读区的 readingGutter](../apps/web/src/study/study-styles.ts) |
-| 多处共用结构和行为           | 优先复用或提取 React 组件，跨业务场景通用时再放进公共组件库 | [分页器 Pager](../packages/ui/src/components/pager.tsx)         |
+| 场景                         | 写法                                                        | 项目示例                                                               |
+| ---------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------- |
+| 单个元素的固定样式           | 在 JSX 中直接写 `className`                                 | `className="flex items-center gap-2"`                                  |
+| 按条件选样式、合并调用方样式 | 使用项目的 `cn()`，把调用方的 `className` 放在最后          | [Progress](../packages/ui/src/components/progress.tsx)                 |
+| 外观、尺寸、形状可以独立变化 | 用 CVA 分离基础样式和变体，特定组合用 `compoundVariants`    | [Button](../packages/ui/src/components/button.tsx)                     |
+| 多处共用一组样式，结构各异   | 在功能模块中按用途命名样式常量                              | [阅读区的 readingGutter](../apps/web/src/shared/study/study-styles.ts) |
+| 多处共用结构和行为           | 优先复用或提取 React 组件，跨业务场景通用时再放进公共组件库 | [分页器 Pager](../packages/ui/src/components/pager.tsx)                |
 
 页面安排组件的位置、可用宽度和组件之间的间距。组件管理内部布局、外观和交互反馈。先用已有 props 表达需求，页面特有的布局用 `className` 补充。不要为某个页面单独增加公共组件的 prop，或在各页面重复覆盖同一组内部样式。
 

@@ -8,9 +8,9 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import type { NoteSource } from "../../../state/material";
-import { fullPage, type PdfArea, pageUnits, targetKey } from "../../../state/pdf-area";
-import { currentNote } from "../../../state/selectors";
+import type { NoteSource } from "../../../data/state/material";
+import { fullPage, type PdfArea, pageUnits, targetKey } from "../../../data/state/pdf-area";
+import { currentNote } from "../../../data/state/selectors";
 import type { NoteRequest } from "../../notes/note-dialog";
 
 type Props = {

@@ -3,7 +3,7 @@ import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { Select } from "@pageloop/ui/components/select";
 import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
-import { ImportFileInput } from "./import-file-input";
+import { ImportFileInput } from "../../shared/components/import-file-input";
 import type { FileChoice, ImportKind, ImportSource, SavedFile } from "./prepare-import";
 
 const labels = { book: "教材文件", quiz: "配套题库" };

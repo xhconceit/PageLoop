@@ -1,6 +1,6 @@
 import { bookExtensions, type Textbook } from "@pageloop/reader";
-import { materialLabels } from "../../materials/material-label";
-import type { LibraryItem } from "../../state/material";
+import type { LibraryItem } from "../../data/state/material";
+import { materialLabels } from "../../shared/materials/material-label";
 
 export type SavedFile<T> = { id: number; materialName: string; name: string } & (
   | { source: T }
@@ -8,20 +8,8 @@ export type SavedFile<T> = { id: number; materialName: string; name: string } & 
 );
 export type FileChoice<T> = File | SavedFile<T>;
 
-export const fileAccept = {
-  book: [
-    ...bookExtensions,
-    "application/pdf",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "application/epub+zip",
-    "text/plain",
-  ].join(","),
-  quiz: ".json,application/json",
-};
-
-export type ImportKind = keyof typeof fileAccept;
-
 export type ImportSource = { book: Textbook; quiz: string };
+export type ImportKind = keyof ImportSource;
 export type ImportFiles = { [K in ImportKind]: FileChoice<ImportSource[K]> | null };
 
 export function savedFiles(materials: LibraryItem[]) {

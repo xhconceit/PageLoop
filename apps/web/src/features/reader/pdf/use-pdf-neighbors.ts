@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
-import { renderClip } from "../../../documents/pdf/pdf-document";
-import { fullPage } from "../../../state/pdf-area";
+import { fullPage } from "../../../data/state/pdf-area";
+import { renderClip } from "../../../shared/documents/pdf/pdf-document";
 
 function createPreviews(file: Blob, canvases: Map<number, HTMLCanvasElement>) {
   const tasks = new Map<number, AbortController>();

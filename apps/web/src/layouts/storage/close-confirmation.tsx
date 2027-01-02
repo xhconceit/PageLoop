@@ -7,7 +7,7 @@ import {
   DialogTitle,
 } from "@pageloop/ui/components/dialog";
 import { useLayoutEffect, useRef } from "react";
-import { persistence, useStorageState } from "../../persistence/persistence";
+import { persistence, useStorageState } from "../../data/persistence/persistence";
 
 // 关窗等待期间整个窗口处于 inert 状态。若原输入框已卸载，错误边界只能在解除锁定后接收焦点。
 function restoreCloseFocus(previous: HTMLElement | null) {

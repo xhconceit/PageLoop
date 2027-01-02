@@ -11,7 +11,7 @@ import {
 } from "@pageloop/ui/components/dialog";
 import { Icon } from "@pageloop/ui/components/icon";
 import { useRef } from "react";
-import { useStudyStore } from "../../state/study-store";
+import { useStudyStore } from "../../data/state/study-store";
 import type { CatalogMaterial } from "./catalog-entries";
 
 type Props = {

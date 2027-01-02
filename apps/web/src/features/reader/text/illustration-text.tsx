@@ -1,14 +1,14 @@
 import { Button } from "@pageloop/ui/components/button";
 import { Textarea } from "@pageloop/ui/components/textarea";
 import { type RefObject, useRef, useState } from "react";
-import { useRecognition } from "../../../documents/ocr/use-recognition";
+import { useRecognition } from "../../../shared/documents/ocr/use-recognition";
 
 async function readPicture(image: HTMLImageElement | null, signal: AbortSignal) {
   if (!image) {
     throw new Error("图片尚未加载。");
   }
   const [{ recognizeText }] = await Promise.all([
-    import("../../../documents/ocr/ocr"),
+    import("../../../shared/documents/ocr/ocr"),
     image.decode(),
   ]);
   signal.throwIfAborted();

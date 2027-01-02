@@ -1,6 +1,6 @@
 import type { PDFDocumentProxy, PdfLayout } from "@pageloop/reader/pdf";
 import { useMemo, useSyncExternalStore } from "react";
-import { acquirePdf } from "../../../documents/pdf/pdf-document";
+import { acquirePdf } from "../../../shared/documents/pdf/pdf-document";
 
 type PdfResult<T> = T | "pending" | "failed";
 export type PageView = PdfResult<PdfLayout>;

@@ -1,8 +1,8 @@
 import { Banner } from "@pageloop/ui/components/banner";
 import { Button } from "@pageloop/ui/components/button";
 import type { ReactNode } from "react";
-import { persistence, useStorageState } from "../../persistence/persistence";
-import { ErrorBoundary } from "../error-boundary";
+import { persistence, useStorageState } from "../../data/persistence/persistence";
+import { ErrorBoundary } from "../../shared/components/error-boundary";
 import { CloseConfirmation } from "./close-confirmation";
 
 export function StorageGate({ children }: { children: ReactNode }) {

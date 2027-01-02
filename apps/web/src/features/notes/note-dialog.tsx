@@ -12,15 +12,16 @@ import { Icon } from "@pageloop/ui/components/icon";
 import { Textarea } from "@pageloop/ui/components/textarea";
 import { cn } from "@pageloop/ui/lib/utils";
 import { type Ref, useId, useRef, useState } from "react";
-import type { Clip } from "../../documents/pdf/pdf-document";
-import { useStorageState } from "../../persistence/persistence";
-import type { LibraryMaterial, ReadingNote } from "../../state/material";
-import type { PdfArea } from "../../state/pdf-area";
-import { currentNote } from "../../state/selectors";
-import { useStudyStore } from "../../state/study-store";
-import type { TextRange } from "../../state/text-marks";
-import { studyScroll } from "../../study/study-styles";
-import { PdfClip, RecognizeClip } from "./pdf-clip";
+import { useStorageState } from "../../data/persistence/persistence";
+import type { LibraryMaterial, ReadingNote } from "../../data/state/material";
+import type { PdfArea } from "../../data/state/pdf-area";
+import { currentNote } from "../../data/state/selectors";
+import { useStudyStore } from "../../data/state/study-store";
+import type { TextRange } from "../../data/state/text-marks";
+import { PdfClip } from "../../shared/components/pdf-clip";
+import type { Clip } from "../../shared/documents/pdf/pdf-document";
+import { studyScroll } from "../../shared/study/study-styles";
+import { RecognizeClip } from "./recognize-clip";
 
 export type NoteRequest = { trigger: HTMLElement | null; sectionIndex?: number } & (
   | { note: ReadingNote; range?: never; area?: never }

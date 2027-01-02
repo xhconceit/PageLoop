@@ -1,5 +1,5 @@
-import { type NoteTarget, targetKey } from "../../../state/pdf-area";
-import type { TextRange } from "../../../state/text-marks";
+import { type NoteTarget, targetKey } from "../../../data/state/pdf-area";
+import type { TextRange } from "../../../data/state/text-marks";
 
 // 正文中的换行也占一个 UTF-16 偏移。只计文本节点，跨过标记和笔记图标。
 function findTextRange(passage: Element, { start, end }: TextRange) {

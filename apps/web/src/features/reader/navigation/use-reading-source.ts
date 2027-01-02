@@ -7,11 +7,14 @@ import {
   useRef,
   useState,
 } from "react";
-import type { LibraryMaterial } from "../../../state/material";
-import type { NoteTarget } from "../../../state/pdf-area";
-import { currentMaterial } from "../../../state/selectors";
-import { useStudyStore } from "../../../state/study-store";
-import { retainScrollPosition, type ScrollPosition } from "../../../study/retain-scroll-position";
+import type { LibraryMaterial } from "../../../data/state/material";
+import type { NoteTarget } from "../../../data/state/pdf-area";
+import { currentMaterial } from "../../../data/state/selectors";
+import { useStudyStore } from "../../../data/state/study-store";
+import {
+  retainScrollPosition,
+  type ScrollPosition,
+} from "../../../shared/study/retain-scroll-position";
 import type { PageView } from "../pdf/use-pdf-page";
 import { questionSource } from "./question-source";
 import { locateSource } from "./reading-source";

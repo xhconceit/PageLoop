@@ -1,8 +1,8 @@
 import { Button } from "@pageloop/ui/components/button";
 import { cn } from "@pageloop/ui/lib/utils";
 import { useEffect, useState } from "react";
-import { renderClip } from "../../../documents/pdf/pdf-document";
-import { fullPage } from "../../../state/pdf-area";
+import { fullPage } from "../../../data/state/pdf-area";
+import { renderClip } from "../../../shared/documents/pdf/pdf-document";
 import { pdfParagraphEnds } from "../pdf/pdf-paragraphs";
 
 // 只缓存仍在内存中的原件对应的识别文字。画布、worker 和未成功的任务不会随教材保留。
@@ -13,7 +13,7 @@ async function readPage(file: Blob, pageNumber: number, signal: AbortSignal) {
   if (cached) {
     return cached;
   }
-  const { recognizeText } = await import("../../../documents/ocr/ocr");
+  const { recognizeText } = await import("../../../shared/documents/ocr/ocr");
   signal.throwIfAborted();
   const image = await renderClip({ file, pageNumber, area: fullPage }, "ocr", signal);
   signal.throwIfAborted();

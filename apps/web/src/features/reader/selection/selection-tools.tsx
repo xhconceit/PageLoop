@@ -1,10 +1,15 @@
 import { Button } from "@pageloop/ui/components/button";
 import { useOverlayTouchGuard } from "@pageloop/ui/hooks/use-overlay-touch-guard";
 import { type Ref, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { NoteSource } from "../../../state/material";
-import { currentNote } from "../../../state/selectors";
-import { useStudyStore } from "../../../state/study-store";
-import { isMarked, type MarkKind, type TextMarks, type TextRange } from "../../../state/text-marks";
+import type { NoteSource } from "../../../data/state/material";
+import { currentNote } from "../../../data/state/selectors";
+import { useStudyStore } from "../../../data/state/study-store";
+import {
+  isMarked,
+  type MarkKind,
+  type TextMarks,
+  type TextRange,
+} from "../../../data/state/text-marks";
 
 function selectedText(element: HTMLElement) {
   const selection = document.getSelection();

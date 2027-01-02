@@ -1,9 +1,9 @@
 import type { QuizQuestion } from "@pageloop/quiz";
 import { isMistake, type PracticeAnswer } from "@pageloop/quiz/practice";
 import { useLayoutEffect, useRef, useState } from "react";
-import type { LibraryMaterial, ReadingNote } from "../../../state/material";
-import { currentMaterial } from "../../../state/selectors";
-import { useStudyStore } from "../../../state/study-store";
+import type { LibraryMaterial, ReadingNote } from "../../../data/state/material";
+import { currentMaterial } from "../../../data/state/selectors";
+import { useStudyStore } from "../../../data/state/study-store";
 import type { ReviewControls, ReviewPage } from "../../practice/mistake-review";
 import type { ReadingHandle } from "./use-reading-source";
 

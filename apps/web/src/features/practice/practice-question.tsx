@@ -3,8 +3,8 @@ import { isFinished, isMistake, isReviewing, type PracticeAnswer } from "@pagelo
 import { Button } from "@pageloop/ui/components/button";
 import { Select } from "@pageloop/ui/components/select";
 import type { Ref } from "react";
-import { AiPromptDialog } from "../../study/ai-prompt-dialog";
-import { studyFocus } from "../../study/study-styles";
+import { AiPromptDialog } from "../../shared/components/ai-prompt-dialog";
+import { studyFocus } from "../../shared/study/study-styles";
 import type { Advance } from "./answer-props";
 import { ObjectiveAnswer } from "./objective-answer";
 import { WrittenAnswer } from "./written-answer";

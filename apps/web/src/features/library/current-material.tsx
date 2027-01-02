@@ -3,9 +3,9 @@ import { Badge } from "@pageloop/ui/components/badge";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import { type Ref, useId, useLayoutEffect, useRef } from "react";
-import { persistence } from "../../persistence/persistence";
-import type { CatalogInfo } from "../../state/material";
-import { ImportFileInput } from "../import/import-file-input";
+import { persistence } from "../../data/persistence/persistence";
+import type { CatalogInfo } from "../../data/state/material";
+import { ImportFileInput } from "../../shared/components/import-file-input";
 import { useQuizImport } from "../import/use-quiz-import";
 import { BookCover } from "./book-cover";
 import { type CatalogMaterial, readingPosition } from "./catalog-entries";
@@ -53,7 +53,7 @@ function RecentProgress({
       </span>
       {summary.mistakes > 0 ? (
         <Button asChild variant="link" size="xs" shape="pill" className="bg-accent-soft h-6 px-2">
-          <MaterialLink materialId={id} destination="mistakes">
+          <MaterialLink materialId={id} entry={{ panel: "mistakes" }}>
             待订正 {summary.mistakes} 题
           </MaterialLink>
         </Button>
@@ -92,13 +92,13 @@ export function QuickActions({
       </Button>
       {target ? (
         <Button asChild size="sm" variant="secondary">
-          <MaterialLink materialId={id} destination={{ question: target.number }}>
+          <MaterialLink materialId={id} entry={{ panel: "practice", question: target.number }}>
             练习
           </MaterialLink>
         </Button>
       ) : null}
       <Button asChild size="sm" variant="link">
-        <MaterialLink materialId={id} destination="notes">
+        <MaterialLink materialId={id} entry={{ panel: "notes" }}>
           笔记
         </MaterialLink>
       </Button>
@@ -206,7 +206,10 @@ export function CurrentMaterial({
             </Button>
             {target ? (
               <Button asChild variant="secondary" className="px-3">
-                <MaterialLink materialId={id} destination={{ question: target.number }}>
+                <MaterialLink
+                  materialId={id}
+                  entry={{ panel: "practice", question: target.number }}
+                >
                   {target.label}
                 </MaterialLink>
               </Button>
@@ -217,7 +220,7 @@ export function CurrentMaterial({
                 variant="link"
                 className="text-muted-foreground hover:text-foreground px-1 font-normal sm:px-1.5"
               >
-                <MaterialLink materialId={id} destination="notes">
+                <MaterialLink materialId={id} entry={{ panel: "notes" }}>
                   查看笔记
                 </MaterialLink>
               </Button>

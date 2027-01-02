@@ -4,7 +4,7 @@ import { Banner } from "@pageloop/ui/components/banner";
 import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import type { Ref } from "react";
-import { useStudyStore } from "../../state/study-store";
+import { useStudyStore } from "../../data/state/study-store";
 import type { Advance } from "./answer-props";
 
 function incorrectText(marks: boolean[], explanation?: string) {

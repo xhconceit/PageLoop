@@ -1,12 +1,13 @@
 import type { ComponentProps } from "react";
 import { Link } from "react-router";
-import { type ReadingDestination, readingTarget } from "../../router/reader-navigation";
+import { type ReaderEntry, readingTarget } from "../../shared/study/reader-entry";
 
 type MaterialLinkProps = Omit<ComponentProps<typeof Link>, "to" | "state"> & {
   materialId: number;
-  destination?: ReadingDestination;
+  entry?: ReaderEntry;
 };
 
-export function MaterialLink({ materialId, destination, ...props }: MaterialLinkProps) {
-  return <Link {...props} {...readingTarget(materialId, destination)} />;
+export function MaterialLink({ materialId, entry, ...props }: MaterialLinkProps) {
+  const { to, state } = readingTarget(materialId, entry);
+  return <Link {...props} to={to} state={state} />;
 }

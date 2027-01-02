@@ -1,5 +1,5 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
-import { observeVisibility } from "../../../hooks/observe-visibility";
+import { observeVisibility } from "../../../shared/hooks/observe-visibility";
 
 type CloseRequest = { read: (() => void) | undefined };
 type DrawerState = "closed" | "requested" | "open" | "retry" | CloseRequest;

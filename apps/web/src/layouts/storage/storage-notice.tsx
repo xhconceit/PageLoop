@@ -1,6 +1,6 @@
 import { Banner } from "@pageloop/ui/components/banner";
 import { Button } from "@pageloop/ui/components/button";
-import { persistence, useStorageState } from "../../persistence/persistence";
+import { persistence, useStorageState } from "../../data/persistence/persistence";
 
 export function StorageNotice() {
   const status = useStorageState((state) => state.status);

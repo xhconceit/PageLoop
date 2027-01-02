@@ -2,10 +2,10 @@ import { parseBookFile } from "@pageloop/reader";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { assert, expect, it, vi } from "vitest";
-import { readQuiz } from "../../materials/read-quiz";
-import { browserEntry } from "../../persistence/lazy-material";
-import { createPersistence } from "../../persistence/persistence";
-import { useStudyStore } from "../../state/study-store";
+import { browserEntry } from "../../data/persistence/lazy-material";
+import { createPersistence } from "../../data/persistence/persistence";
+import { useStudyStore } from "../../data/state/study-store";
+import { readQuiz } from "../../shared/materials/read-quiz";
 import { type CatalogEntry, selectCatalog } from "./catalog-entries";
 import { CurrentMaterial } from "./current-material";
 

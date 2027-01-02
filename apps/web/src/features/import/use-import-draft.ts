@@ -1,7 +1,7 @@
 import { parseBookFile, type Textbook } from "@pageloop/reader";
 import { useRef, useState } from "react";
-import { readQuiz } from "../../materials/read-quiz";
-import type { ImportedQuiz } from "../../state/material";
+import type { ImportedQuiz } from "../../data/state/material";
+import { readQuiz } from "../../shared/materials/read-quiz";
 import {
   classifyFiles,
   type FileChoice,

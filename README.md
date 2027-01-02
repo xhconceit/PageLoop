@@ -127,7 +127,15 @@ DOCX、EPUB 和 TXT 用「Aa」调整字号。点击 DOCX 或 EPUB 插图可查�
 
 开发页面和组件时，先按[组件开发规范](docs/component-architecture.md)划分职责、确定状态归属、选择复用方式并明确交互行为。组件、Hook 和共享状态的实现遵循 [React 开发规范](docs/react.md)。提交前按[合并前检查](docs/react.md#合并前检查)逐项核对。
 
-`apps/web/src/features/` 按功能组织页面和组件。首页和导入弹窗分别位于 `library/` 和 `import/`。[学习页](apps/web/src/features/reader/reader-page.tsx)确定当前教材、小节和题目。[学习工作区](apps/web/src/features/reader/workspace/study-workspace.tsx)组合[阅读区](apps/web/src/features/reader/reading-pane.tsx)、练习和笔记面板。
+[`apps/web/src/pages/`](apps/web/src/pages/) 集中放置三个页面入口，分别是[资料库](apps/web/src/pages/library-page.tsx)、[阅读页](apps/web/src/pages/reader-page.tsx)和[组件示例页](apps/web/src/pages/examples-page.tsx)。[`apps/web/src/features/`](apps/web/src/features/) 按功能组织业务组件和 Hook。
+
+[路径配置](apps/web/src/config/paths.ts)统一定义页面地址。[路由表](apps/web/src/router/app-routes.tsx)用 `paths.reader.path` 匹配阅读页，导入和资料库用 `paths.reader.getHref(id)` 生成阅读地址。
+
+[阅读页](apps/web/src/pages/reader-page.tsx)调用 [useReadingSession](apps/web/src/features/reader/use-reading-session.ts) 管理本次阅读。这个 Hook 通过 [useReaderId](apps/web/src/shared/hooks/use-reader-id.ts) 获取教材编号，从导航状态解析[阅读入口](apps/web/src/shared/study/reader-entry.ts)，再通过 [useOpenMaterial](apps/web/src/features/reader/use-open-material.ts) 打开教材。浏览器前进和后退时保留最新的练习位置。
+
+例如，从 `/reader/5` 切到 `/reader/8` 时，阅读会话通知[存储层](apps/web/src/data/persistence/material-retention.ts)保留教材 8。返回资料库时结束阅读，原地址重试时继续保留正文。如果教材 5 的编辑还没保存，[保存队列](apps/web/src/data/persistence/save-queue.ts)会等保存成功后再释放它。期间重新打开教材 5 会取消这次释放。
+
+[学习工作区](apps/web/src/features/reader/workspace/study-workspace.tsx)组合[阅读区](apps/web/src/features/reader/reading-pane.tsx)、练习和笔记面板。
 
 - [`reader/workspace/`](apps/web/src/features/reader/workspace/) 管理分栏、窄屏抽屉、面板切换和笔记编辑后的焦点恢复。
 - [`reader/toolbar/`](apps/web/src/features/reader/toolbar/) 提供目录跳转、显示模式、字号和缩放选项。
@@ -139,12 +147,14 @@ DOCX、EPUB 和 TXT 用「Aa」调整字号。点击 DOCX 或 EPUB 插图可查�
 
 首页同步挂载导入按钮和快捷键，打开弹窗时才加载[导入表单](apps/web/src/features/import/import-form.tsx)。
 
-- [`apps/web/src/materials/`](apps/web/src/materials/) 提供资料名称、教材和题库摘要、目录视图类型。导入和打开教材时都通过 `@pageloop/reader` 解析教材。导入、重新打开和写入题库时共用 [readQuiz](apps/web/src/materials/read-quiz.ts)。
-- [`apps/web/src/study/`](apps/web/src/study/) 放学习面板共用的样式、滚动定位和 AI 提示词弹窗。
-- [`apps/web/src/documents/`](apps/web/src/documents/) 管理阅读区和笔记共用的 PDF 文档、摘录绘制和本地 OCR。PDF 文档在最后一个使用者离开时释放，OCR 在发起识别时加载。
-- [`state/actions/`](apps/web/src/state/actions/) 按资料、题库、阅读、练习和笔记划分操作。[useStudyStore](apps/web/src/state/study-store.ts) 将这些操作组合到同一个 Zustand store。[currentMaterial](apps/web/src/state/selectors.ts) 按窗口内的 `currentMaterialId` 查询当前教材。
-- [资料库快照](apps/web/src/persistence/library-snapshot.ts) 启动时载入清单和学习记录，打开教材时才[解析原件](apps/web/src/persistence/lazy-material.ts)。[保存队列](apps/web/src/persistence/save-queue.ts) 以已确认的快照为基准[构造增量请求](apps/web/src/persistence/prepare-save.ts)，只上传尚未入库的原件。
-- [持久化入口](apps/web/src/persistence/persistence.ts) 协调[启动恢复与自动保存](apps/web/src/persistence/library-session.ts)、[教材释放](apps/web/src/persistence/material-retention.ts)和[退出与刷新保护](apps/web/src/persistence/leave-guard.ts)。切书时保留未保存的教材，收到回执后再释放。
+- [`apps/web/src/shared/components/`](apps/web/src/shared/components/) 放跨页面或跨功能复用的公共业务组件，包括教材加载、导入文件选择、PDF 摘录预览、AI 提示词弹窗和错误边界。
+- [`apps/web/src/shared/hooks/`](apps/web/src/shared/hooks/) 放跨功能复用的 Hook。例如，资料库、阅读目录和笔记列表都通过 [useListFocus](apps/web/src/shared/hooks/use-list-focus.ts) 控制键盘焦点。
+- [`apps/web/src/shared/materials/`](apps/web/src/shared/materials/) 提供资料名称、教材和题库摘要、目录视图类型。导入和打开教材时都通过 `@pageloop/reader` 解析教材。导入、重新打开和写入题库时共用 [readQuiz](apps/web/src/shared/materials/read-quiz.ts)。
+- [`apps/web/src/shared/study/`](apps/web/src/shared/study/) 放学习面板共用的样式、滚动定位、阅读入口和答题提示词生成逻辑。
+- [`apps/web/src/shared/documents/`](apps/web/src/shared/documents/) 管理阅读区和笔记共用的 PDF 文档、摘录绘制和本地 OCR。PDF 文档在最后一个使用者离开时释放，OCR 在发起识别时加载。
+- [`data/state/actions/`](apps/web/src/data/state/actions/) 按资料、题库、阅读、练习和笔记划分操作。[useStudyStore](apps/web/src/data/state/study-store.ts) 将这些操作组合到同一个 Zustand store。[currentMaterial](apps/web/src/data/state/selectors.ts) 按窗口内的 `currentMaterialId` 查询当前教材。
+- [资料库快照](apps/web/src/data/persistence/library-snapshot.ts) 启动时载入清单和学习记录，打开教材时才[解析原件](apps/web/src/data/persistence/lazy-material.ts)。[保存队列](apps/web/src/data/persistence/save-queue.ts) 以已确认的快照为基准[构造增量请求](apps/web/src/data/persistence/prepare-save.ts)，只上传尚未入库的原件。
+- [持久化入口](apps/web/src/data/persistence/persistence.ts) 协调[启动恢复与自动保存](apps/web/src/data/persistence/library-session.ts)、[教材释放](apps/web/src/data/persistence/material-retention.ts)和[退出与刷新保护](apps/web/src/data/persistence/leave-guard.ts)。切书时保留未保存的教材，收到回执后再释放。
 
 Web 应用通过 pnpm 工作区依赖引用 `packages/` 下的四个包。TypeScript 和 Vite 都按各包 `package.json` 的 `exports` 解析公开入口。
 

@@ -10,10 +10,14 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import quizExample from "../../../../../examples/路由选择入门.json?raw";
 import quizTemplate from "../../../../../examples/路由选择入门-混合题库.json?url";
-import { bookLength, independentSummary, quizTypeNames } from "../../materials/material-label";
-import { readerPath } from "../../router/paths";
-import { useStudyStore } from "../../state/study-store";
-import { AiPromptDialog } from "../../study/ai-prompt-dialog";
+import { paths } from "../../config/paths";
+import { useStudyStore } from "../../data/state/study-store";
+import { AiPromptDialog } from "../../shared/components/ai-prompt-dialog";
+import {
+  bookLength,
+  independentSummary,
+  quizTypeNames,
+} from "../../shared/materials/material-label";
 import { BatchPicker, FilePicker } from "./file-picker";
 import { savedFiles } from "./prepare-import";
 import { useImportDraft } from "./use-import-draft";
@@ -78,7 +82,7 @@ export function ImportForm({ open, onClose }: { open: boolean; onClose: () => vo
         }
         onClose();
         const id = replaceBook(book, { fileName: files.book.name, name, quiz });
-        void navigate(readerPath(id));
+        void navigate(paths.reader.getHref(id));
       }}
     >
       <DialogHeader className="border-control-border xs:px-5.5 xs:pt-4 shrink-0 border-b px-4 pt-3.5 pb-3">

@@ -1,5 +1,5 @@
-import { useStorageState } from "../../persistence/persistence";
-import { useStudyStore } from "../../state/study-store";
+import { useStorageState } from "../../data/persistence/persistence";
+import { useStudyStore } from "../../data/state/study-store";
 
 export function SaveIndicator() {
   const phase = useStorageState((state) => state.status.phase);

@@ -1,5 +1,5 @@
 import { type QuizQuestion, questionTypeLabel } from "@pageloop/quiz";
-import type { ImportedQuiz } from "../../state/material";
+import type { ImportedQuiz } from "../../data/state/material";
 
 function sourceLabel(question: QuizQuestion, isPdf: boolean) {
   if (question.sectionStartLine === null) {

@@ -14,13 +14,13 @@ import { Select } from "@pageloop/ui/components/select";
 import { cn } from "@pageloop/ui/lib/utils";
 import { memo, useCallback, useMemo, useRef } from "react";
 import { Link } from "react-router";
-import { libraryPath } from "../../router/paths";
-import type { LibraryMaterial } from "../../state/material";
-import { sourceLabel } from "../../state/selectors";
-import { useStudyStore } from "../../state/study-store";
-import { AiPromptDialog } from "../../study/ai-prompt-dialog";
-import { retainScrollPosition } from "../../study/retain-scroll-position";
-import { studyEmpty, studyPanel, studyScroll } from "../../study/study-styles";
+import { paths } from "../../config/paths";
+import type { LibraryMaterial } from "../../data/state/material";
+import { sourceLabel } from "../../data/state/selectors";
+import { useStudyStore } from "../../data/state/study-store";
+import { AiPromptDialog } from "../../shared/components/ai-prompt-dialog";
+import { retainScrollPosition } from "../../shared/study/retain-scroll-position";
+import { studyEmpty, studyPanel, studyScroll } from "../../shared/study/study-styles";
 import { MistakeReview, type ReviewControls } from "./mistake-review";
 import { PracticeQuestion } from "./practice-question";
 
@@ -84,7 +84,7 @@ function PracticeBody({ material, summary, review, onRead }: ContentProps) {
         <p>尚未添加配套题库</p>
         <AiPromptDialog kind="quiz" />
         <Button asChild variant="link" size="sm">
-          <Link to={libraryPath}>前往资料库添加题库</Link>
+          <Link to={paths.library.getHref()}>前往资料库添加题库</Link>
         </Button>
       </div>
     );
