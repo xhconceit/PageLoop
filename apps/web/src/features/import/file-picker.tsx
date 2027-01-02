@@ -4,6 +4,7 @@ import { Icon } from "@pageloop/ui/components/icon";
 import { Select } from "@pageloop/ui/components/select";
 import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 import { ImportFileInput } from "../../components/import-file-input";
+import { fileAccept } from "../../shared/materials/file-accept";
 import type { FileChoice, ImportKind, ImportSource, SavedFile } from "./prepare-import";
 
 const labels = { book: "教材文件", quiz: "配套题库" };
@@ -52,7 +53,13 @@ export function BatchPicker({ dragging, onSelect, error }: BatchProps) {
   const errorId = useId();
   return (
     <div className="xs:px-5.5 xs:pt-3.5 px-4 pt-3">
-      <ImportFileInput kind="batch" ref={picker} label="同时选择教材和题库" onPick={onSelect} />
+      <ImportFileInput
+        multiple
+        accept={fileAccept.batch}
+        ref={picker}
+        label="同时选择教材和题库"
+        onPick={onSelect}
+      />
       <Button
         type="button"
         variant="secondary"
@@ -128,7 +135,7 @@ export function FilePicker<K extends ImportKind>({
     <div className="xs:flex-row xs:gap-3 flex flex-col gap-1.25">
       <span className="xs:w-17 xs:pt-1.5 shrink-0 text-sm font-medium">{label}</span>
       <div className="min-w-0 flex-1">
-        <ImportFileInput ref={input} kind={kind} label={label} onPick={onSelect} />
+        <ImportFileInput ref={input} accept={fileAccept[kind]} label={label} onPick={onSelect} />
         <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5">
           <div className={file ? "max-xs:basis-full min-w-0 flex-1" : "min-w-0 flex-1"}>
             {saved.length ? (

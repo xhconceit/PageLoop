@@ -199,7 +199,7 @@ function PreviewQuestions({
   location: string;
 }) {
   // 每次打开只取一次预览来源。保存后可以释放教材，不打断已显示的题库。
-  const [source] = useState(() => {
+  const [source, setSource] = useState(() => {
     const item = useStudyStore.getState().materials.find((entry) => entry.id === id);
     if (!item?.quiz) {
       return null;
@@ -212,8 +212,6 @@ function PreviewQuestions({
   return "questions" in source ? (
     <QuizQuestionTable quiz={source} isPdf={isPdf} location={location} />
   ) : (
-    <MaterialLoader entry={source}>
-      {(quiz) => <QuizQuestionTable quiz={quiz} isPdf={isPdf} location={location} />}
-    </MaterialLoader>
+    <MaterialLoader load={source.preview} onLoaded={({ quiz }) => setSource(quiz)} />
   );
 }

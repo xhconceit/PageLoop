@@ -4,6 +4,7 @@ import { Button } from "@pageloop/ui/components/button";
 import { Select } from "@pageloop/ui/components/select";
 import type { Ref } from "react";
 import { AiPromptDialog } from "../../components/ai-prompt-dialog";
+import { answerPrompt } from "../../shared/study/ai-prompts";
 import { studyFocus } from "../../shared/study/study-styles";
 import type { Advance } from "./answer-props";
 import { ObjectiveAnswer } from "./objective-answer";
@@ -84,7 +85,7 @@ export function PracticeQuestion({
           <span>独立练习</span>
         )}
         <div className="ml-auto flex min-w-0 items-center gap-2">
-          <AiPromptDialog kind="answer" question={question} answer={answer} />
+          <AiPromptDialog prompt={answerPrompt(question, answer)} />
           <QuestionPicker number={number} questions={questions} answers={answers} onJump={onJump} />
         </div>
       </div>

@@ -217,7 +217,10 @@ it.each([
   ],
   ["apps/web/src/features/notes/notes-panel.tsx", 'import "../../components/pdf-clip";'],
   ["apps/web/src/components/pdf-clip.tsx", 'import "../shared/documents/pdf/pdf-document";'],
-  ["apps/web/src/components/ai-prompt-dialog.tsx", 'import "../shared/study/answer-prompt";'],
+  [
+    "apps/web/src/components/ai-prompt-dialog.tsx",
+    'import type { AiPrompt } from "../shared/study/ai-prompts";',
+  ],
   ["apps/web/src/components/material-loader.tsx", 'import "./error-boundary";'],
   ["apps/web/src/components/ai-prompt-dialog.tsx", 'import "../hooks/use-list-focus";'],
   ["apps/web/src/layouts/app-shell.tsx", 'import "../hooks/use-reader-id";'],

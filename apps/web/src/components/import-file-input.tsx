@@ -1,33 +1,29 @@
-import { bookExtensions } from "@pageloop/reader";
 import type { Ref } from "react";
-
-const fileAccept = {
-  book: [
-    ...bookExtensions,
-    "application/pdf",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "application/epub+zip",
-    "text/plain",
-  ].join(","),
-  quiz: ".json,application/json",
-};
 
 type ImportFileInputProps = {
   ref: Ref<HTMLInputElement>;
   label: string;
+  accept: string;
   disabled?: boolean;
 } & (
-  | { kind: keyof typeof fileAccept; onPick: (file: File) => void }
-  | { kind: "batch"; onPick: (files: File[]) => void }
+  | { multiple?: false; onPick: (file: File) => void }
+  | { multiple: true; onPick: (files: File[]) => void }
 );
 
-export function ImportFileInput({ ref, kind, label, disabled, onPick }: ImportFileInputProps) {
+export function ImportFileInput({
+  ref,
+  label,
+  accept,
+  multiple,
+  disabled,
+  onPick,
+}: ImportFileInputProps) {
   return (
     <input
       ref={ref}
       type="file"
-      accept={kind === "batch" ? `${fileAccept.book},${fileAccept.quiz}` : fileAccept[kind]}
-      multiple={kind === "batch"}
+      accept={accept}
+      multiple={multiple}
       aria-label={label}
       disabled={disabled}
       hidden
@@ -38,7 +34,7 @@ export function ImportFileInput({ ref, kind, label, disabled, onPick }: ImportFi
         if (!files[0]) {
           return;
         }
-        if (kind === "batch") {
+        if (multiple) {
           onPick(files);
         } else {
           onPick(files[0]);

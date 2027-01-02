@@ -1,19 +1,16 @@
 import { Button } from "@pageloop/ui/components/button";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { storageError } from "../data/persistence/save-queue";
-import type { ImportedQuiz, UnopenedMaterial } from "../data/state/material";
-import { useStudyStore } from "../data/state/study-store";
+import type { LibraryMaterial } from "../data/state/material";
 
-export function MaterialLoader({
-  entry,
-  children,
-}: {
-  entry: UnopenedMaterial;
-  children?: (quiz: ImportedQuiz) => ReactNode;
-}) {
-  const preview = children !== undefined;
-  const [quiz, setQuiz] = useState<ImportedQuiz | null>(null);
+type MaterialLoaderProps = {
+  load: (signal: AbortSignal) => Promise<LibraryMaterial>;
+  onLoaded: (material: LibraryMaterial) => void;
+};
+
+export function MaterialLoader({ load, onLoaded }: MaterialLoaderProps) {
   const [error, setError] = useState<string | null>(null);
+  const notifyLoaded = useEffectEvent(onLoaded);
 
   useEffect(() => {
     if (error !== null) {
@@ -21,16 +18,10 @@ export function MaterialLoader({
     }
     const controller = new AbortController();
     const { signal } = controller;
-    const request = preview ? entry.preview(signal) : entry.load();
-    void request.then(
+    void load(signal).then(
       (material) => {
-        if (signal.aborted) {
-          return;
-        }
-        if (preview) {
-          setQuiz(material.quiz);
-        } else {
-          useStudyStore.getState().attachMaterial(entry, material);
+        if (!signal.aborted) {
+          notifyLoaded(material);
         }
       },
       (cause: unknown) => {
@@ -40,11 +31,8 @@ export function MaterialLoader({
       },
     );
     return () => controller.abort();
-  }, [entry, error, preview]);
+  }, [load, error]);
 
-  if (children && quiz) {
-    return children(quiz);
-  }
   if (error !== null) {
     return (
       <div className="grid justify-items-start gap-4 p-6 text-sm">

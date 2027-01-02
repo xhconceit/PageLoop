@@ -2,16 +2,17 @@ import { Button } from "@pageloop/ui/components/button";
 import { cn } from "@pageloop/ui/lib/utils";
 import { Component, createRef, type ReactNode } from "react";
 
-type Props = {
+type ErrorBoundaryProps = {
   children: ReactNode;
   title: string;
-  retryLabel: string;
-  inShell?: boolean;
+  description: string;
+  retryLabel?: string;
+  className?: string;
   actions?: ReactNode;
 };
 
-// 边界只卸载出错的子树。重试不刷新窗口、不重新启动存储会话，也不展示异常原文。
-export class ErrorBoundary extends Component<Props, { failed: boolean }> {
+// 重试时只重新挂载边界内的内容，保留外层状态。
+export class ErrorBoundary extends Component<ErrorBoundaryProps, { failed: boolean }> {
   state = { failed: false };
   private readonly retry = createRef<HTMLButtonElement>();
 
@@ -27,16 +28,17 @@ export class ErrorBoundary extends Component<Props, { failed: boolean }> {
     if (!this.state.failed) {
       return this.props.children;
     }
+    const { title, description, retryLabel = "重试页面", className, actions } = this.props;
     return (
       <main
         className={cn(
-          "bg-background text-foreground grid place-content-center-safe gap-4 p-6 text-sm",
-          this.props.inShell ? "min-h-full" : "min-h-dvh",
+          "bg-background text-foreground grid min-h-dvh place-content-center-safe gap-4 p-6 text-sm",
+          className,
         )}
       >
         <div role="alert" className="max-w-md space-y-2">
-          <h1 className="font-display text-xl">{this.props.title}</h1>
-          <p className="text-muted-foreground">可以在当前窗口重试。重试不会清空学习记录。</p>
+          <h1 className="font-display text-xl">{title}</h1>
+          <p className="text-muted-foreground">{description}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -45,9 +47,9 @@ export class ErrorBoundary extends Component<Props, { failed: boolean }> {
             type="button"
             onClick={() => this.setState({ failed: false })}
           >
-            {this.props.retryLabel}
+            {retryLabel}
           </Button>
-          {this.props.actions}
+          {actions}
         </div>
       </main>
     );

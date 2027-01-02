@@ -9,6 +9,7 @@ import { Button } from "@pageloop/ui/components/button";
 import { Icon } from "@pageloop/ui/components/icon";
 import type { RefObject } from "react";
 import { AiPromptDialog } from "../../components/ai-prompt-dialog";
+import { answerPrompt } from "../../shared/study/ai-prompts";
 import { studyEmpty, studyFocus, studyScroll } from "../../shared/study/study-styles";
 import { QuestionPrompt } from "./practice-question";
 
@@ -138,7 +139,7 @@ function MistakeDetail({ question, answer, onBack, onRetry, onRead, heading }: D
         ) : (
           <span className="text-muted-foreground text-xs">独立练习</span>
         )}
-        <AiPromptDialog kind="answer" question={question} answer={answer} view="mistake" />
+        <AiPromptDialog prompt={answerPrompt(question, answer, "mistake")} />
       </div>
     </>
   );

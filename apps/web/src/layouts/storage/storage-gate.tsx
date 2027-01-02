@@ -14,7 +14,12 @@ export function StorageGate({ children }: { children: ReactNode }) {
   // 启动页和路由共用应用级边界。关窗保护独立挂载，重试应用时仍使用原保存队列。
   return (
     <>
-      <ErrorBoundary title="暂时无法显示应用" retryLabel="重试应用" actions={<SaveRetry />}>
+      <ErrorBoundary
+        title="暂时无法显示应用"
+        description="可以在当前窗口重试。重试不会清空学习记录。"
+        retryLabel="重试应用"
+        actions={<SaveRetry />}
+      >
         {content}
       </ErrorBoundary>
       {!browser && <CloseConfirmation />}

@@ -6,6 +6,7 @@ import { type Ref, useId, useLayoutEffect, useRef } from "react";
 import { ImportFileInput } from "../../components/import-file-input";
 import { persistence } from "../../data/persistence/persistence";
 import type { CatalogInfo } from "../../data/state/material";
+import { fileAccept } from "../../shared/materials/file-accept";
 import { useQuizImport } from "../import/use-quiz-import";
 import { BookCover } from "./book-cover";
 import { type CatalogMaterial, readingPosition } from "./catalog-entries";
@@ -227,7 +228,7 @@ export function CurrentMaterial({
               <ImportFileInput
                 ref={picker}
                 label="选择 JSON 题库"
-                kind="quiz"
+                accept={fileAccept.quiz}
                 disabled={loading}
                 onPick={(file) => {
                   // 添加成功后文件卡会变为题库预览，提前把焦点留在持续存在的入口。

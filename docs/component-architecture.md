@@ -15,6 +15,8 @@
 | 公共业务组件 `apps/web/src/components/`                   | 封装多个页面或功能共用的业务交互，例如阅读区和笔记共用的 PDF 摘录预览      | 依赖页面、功能内部实现或布局                                                   |
 | 公共组件 `packages/ui/src/components/`                    | 实现通用展示、交互、可访问性和表单行为                                     | 引入应用页面、业务 store、教材或题库模型，决定路由、读写学习记录或发起业务请求 |
 
+公共业务组件保留共用的交互，调用方决定场景相关的文案、数据来源和结果处理。例如，[资料加载器](../apps/web/src/components/material-loader.tsx)负责显示加载状态、处理重试和忽略过期结果。[阅读页](../apps/web/src/pages/reader-page.tsx)把成功加载的教材写入学习状态，[题库预览](../apps/web/src/features/library/material-files.tsx)只在弹窗内保留题库。
+
 ### 何时必须拆分
 
 - 两个分支能独立出现或消失，各自有交互、焦点、订阅或清理过程时，必须把生命周期交给对应子组件。父组件只协调它们共享的状态和切换条件。

@@ -106,6 +106,9 @@ test("阅读页渲染失败仍可处理关窗保存，键盘重试只恢复失�
   await importBook(page);
   const retry = page.getByRole("button", { name: "重试页面" });
   await expect(retry).toBeFocused();
+  await expect(page.getByRole("alert").filter({ hasText: "暂时无法显示阅读页" })).toContainText(
+    "重试不会清空学习记录",
+  );
   await expect(page.getByRole("banner")).toContainText("路由选择入门");
   await expect(page.getByRole("button", { name: "重试保存" })).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("pageloop-close")));
@@ -162,6 +165,7 @@ test("组件示例加载失败时仍有键盘入口回到资料库", async ({ pa
   await page.route("**/assets/component-examples-*.js", (route) => route.abort());
   await page.goto("/components");
   await expect(page.getByRole("alert")).toContainText("组件示例");
+  await expect(page.getByRole("alert")).toContainText("可以重新加载组件示例，或返回资料库。");
   await expect(page.getByRole("button", { name: "重试页面" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "返回资料库" })).toBeFocused();

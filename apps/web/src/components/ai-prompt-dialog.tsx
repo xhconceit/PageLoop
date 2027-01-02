@@ -1,5 +1,3 @@
-import type { QuizQuestion } from "@pageloop/quiz";
-import type { PracticeAnswer } from "@pageloop/quiz/practice";
 import { Button } from "@pageloop/ui/components/button";
 import {
   Dialog,
@@ -13,20 +11,10 @@ import {
 } from "@pageloop/ui/components/dialog";
 import { Textarea } from "@pageloop/ui/components/textarea";
 import { useRef, useState } from "react";
-import quizPrompt from "../../../../examples/PageLoop-AI出题提示词.txt?raw";
-import { answerPrompt } from "../shared/study/answer-prompt";
+import type { AiPrompt } from "../shared/study/ai-prompts";
 
-type PromptProps =
-  | { kind: "quiz" }
-  | {
-      kind: "answer";
-      question: QuizQuestion;
-      answer: PracticeAnswer | undefined;
-      view?: "practice" | "mistake";
-    };
-
-export function AiPromptDialog(props: PromptProps) {
-  const title = props.kind === "quiz" ? "AI 出题提示词" : "AI 答题提示词";
+export function AiPromptDialog({ prompt }: { prompt: AiPrompt }) {
+  const { title, description } = prompt;
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -37,24 +25,17 @@ export function AiPromptDialog(props: PromptProps) {
       <DialogContent className="gap-3.5">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
-            {props.kind === "quiz"
-              ? "把提示词和教材一起发给 AI，将返回的 JSON 保存为 .json 文件，再作为配套题库导入。提示词不含你的教材。"
-              : "提交前请 AI 给提示，提交后请它讲解。复制前请核对题目和作答，PageLoop 不会自动发送内容。"}
-          </DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <PromptPreview {...props} />
+        <PromptPreview prompt={prompt} />
       </DialogContent>
     </Dialog>
   );
 }
 
-// 弹窗打开后才组装当前题目，关闭时一并释放本次复制反馈。
-function PromptPreview(props: PromptProps) {
-  const content =
-    props.kind === "quiz"
-      ? quizPrompt.trim()
-      : answerPrompt(props.question, props.answer, props.view);
+// 只在打开弹窗时生成内容，关闭后清除复制反馈。
+function PromptPreview({ prompt }: { prompt: AiPrompt }) {
+  const content = prompt.getContent();
   const field = useRef<HTMLTextAreaElement>(null);
   const [status, setStatus] = useState<"idle" | "copying" | "copied" | "manual">("idle");
 

@@ -18,6 +18,7 @@ import {
   independentSummary,
   quizTypeNames,
 } from "../../shared/materials/material-label";
+import { quizPrompt } from "../../shared/study/ai-prompts";
 import { BatchPicker, FilePicker } from "./file-picker";
 import { savedFiles } from "./prepare-import";
 import { useImportDraft } from "./use-import-draft";
@@ -175,7 +176,7 @@ function ImportPickers({
           )
         }
       >
-        <AiPromptDialog kind="quiz" />
+        <AiPromptDialog prompt={quizPrompt} />
         <a
           href={quizTemplate}
           download="PageLoop-题库模板.json"

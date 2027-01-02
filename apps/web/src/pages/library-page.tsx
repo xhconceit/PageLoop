@@ -8,7 +8,11 @@ import { useLibraryControls } from "../features/library/use-library-controls";
 
 export function LibraryPage() {
   return (
-    <ErrorBoundary inShell title="暂时无法显示资料库" retryLabel="重试页面">
+    <ErrorBoundary
+      title="暂时无法显示资料库"
+      description="可以在当前窗口重试。重试不会清空学习记录。"
+      className="min-h-full"
+    >
       <LibraryContent />
     </ErrorBoundary>
   );

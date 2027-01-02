@@ -19,6 +19,7 @@ import { paths } from "../../config/paths";
 import type { LibraryMaterial } from "../../data/state/material";
 import { sourceLabel } from "../../data/state/selectors";
 import { useStudyStore } from "../../data/state/study-store";
+import { quizPrompt } from "../../shared/study/ai-prompts";
 import { retainScrollPosition } from "../../shared/study/retain-scroll-position";
 import { studyEmpty, studyPanel, studyScroll } from "../../shared/study/study-styles";
 import { MistakeReview, type ReviewControls } from "./mistake-review";
@@ -82,7 +83,7 @@ function PracticeBody({ material, summary, review, onRead }: ContentProps) {
       <div className={studyEmpty}>
         <Icon name="square-check" size="xl" />
         <p>尚未添加配套题库</p>
-        <AiPromptDialog kind="quiz" />
+        <AiPromptDialog prompt={quizPrompt} />
         <Button asChild variant="link" size="sm">
           <Link to={paths.library.getHref()}>前往资料库添加题库</Link>
         </Button>

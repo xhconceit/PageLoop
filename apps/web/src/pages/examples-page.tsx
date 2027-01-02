@@ -8,7 +8,7 @@ export function ExamplesPage() {
   return (
     <ErrorBoundary
       title="暂时无法显示组件示例"
-      retryLabel="重试页面"
+      description="可以重新加载组件示例，或返回资料库。"
       actions={
         <Button asChild variant="secondary">
           <Link to={paths.library.getHref()}>返回资料库</Link>

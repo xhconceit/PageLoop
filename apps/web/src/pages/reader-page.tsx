@@ -17,7 +17,14 @@ export function ReaderPage() {
     return <Navigate to={paths.library.getHref()} replace />;
   }
   if (target.status === "unopened") {
-    return <MaterialLoader key={materialId} entry={target.material} />;
+    const entry = target.material;
+    return (
+      <MaterialLoader
+        key={materialId}
+        load={entry.load}
+        onLoaded={(material) => useStudyStore.getState().attachMaterial(entry, material)}
+      />
+    );
   }
   if (target.status === "opening") {
     return null;
@@ -25,7 +32,12 @@ export function ReaderPage() {
 
   // 重试只重建阅读内容，避免再次执行入口指定的跳题。
   return (
-    <ErrorBoundary key={materialId} inShell title="暂时无法显示阅读页" retryLabel="重试页面">
+    <ErrorBoundary
+      key={materialId}
+      title="暂时无法显示阅读页"
+      description="可以在当前窗口重试。重试不会清空学习记录。"
+      className="min-h-full"
+    >
       <ReaderContent initialPanel={initialPanel} />
     </ErrorBoundary>
   );
